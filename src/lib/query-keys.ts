@@ -131,6 +131,30 @@ export function keysFor(tid: string) {
       issueHistory: (listingId: string) => [...T, 'listings', 'detail', listingId, 'issue-history'] as const,
       /** GET /listings/{id}/requirements (feedback item 16: each field's marketplace limits and rules). */
       requirements: (listingId: string) => [...T, 'listings', 'detail', listingId, 'requirements'] as const,
+      /**
+       * V2 Listing Health, all under detail(id) so a listing's invalidation reaches them.
+       * `health(id)` is their prefix: after a scan or a fix invalidate it.
+       */
+      health: (listingId: string) => [...T, 'listings', 'detail', listingId, 'health'] as const,
+      /** GET /listing-health/scans?listing_id (finished scans, newest first). */
+      healthScans: (listingId: string) => [...T, 'listings', 'detail', listingId, 'health', 'scans'] as const,
+      /** GET /listing-health/scans/{scan_id} (one scan, its report once succeeded). */
+      healthScan: (listingId: string, scanId: string) => [...T, 'listings', 'detail', listingId, 'health', 'scan', scanId] as const,
+      /** GET /listing-health/fixes?listing_id (newest first). */
+      healthFixes: (listingId: string) => [...T, 'listings', 'detail', listingId, 'health', 'fixes'] as const,
+      /** GET /listing-health/fixes/{fix_id}. */
+      healthFix: (listingId: string, fixId: string) => [...T, 'listings', 'detail', listingId, 'health', 'fix', fixId] as const,
+      /** GET /listing-health/fixes/{fix_id}/history (one fix's events, oldest first). */
+      healthFixEvents: (listingId: string, fixId: string) =>
+        [...T, 'listings', 'detail', listingId, 'health', 'fix', fixId, 'history'] as const,
+      /** GET /listing-health/listings/{listing_id}/fix-history (every fix event of the listing). */
+      healthFixHistory: (listingId: string) => [...T, 'listings', 'detail', listingId, 'health', 'fix-history'] as const,
+    },
+    /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
+    batches: {
+      all: () => [...T, 'batches'] as const,
+      detail: (batchId: string) => [...T, 'batches', batchId] as const,
+      failedItems: (batchId: string) => [...T, 'batches', batchId, 'failed-items'] as const,
     },
     issues: {
       all: () => [...T, 'issues'] as const,

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/api/errors'
+import { pollDelay } from './api'
+import { eventText, fixStepView, latestRound, scanForVersion, valueAt, valueText, type HealthFixEvent } from './model'
+
+const ev = (over: Partial<HealthFixEvent>): HealthFixEvent => ({
+  id: `e${over.seq ?? 0}`,
+  fix_id: 'f1',
+  listing_id: 'l1',
+  seq: 0,
+  kind: 'state',
+  created_at: '2026-12-09T10:00:00Z',
+  ...over,
+}) as HealthFixEvent
+
+describe('scanForVersion', () => {
+  const scans = [
+    { id: 's3', status: 'failed' as const, listing_version_id: 'v2' },
+    { id: 's2', status: 'succeeded' as const, listing_version_id: 'v1' },
+    { id: 's1', status: 'succeeded' as const, listing_version_id: 'v2' },
+  ]
+  it('picks the newest finished scan of the version, keeping the server order', () => {
+    expect(scanForVersion(scans, 'v2')?.id).toBe('s1')
+    expect(scanForVersion(scans, 'v9')?.id).toBe('s2')
+    expect(scanForVersion(scans, null)?.id).toBe('s2')
+    expect(scanForVersion([], 'v1')).toBeNull()
+  })
+})
+
+describe('fixStepView', () => {
+  it('walks the change states', () => {
+    expect(fixStepView({ state: 'proposed' })).toMatchObject({ current: 0, done: [false, false, false, false, false], next: 'Kuinn is checking the fix…' })
+    expect(fixStepView({ state: 'validated' })).toMatchObject({ current: 1, done: [true, false, false, false, false] })
+    expect(fixStepView({ state: 'validated' }).next).toContain('Review screen')
+    expect(fixStepView({ state: 'verified_live' }).done).toEqual([true, true, true, true, true])
+  })
+  it('says why a fix stopped', () => {
+    expect(fixStepView({ state: 'rejected' }).stopped).toContain('did not pass its safety checks')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stopped).toContain('Inbox warning')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'superseded' }).stopped).toContain('newer change')
+  })
+})
+
+describe('latestRound', () => {
+  it('returns the newest round with all four checks in order, unnamed ones as not run', () => {
+    const r = latestRound([
+      ev({ seq: 1, kind: 'request' }),
+      ev({ seq: 2, kind: 'validation', round: 1, passed: false, checks: [{ check: 'deterministic', outcome: 'failed', reasons: ['Banned term "best"'] }] }),
+      ev({
+        seq: 3,
+        kind: 'validation',
+        round: 2,
+        passed: true,
+        checks: [
+          { check: 'regression', outcome: 'passed', reasons: [] },
+          { check: 'deterministic', outcome: 'passed', reasons: [] },
+          { check: 'marketplace', outcome: 'not_validated', reasons: [] },
+        ],
+      }),
+    ])
+    expect(r?.round).toBe(2)
+    expect(r?.passed).toBe(true)
+    expect(r?.checks.map((c) => [c.check, c.outcome])).toEqual([
+      ['deterministic', 'passed'],
+      ['marketplace', 'not_validated'],
+      ['rescore', 'not_run'],
+      ['regression', 'passed'],
+    ])
+  })
+  it('is null without a validation event', () => {
+    expect(latestRound([ev({ kind: 'request' })])).toBeNull()
+    expect(latestRound(undefined)).toBeNull()
+  })
+})
+
+describe('eventText', () => {
+  it('words every event kind', () => {
+    expect(eventText(ev({ kind: 'state', to_state: 'validated' }))).toBe('Passed its checks')
+    expect(eventText(ev({ kind: 'request' }))).toBe('Fix with Kuinn was asked for')
+    expect(eventText(ev({ kind: 'validation', round: 1, passed: false }))).toBe('Safety checks, round 1: did not pass')
+    expect(eventText(ev({ kind: 'seller_edit', changed_paths: ['content.title'] }))).toBe('Edited by a person (1 field)')
+    expect(eventText(ev({ kind: 'feedback', note: 'Too long' }))).toBe('Feedback: Too long')
+  })
+})
+
+describe('valueAt / valueText', () => {
+  const listing = { content: { title: 'Kurta', bullets: ['A', 'B'] }, attributes: { material: { value: 'Cotton' } } }
+  it('reads a field by its path', () => {
+    expect(valueText(valueAt(listing, 'content.title'))).toBe('Kurta')
+    expect(valueText(valueAt(listing, 'content.bullets[1]'))).toBe('B')
+    expect(valueText(valueAt(listing, 'content.bullets'))).toBe('A\nB')
+    expect(valueText(valueAt(listing, 'attributes.material'))).toBe('Cotton')
+    expect(valueText(valueAt(listing, 'attributes.colour'))).toBe('—')
+  })
+})
+
+describe('pollDelay', () => {
+  const err = (status: number, retryAfter: number | null = null) =>
+    new ApiError({ type: status === 429 ? 'RATE_LIMITED' : 'NOT_FOUND', status, message: 'm', retryAfter })
+  it('backs off like a job, waits Retry-After on 429 and stops on 404, 403 and 501', () => {
+    expect(pollDelay(null, 0, 5_000)).toBe(1_000)
+    expect(pollDelay(null, 0, 30_000)).toBe(2_000)
+    expect(pollDelay(null, 0, 90_000)).toBe(5_000)
+    expect(pollDelay(err(429, 7), 0, 1)).toBe(7_000)
+    expect(pollDelay(err(404), 0, 1)).toBe(false)
+    expect(pollDelay(err(403), 0, 1)).toBe(false)
+    expect(pollDelay(err(501), 0, 1)).toBe(false)
+  })
+})

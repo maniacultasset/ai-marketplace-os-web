@@ -58,6 +58,7 @@ import { Route as AppSettingsSettingsIndexRouteImport } from './routes/_app/_set
 import { Route as AppSettingsSettingsComplianceRouteImport } from './routes/_app/_settings/settings/compliance'
 import { Route as AppSettingsSettingsImportsRouteImport } from './routes/_app/_settings/settings/imports'
 import { Route as AppSettingsSettingsSecurityRouteImport } from './routes/_app/_settings/settings/security'
+import { Route as AppListingsListingIdHealthRouteImport } from './routes/_app/listings/$listingId/health'
 import { Route as AppListingsListingIdLiveRouteImport } from './routes/_app/listings/$listingId/live'
 import { Route as AppListingsListingIdMappingRouteImport } from './routes/_app/listings/$listingId/mapping'
 import { Route as AppListingsListingIdReviewRouteImport } from './routes/_app/listings/$listingId/review'
@@ -310,6 +311,12 @@ const AppSettingsSettingsSecurityRoute =
     path: '/settings/security',
     getParentRoute: () => AppSettingsRoute,
   } as any)
+const AppListingsListingIdHealthRoute =
+  AppListingsListingIdHealthRouteImport.update({
+    id: '/listings/$listingId/health',
+    path: '/listings/$listingId/health',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppListingsListingIdLiveRoute =
   AppListingsListingIdLiveRouteImport.update({
     id: '/listings/$listingId/live',
@@ -375,6 +382,7 @@ export interface FileRoutesByFullPath {
   '/settings/compliance': typeof AppSettingsSettingsComplianceRoute
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -426,6 +434,7 @@ export interface FileRoutesByTo {
   '/settings/compliance': typeof AppSettingsSettingsComplianceRoute
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -481,6 +490,7 @@ export interface FileRoutesById {
   '/_app/_settings/settings/compliance': typeof AppSettingsSettingsComplianceRoute
   '/_app/_settings/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/_app/_settings/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/_app/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/_app/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/_app/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/_app/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -535,6 +545,7 @@ export interface FileRouteTypes {
     | '/settings/compliance'
     | '/settings/imports'
     | '/settings/security'
+    | '/listings/$listingId/health'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/review'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/settings/compliance'
     | '/settings/imports'
     | '/settings/security'
+    | '/listings/$listingId/health'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/review'
@@ -640,6 +652,7 @@ export interface FileRouteTypes {
     | '/_app/_settings/settings/compliance'
     | '/_app/_settings/settings/imports'
     | '/_app/_settings/settings/security'
+    | '/_app/listings/$listingId/health'
     | '/_app/listings/$listingId/live'
     | '/_app/listings/$listingId/mapping'
     | '/_app/listings/$listingId/review'
@@ -1005,6 +1018,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsSettingsSecurityRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/listings/$listingId/health': {
+      id: '/_app/listings/$listingId/health'
+      path: '/listings/$listingId/health'
+      fullPath: '/listings/$listingId/health'
+      preLoaderRoute: typeof AppListingsListingIdHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/listings/$listingId/live': {
       id: '/_app/listings/$listingId/live'
       path: '/listings/$listingId/live'
@@ -1086,6 +1106,7 @@ interface AppRouteChildren {
   AppImportsIndexRoute: typeof AppImportsIndexRoute
   AppMarketplacesIndexRoute: typeof AppMarketplacesIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
+  AppListingsListingIdHealthRoute: typeof AppListingsListingIdHealthRoute
   AppListingsListingIdLiveRoute: typeof AppListingsListingIdLiveRoute
   AppListingsListingIdMappingRoute: typeof AppListingsListingIdMappingRoute
   AppListingsListingIdReviewRoute: typeof AppListingsListingIdReviewRoute
@@ -1120,6 +1141,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppImportsIndexRoute: AppImportsIndexRoute,
   AppMarketplacesIndexRoute: AppMarketplacesIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
+  AppListingsListingIdHealthRoute: AppListingsListingIdHealthRoute,
   AppListingsListingIdLiveRoute: AppListingsListingIdLiveRoute,
   AppListingsListingIdMappingRoute: AppListingsListingIdMappingRoute,
   AppListingsListingIdReviewRoute: AppListingsListingIdReviewRoute,
