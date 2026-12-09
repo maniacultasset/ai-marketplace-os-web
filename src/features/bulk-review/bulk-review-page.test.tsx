@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 const s = vi.hoisted(() => ({
   on: true,
   paused: false,
+  profileError: false,
   actions: new Set<string>(['listing:approve', 'listing:publish', 'tenant:read']),
   rows: [] as unknown[],
   review: vi.fn(),
@@ -26,7 +27,10 @@ vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/aut
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => (a: string) => s.actions.has(a) }))
 vi.mock('@/features/brand/api', async (orig) => ({
   ...(await orig<object>()),
-  useBrandProfile: () => ({ isPending: false, data: { data: { capabilities: { listing_health_enabled: s.on, amazon_publishing_enabled: !s.paused } } } }),
+  useBrandProfile: () =>
+    s.profileError
+      ? { isPending: false, isError: true, error: new Error('down'), data: undefined, refetch: vi.fn() }
+      : { isPending: false, isError: false, data: { data: { capabilities: { listing_health_enabled: s.on, amazon_publishing_enabled: !s.paused } } } },
   useAmazonPublishing: () => ({ paused: s.paused, known: true }),
 }))
 vi.mock('@/features/products-add/catalog', () => ({
@@ -71,6 +75,7 @@ const table = () => screen.getByRole('table', { name: 'Listings to review' })
 beforeEach(() => {
   s.on = true
   s.paused = false
+  s.profileError = false
   s.actions = new Set(['listing:approve', 'listing:publish', 'tenant:read'])
   s.review.mockReset()
   s.publish.mockReset()
@@ -150,5 +155,48 @@ describe('BulkReviewPage', () => {
     await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
     expect(screen.queryByTestId('bulk-publish')).toBeNull()
     expect(screen.getByText('Publishing to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
+  })
+
+  it('says the brand could not be read instead of "not on" when the brand read fails', () => {
+    s.profileError = true
+    renderPage()
+    expect(screen.getByText('Couldn’t load your brand')).toBeTruthy()
+    expect(screen.queryByText('Bulk review is not on for this brand')).toBeNull()
+  })
+
+  it('asks before publishing many, naming the count and the marketplace', async () => {
+    s.rows = [listing('a', { status: 'approved', approved_version_id: 'v-a' }), listing('b', { status: 'approved', approved_version_id: 'v-b' })]
+    s.publish.mockResolvedValue({ batch_id: 'b1', items: [{ listing_id: 'a', http_status: 202 }, { listing_id: 'b', http_status: 202 }] })
+    renderPage('approved')
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-publish'))
+    expect(s.publish).not.toHaveBeenCalled()
+    expect(await screen.findByText('Publish 2 listings to Amazon?')).toBeTruthy()
+    await userEvent.click(screen.getByTestId('bulk-publish-confirm'))
+    await waitFor(() => expect(s.publish).toHaveBeenCalledTimes(1))
+    const result = await screen.findByTestId('bulk-result')
+    // Focus moves to the result: the bulk bar that held the button is gone.
+    await waitFor(() => expect(result.parentElement).toBe(document.activeElement))
+  })
+
+  it('names each skipped row with its reason', async () => {
+    s.rows = [listing('a'), listing('c', { status: 'needs_review' })]
+    s.review.mockResolvedValue({ batch_id: 'b1', items: [{ listing_id: 'a', http_status: 200, listing_status: 'approved' }] })
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-approve'))
+    const skipped = await screen.findByTestId('bulk-skipped')
+    expect(skipped.textContent).toContain('Kurta set')
+    expect(skipped.textContent).toContain('Needs review: approve it on its own')
+  })
+
+  it('gives a role that can neither approve nor publish no selection at all', async () => {
+    s.rows = [listing('a')]
+    s.actions = new Set(['tenant:read'])
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    expect(within(table()).queryByRole('checkbox')).toBeNull()
   })
 })

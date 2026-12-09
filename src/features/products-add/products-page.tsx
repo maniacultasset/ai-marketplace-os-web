@@ -38,7 +38,7 @@ import { RelativeTime } from '@/features/products/format'
 import { deleteBlock } from '@/features/products/delete'
 import { DeleteProductsDialog } from '@/features/products/delete-dialog'
 import { useRefreshListViews } from '@/features/products/image-views'
-import { Can, useCan } from '@/lib/permissions'
+import { Can, OP_ACTION, useCan } from '@/lib/permissions'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useChipContext } from '@/features/listing-flow/publishing'
@@ -575,8 +575,8 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         description={<span data-testid="products-count">{sub}</span>}
         actions={
           <>
-            {/* V2: bulk review, only while Listing Health is on for the brand. */}
-            {bulkReview ? (
+            {/* V2: bulk review, only while Listing Health is on, for a role that can approve or publish. */}
+            {bulkReview && (can(OP_ACTION['POST /listings/approve']) || can(OP_ACTION['POST /listings/publish'])) ? (
               <Button variant="secondary" asChild>
                 <Link to="/listings/bulk" data-testid="bulk-review-link">
                   <Icon name="eye" size={16} />

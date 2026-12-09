@@ -10,7 +10,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { BUILT } from '@/api/capabilities'
 import { describeError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
@@ -18,8 +18,19 @@ import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import { Banner, BulkBar, LaCard, ProgressBar, Segmented, StatusChip } from '@/components/la'
 import { EmptyState } from '@/components/states/empty-state'
+import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
 import { ReferenceId } from '@/components/states/reference-id'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -32,6 +43,7 @@ import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { fetchListingsPage, usePublishListings, useReviewListings } from '@/features/listings/api'
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
+import { ApprovalRule } from '@/features/team-account/approver-notice'
 import type { Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
@@ -46,6 +58,8 @@ interface ReviewRow extends Listing {
 }
 
 const rowName = (r: Pick<ReviewRow, 'product'>) => r.product?.title || r.product?.sku || 'Untitled product'
+/** A listing's name when its row is no longer loaded: the short id, never "A listing". */
+const shortId = (id: string) => `Listing ${id.slice(0, 8)}`
 
 const col = columnHelper<ReviewRow>()
 const columns = col.columns([
@@ -105,6 +119,9 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
           <Link to="/listings/$listingId/review" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">
             Review
           </Link>
+          <Link to="/listings/$listingId/health" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">
+            Health
+          </Link>
         </div>
       </div>
     </LaCard>
@@ -118,36 +135,72 @@ function skippedSummary(skipped: readonly { reason: string }[]): string {
   return [...by.entries()].map(([reason, k]) => `${k} ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`).join('; ')
 }
 
-function ResultCard({ result, names, onClose }: { result: ActionResult<ReviewRow>; names: Map<string, string>; onClose: () => void }) {
+function ResultCard({
+  result,
+  names,
+  onClose,
+  focusRef,
+}: {
+  result: ActionResult<ReviewRow>
+  names: Map<string, string>
+  onClose: () => void
+  focusRef: RefObject<HTMLDivElement | null>
+}) {
   const problems = [...result.refused.map((r) => ({ ...r, kind: 'refused' as const })), ...result.notSent.map((r) => ({ ...r, requestId: null, kind: 'not-sent' as const }))]
   const tone = problems.length ? 'attention' : 'success'
+  const skipped = result.skipped.map((s) => ({ id: s.listing.id, name: rowName(s.listing), reason: s.reason }))
+  const skippedList = (
+    <ul className="mt-1 flex flex-col gap-1 text-small" aria-label="Skipped before sending" data-testid="bulk-skipped">
+      {skipped.map((s) => (
+        <li key={s.id}>
+          <Link to="/listings/$listingId/review" params={{ listingId: s.id }} className="font-semibold hover:underline">
+            {s.name}
+          </Link>
+          : {s.reason}
+        </li>
+      ))}
+    </ul>
+  )
   return (
-    <Banner
-      tone={tone}
-      role="status"
-      title={resultHeadline(result)}
-      data-testid="bulk-result"
-      action={
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      }
-    >
-      {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be published.</p> : null}
-      {problems.length ? (
-        <ul className="mt-2 flex flex-col gap-1 text-small" aria-label="Not done" data-testid="bulk-refused">
-          {problems.map((p) => (
-            <li key={p.listingId}>
-              <Link to="/listings/$listingId/review" params={{ listingId: p.listingId }} className="font-semibold hover:underline">
-                {names.get(p.listingId) ?? 'A listing'}
-              </Link>
-              : {p.message} {p.requestId ? <ReferenceId id={p.requestId} className="inline" /> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {result.skipped.length ? <p className="mt-2 text-small">Skipped before sending: {skippedSummary(result.skipped)}.</p> : null}
-    </Banner>
+    // Focus lands here after a run (the bulk bar that held the trigger is gone).
+    <div ref={focusRef} tabIndex={-1} className="outline-none">
+      <Banner
+        tone={tone}
+        role="status"
+        title={resultHeadline(result)}
+        data-testid="bulk-result"
+        action={
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be published.</p> : null}
+        {problems.length ? (
+          <ul className="mt-2 flex flex-col gap-1 text-small" aria-label="Not done" data-testid="bulk-refused">
+            {problems.map((p) => (
+              <li key={p.listingId}>
+                <Link to="/listings/$listingId/review" params={{ listingId: p.listingId }} className="font-semibold hover:underline">
+                  {names.get(p.listingId) ?? shortId(p.listingId)}
+                </Link>
+                : {p.message} {p.requestId ? <ReferenceId id={p.requestId} className="inline" /> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {skipped.length === 0 ? null : skipped.length <= 5 ? (
+          <div className="mt-2">
+            <p className="text-small">Skipped before sending:</p>
+            {skippedList}
+          </div>
+        ) : (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-small font-semibold">Skipped before sending: {skippedSummary(result.skipped)}</summary>
+            {skippedList}
+          </details>
+        )}
+      </Banner>
+    </div>
   )
 }
 
@@ -178,6 +231,12 @@ export function BulkReviewPage({
   const [selection, setSelection] = useState<RowSelectionState>({})
   const [running, setRunning] = useState<{ action: 'approve' | 'publish'; done: number; total: number } | null>(null)
   const [result, setResult] = useState<ActionResult<ReviewRow> | null>(null)
+  const [confirmPublish, setConfirmPublish] = useState(false)
+  const resultRef = useRef<HTMLDivElement | null>(null)
+  // After a run the bulk bar (and its button) unmounts: move focus to the result.
+  useEffect(() => {
+    if (result) resultRef.current?.focus()
+  }, [result])
 
   const byId = useMemo(() => new Map((products.data?.rows ?? []).map((p) => [p.id, p])), [products.data])
   const rows: ReviewRow[] = useMemo(() => list.rows.map((l) => ({ ...l, product: byId.get(l.product_id) })), [list.rows, byId])
@@ -228,6 +287,15 @@ export function BulkReviewPage({
         <Skeleton className="h-64 rounded-card" />
       </Page>
     )
+  // A failed brand read is not "off": say so and offer a retry (a background refetch keeps the data).
+  if (profile.isError && !profile.data)
+    return (
+      <Page>
+        <LaCard pad="none">
+          <ErrorState error={profile.error} title="Couldn’t load your brand" onRetry={() => void profile.refetch()} />
+        </LaCard>
+      </Page>
+    )
   if (!enabled)
     return (
       <Page>
@@ -236,6 +304,9 @@ export function BulkReviewPage({
     )
 
   const busy = !!running
+  // A role that can neither approve nor publish only browses: no selection, no empty bulk bar.
+  const mayAct = mayApprove || mayPublish
+  const publishMarkets = [...new Set(publishE.eligible.map((r) => mpName(r.marketplace)))].join(' and ')
   const approvePrimary = filter !== 'approved'
   const toolbar = (
     <div className="flex flex-wrap items-center gap-3">
@@ -281,7 +352,8 @@ export function BulkReviewPage({
             <ProgressBar value={running.total ? running.done / running.total : 0} label="Bulk action progress" className="mt-3" />
           </LaCard>
         ) : null}
-        {result ? <ResultCard result={result} names={names} onClose={() => setResult(null)} /> : null}
+        {result ? <ResultCard result={result} names={names} focusRef={resultRef} onClose={() => setResult(null)} /> : null}
+        {mayApprove ? <ApprovalRule /> : null}
         {amazon.paused && mayPublish ? (
           <Banner tone="neutral" role="status">
             Publishing to Amazon is paused for now. Approving keeps listings ready.
@@ -296,9 +368,9 @@ export function BulkReviewPage({
           hasMore={list.hasNextPage}
           onLoadMore={() => void list.fetchNextPage()}
           isLoadingMore={list.isFetchingNextPage}
-          columns={columns}
+          columns={mayAct ? columns : columns.slice(1)}
           getRowId={(r) => r.id}
-          enableRowSelection={!busy}
+          enableRowSelection={mayAct && !busy}
           rowSelection={selection}
           onRowSelectionChange={setSelection}
           renderCard={(row, s) => <RowCard row={row} {...s} />}
@@ -322,7 +394,7 @@ export function BulkReviewPage({
                   size="sm"
                   variant={approvePrimary ? 'secondary' : 'primary'}
                   disabled={busy || publishE.eligible.length === 0}
-                  onClick={() => void run('publish')}
+                  onClick={() => setConfirmPublish(true)}
                   data-testid="bulk-publish"
                 >
                   Publish {publishE.eligible.length}
@@ -336,6 +408,29 @@ export function BulkReviewPage({
           )}
         />
       </div>
+      {/* Publishing many listings at once is a big step: name the count and the marketplaces first. */}
+      <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Publish {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>A person approved each one. They go to the marketplace now, and each result is shown here.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmPublish(false)
+                void run('publish')
+              }}
+              data-testid="bulk-publish-confirm"
+            >
+              Publish
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   )
 }
