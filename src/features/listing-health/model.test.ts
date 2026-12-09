@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { pollDelay } from './api'
-import { eventText, fixStepView, latestRound, scanForVersion, valueAt, valueText, type HealthFixEvent } from './model'
+import { calmRefusal, eventText, fixStepView, fixUnavailable, latestRound, scanForVersion, valueAt, valueText, type HealthFixEvent } from './model'
 
 const ev = (over: Partial<HealthFixEvent>): HealthFixEvent => ({
   id: `e${over.seq ?? 0}`,
@@ -122,5 +122,29 @@ describe('pollDelay', () => {
     expect(pollDelay(err(404), 0, 1)).toBe(false)
     expect(pollDelay(err(403), 0, 1)).toBe(false)
     expect(pollDelay(err(501), 0, 1)).toBe(false)
+  })
+})
+
+describe('fix refusals are keyed on the error type, never the status alone', () => {
+  const e = (status: number, type: string, message = 'm', details: { loc: (string | number)[]; msg: string; type: string }[] = []) =>
+    new ApiError({ type: type as ApiError['type'], status, message, details })
+  it('501 NOT_IMPLEMENTED is Listing Health off; 409 NOT_IMPLEMENTED is fixes not available yet', () => {
+    expect(fixUnavailable(e(501, 'NOT_IMPLEMENTED'))).toBe('off')
+    expect(fixUnavailable(e(409, 'NOT_IMPLEMENTED', 'Fixes are not available yet.'))).toBe('not-yet')
+    expect(calmRefusal(e(409, 'NOT_IMPLEMENTED'))).toBeNull()
+  })
+  it('other 409 types are their own states, not "not available"', () => {
+    expect(fixUnavailable(e(409, 'STALE_VERSION'))).toBeNull()
+    expect(fixUnavailable(e(409, 'LISTING_BUSY'))).toBeNull()
+    expect(calmRefusal(e(409, 'STALE_VERSION'))?.testId).toBe('fix-stale')
+    expect(calmRefusal(e(409, 'LISTING_BUSY'))?.testId).toBe('fix-busy')
+    expect(calmRefusal(e(409, 'IDEMPOTENCY_KEY_REUSED'))).toBeNull()
+    expect(fixUnavailable(new Error('x'))).toBeNull()
+  })
+  it('the 422 is "nothing to fix" only at issue_keys', () => {
+    const at = (loc: string[]) => [{ loc, msg: 'x', type: 'x' }]
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'issue_keys'])))?.testId).toBe('fix-nothing')
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'Nothing in this report can be fixed.'))?.testId).toBe('fix-nothing')
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'other'])))).toBeNull()
   })
 })

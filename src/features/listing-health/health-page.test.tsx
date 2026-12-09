@@ -186,11 +186,46 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('Fix with Kuinn: 501 reads as not available yet, never as an error', async () => {
+  it('Fix with Kuinn: a fix or draft already running reads as busy, calmly', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'LISTING_BUSY') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-busy')).textContent).toContain('Already working on this listing')
+    expect(screen.queryByTestId('fix-not-available')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: 501 (Listing Health off) reads as not available yet and hides the action', async () => {
     const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(501, 'NOT_IMPLEMENTED') })
     await user.click(await screen.findByTestId('fix-with-kuinn'))
     expect(await screen.findByTestId('fix-not-available')).toBeTruthy()
+    expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: 409 NOT_IMPLEMENTED (no fix step installed) reads as not available yet', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'NOT_IMPLEMENTED', 'Fixes are not available yet.') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-not-available')).textContent).toContain('Fixes are not available yet')
+    expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
+    expect(screen.queryByTestId('fix-stale')).toBeNull()
+    expect(screen.queryByTestId('fix-busy')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a 409 of another type (key reused) is an error with its reference, not a calm state', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'IDEMPOTENCY_KEY_REUSED') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByRole('alert')).textContent).toContain('Kuinn couldn’t start the fix')
+    expect(screen.queryByTestId('fix-not-available')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a 422 not at issue_keys is an error, not "nothing to fix"', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans/s1/fix': () => envelope(422, 'VALIDATION_FAILED', 'Bad request.', [{ loc: ['body', 'scope'], msg: 'x', type: 'x' }]),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByTestId('fix-nothing')).toBeNull()
   })
 
   it('a checked fix shows its stepper, the four safety checks and the way to Review, with no Approve button', async () => {

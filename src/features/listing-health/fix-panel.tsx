@@ -5,7 +5,7 @@
  * itself (maker-checker stays there).
  *
  * Calm states, never errors: nothing to fix (202 with no fix: the questions and the skipped
- * issues), fixes not available yet (501), no change needed (no issue at Medium or above).
+ * issues), fixes not available yet (501 Listing Health off, or 409 NOT_IMPLEMENTED with no fix step), no change needed (no issue at Medium or above).
  */
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
@@ -31,6 +31,7 @@ import {
   FIX_STEPS,
   fixIsWorking,
   fixStepView,
+  fixUnavailable,
   latestRound,
   OUTCOME_LINE,
   OUTCOME_META,
@@ -275,7 +276,9 @@ export function FixPanel({
   const stalled = !!currentJob && jobEnded === currentJob && isTerminalJob(job.job?.status)
   const mayFix = can(OP_ACTION['POST /listing-health/scans/{scan_id}/fix'])
   const err = request.error
-  const notAvailable = isNotImplemented(err) || (isNotImplemented(latest.error) && !asked)
+  // Keyed on the type: 501 NOT_IMPLEMENTED (Listing Health off) and 409 NOT_IMPLEMENTED (no fix step
+  // installed) both read "not available yet"; other 409s are the stale and busy states below.
+  const notAvailable = fixUnavailable(err) !== null || (isNotImplemented(latest.error) && !asked)
   const calm = calmRefusal(err)
   const working = fixIsWorking(fix.data?.state) && !stalled
 

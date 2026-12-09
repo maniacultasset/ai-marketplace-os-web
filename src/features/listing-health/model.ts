@@ -227,6 +227,26 @@ export function valueText(v: unknown): string {
 }
 
 /**
+ * Fix with Kuinn is not available, keyed on the error type, never on the status alone (backend
+ * health_fix_requests.py): `off` is the 501 NOT_IMPLEMENTED of Listing Health switched off (the
+ * action hides, as for any switched-off read); `not-yet` is the 409 NOT_IMPLEMENTED "Fixes are not
+ * available yet." of a pipeline with no fix step. Any other 409 (a stale scan, a busy listing, …)
+ * is neither: `calmRefusal` names it.
+ */
+export function fixUnavailable(err: unknown): 'off' | 'not-yet' | null {
+  if (!isApiError(err) || err.type !== 'NOT_IMPLEMENTED') return null
+  if (err.status === 501) return 'off'
+  if (err.status === 409) return 'not-yet'
+  return null
+}
+
+/** The 422 "Nothing in this report can be fixed.": VALIDATION_FAILED at body.issue_keys. */
+function nothingFixable(e: ApiError): boolean {
+  if (e.status !== 422 || e.type !== 'VALIDATION_FAILED') return false
+  return e.details.some((d) => d.loc.includes('issue_keys')) || e.message === 'Nothing in this report can be fixed.'
+}
+
+/**
  * A fix refusal that is a state, not a fault (backend health_fix_requests.py, surface `_FIX_CREATE`):
  * nothing in the report can be fixed (422 VALIDATION_FAILED at issue_keys), the report is older
  * than the listing (409 STALE_VERSION), a fix or draft is already running (409 LISTING_BUSY), the
@@ -236,7 +256,7 @@ export function valueText(v: unknown): string {
 export function calmRefusal(err: unknown): { title: string; line: string; testId: string } | null {
   if (!isApiError(err)) return null
   const e: ApiError = err
-  if (e.status === 422 && e.type === 'VALIDATION_FAILED')
+  if (nothingFixable(e))
     return { title: 'Nothing to fix yet', line: 'No issue in this report is one Kuinn can rewrite or ask you about.', testId: 'fix-nothing' }
   if (e.type === 'STALE_VERSION')
     return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
