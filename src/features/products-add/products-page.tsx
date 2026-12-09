@@ -4,6 +4,7 @@
  * Search and the filters run over the loaded catalog (the API has no product search or facets);
  * the counts in the segmented filter are computed from the same rows, so they sum to All.
  */
+import { useListingHealthEnabled } from '@/features/listing-health/api'
 import type { V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -456,6 +457,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const marketplace: Marketplace | null = filters.marketplace ?? null
   const listing = filters.listing ?? null
   const { amazonPublishingPaused } = useChipContext()
+  const bulkReview = useListingHealthEnabled()
   const setQ = (v: string) => setFilters({ q: v })
   const setBucket = (v: Bucket | 'all' | 'archived') => setFilters({ status: v === 'all' ? undefined : v })
   const setCategory = (v: string | null) => setFilters({ category: v ?? undefined })
@@ -573,6 +575,15 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         description={<span data-testid="products-count">{sub}</span>}
         actions={
           <>
+            {/* V2: bulk review, only while Listing Health is on for the brand. */}
+            {bulkReview ? (
+              <Button variant="secondary" asChild>
+                <Link to="/listings/bulk" data-testid="bulk-review-link">
+                  <Icon name="eye" size={16} />
+                  Review in bulk
+                </Link>
+              </Button>
+            ) : null}
             <Can action="product:import">
               <Button asChild>
                 <Link to="/add" data-testid="new-product">

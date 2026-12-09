@@ -3,6 +3,7 @@
  * id in the URL, then the partial-failure report ("180 drafted, 20 need attention"), each failed
  * row with its reason and next step, the CSV download and "Retry failed rows".
  */
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { describeError, isApiError } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
@@ -192,6 +193,16 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
           <Count value={view.skipped} label="needed no draft" />
         </div>
         {cost ? <p className="mt-3 text-caption text-ink-3">AI cost so far: {cost}</p> : null}
+        {view.drafted > 0 && view.done ? (
+          <div className="mt-4">
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/listings/bulk" data-testid="batch-review-drafts">
+                <Icon name="eye" size={16} />
+                Review the drafts
+              </Link>
+            </Button>
+          </div>
+        ) : null}
       </LaCard>
       {view.done && view.failed > 0 ? <FailedRows batchId={batchId} view={view} onRetried={onRetried} filename={filename} /> : null}
     </div>

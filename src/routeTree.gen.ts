@@ -42,6 +42,7 @@ import { Route as AppImportsImportIdRouteImport } from './routes/_app/imports/$i
 import { Route as AppImportsNewRouteImport } from './routes/_app/imports/new'
 import { Route as AppIssuesIssueIdRouteImport } from './routes/_app/issues/$issueId'
 import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
+import { Route as AppListingsBulkRouteImport } from './routes/_app/listings/bulk'
 import { Route as AppMarketplacesIndexRouteImport } from './routes/_app/marketplaces/index'
 import { Route as AppMarketplacesConnectedRouteImport } from './routes/_app/marketplaces/connected'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
@@ -226,6 +227,11 @@ const AppJobsJobIdRoute = AppJobsJobIdRouteImport.update({
   path: '/jobs/$jobId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppListingsBulkRoute = AppListingsBulkRouteImport.update({
+  id: '/listings/bulk',
+  path: '/listings/bulk',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMarketplacesIndexRoute = AppMarketplacesIndexRouteImport.update({
   id: '/marketplaces/',
   path: '/marketplaces/',
@@ -366,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/imports/new': typeof AppImportsNewRoute
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/listings/bulk': typeof AppListingsBulkRoute
   '/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
@@ -418,6 +425,7 @@ export interface FileRoutesByTo {
   '/imports/new': typeof AppImportsNewRoute
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/listings/bulk': typeof AppListingsBulkRoute
   '/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
@@ -474,6 +482,7 @@ export interface FileRoutesById {
   '/_app/imports/new': typeof AppImportsNewRoute
   '/_app/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/_app/listings/bulk': typeof AppListingsBulkRoute
   '/_app/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/_app/products/$productId': typeof AppProductsProductIdRoute
   '/_app/products/new': typeof AppProductsNewRoute
@@ -529,6 +538,7 @@ export interface FileRouteTypes {
     | '/imports/new'
     | '/issues/$issueId'
     | '/jobs/$jobId'
+    | '/listings/bulk'
     | '/marketplaces/connected'
     | '/products/$productId'
     | '/products/new'
@@ -581,6 +591,7 @@ export interface FileRouteTypes {
     | '/imports/new'
     | '/issues/$issueId'
     | '/jobs/$jobId'
+    | '/listings/bulk'
     | '/marketplaces/connected'
     | '/products/$productId'
     | '/products/new'
@@ -636,6 +647,7 @@ export interface FileRouteTypes {
     | '/_app/imports/new'
     | '/_app/issues/$issueId'
     | '/_app/jobs/$jobId'
+    | '/_app/listings/bulk'
     | '/_app/marketplaces/connected'
     | '/_app/products/$productId'
     | '/_app/products/new'
@@ -906,6 +918,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJobsJobIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/listings/bulk': {
+      id: '/_app/listings/bulk'
+      path: '/listings/bulk'
+      fullPath: '/listings/bulk'
+      preLoaderRoute: typeof AppListingsBulkRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/marketplaces/': {
       id: '/_app/marketplaces/'
       path: '/marketplaces'
@@ -1094,6 +1113,7 @@ interface AppRouteChildren {
   AppImportsNewRoute: typeof AppImportsNewRoute
   AppIssuesIssueIdRoute: typeof AppIssuesIssueIdRoute
   AppJobsJobIdRoute: typeof AppJobsJobIdRoute
+  AppListingsBulkRoute: typeof AppListingsBulkRoute
   AppMarketplacesConnectedRoute: typeof AppMarketplacesConnectedRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
@@ -1129,6 +1149,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppImportsNewRoute: AppImportsNewRoute,
   AppIssuesIssueIdRoute: AppIssuesIssueIdRoute,
   AppJobsJobIdRoute: AppJobsJobIdRoute,
+  AppListingsBulkRoute: AppListingsBulkRoute,
   AppMarketplacesConnectedRoute: AppMarketplacesConnectedRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
