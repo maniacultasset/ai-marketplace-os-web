@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
-import { BandChip, Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, NotScoredInV2, ScoreSummary } from '@/components/la'
+import { BandChip, Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScoreSummary } from '@/components/la'
 import { CONFIDENCE_WORD, isCritical, noChangeNeeded, percentText, scoreText, SEVERITY_META } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
@@ -101,7 +101,8 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
               {s.status === 'succeeded' && s.band ? (
                 <span className="flex flex-col items-end gap-0.5">
                   <span className="flex items-center gap-2">
-                    {scoreText(s.score) ? <span className="text-small font-semibold text-ink tabular-nums">{scoreText(s.score)}</span> : null}
+                    {scoreText(s.score) ? <span className="text-small font-semibold text-ink tabular-nums">Score {scoreText(s.score)}</span> : null}
+                    <span className="text-caption text-ink-3">Overall</span>
                     <BandChip band={s.band} />
                   </span>
                   <span className="text-caption text-ink-3">
@@ -197,10 +198,9 @@ function HealthReportView({
         <div className="flex min-w-0 flex-col gap-4">
           <CompliancePanel compliance={report.compliance_status} hardGates={report.hard_gates} />
           <LaCard>
-            <CardHead title="Not measured" sub="Left out of the score, so it never reads as a zero." />
-            <NotScoredInV2 className="mt-3" />
+            <CardHead title="Not measured" sub="Left out of the score, so it never reads as a zero. Images are not scored in V2." />
             {report.not_measured?.length ? (
-              <ul className="mt-2 flex flex-col gap-1 text-small text-ink-2" aria-label="Not measured">
+              <ul className="mt-3 flex flex-col gap-1 text-small text-ink-2" aria-label="Not measured">
                 {report.not_measured.map((m) => (
                   <li key={m}>{m}</li>
                 ))}

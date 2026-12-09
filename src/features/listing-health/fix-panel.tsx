@@ -21,10 +21,12 @@ import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
+import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix } from './api'
 import {
+  calmRefusal,
   CHECK_NAME,
   FIX_STEPS,
   fixIsWorking,
@@ -238,14 +240,32 @@ export function FixPanel({
   const invalidate = useInvalidateHealth(listingId)
   const [asked, setAsked] = useState<HealthFixAccepted | null>(null)
   const fixId = asked?.fix?.id ?? latest.data?.id ?? null
-  const fix = useHealthFix(listingId, fixId, () => {
-    void invalidate()
-    onFixMoved?.()
+  // The fix's job (by job id): once it has ended, a fix still "proposed" no longer moves by itself,
+  // so its poll stops. A fix that moves on to another job polls again.
+  const [jobEnded, setJobEnded] = useState<string | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const fix = useHealthFix(
+    listingId,
+    fixId,
+    () => {
+      void invalidate()
+      onFixMoved?.()
+    },
+    { stop: !!jobEnded && jobEnded === jobId },
+  )
+  const currentJob = fixIsWorking(fix.data?.state) ? (fix.data?.job_id ?? null) : null
+  if (currentJob !== jobId) setJobId(currentJob)
+  const job = useJobPolling(currentJob, {
+    onTerminal: (j) => {
+      void fix.refetch().then(() => setJobEnded(j.job_id))
+    },
   })
+  const stalled = !!currentJob && jobEnded === currentJob && isTerminalJob(job.job?.status)
   const mayFix = can(OP_ACTION['POST /listing-health/scans/{scan_id}/fix'])
   const err = request.error
   const notAvailable = isNotImplemented(err) || (isNotImplemented(latest.error) && !asked)
-  const working = fixIsWorking(fix.data?.state)
+  const calm = calmRefusal(err)
+  const working = fixIsWorking(fix.data?.state) && !stalled
 
   const ask = () =>
     request.mutate(
@@ -287,7 +307,17 @@ export function FixPanel({
             <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
           </Calm>
         ) : null}
-        {err && !notAvailable ? (
+        {calm ? (
+          <Calm title={calm.title} testId={calm.testId}>
+            <p>{calm.line}</p>
+          </Calm>
+        ) : null}
+        {stalled ? (
+          <Calm title="Kuinn stopped before the fix was checked" testId="fix-stalled">
+            <p>Nothing was changed on the listing. You can ask for the fix again.</p>
+          </Calm>
+        ) : null}
+        {err && !notAvailable && !calm ? (
           <Banner tone="danger" role="alert" title="Kuinn couldn’t start the fix">
             <p>{describeError(err)}</p>
             {isApiError(err) ? <ReferenceId id={err.correlationId} /> : null}

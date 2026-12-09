@@ -169,6 +169,23 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('Fix with Kuinn: the 422 "nothing in this report can be fixed" is the same calm state', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans/s1/fix': () =>
+        json(422, { error: { type: 'VALIDATION_FAILED', message: 'Nothing in this report can be fixed.', status: 422, correlation_id: 'r', details: [{ loc: ['body', 'issue_keys'], msg: 'x', type: 'x' }], error_report: null } }),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-nothing')).textContent).toContain('Nothing to fix yet')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a scan older than the listing asks for a new scan, calmly', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'STALE_VERSION') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-stale')).textContent).toContain('Scan again first')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('Fix with Kuinn: 501 reads as not available yet, never as an error', async () => {
     const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(501, 'NOT_IMPLEMENTED') })
     await user.click(await screen.findByTestId('fix-with-kuinn'))

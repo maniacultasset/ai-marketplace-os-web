@@ -32,7 +32,7 @@ describe('fixStepView', () => {
     expect(fixStepView({ state: 'proposed' })).toMatchObject({ current: 0, done: [false, false, false, false, false], next: 'Kuinn is checking the fix…' })
     expect(fixStepView({ state: 'validated' })).toMatchObject({ current: 1, done: [true, false, false, false, false] })
     expect(fixStepView({ state: 'validated' }).next).toContain('Review screen')
-    expect(fixStepView({ state: 'verified_live' }).done).toEqual([true, true, true, true, true])
+    expect(fixStepView({ state: 'verified_live' })).toMatchObject({ current: 5, done: [true, true, true, true, true], next: 'Live: the marketplace shows the fix.' })
   })
   it('says why a fix stopped', () => {
     expect(fixStepView({ state: 'rejected' }).stopped).toContain('did not pass its safety checks')

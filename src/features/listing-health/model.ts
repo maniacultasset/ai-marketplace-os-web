@@ -3,6 +3,7 @@
  * runs the four safety checks; this file picks which scan to show, words the fix states and
  * checks, and reads values out of the listing for the before/after.
  */
+import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
 
 export type HealthScan = Schema<'HealthScanOut'>
@@ -74,8 +75,12 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
       next: null,
     }
   }
+  if (fix.state === 'verified_live') {
+    // Past the last step, so the stepper ticks every step.
+    return { current: FIX_STEPS.length, done: order.map(() => true), stopped: null, next: 'Live: the marketplace shows the fix.' }
+  }
   const at = order.indexOf(fix.state)
-  const done = order.map((_, i) => i < at || (fix.state === 'verified_live' && i === at))
+  const done = order.map((_, i) => i < at)
   const next =
     fix.state === 'proposed'
       ? 'Kuinn is checking the fix…'
@@ -83,9 +88,7 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
         ? 'The fix passed its checks and waits for a reviewer on the Review screen.'
         : fix.state === 'approved'
           ? 'Approved. It goes out when the listing is published.'
-          : fix.state === 'published'
-            ? 'Sent. Kuinn checks that the marketplace shows it.'
-            : null
+          : 'Sent. Kuinn checks that the marketplace shows it.'
   return { current: Math.max(0, at), done, stopped: null, next }
 }
 
@@ -194,4 +197,21 @@ export function valueText(v: unknown): string {
     return JSON.stringify(v)
   }
   return String(v)
+}
+
+/**
+ * A fix refusal that is a state, not a fault (backend health_fix_requests.py): nothing in the
+ * report can be fixed (422 VALIDATION_FAILED at issue_keys), the report is older than the listing
+ * (409 STALE_VERSION), or a fix or draft is already running (409 LISTING_BUSY).
+ */
+export function calmRefusal(err: unknown): { title: string; line: string; testId: string } | null {
+  if (!isApiError(err)) return null
+  const e: ApiError = err
+  if (e.status === 422 && e.type === 'VALIDATION_FAILED')
+    return { title: 'Nothing to fix yet', line: 'No issue in this report is one Kuinn can rewrite or ask you about.', testId: 'fix-nothing' }
+  if (e.type === 'STALE_VERSION')
+    return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
+  if (e.type === 'LISTING_BUSY')
+    return { title: 'Already working on this listing', line: 'A fix or a draft is running for it. This page shows it once it is done.', testId: 'fix-busy' }
+  return null
 }

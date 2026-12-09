@@ -141,7 +141,12 @@ export function useLatestFix(listingId: string, opts: { enabled?: boolean } = {}
 }
 
 /** One fix; polled while Kuinn is still checking it (`proposed`). Fires `onSettled` once it moves on. */
-export function useHealthFix(listingId: string, fixId: string | null | undefined, onMoved?: (fix: HealthFix) => void) {
+export function useHealthFix(
+  listingId: string,
+  fixId: string | null | undefined,
+  onMoved?: (fix: HealthFix) => void,
+  opts: { stop?: boolean } = {},
+) {
   const keys = useKeys()
   const enabled = useListingHealthEnabled() && !!fixId
   const startedAt = useStartedAt(fixId)
@@ -150,7 +155,8 @@ export function useHealthFix(listingId: string, fixId: string | null | undefined
     enabled,
     queryFn: (): Promise<HealthFix> => unwrap(api.GET('/listing-health/fixes/{fix_id}', { params: { path: { fix_id: fixId! } } })),
     refetchIntervalInBackground: false,
-    refetchInterval: (query) => (fixIsWorking(query.state.data?.state) ? pollDelay(query.state.error, startedAt.current) : false),
+    // `stop`: the fix's job has ended, so a fix still `proposed` will not move by itself.
+    refetchInterval: (query) => (!opts.stop && fixIsWorking(query.state.data?.state) ? pollDelay(query.state.error, startedAt.current) : false),
   })
   // The last state seen per fix: `onMoved` fires once when a fix Kuinn was checking moves on.
   const last = useRef<{ id: string; state: HealthFix['state'] } | null>(null)
