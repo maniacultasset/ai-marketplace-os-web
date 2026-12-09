@@ -99,6 +99,9 @@ const columns = col.columns([
   }),
 ])
 
+/** The same table without the selection column, for a role that can neither approve nor publish. */
+const browseColumns = columns.slice(1)
+
 function RowChip({ row }: { row: ReviewRow }) {
   const ctx = useChipContext()
   const chip = listingChip(row, ctx)
@@ -233,6 +236,7 @@ export function BulkReviewPage({
   const [result, setResult] = useState<ActionResult<ReviewRow> | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
   const resultRef = useRef<HTMLDivElement | null>(null)
+  const publishRef = useRef<HTMLButtonElement>(null)
   // After a run the bulk bar (and its button) unmounts: move focus to the result.
   useEffect(() => {
     if (result) resultRef.current?.focus()
@@ -368,7 +372,7 @@ export function BulkReviewPage({
           hasMore={list.hasNextPage}
           onLoadMore={() => void list.fetchNextPage()}
           isLoadingMore={list.isFetchingNextPage}
-          columns={mayAct ? columns : columns.slice(1)}
+          columns={mayAct ? columns : browseColumns}
           getRowId={(r) => r.id}
           enableRowSelection={mayAct && !busy}
           rowSelection={selection}
@@ -394,6 +398,7 @@ export function BulkReviewPage({
                   size="sm"
                   variant={approvePrimary ? 'secondary' : 'primary'}
                   disabled={busy || publishE.eligible.length === 0}
+                  ref={publishRef}
                   onClick={() => setConfirmPublish(true)}
                   data-testid="bulk-publish"
                 >
@@ -410,7 +415,15 @@ export function BulkReviewPage({
       </div>
       {/* Publishing many listings at once is a big step: name the count and the marketplaces first. */}
       <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          // The dialog has no trigger: on Cancel focus goes back to Publish (after a run the bar is
+          // gone and focus moves to the result instead).
+          onCloseAutoFocus={(e) => {
+            if (!publishRef.current?.isConnected) return
+            e.preventDefault()
+            publishRef.current.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               Publish {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?

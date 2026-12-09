@@ -180,6 +180,17 @@ describe('BulkReviewPage', () => {
     await waitFor(() => expect(result.parentElement).toBe(document.activeElement))
   })
 
+  it('Cancel on the publish question sends nothing and returns focus to Publish', async () => {
+    s.rows = [listing('a', { status: 'approved', approved_version_id: 'v-a' })]
+    renderPage('approved')
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-publish'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('bulk-publish')))
+    expect(s.publish).not.toHaveBeenCalled()
+  })
+
   it('names each skipped row with its reason', async () => {
     s.rows = [listing('a'), listing('c', { status: 'needs_review' })]
     s.review.mockResolvedValue({ batch_id: 'b1', items: [{ listing_id: 'a', http_status: 200, listing_status: 'approved' }] })

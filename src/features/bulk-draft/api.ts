@@ -49,7 +49,11 @@ export function useImportDraft(importId: string) {
 }
 
 /** GET /batches/{batch_id}, re-read every 3 s or more until the run ends (paused in a hidden tab). */
-export function useBatch(batchId: string | null | undefined) {
+/**
+ * `observe`: read the same run without polling it or reacting to its end (a second reader on the
+ * page, such as the footer), so the 3 s floor and the end invalidation stay with one reader.
+ */
+export function useBatch(batchId: string | null | undefined, opts: { observe?: boolean } = {}) {
   const keys = useKeys()
   const qc = useQueryClient()
   const startedAt = useRef(0)
@@ -64,6 +68,7 @@ export function useBatch(batchId: string | null | undefined) {
     queryFn: (): Promise<Batch> => unwrap(api.GET('/batches/{batch_id}', { params: { path: { batch_id: batchId! } } })),
     refetchIntervalInBackground: false,
     refetchInterval: (query) => {
+      if (opts.observe) return false
       const base = pollDelay(query.state.error, startedAt.current)
       return base === false ? false : batchPollDelay(query.state.data, base)
     },
@@ -72,7 +77,9 @@ export function useBatch(batchId: string | null | undefined) {
   const ended = q.data && batchView(q.data).done ? q.data.batch_id : null
   const seen = useRef<string | null>(null)
   const running = !!q.data && !ended
+  const observe = !!opts.observe
   useEffect(() => {
+    if (observe) return
     // A retry of the same batch runs again: its end then invalidates again.
     if (running) seen.current = null
     if (!ended || seen.current === ended) return
@@ -80,7 +87,7 @@ export function useBatch(batchId: string | null | undefined) {
     void qc.invalidateQueries({ queryKey: keys.batches.failedItems(ended) })
     void qc.invalidateQueries({ queryKey: keys.products.list() })
     invalidateListingWork(qc, keys, [])
-  }, [ended, running, qc, keys])
+  }, [ended, running, observe, qc, keys])
   return q
 }
 

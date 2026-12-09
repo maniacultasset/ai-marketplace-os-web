@@ -715,7 +715,8 @@ function CheckAndSend({
   // The run of this import: from the URL, else remembered with the import (a reopened tab). Only
   // while the V2 switch is on: switched off (or rolled back), the import drafts the V1 way.
   const runBatch = serverDraft ? (batchId ?? entry?.batch_id ?? null) : null
-  const run = useBatch(runBatch)
+  // The footer only observes the run; BatchProgress polls it and handles its end.
+  const run = useBatch(runBatch, { observe: true })
   const runView = run.data ? batchView(run.data) : null
   const r = report.data
 
