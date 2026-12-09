@@ -117,7 +117,8 @@ describe('BulkReviewPage', () => {
     expect(within(screen.getByTestId('bulk-refused')).getByText(/someone else must approve it/i)).toBeTruthy()
   })
 
-  it('sends 250 eligible listings in two calls of at most 200', async () => {
+  // 250 rendered rows: about 1 s alone, past the 5 s default when the whole suite runs in parallel
+  it('sends 250 eligible listings in two calls of at most 200', { timeout: 20_000 }, async () => {
     s.rows = Array.from({ length: 250 }, (_, i) => listing(`l${i}`))
     s.review.mockImplementation(({ items }: { items: { listing_id: string }[] }) =>
       Promise.resolve({ batch_id: 'b', items: items.map((i) => ({ listing_id: i.listing_id, http_status: 200 })) }),

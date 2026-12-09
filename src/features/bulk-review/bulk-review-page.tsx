@@ -63,7 +63,7 @@ const shortId = (id: string) => `Listing ${id.slice(0, 8)}`
 
 const col = columnHelper<ReviewRow>()
 const columns = col.columns([
-  selectionColumn<ReviewRow>(),
+  selectionColumn<ReviewRow>((r) => `Select ${rowName(r)}`),
   col.display({
     id: 'product',
     header: 'Product',
@@ -85,12 +85,12 @@ const columns = col.columns([
       <div className="flex justify-end gap-1">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/listings/$listingId/review" params={{ listingId: row.original.id }}>
-            Review
+            Review<span className="sr-only"> {rowName(row.original)}</span>
           </Link>
         </Button>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/listings/$listingId/health" params={{ listingId: row.original.id }}>
-            Health
+            Health<span className="sr-only"> of {rowName(row.original)}</span>
           </Link>
         </Button>
       </div>
@@ -120,10 +120,10 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <RowChip row={row} />
           <Link to="/listings/$listingId/review" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">
-            Review
+            Review<span className="sr-only"> {rowName(row)}</span>
           </Link>
           <Link to="/listings/$listingId/health" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">
-            Health
+            Health<span className="sr-only"> of {rowName(row)}</span>
           </Link>
         </div>
       </div>
