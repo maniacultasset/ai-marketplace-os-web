@@ -117,7 +117,11 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
           <table className="w-full text-small" aria-label="Rows that need attention">
             <thead>
               <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
-                <th className="w-14 px-4">Row</th>
+                {/* `position` is the item's place in this drafting run (one item per product and
+                    marketplace), not the file's row number: "Row 2" pointed at the wrong line. */}
+                <th className="w-14 px-4">
+                  Item<span className="sr-only"> in this drafting run</span>
+                </th>
                 <th className="px-2">SKU</th>
                 <th className="px-2">Marketplace</th>
                 <th className="px-4">Why</th>
