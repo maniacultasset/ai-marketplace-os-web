@@ -5,6 +5,7 @@
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
+import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
 export type HealthScanSummary = Schema<'HealthScanSummaryOut'>
@@ -49,25 +50,47 @@ export const FIX_STEPS: readonly { state: FixState; label: string }[] = [
 ]
 
 export interface FixStepView {
-  /** 0-based index of the current step. */
+  /** 0-based index of the current step (ignored when `stoppedAt` is set). */
   current: number
   /** Real completion per step (the stepper's `done`). */
   done: boolean[]
+  /** 0-based: the step where the fix stopped (rejected, not seen live), else null. */
+  stoppedAt: number | null
   /** The fix ended off the happy path: its words. */
   stopped: string | null
   /** The fix waits for a person: the one next step. */
   next: string | null
 }
 
-export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason'>): FixStepView {
+type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq'>
+
+/**
+ * Why a rejected fix stopped, from its events (backend listing_health/fixes.py): a reviewer's
+ * reject writes a `feedback` event; a failed safety round has `passed: false`; anything else is a
+ * superseded or unfinished fix. Unknown (events not read yet) reads neutrally, never as a guess.
+ */
+function rejectedWhy(events: readonly StepEvent[] | null | undefined): string {
+  if (!events) return 'This fix was stopped and will not go out.'
+  if (events.some((e) => e.kind === 'feedback')) return 'A reviewer rejected this fix. The listing keeps its earlier text.'
+  const rounds = events.filter((e) => e.kind === 'validation')
+  const last = rounds.reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
+  if (last?.passed === false) return 'The fix did not pass its safety checks, so it never reached approval.'
+  return 'The listing changed before this fix was finished, or Kuinn could not finish it. Nothing was approved.'
+}
+
+export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason'>, events?: readonly StepEvent[] | null): FixStepView {
   const order = FIX_STEPS.map((s) => s.state)
   if (fix.state === 'rejected') {
-    return { current: 1, done: [true, false, false, false, false], stopped: 'Not sent for approval: the fix did not pass its safety checks, or a reviewer rejected it.', next: null }
+    // The furthest step the fix really reached (its state events), then it stopped at the next one.
+    const reached = Math.max(0, ...(events ?? []).map((e) => (e.kind === 'state' && e.to_state ? order.indexOf(e.to_state) : -1)))
+    const at = Math.min(reached + 1, FIX_STEPS.length - 1)
+    return { current: at, done: order.map((_, i) => i <= reached), stoppedAt: at, stopped: rejectedWhy(events), next: null }
   }
   if (fix.state === 'verify_failed') {
     return {
       current: 4,
       done: [true, true, true, true, false],
+      stoppedAt: 4,
       stopped:
         fix.verify_failed_reason === 'superseded'
           ? 'A newer change replaced this fix before it could be checked live.'
@@ -77,7 +100,7 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
   }
   if (fix.state === 'verified_live') {
     // Past the last step, so the stepper ticks every step.
-    return { current: FIX_STEPS.length, done: order.map(() => true), stopped: null, next: 'Live: the marketplace shows the fix.' }
+    return { current: FIX_STEPS.length, done: order.map(() => true), stoppedAt: null, stopped: null, next: 'Live: the marketplace shows the fix.' }
   }
   const at = order.indexOf(fix.state)
   const done = order.map((_, i) => i < at)
@@ -89,7 +112,7 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
         : fix.state === 'approved'
           ? 'Approved. It goes out when the listing is published.'
           : 'Sent. Kuinn checks that the marketplace shows it.'
-  return { current: Math.max(0, at), done, stopped: null, next }
+  return { current: Math.max(0, at), done, stoppedAt: null, stopped: null, next }
 }
 
 /** Poll the fix while Kuinn is still working on it; after that a person moves it. */
@@ -107,8 +130,8 @@ export const CHECK_ORDER: readonly HealthFixCheck['check'][] = ['deterministic',
 export const OUTCOME_META: Record<HealthFixCheck['outcome'], { label: string; glyph: string; tone: 'success' | 'danger' | 'neutral' | 'attention' }> = {
   passed: { label: 'Passed', glyph: '●', tone: 'success' },
   failed: { label: 'Failed', glyph: '✕', tone: 'danger' },
-  not_validated: { label: 'Not marketplace-validated', glyph: '◌', tone: 'attention' },
-  unavailable: { label: 'Could not run', glyph: '○', tone: 'neutral' },
+  not_validated: { label: 'Not marketplace-validated', glyph: '▲', tone: 'attention' },
+  unavailable: { label: 'Could not run', glyph: '–', tone: 'neutral' },
   not_run: { label: 'Not run', glyph: '–', tone: 'neutral' },
 }
 
@@ -200,9 +223,11 @@ export function valueText(v: unknown): string {
 }
 
 /**
- * A fix refusal that is a state, not a fault (backend health_fix_requests.py): nothing in the
- * report can be fixed (422 VALIDATION_FAILED at issue_keys), the report is older than the listing
- * (409 STALE_VERSION), or a fix or draft is already running (409 LISTING_BUSY).
+ * A fix refusal that is a state, not a fault (backend health_fix_requests.py, surface `_FIX_CREATE`):
+ * nothing in the report can be fixed (422 VALIDATION_FAILED at issue_keys), the report is older
+ * than the listing (409 STALE_VERSION), a fix or draft is already running (409 LISTING_BUSY), the
+ * listing is not one Kuinn manages, is paused or archived, or its status does not allow a rewrite
+ * (409), today's AI allowance is used (429 BUDGET_EXCEEDED) or AI is paused (503).
  */
 export function calmRefusal(err: unknown): { title: string; line: string; testId: string } | null {
   if (!isApiError(err)) return null
@@ -213,5 +238,22 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
     return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
   if (e.type === 'LISTING_BUSY')
     return { title: 'Already working on this listing', line: 'A fix or a draft is running for it. This page shows it once it is done.', testId: 'fix-busy' }
+  if (e.type === 'LISTING_NOT_IN_KUINN')
+    return {
+      title: 'Not a Kuinn listing',
+      line: 'This marketplace listing has no Kuinn listing on the same seller account, so Kuinn can’t write a fix for it.',
+      testId: 'fix-not-kuinn',
+    }
+  if (e.type === 'LISTING_PAUSED' || e.type === 'LISTING_ARCHIVED')
+    return {
+      title: e.type === 'LISTING_PAUSED' ? 'The listing is paused' : 'The listing is archived',
+      line: 'Kuinn doesn’t change a listing in this state. Nothing was changed.',
+      testId: 'fix-listing-state',
+    }
+  if (e.type === 'INVALID_STATUS_TRANSITION')
+    return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once its draft is ready.', testId: 'fix-listing-state' }
+  if (e.type === 'BUDGET_EXCEEDED')
+    return { title: 'Today’s AI allowance is used', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
+  if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_REASON, testId: 'fix-ai-paused' }
   return null
 }

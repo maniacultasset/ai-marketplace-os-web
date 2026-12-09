@@ -65,7 +65,9 @@ export const BAND_META: Record<Band, Meta> = {
 export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string }> = {
   clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
   issues: { label: 'Issues', glyph: '▲', tone: 'attention', line: 'Warnings or errors that do not block the listing.' },
-  blocked: { label: 'Blocked', glyph: '■', tone: 'danger', line: 'A verified problem blocks this listing until it is fixed.' },
+  // The same "■ Blocked" as StatusChip (attention tone), so one word never has two colours; the
+  // Critical band and banner carry the danger tone.
+  blocked: { label: 'Blocked', glyph: '■', tone: 'attention', line: 'A verified problem blocks this listing until it is fixed.' },
 }
 
 export const CONFIDENCE_WORD: Record<Confidence, string> = {
@@ -135,6 +137,16 @@ export const ROOT_CAUSE: Record<NonNullable<HealthIssue['root_cause']>, string> 
   wrong_fact: 'A fact looks wrong',
   required_attribute_missing: 'A required attribute is missing',
   wrong_product_type: 'The product type looks wrong',
+}
+
+/** A gate id in words ("C01" → "Live and buyable"); an unknown id stays as it is. */
+export const gateName = (id: string) => COMPLIANCE_CHECK_NAME[id] ?? id
+
+/** A "not measured" item as a sentence-case line ("images (V3)" → "Images: not scored in V2"). */
+export function notMeasuredText(item: string): string {
+  const t = item.trim()
+  if (/^images?\b/i.test(t)) return 'Images: not scored in V2'
+  return t ? t[0]!.toUpperCase() + t.slice(1) : t
 }
 
 /** Effort 1-3 (2.6): who does the work. */

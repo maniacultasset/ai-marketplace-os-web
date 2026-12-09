@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
-import { fieldLabel } from '@/components/la/health-model'
+import { fieldLabel, type HealthIssue } from '@/components/la/health-model'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -99,15 +99,17 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
 function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: string | null | undefined; label: string }) {
   const q = useHealthScan(listingId, scanId)
   const quality = q.data?.report?.content_quality
+  // The heading names which score it is ("Content Quality before"), so heading navigation tells them apart.
+  const title = `Content Quality ${label.toLowerCase()}`
   return (
     <div className="rounded-tile border border-line bg-surface p-3">
-      <p className="mb-2 text-caption font-bold text-ink-3">{label}</p>
+      {quality ? null : <h3 className="mb-2 text-small font-bold text-ink">{title}</h3>}
       {!scanId ? (
         <p className="text-small text-ink-2">Not scored yet.</p>
       ) : q.isPending ? (
         <Skeleton className="h-14 w-full" />
       ) : quality ? (
-        <ScoreSummary quality={quality} compact title="Content Quality" />
+        <ScoreSummary quality={quality} compact title={title} />
       ) : (
         <p className="text-small text-ink-2">{q.data?.status === 'unavailable' ? 'Could not be scored.' : 'Being scored…'}</p>
       )}
@@ -154,11 +156,16 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
 }
 
 function FixStatus({ listingId, fix, listing }: { listingId: string; fix: HealthFix; listing: ListingDetail | null | undefined }) {
-  const view = fixStepView(fix)
+  const can = useCan()
+  // The same read as ValidationResults (one query): a stopped fix's step and words come from its events.
+  const events = useFixEvents(listingId, fix)
+  const view = fixStepView(fix, events.data?.events)
+  const mayApprove = can(OP_ACTION['POST /listings/approve'])
   return (
     <div className="flex flex-col gap-4" data-testid="fix-status" data-state={fix.state}>
       <div>
-        <Stepper steps={FIX_STEPS} current={view.current} done={view.done} />
+        {/* Below md the labels go to screen readers only (as in setup); the sentence under it carries the state. */}
+        <Stepper steps={FIX_STEPS} current={view.current} done={view.done} stopped={view.stoppedAt} className="max-md:[&_li>span:last-child]:sr-only" />
         <p className="mt-3 text-small text-ink" role="status">
           {fixIsWorking(fix.state) ? <Spinner className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden /> : null}
           {view.stopped ?? view.next}
@@ -170,9 +177,10 @@ function FixStatus({ listingId, fix, listing }: { listingId: string; fix: Health
           <Button asChild size="sm" data-testid="fix-open-review">
             <Link to="/listings/$listingId/review" params={{ listingId }}>
               <Icon name="eye" size={16} />
-              Open Review to approve
+              {mayApprove ? 'Open Review to approve' : 'Open Review'}
             </Link>
           </Button>
+          {mayApprove ? null : <p className="mt-1.5 text-caption text-ink-3">A teammate who can approve takes it from there.</p>}
         </div>
       ) : null}
       <ValidationResults listingId={listingId} fix={fix} />
@@ -191,9 +199,10 @@ function Calm({ title, children, testId }: { title: string; children?: ReactNode
 }
 
 /** "Nothing to fix yet": the 202 named no fix. The questions went to the Inbox; the skipped issues say why. */
-function NothingToFix({ out }: { out: HealthFixAccepted }) {
+function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonly HealthIssue[] }) {
   const asks = out.asks ?? []
   const skipped = out.skipped ?? []
+  const named = new Map(issues.map((i) => [i.issue_key, i.recommendation]))
   return (
     <Calm title="Nothing to fix yet" testId="fix-nothing">
       {asks.length ? (
@@ -208,7 +217,7 @@ function NothingToFix({ out }: { out: HealthFixAccepted }) {
         <ul className="mt-1 flex flex-col gap-0.5" aria-label="Issues left as they are">
           {skipped.map((s) => (
             <li key={s.issue_key}>
-              <code className="font-mono text-caption text-ink-3">{s.issue_key}</code> {SKIP_REASON[s.reason]}
+              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {SKIP_REASON[s.reason]}
             </li>
           ))}
         </ul>
@@ -222,12 +231,15 @@ export function FixPanel({
   listingId,
   scanId,
   listing,
+  issues = [],
   noChange,
   onFixMoved,
 }: {
   listingId: string
   scanId: string
   listing: ListingDetail | null | undefined
+  /** The shown report's issues, to name the skipped ones in words. */
+  issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
   onFixMoved?: () => void
@@ -281,10 +293,18 @@ export function FixPanel({
       },
     )
 
-  const action = !mayFix ? null : aiPaused ? (
+  // No action when nothing reaches Medium (the "No change needed" block says why).
+  const action = !mayFix || noChange ? null : aiPaused ? (
     <UnavailableButton reason={AI_PAUSED_REASON}>Fix with Kuinn</UnavailableButton>
   ) : (
-    <Button size="sm" onClick={ask} disabled={request.isPending || working || noChange} data-testid="fix-with-kuinn">
+    <Button
+      size="sm"
+      // One primary per view: while a checked fix waits on Review, that link is the primary.
+      variant={fix.data?.state === 'validated' ? 'secondary' : 'primary'}
+      onClick={ask}
+      disabled={request.isPending || working}
+      data-testid="fix-with-kuinn"
+    >
       {request.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="spark" size={16} />}
       {request.isPending ? 'Asking Kuinn…' : 'Fix with Kuinn'}
     </Button>
@@ -314,7 +334,7 @@ export function FixPanel({
         ) : null}
         {stalled ? (
           <Calm title="Kuinn stopped before the fix was checked" testId="fix-stalled">
-            <p>Nothing was changed on the listing. You can ask for the fix again.</p>
+            <p>The fix was not sent for approval. You can ask for it again.</p>
           </Calm>
         ) : null}
         {err && !notAvailable && !calm ? (
@@ -323,7 +343,7 @@ export function FixPanel({
             {isApiError(err) ? <ReferenceId id={err.correlationId} /> : null}
           </Banner>
         ) : null}
-        {asked && !asked.fix ? <NothingToFix out={asked} /> : null}
+        {asked && !asked.fix ? <NothingToFix out={asked} issues={issues} /> : null}
         {fix.data ? (
           <FixStatus listingId={listingId} fix={fix.data} listing={listing} />
         ) : fixId && fix.isPending ? (

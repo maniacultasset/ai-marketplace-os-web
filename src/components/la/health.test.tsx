@@ -2,15 +2,17 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import report from '@/test/fixtures/health-report.json'
 import critical from '@/test/fixtures/health-report-critical.json'
-import { CompliancePanel, DimensionBars, IssueCard, NotScoredInV2, ScoreSummary } from './health'
+import { CompliancePanel, DimensionBars, IssueCard, NotScoredInV2, ScanScoreLine, ScoreSummary } from './health'
 import {
   BAND_META,
   COMPLIANCE_META,
   contentDimensions,
   coverageText,
   fieldLabel,
+  gateName,
   isCritical,
   noChangeNeeded,
+  notMeasuredText,
   percentText,
   scoreSentence,
   scoreText,
@@ -122,20 +124,25 @@ describe('CompliancePanel', () => {
     const panel = screen.getByTestId('compliance-panel')
     expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Clear')
     expect(panel.textContent).toContain('Kept apart from the Content Quality score.')
-    expect(panel.textContent).toContain('Score 100 of 100.')
+    // No bare number: compliance has no confidence of its own, so only the state and coverage show.
+    expect(panel.textContent).not.toContain('of 100')
+    expect(panel.textContent).toContain('Based on')
     expect(within(panel).getByRole('list', { name: 'Compliance checks' }).children).toHaveLength(5)
   })
 
   it('flags a blocking C check', () => {
-    render(<CompliancePanel compliance={{ state: 'blocked', score: '30', coverage: '0.7', checks: ['C01', 'C02'] }} hardGates={['C01', 'T06']} />)
+    render(<CompliancePanel compliance={{ state: 'blocked', coverage: '0.7', checks: ['C01', 'C02'] }} hardGates={['C01', 'T06']} />)
     expect(screen.getByTestId('compliance-chip').textContent).toContain('Blocked')
+    // The same tone as StatusChip's Blocked, so one word never has two colours.
+    expect(screen.getByTestId('compliance-chip').getAttribute('data-tone')).toBe('attention')
     expect(screen.getAllByText('Blocking')).toHaveLength(1)
   })
 })
 
 describe('DimensionBars', () => {
   it('labels each content dimension as a meter, and says images are not scored in V2', () => {
-    render(<DimensionBars dimensions={healthy.dimensions ?? []} />)
+    render(<DimensionBars dimensions={healthy.dimensions ?? []} confidence="medium" />)
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('Medium confidence, the same as the Content Quality score')
     const meters = screen.getAllByRole('meter')
     expect(meters.map((m) => m.getAttribute('aria-label'))).toEqual(['Title', 'Description', 'Attributes and catalog', 'Search relevance'])
     expect(meters[0]!.getAttribute('aria-valuenow')).toBe('78')
@@ -144,13 +151,42 @@ describe('DimensionBars', () => {
   })
 
   it('says "Not scored" instead of zero for a dimension with no score', () => {
-    render(<DimensionBars dimensions={[{ dimension: 'K', weight: '40', coverage: '0', score: null, checks: [] }]} />)
+    render(<DimensionBars dimensions={[{ dimension: 'K', weight: '40', coverage: '0', score: null, checks: [] }]} confidence="low" />)
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('each number is provisional')
     expect(screen.getByRole('meter', { name: 'Search relevance' }).getAttribute('aria-valuetext')).toBe('Not scored')
   })
 
   it('renders the image line on its own', () => {
     render(<NotScoredInV2 />)
     expect(screen.getByText('Images')).toBeTruthy()
+  })
+})
+
+describe('ScanScoreLine', () => {
+  it('puts the overall band in its own slot and marks a low-confidence score Provisional', () => {
+    render(<ScanScoreLine summary={{ band: 'critical', score: '85', coverage: '0.8', confidence: 'low' }} />)
+    const line = screen.getByTestId('scan-score-line')
+    expect(line.textContent).toContain('Overall:')
+    expect(within(line).getByTestId('band-chip').textContent).toContain('Critical')
+    expect(line.textContent).toContain('Content score 85')
+    expect(line.textContent).toContain('Provisional')
+    expect(line.textContent).toContain('80% of checks · Low confidence')
+  })
+
+  it('never shows the number without coverage and confidence', () => {
+    render(<ScanScoreLine summary={{ band: 'healthy', score: '90', coverage: null, confidence: 'high' }} />)
+    const line = screen.getByTestId('scan-score-line')
+    expect(line.textContent).toContain('Healthy')
+    expect(line.textContent).not.toContain('90')
+  })
+})
+
+describe('notMeasuredText and gateName', () => {
+  it('words not-measured items and gate ids', () => {
+    expect(notMeasuredText('images (V3)')).toBe('Images: not scored in V2')
+    expect(notMeasuredText('sales and traffic')).toBe('Sales and traffic')
+    expect(gateName('C01')).toBe('Live and buyable')
+    expect(gateName('T06')).toBe('T06')
   })
 })
 

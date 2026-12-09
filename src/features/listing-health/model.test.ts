@@ -35,7 +35,20 @@ describe('fixStepView', () => {
     expect(fixStepView({ state: 'verified_live' })).toMatchObject({ current: 5, done: [true, true, true, true, true], next: 'Live: the marketplace shows the fix.' })
   })
   it('says why a fix stopped', () => {
-    expect(fixStepView({ state: 'rejected' }).stopped).toContain('did not pass its safety checks')
+    // Unknown cause while the events are unread: neutral words, never a guess.
+    expect(fixStepView({ state: 'rejected' }).stopped).toBe('This fix was stopped and will not go out.')
+    const failedRound = [{ kind: 'validation' as const, passed: false, seq: 2, to_state: null }]
+    expect(fixStepView({ state: 'rejected' }, failedRound)).toMatchObject({ stoppedAt: 1, done: [true, false, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, failedRound).stopped).toContain('did not pass its safety checks')
+    // Passed its checks, then a reviewer rejected it: Checked is done, it stopped at Approved.
+    const reviewed = [
+      { kind: 'validation' as const, passed: true, seq: 2, to_state: null },
+      { kind: 'state' as const, to_state: 'validated' as const, passed: null, seq: 3 },
+      { kind: 'feedback' as const, to_state: null, passed: null, seq: 4 },
+    ]
+    expect(fixStepView({ state: 'rejected' }, reviewed)).toMatchObject({ stoppedAt: 2, done: [true, true, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, reviewed).stopped).toContain('A reviewer rejected')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stoppedAt).toBe(4)
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stopped).toContain('Inbox warning')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'superseded' }).stopped).toContain('newer change')
   })

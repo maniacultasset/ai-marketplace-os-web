@@ -82,11 +82,21 @@ describe('DraftScoreCard', () => {
   it.each([
     ['404', () => envelope(404, 'NOT_FOUND')],
     ['501', () => envelope(501, 'NOT_IMPLEMENTED')],
-    ['no scan yet', () => json(200, page([]))],
-  ])('hides on %s', async (_name, handler) => {
+    ['403', () => envelope(403, 'PERMISSION_DENIED')],
+  ])('hides on %s (any failed read), with no line either', async (_name, handler) => {
     const { calls } = setup({ 'GET /listing-health/scans': handler })
     await waitFor(() => expect(calls.some((c) => c.path === '/listing-health/scans')).toBe(true))
-    await waitFor(() => expect(screen.queryByTestId('draft-score-loading')).toBeNull())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('draft-score-card')).toBeNull()
+    expect(screen.queryByTestId('draft-not-scanned')).toBeNull()
+    expect(screen.queryByTestId('open-health')).toBeNull()
+  })
+
+  it('shows one quiet line with a way to health when the listing was never scanned', async () => {
+    setup({ 'GET /listing-health/scans': () => json(200, page([])) })
+    const line = await screen.findByTestId('draft-not-scanned')
+    expect(line.textContent).toContain('Not scanned yet.')
+    expect(screen.getByTestId('open-health')).toBeTruthy()
     expect(screen.queryByTestId('draft-score-card')).toBeNull()
   })
 
@@ -96,5 +106,6 @@ describe('DraftScoreCard', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
     expect(screen.queryByTestId('draft-score-card')).toBeNull()
+    expect(screen.queryByTestId('draft-not-scanned')).toBeNull()
   })
 })

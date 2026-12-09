@@ -3,14 +3,14 @@
  * scan of the current version (else the newest finished scan) as a compact score with its band,
  * coverage and confidence, and a link to the health page.
  *
- * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, while the
- * scans answer 404 or 501 (the frontend ships before the backend) or fail, and while there is no scan.
+ * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, and while
+ * the scans answer 404 or 501 (the frontend ships before the backend) or fail. With no scan yet it
+ * is one quiet line, "Not scanned yet. Open health".
  */
 import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
 import { isCritical } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { ListingDetail } from '@/features/listings/model'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
 import { scanForVersion } from './model'
@@ -21,14 +21,20 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   const pick = scanForVersion(scans.data?.data ?? [], listing.current_version_id)
   const scan = useHealthScan(listing.id, pick?.id)
   // 404 and 501 hide it (the backend may not serve scans yet); so does any other failed read: the
-  // card is extra, and Quality gates below still decide approval.
-  if (!enabled || scans.error || scan.error || (!scans.isPending && !pick)) return null
-  if (scans.isPending || scan.isPending)
+  // card is extra, and Quality gates below still decide approval. Nothing shows while it loads,
+  // so Quality gates never jump.
+  if (!enabled || scans.error || scan.error || scans.isPending) return null
+  if (!pick)
     return (
-      <LaCard aria-busy="true" data-testid="draft-score-loading">
-        <Skeleton className="h-14 w-full" />
-      </LaCard>
+      // A listing never scanned still gets a way to its health page: one quiet line.
+      <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-2" data-testid="draft-not-scanned">
+        Not scanned yet.
+        <Link to="/listings/$listingId/health" params={{ listingId: listing.id }} className="font-semibold text-brand hover:underline" data-testid="open-health">
+          Open health
+        </Link>
+      </p>
     )
+  if (scan.isPending) return null
   const report = scan.data?.report
   if (!report) return null
   const earlier = !!pick && pick.listing_version_id !== listing.current_version_id

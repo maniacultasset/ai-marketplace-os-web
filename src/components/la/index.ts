@@ -13,6 +13,7 @@ export {
   IssueCard,
   NotScoredInV2,
   ProvisionalTag,
+  ScanScoreLine,
   ScoreSummary,
   SeverityChip,
 } from './health'

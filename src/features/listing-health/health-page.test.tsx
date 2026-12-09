@@ -246,4 +246,78 @@ describe('HealthPage', () => {
     expect(changed.textContent).toContain('Organic cotton kurta set')
     expect(screen.queryByRole('button', { name: /^approve|^publish/i })).toBeNull()
   })
+
+  it('says the brand could not be read instead of "not on" when GET /tenants/me fails', async () => {
+    setup({ 'GET /tenants/me': () => envelope(403, 'PERMISSION_DENIED') })
+    expect(await screen.findByText('Couldn’t load your brand')).toBeTruthy()
+    expect(screen.queryByText('Listing health is not on for this brand')).toBeNull()
+  })
+
+  it('history: a low-confidence scan reads Provisional, with the overall band in its own slot', async () => {
+    setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1'), summary('s0', { confidence: 'low', band: 'critical', score: '85' })])) })
+    const history = await screen.findByTestId('health-history')
+    const rows = within(history).getAllByTestId('scan-score-line')
+    expect(rows[1]!.textContent).toContain('Overall:')
+    expect(rows[1]!.textContent).toContain('Content score 85')
+    expect(rows[1]!.textContent).toContain('Provisional')
+    expect(rows[0]!.textContent).not.toContain('Provisional')
+  })
+
+  it('a first scan that fails says there is no report yet, with one scan action', async () => {
+    const { user } = setup({
+      'GET /listing-health/scans': () => json(200, page([])),
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+      'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'failed', score: null, band: null, error_code: 'ENGINE_ERROR' })),
+    })
+    await screen.findByTestId('not-scanned')
+    await user.click(screen.getByTestId('scan-now'))
+    const banner = await screen.findByTestId('scan-failed')
+    expect(banner.textContent).toContain('There is no report yet')
+    expect(banner.textContent).not.toContain('stays below')
+    expect(screen.getAllByTestId('scan-now')).toHaveLength(1)
+    expect(screen.queryByTestId('not-scanned')).toBeNull()
+  })
+
+  it('today’s scan allowance reads calmly, in the server’s words, never as an alert', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans': () =>
+        json(
+          429,
+          { error: { type: 'BUDGET_EXCEEDED', message: 'Today’s listing scan budget for this brand is used up.', status: 429, correlation_id: 'r', details: [], error_report: null } },
+          { 'Retry-After': '7200' },
+        ),
+    })
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await user.click(screen.getByTestId('scan-now'))
+    const calm = await screen.findByTestId('scan-start-calm')
+    expect(calm.textContent).toContain('scan budget for this brand is used up')
+    expect(calm.textContent).toContain('about 2 hours')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a fix a reviewer rejected after its checks stops at Approved, and says who stopped it', async () => {
+    const fix = { id: 'f1', listing_id: 'l1', state: 'rejected', before_scan_id: 's1', proposed_at: '2026-12-09T10:01:00Z', changed_paths: [] }
+    const ev = (seq: number, over: Record<string, unknown>) => ({ id: `e${seq}`, fix_id: 'f1', listing_id: 'l1', seq, created_at: '2026-12-09T10:02:00Z', ...over })
+    setup({
+      'GET /listing-health/fixes': () => json(200, page([fix])),
+      'GET /listing-health/fixes/f1': () => json(200, fix),
+      'GET /listing-health/fixes/f1/history': () =>
+        json(200, {
+          listing_id: 'l1',
+          fix_id: 'f1',
+          events: [
+            ev(1, { kind: 'validation', round: 1, passed: true, checks: [] }),
+            ev(2, { kind: 'state', from_state: 'proposed', to_state: 'validated' }),
+            ev(3, { kind: 'feedback', reason_code: 'tone', note: 'Too long' }),
+            ev(4, { kind: 'state', from_state: 'validated', to_state: 'rejected' }),
+          ],
+        }),
+    })
+    const status = await screen.findByTestId('fix-status')
+    await waitFor(() => expect(status.textContent).toContain('A reviewer rejected this fix'))
+    const steps = within(status).getByRole('list', { name: 'Progress' }).children
+    expect(steps[1]!.textContent).toContain('(done)')
+    expect(steps[2]!.textContent).toContain('(stopped)')
+    expect(within(status).queryByRole('listitem', { current: 'step' })).toBeNull()
+  })
 })

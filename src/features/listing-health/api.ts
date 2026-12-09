@@ -140,6 +140,9 @@ export function useLatestFix(listingId: string, opts: { enabled?: boolean } = {}
   })
 }
 
+/** A published fix is re-read this often until the live check settles it. */
+export const PUBLISHED_FIX_POLL_MS = 45_000
+
 /** One fix; polled while Kuinn is still checking it (`proposed`). Fires `onSettled` once it moves on. */
 export function useHealthFix(
   listingId: string,
@@ -155,8 +158,13 @@ export function useHealthFix(
     enabled,
     queryFn: (): Promise<HealthFix> => unwrap(api.GET('/listing-health/fixes/{fix_id}', { params: { path: { fix_id: fixId! } } })),
     refetchIntervalInBackground: false,
-    // `stop`: the fix's job has ended, so a fix still `proposed` will not move by itself.
-    refetchInterval: (query) => (!opts.stop && fixIsWorking(query.state.data?.state) ? pollDelay(query.state.error, startedAt.current) : false),
+    // `stop`: the fix's job has ended, so a fix still `proposed` will not move by itself. A
+    // `published` fix waits for the automated live check: read it slowly (visible tab only).
+    refetchInterval: (query) => {
+      const state = query.state.data?.state
+      if (state === 'published') return PUBLISHED_FIX_POLL_MS
+      return !opts.stop && fixIsWorking(state) ? pollDelay(query.state.error, startedAt.current) : false
+    },
   })
   // The last state seen per fix: `onMoved` fires once when a fix Kuinn was checking moves on.
   const last = useRef<{ id: string; state: HealthFix['state'] } | null>(null)

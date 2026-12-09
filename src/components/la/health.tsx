@@ -30,6 +30,7 @@ import {
   fieldLabel,
   ISSUE_LABEL,
   isProvisional,
+  percentText,
   PROVISIONAL_LINE,
   ROOT_CAUSE,
   scoreSentence,
@@ -39,6 +40,7 @@ import {
   type Band,
   type ComplianceState,
   type ComplianceStatus,
+  type Confidence,
   type ContentQuality,
   type DimensionResult,
   type HealthIssue,
@@ -112,8 +114,9 @@ function ScoreRing({ quality, size }: { quality: Quality; size: number }) {
   const c = 2 * Math.PI * r
   const score = toNumber(quality.score)
   const frac = score === null ? 0 : Math.max(0, Math.min(1, score / 100))
-  const tone = BAND_META[quality.band].tone
-  const provisional = isProvisional(quality.confidence)
+  // A provisional score is drawn in the neutral ink-3 tone at full strength (4.7:1 on the track,
+  // 5.9:1 on the surface); the "Provisional" word beside the ring carries the meaning.
+  const tone = isProvisional(quality.confidence) ? 'neutral' : BAND_META[quality.band].tone
   return (
     <div
       role="img"
@@ -136,8 +139,6 @@ function ScoreRing({ quality, size }: { quality: Quality; size: number }) {
             strokeDasharray={c}
             strokeDashoffset={c * (1 - frac)}
             strokeLinecap={frac < 1 ? 'round' : 'butt'}
-            // A provisional score is drawn faint; the "Provisional" word beside the ring carries the meaning.
-            strokeOpacity={provisional ? 0.45 : 1}
           />
         ) : null}
       </svg>
@@ -199,9 +200,10 @@ export function ScoreSummary({
   className?: string
 }) {
   return (
-    <div className={cn('flex items-start gap-4', className)} data-testid="score-summary">
+    <div className={cn('flex flex-wrap items-start gap-4', className)} data-testid="score-summary">
       <ScoreRing quality={quality} size={compact ? 56 : 80} />
-      <div className="min-w-0 flex-1">
+      {/* basis-48: on a phone the action wraps below instead of squeezing the words. */}
+      <div className="min-w-0 flex-1 basis-48">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-h3 text-ink">{title}</h3>
           <BandChip band={quality.band} />
@@ -214,18 +216,51 @@ export function ScoreSummary({
   )
 }
 
+/**
+ * One scan in a history list: the overall band in its own labelled slot, then the Content Quality
+ * score with its coverage and confidence (Provisional on Low). Without coverage or confidence the
+ * number is left out, so it never shows bare (2.4).
+ */
+export function ScanScoreLine({
+  summary,
+  className,
+}: {
+  summary: { band: Band; score?: number | string | null; coverage?: number | string | null; confidence?: Confidence | null }
+  className?: string
+}) {
+  const score = scoreText(summary.score)
+  const coverage = percentText(summary.coverage)
+  const showScore = score !== null && coverage !== null && !!summary.confidence
+  return (
+    <span className={cn('flex flex-col items-end gap-0.5 text-right', className)} data-testid="scan-score-line">
+      <span className="flex items-center gap-1.5">
+        <span className="text-caption text-ink-3">Overall:</span>
+        <BandChip band={summary.band} />
+      </span>
+      {showScore ? (
+        <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-caption text-ink-2">
+          <span className="font-semibold text-ink tabular-nums">Content score {score}</span>
+          {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
+          <span>
+            · {coverage} of checks · {CONFIDENCE_WORD[summary.confidence!]} confidence
+          </span>
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 /** Compliance & Status, apart from the Content Quality score (2.4). */
 export function CompliancePanel({
   compliance,
   hardGates = [],
   className,
 }: {
-  compliance: Pick<ComplianceStatus, 'state' | 'score' | 'coverage' | 'checks'>
+  compliance: Pick<ComplianceStatus, 'state' | 'coverage' | 'checks'>
   hardGates?: readonly string[]
   className?: string
 }) {
   const meta = COMPLIANCE_META[compliance.state]
-  const score = scoreText(compliance.score)
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   return (
     <LaCard className={className} data-testid="compliance-panel">
@@ -234,9 +269,9 @@ export function CompliancePanel({
         <ComplianceChip state={compliance.state} />
       </div>
       <p className="mt-1 text-small text-ink-2">{meta.line} Kept apart from the Content Quality score.</p>
-      <p className="mt-2 text-small text-ink-2">
-        {score === null ? 'Not scored.' : <span className="font-semibold text-ink tabular-nums">Score {score} of 100.</span>} {coverageText(compliance.coverage)}
-      </p>
+      {/* The state, not a number: the contract gives compliance no confidence of its own, and a
+          score is never shown without both (2.4). */}
+      <p className="mt-2 text-small text-ink-2">{coverageText(compliance.coverage)}</p>
       {compliance.checks?.length ? (
         <ul className="mt-3 flex flex-col gap-1.5 text-small" aria-label="Compliance checks">
           {compliance.checks.map((id) => (
@@ -268,10 +303,23 @@ export function NotScoredInV2({ label = 'Images', className }: { label?: string;
 }
 
 /** The four content dimensions as labelled meters, each with its coverage; then images, not scored. */
-export function DimensionBars({ dimensions, className }: { dimensions: readonly DimensionResult[]; className?: string }) {
+export function DimensionBars({
+  dimensions,
+  confidence,
+  className,
+}: {
+  dimensions: readonly DimensionResult[]
+  /** The Content Quality confidence: the dimensions have none of their own, so they share it. */
+  confidence: Confidence
+  className?: string
+}) {
   const rows = contentDimensions(dimensions)
   return (
     <div className={cn('flex flex-col gap-4', className)}>
+      <p className="text-small text-ink-2" data-testid="dimension-confidence">
+        {CONFIDENCE_WORD[confidence]} confidence, the same as the Content Quality score
+        {isProvisional(confidence) ? '; each number is provisional' : ''}.
+      </p>
       <ul className="flex flex-col gap-4" aria-label="Content dimensions">
         {rows.map((d) => {
           const score = toNumber(d.score)
