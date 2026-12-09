@@ -64,25 +64,29 @@ export interface FixStepView {
 
 type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq'>
 
+const lastRound = (events: readonly StepEvent[]) =>
+  events.filter((e) => e.kind === 'validation').reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
+
 /**
  * Why a rejected fix stopped, from its events (backend listing_health/fixes.py): a reviewer's
- * reject writes a `feedback` event; a failed safety round has `passed: false`; anything else is a
- * superseded or unfinished fix. Unknown (events not read yet) reads neutrally, never as a guess.
+ * reject with a reason writes a `feedback` event; a failed safety round has `passed: false`.
+ * A reject without a reason, a superseded fix and an unfinished one leave no mark of their own,
+ * so that case names all three. Unknown (events not read yet) reads neutrally, never as a guess.
  */
 function rejectedWhy(events: readonly StepEvent[] | null | undefined): string {
   if (!events) return 'This fix was stopped and will not go out.'
-  if (events.some((e) => e.kind === 'feedback')) return 'A reviewer rejected this fix. The listing keeps its earlier text.'
-  const rounds = events.filter((e) => e.kind === 'validation')
-  const last = rounds.reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
-  if (last?.passed === false) return 'The fix did not pass its safety checks, so it never reached approval.'
-  return 'The listing changed before this fix was finished, or Kuinn could not finish it. Nothing was approved.'
+  if (events.some((e) => e.kind === 'feedback')) return 'A reviewer rejected this fix.'
+  if (lastRound(events)?.passed === false) return 'The fix did not pass its safety checks, so it never reached approval.'
+  return 'This fix stopped before it went out: a reviewer turned it down, the listing changed, or Kuinn could not finish it.'
 }
 
 export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason'>, events?: readonly StepEvent[] | null): FixStepView {
   const order = FIX_STEPS.map((s) => s.state)
   if (fix.state === 'rejected') {
-    // The furthest step the fix really reached (its state events), then it stopped at the next one.
-    const reached = Math.max(0, ...(events ?? []).map((e) => (e.kind === 'state' && e.to_state ? order.indexOf(e.to_state) : -1)))
+    // The furthest step the fix really reached (the 0046 trigger logs every state move as a `state`
+    // event), then it stopped at the next one. A passed round proves Checked even without its event.
+    const passed = events && lastRound(events)?.passed === true ? 1 : 0
+    const reached = Math.max(passed, ...(events ?? []).map((e) => (e.kind === 'state' && e.to_state ? order.indexOf(e.to_state) : -1)))
     const at = Math.min(reached + 1, FIX_STEPS.length - 1)
     return { current: at, done: order.map((_, i) => i <= reached), stoppedAt: at, stopped: rejectedWhy(events), next: null }
   }

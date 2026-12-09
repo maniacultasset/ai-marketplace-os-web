@@ -49,6 +49,10 @@ describe('fixStepView', () => {
     expect(fixStepView({ state: 'rejected' }, reviewed)).toMatchObject({ stoppedAt: 2, done: [true, true, false, false, false] })
     expect(fixStepView({ state: 'rejected' }, reviewed).stopped).toContain('A reviewer rejected')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stoppedAt).toBe(4)
+    // A passed round proves Checked even with no state event for it; no feedback names all causes.
+    const passedOnly = [{ kind: 'validation' as const, passed: true, seq: 1, to_state: null }]
+    expect(fixStepView({ state: 'rejected' }, passedOnly)).toMatchObject({ stoppedAt: 2, done: [true, true, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, passedOnly).stopped).toContain('a reviewer turned it down, the listing changed')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stopped).toContain('Inbox warning')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'superseded' }).stopped).toContain('newer change')
   })

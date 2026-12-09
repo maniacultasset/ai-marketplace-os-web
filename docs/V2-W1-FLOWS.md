@@ -71,7 +71,7 @@ contract gives it no confidence of its own.
 On `/listings/$listingId/review`, above Quality gates: the scan of the current version (else the
 newest) as a compact card: ScoreRing, band word, coverage and confidence in words, and "Open
 health". Hidden when the switch is off and on 404, 501 or any failed read, so V1 is unchanged.
-With no scan yet it is one quiet line, "Not scanned yet. Open health". Nothing shows while it
+With no finished scan it is one quiet line, "No health score yet. Open health". Nothing shows while it
 loads, so Quality gates never jump. The Live screen has a "Listing health" link behind the same
 switch.
 

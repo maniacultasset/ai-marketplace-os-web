@@ -143,7 +143,10 @@ export function useLatestFix(listingId: string, opts: { enabled?: boolean } = {}
 /** A published fix is re-read this often until the live check settles it. */
 export const PUBLISHED_FIX_POLL_MS = 45_000
 
-/** One fix; polled while Kuinn is still checking it (`proposed`). Fires `onSettled` once it moves on. */
+/**
+ * One fix; polled while Kuinn is still checking it (`proposed`), and slowly while `published`.
+ * Fires `onMoved` once when it moves on from either.
+ */
 export function useHealthFix(
   listingId: string,
   fixId: string | null | undefined,
@@ -162,7 +165,7 @@ export function useHealthFix(
     // `published` fix waits for the automated live check: read it slowly (visible tab only).
     refetchInterval: (query) => {
       const state = query.state.data?.state
-      if (state === 'published') return PUBLISHED_FIX_POLL_MS
+      if (state === 'published') return pollDelay(query.state.error, 0) === false ? false : PUBLISHED_FIX_POLL_MS
       return !opts.stop && fixIsWorking(state) ? pollDelay(query.state.error, startedAt.current) : false
     },
   })
@@ -177,7 +180,9 @@ export function useHealthFix(
     if (!fix) return
     const prev = last.current
     last.current = { id: fix.id, state: fix.state }
-    if (prev?.id === fix.id && fixIsWorking(prev.state) && !fixIsWorking(fix.state)) cb.current?.(fix)
+    // Also when a published fix settles (live, or not seen live), so the history reads again.
+    const settled = prev?.state === 'published' && fix.state !== 'published'
+    if (prev?.id === fix.id && ((fixIsWorking(prev.state) && !fixIsWorking(fix.state)) || settled)) cb.current?.(fix)
   }, [fix])
   return q
 }

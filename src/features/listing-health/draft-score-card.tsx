@@ -4,8 +4,8 @@
  * coverage and confidence, and a link to the health page.
  *
  * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, and while
- * the scans answer 404 or 501 (the frontend ships before the backend) or fail. With no scan yet it
- * is one quiet line, "Not scanned yet. Open health".
+ * the scans answer 404 or 501 (the frontend ships before the backend) or fail. With no finished
+ * scan yet it is one quiet line, "No health score yet. Open health".
  */
 import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
@@ -26,9 +26,9 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   if (!enabled || scans.error || scan.error || scans.isPending) return null
   if (!pick)
     return (
-      // A listing never scanned still gets a way to its health page: one quiet line.
+      // No finished scan (never scanned, or only failed scans): still a way to its health page.
       <p className="flex flex-wrap items-center gap-x-2 text-small text-ink-2" data-testid="draft-not-scanned">
-        Not scanned yet.
+        No health score yet.
         <Link to="/listings/$listingId/health" params={{ listingId: listing.id }} className="font-semibold text-brand hover:underline" data-testid="open-health">
           Open health
         </Link>

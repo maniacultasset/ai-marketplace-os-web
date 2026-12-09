@@ -95,7 +95,7 @@ describe('DraftScoreCard', () => {
   it('shows one quiet line with a way to health when the listing was never scanned', async () => {
     setup({ 'GET /listing-health/scans': () => json(200, page([])) })
     const line = await screen.findByTestId('draft-not-scanned')
-    expect(line.textContent).toContain('Not scanned yet.')
+    expect(line.textContent).toContain('No health score yet.')
     expect(screen.getByTestId('open-health')).toBeTruthy()
     expect(screen.queryByTestId('draft-score-card')).toBeNull()
   })
