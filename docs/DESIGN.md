@@ -28,6 +28,7 @@ in a component. Use these Tailwind names:
 | brand `#2F46D6`, brand-hover, brand-bg, brand-line | `bg-brand`, `hover:bg-brand-hover`, `bg-brand-bg`, `border-brand-line` | One primary action, selected state, in progress |
 | scrim | `bg-scrim` | Dialog, sheet and alert overlays (flat, never blurred) |
 | success, attention, danger (+ `-bg`, `-line`, `-tint`, `-ink`) | `text-success`, `bg-attention-bg`, `border-danger-line`, `bg-attention-tint` … | Live and passed / needs you and blocked / error and destructive |
+| risk `#A83A00` (+ `-bg`, `-line`, `-ink`) | `text-risk`, `bg-risk-bg`, `border-risk-line` | V2 health: the "At risk" band and High severity only. An orange between attention (Needs work) and danger (Critical), 6.2:1 on surface |
 | photo `#EBE9E5` | `bg-photo` | The soft neutral behind the landing's product photos, seen only while a photo loads |
 | hero-field, hero-field-corner | `hero-field`, `hero-field-corner` utilities | The landing's light field: surface fading into canvas from the top left. Hero (full bleed) and final call to action only. See **Landing hero** |
 
@@ -187,6 +188,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
 | `Icon`, `IconGlyph`, `IconTile`, `MonogramTile`, `LogoMark`, `Wordmark` | `la/icons` | See **Icons**. The hi-fi icon paths (24 grid, 1.75 stroke), any-source glyph, matte icon tiles and monogram tiles. |
+| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The score ring is only reachable through `ScoreSummary`, so a score always shows with its coverage and confidence in words; Low confidence adds "Provisional". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. Compliance & Status is its own panel (● Clear, ▲ Issues, ■ Blocked). Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md. |
 | States | `components/states` | `ErrorState` (with reference id), `EmptyState`, `Forbidden`, `NotFound`, `RequireAction`. Loading uses skeletons shaped like the content. |
 
 ## Landing hero
