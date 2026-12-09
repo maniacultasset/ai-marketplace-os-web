@@ -16,7 +16,7 @@ import { api, unwrap } from '@/api/client'
 import { idempotencyHeader } from '@/api/idempotency'
 import { walkPages } from '@/features/products-add/catalog'
 import { invalidateListingWork } from '@/features/listings/api'
-import { pollDelay } from '@/features/listing-health/api'
+import { pollDelay, useListingHealthEnabled } from '@/features/listing-health/api'
 import { useKeys } from '@/lib/query-keys'
 import type { Marketplace } from '@/lib/query-keys'
 import { batchPollDelay, batchView, type Batch, type BatchAccepted, type FailedItem, type SheetRead } from './model'
@@ -56,9 +56,11 @@ export function useBatch(batchId: string | null | undefined) {
   useEffect(() => {
     startedAt.current = Date.now()
   }, [batchId])
+  // Behind the same switch as the rest of V2: while it is off, no /batches read.
+  const on = useListingHealthEnabled()
   const q = useQuery({
     queryKey: keys.batches.detail(batchId ?? 'none'),
-    enabled: !!batchId,
+    enabled: on && !!batchId,
     queryFn: (): Promise<Batch> => unwrap(api.GET('/batches/{batch_id}', { params: { path: { batch_id: batchId! } } })),
     refetchIntervalInBackground: false,
     refetchInterval: (query) => {
@@ -85,9 +87,10 @@ export function useBatch(batchId: string | null | undefined) {
 /** Every failed row of a run, in row order (walked with the page cap). */
 export function useFailedItems(batchId: string | null | undefined, enabled: boolean) {
   const keys = useKeys()
+  const on = useListingHealthEnabled()
   return useQuery({
     queryKey: keys.batches.failedItems(batchId ?? 'none'),
-    enabled: !!batchId && enabled,
+    enabled: on && !!batchId && enabled,
     queryFn: () =>
       walkPages<FailedItem>((cursor) =>
         unwrap(api.GET('/batches/{batch_id}/failed-items', { params: { path: { batch_id: batchId! }, query: { limit: 200, cursor } } })),

@@ -34,9 +34,10 @@ import type { Schema } from '@/api/types'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CONCEPT_ICON, FooterBar, Icon, IconTile, LaCard, ProgressBar, StatusChip, Stepper, UnavailableButton } from '@/components/la'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useImportDraft, useSheetRead } from '@/features/bulk-draft/api'
-import { BatchProgress } from '@/features/bulk-draft/batch-progress'
-import { isXlsx, XLSX_MIME } from '@/features/bulk-draft/model'
+import { useBatch, useImportDraft, useSheetRead } from '@/features/bulk-draft/api'
+import { BatchProgress, RunRefusal } from '@/features/bulk-draft/batch-progress'
+import { batchView, isXlsx, XLSX_MIME } from '@/features/bulk-draft/model'
+import { useBrandProfile } from '@/features/brand/api'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { openForDrafts } from '@/features/marketplaces/meta'
 import { ErrorState } from '@/components/states/error-state'
@@ -682,6 +683,9 @@ function CheckAndSend({
   const navigate = useNavigate()
   // V2: drafts are made on the server for the whole import (else from this tab, as before).
   const serverDraft = useListingHealthEnabled()
+  // Until the brand is read the V1 and V2 paths are both unknown: neither is offered yet.
+  const brand = useBrandProfile()
+  const brandKnown = !brand.isPending
   const importDraft = useImportDraft(importId)
   const draftIntent = useIntentKey()
   const qc = useQueryClient()
@@ -708,8 +712,11 @@ function CheckAndSend({
 
   const local = analyses.get(importId)
   const entry = history.entries.find((e) => e.import_id === importId)
-  // The run of this import: from the URL, else remembered with the import (a reopened tab).
-  const runBatch = batchId ?? entry?.batch_id ?? null
+  // The run of this import: from the URL, else remembered with the import (a reopened tab). Only
+  // while the V2 switch is on: switched off (or rolled back), the import drafts the V1 way.
+  const runBatch = serverDraft ? (batchId ?? entry?.batch_id ?? null) : null
+  const run = useBatch(runBatch)
+  const runView = run.data ? batchView(run.data) : null
   const r = report.data
 
   // Both counts are read from the failed rows, so they wait for them: before, the first render
@@ -935,7 +942,7 @@ function CheckAndSend({
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
+        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
 
         {runBatch ? (
           <BatchProgress
@@ -947,16 +954,13 @@ function CheckAndSend({
         ) : null}
 
         {importDraft.error ? (
-          <Banner tone="danger" role="alert" className="mt-4" title="Drafting did not start">
-            <p>
-              {isApiError(importDraft.error) && importDraft.error.type === 'RATE_LIMITED'
-                ? 'A bulk run is already going for this brand. It carries on by itself; start this one when it ends.'
-                : isApiError(importDraft.error) && importDraft.error.status === 409
-                  ? 'Nothing is left to draft: every product of this file already has a draft there.'
-                  : describeError(importDraft.error)}
-            </p>
-            {isApiError(importDraft.error) ? <ReferenceId id={importDraft.error.correlationId} /> : null}
-          </Banner>
+          <div className="mt-4">
+            <RunRefusal
+              error={importDraft.error}
+              title="Drafting did not start"
+              nothingLeft="Nothing is left to draft: every product of this file already has a draft there."
+            />
+          </div>
         ) : null}
 
         {results ? (
@@ -981,7 +985,11 @@ function CheckAndSend({
       <FooterBar
         status={
           runBatch
-            ? 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
+            ? runView?.done
+              ? runView.failed > 0
+                ? 'Drafting finished. Review the drafts, or fix the failed rows and retry them.'
+                : 'Drafting finished. Review the drafts.'
+              : 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
             : done
             ? `${planProducts} ${planProducts === 1 ? 'product goes' : 'products go'} to the agent${
                 sendable.length > planProducts && listOn.length ? ` (${sendable.length - planProducts} already drafted there)` : ''
@@ -1005,7 +1013,7 @@ function CheckAndSend({
         ) : (
           <Button
             className="min-w-44"
-            disabled={!done || plan.send.length === 0 || !!sending || importDraft.isPending}
+            disabled={!done || !brandKnown || plan.send.length === 0 || !!sending || importDraft.isPending}
             onClick={() => void send()}
             data-testid="bulk-send"
           >

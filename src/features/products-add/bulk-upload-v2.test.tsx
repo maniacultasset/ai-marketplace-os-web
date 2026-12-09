@@ -200,4 +200,48 @@ describe('Bulk upload, V2 on', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/batches/{batch_id}/retry-failed', expect.anything()))
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ search: expect.objectContaining({ batch: BATCH2 }) })))
   })
+
+  it('a finished run changes the footer to say drafting finished', async () => {
+    serve((path) => {
+      if (path === '/batches/{batch_id}') return ok(batch('partial', { drafted: 199, failed: 1 }))
+      if (path === '/batches/{batch_id}/failed-items') return ok(page(failed.slice(0, 1)))
+      return undefined
+    })
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('199 drafted, 1 needs attention')
+    await waitFor(() => expect(screen.getByText(/Drafting finished\. Review the drafts, or fix the failed rows/)).toBeTruthy())
+  })
+
+  it('"nothing left to draft" (409 INVALID_STATUS_TRANSITION) reads calm, never as an alert', async () => {
+    serve()
+    const body = { error: { type: 'INVALID_STATUS_TRANSITION', message: 'm', status: 409, correlation_id: 'r', details: null, error_report: null } }
+    post.mockImplementation((path: string) =>
+      path === '/imports/{import_id}/draft'
+        ? Promise.resolve({ data: undefined, error: body, response: new Response(JSON.stringify(body), { status: 409 }) })
+        : new Promise(() => {}),
+    )
+    renderBulk({ importId: IMPORT, jobId: JOB })
+    const send = await screen.findByTestId('bulk-send')
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false))
+    await userEvent.click(send)
+    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('Nothing is left to draft')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('Bulk upload, V2 off (or rolled back)', () => {
+  it('ignores a batch in the URL and in the import history: no /batches read, and the V1 picker and Send stay', async () => {
+    localStorage.setItem(
+      'mkos.imports.t1.u1',
+      JSON.stringify([{ import_id: IMPORT, job_id: JOB, filename: 'catalog.csv', size: 10, created_at: '2026-12-09T10:00:00Z', batch_id: BATCH }]),
+    )
+    serve((path) => (path === '/tenants/me' ? ok({ ...tenant, capabilities: { listing_health_enabled: false } }) : undefined))
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const send = await screen.findByTestId('bulk-send')
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByTestId('batch-progress')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Sell on' })).toBeTruthy()
+    expect(get.mock.calls.some((c) => String(c[0]).startsWith('/batches'))).toBe(false)
+    localStorage.clear()
+  })
 })

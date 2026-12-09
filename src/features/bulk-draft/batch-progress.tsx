@@ -13,8 +13,9 @@ import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
+import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
+import { useMe } from '@/lib/auth'
 import { mpName } from '@/features/listing-flow/format'
 import { toastError } from '@/lib/toast'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -101,16 +102,7 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
       </div>
       {retry.error ? (
         <div className="px-4 pb-4">
-          <Banner tone="danger" role="alert" title="The failed rows were not sent again">
-            <p>
-              {isApiError(retry.error) && retry.error.type === 'INVALID_STATUS_TRANSITION'
-                ? 'There is nothing to retry: every failed row is already queued or fixed.'
-                : isApiError(retry.error) && retry.error.type === 'RATE_LIMITED'
-                  ? 'Another bulk run is going for this brand. Retry once it ends.'
-                  : describeError(retry.error)}
-            </p>
-            {isApiError(retry.error) ? <ReferenceId id={retry.error.correlationId} /> : null}
-          </Banner>
+          <RunRefusal error={retry.error} title="The failed rows were not sent again" nothingLeft="There is nothing to retry: every failed row is already queued or fixed." />
         </div>
       ) : null}
       {rows.isPending ? (
@@ -154,8 +146,44 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
   )
 }
 
+/**
+ * A bulk run that did not start. Expected states (nothing left, another run going, today's
+ * allowance used, AI paused) read calm; anything else is a real fault.
+ */
+export function RunRefusal({ error, title, nothingLeft }: { error: unknown; title: string; nothingLeft: string }) {
+  const calm = !isApiError(error)
+    ? null
+    : error.type === 'INVALID_STATUS_TRANSITION'
+      ? nothingLeft
+      : error.type === 'RATE_LIMITED'
+        ? 'Another bulk run is going for this brand. It carries on by itself; start this one when it ends.'
+        : error.type === 'BUDGET_EXCEEDED'
+          ? error.message || 'Today’s AI allowance for this brand is used. It resets at 5:30 am IST.'
+          : isAiPausedError(error)
+            ? AI_PAUSED_REASON
+            : null
+  if (calm)
+    return (
+      <Banner tone="attention" role="status" title={title} data-testid="run-refusal-calm">
+        <p>{calm}</p>
+      </Banner>
+    )
+  return (
+    <Banner tone="danger" role="alert" title={title}>
+      <p>{describeError(error)}</p>
+      {isApiError(error) ? <ReferenceId id={error.correlationId} /> : null}
+    </Banner>
+  )
+}
+
+/** Shown only when the run's outcome changes, so a screen reader is not told every 3 s poll. */
+function announcement(view: BatchView): string {
+  return view.outcome === 'running' ? 'Drafting is running on the server.' : view.headline
+}
+
 export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv' }: { batchId: string; onRetried: (batchId: string) => void; filename?: string }) {
   const q = useBatch(batchId)
+  const isOwner = useMe().data?.role === 'owner'
   if (q.isPending)
     return (
       <LaCard aria-busy="true" className="mt-4">
@@ -172,15 +200,17 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
   const b = q.data
   const view = batchView(b)
   const chip = OUTCOME_CHIP[view.outcome]
-  const cost = costText(b.items?.cost_usd)
+  // The AI cost is for the owner only until it is a product decision for sellers (plan 2.9).
+  const cost = isOwner ? costText(b.items?.cost_usd) : null
   return (
     <div className="mt-4 flex flex-col gap-4" data-testid="batch-progress" data-outcome={view.outcome}>
       <LaCard>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-h3 text-ink" role="status" aria-live="polite">
-              {view.headline}
-            </h3>
+            <h3 className="text-h3 text-ink">{view.headline}</h3>
+            <p className="sr-only" role="status">
+              {announcement(view)}
+            </p>
             <p className="mt-0.5 text-small text-ink-2">{view.line}</p>
           </div>
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
@@ -189,7 +219,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Count value={view.drafted} label="drafted" tone="success" />
           <Count value={view.waiting} label="queued or drafting" />
-          <Count value={view.needsAttention} label="need attention" tone={view.needsAttention ? 'attention' : undefined} />
+          <Count value={view.needsAttention} label={view.needsAttention === 1 ? 'needs attention' : 'need attention'} tone={view.needsAttention ? 'attention' : undefined} />
           <Count value={view.skipped} label="needed no draft" />
         </div>
         {cost ? <p className="mt-3 text-caption text-ink-3">AI cost so far: {cost}</p> : null}

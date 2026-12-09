@@ -81,7 +81,7 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
       line = v.skipped ? `${plural(v.skipped, 'product')} needed no new draft.` : 'Every product was drafted. A person approves each one before it is sent.'
       break
     case 'partial':
-      headline = `${v.drafted.toLocaleString('en-IN')} drafted, ${v.needsAttention.toLocaleString('en-IN')} need attention`
+      headline = `${v.drafted.toLocaleString('en-IN')} drafted, ${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
       line = 'Each row below says why and what to do. Fix them, then retry only those rows.'
       break
     case 'failed':
