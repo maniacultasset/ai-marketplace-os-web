@@ -146,7 +146,7 @@ export function summarizeListings(listings: readonly (Pick<Listing, 'status' | '
     publish: 0,
     publishAmazon: 0,
     problem: 0,
-    byMarketplace: { amazon: emptyTotals(), flipkart: emptyTotals() },
+    byMarketplace: { amazon: emptyTotals(), flipkart: emptyTotals(), myntra: emptyTotals(), meesho: emptyTotals(), nykaa: emptyTotals() },
   }
   const products = new Set<string>()
   for (const l of listings) {

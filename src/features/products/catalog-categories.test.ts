@@ -8,19 +8,21 @@ const m = (marketplace: 'amazon' | 'flipkart', product_type: string, product_typ
   external_category_id: null,
   template_version: 1,
 })
-const KURTA: CatalogCategory = {
+/** A category as an older backend sends it: with no `group` (the contract now defaults it to `other`). */
+const older = (c: Omit<CatalogCategory, 'group'> & { group?: CatalogCategory['group'] }) => c as CatalogCategory
+const KURTA: CatalogCategory = older({
   category: 'ethnic_wear_kurta_sets',
   label: 'Kurta sets',
   enabled: true,
   marketplaces: [m('amazon', 'KURTA', 'Kurta'), m('flipkart', 'kurta', 'Kurta')],
-}
-const TEES: CatalogCategory = {
+})
+const TEES: CatalogCategory = older({
   category: 'tshirts',
   label: 'T-shirts',
   enabled: true,
   marketplaces: [m('amazon', 'SHIRT', 'Shirt'), m('flipkart', 't_shirt', 'T-shirt')],
-}
-const LAMPS: CatalogCategory = { category: 'home_decor_lamps', label: 'Lamps', enabled: false, marketplaces: [m('amazon', 'LAMP', 'Lamp')] }
+})
+const LAMPS: CatalogCategory = older({ category: 'home_decor_lamps', label: 'Lamps', enabled: false, marketplaces: [m('amazon', 'LAMP', 'Lamp')] })
 
 describe('category picker mapping (client feedback 11 Nov)', () => {
   it('reads the marketplace mapping in plain words', () => {
@@ -54,7 +56,7 @@ describe('category picker mapping (client feedback 11 Nov)', () => {
   })
 
   it('client feedback 17 Nov: groups by the backend `group`, deriving it when an older backend leaves it out', () => {
-    const jeans: CatalogCategory = { category: 'jeans', label: 'Jeans', enabled: true, marketplaces: [] }
+    const jeans: CatalogCategory = older({ category: 'jeans', label: 'Jeans', enabled: true, marketplaces: [] })
     const saree: CatalogCategory = { category: 'sarees', label: 'Sarees', enabled: true, group: 'ethnic', marketplaces: [] }
     expect(catalogChoices([TEES, jeans, saree]).map((c) => [c.value, c.group])).toEqual([
       ['tshirts', 'topwear'],

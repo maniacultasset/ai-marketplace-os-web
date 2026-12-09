@@ -17,7 +17,7 @@ export type CatalogMapping = Schema<'MarketplaceCategoryOut'>
 export type CategoryCatalog = Schema<'CategoryCatalogOut'>
 type Marketplace = CatalogMapping['marketplace']
 
-const NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart' }
+const NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 const ORDER: readonly Marketplace[] = ['amazon', 'flipkart']
 
 export function useCatalogCategories() {

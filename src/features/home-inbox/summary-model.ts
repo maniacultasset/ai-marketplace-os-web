@@ -10,6 +10,7 @@
  * `listingBucket`, a copy of the backend's), so the list shows exactly the products that own the
  * listings the tile counts.
  */
+import { isV1Marketplace } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
 import type { TileTone } from '@/components/la/icons'
 import type { ListingFilter } from '@/features/products-add/catalog-model'
@@ -148,7 +149,7 @@ const KIND_ICON: Record<NeedsYouItem['kind'], { icon: 'alert' | 'info' | 'check'
   publish: { icon: 'upload', tone: 'brand' },
 }
 
-const MARKETPLACE_NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart' }
+const MARKETPLACE_NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 
 export interface WaitingRow {
   key: string
@@ -295,7 +296,7 @@ export function cardNext(
   if (status?.next_step === 'none' && totals.listings > 0) {
     return {
       label: `See ${n(totals.listings)} ${plural(totals.listings, 'listing')}`,
-      target: { to: '/products', search: { marketplace: m } },
+      target: { to: '/products', search: { marketplace: isV1Marketplace(m) ? m : undefined } },
       definition: CARD_DEFINITION.all,
     }
   }
@@ -345,7 +346,10 @@ export interface MarketCardView {
 }
 
 /** Products filtered to this marketplace's listings in `bucket`. */
-const marketTarget = (bucket: ListingFilter, m: Marketplace): Target => ({ to: '/products', search: { listing: bucket, marketplace: m } })
+const marketTarget = (bucket: ListingFilter, m: Marketplace): Target => ({
+  to: '/products',
+  search: { listing: bucket, marketplace: isV1Marketplace(m) ? m : undefined },
+})
 
 /**
  * A marketplace card from the summary (client feedback item 6): every number says what it counts

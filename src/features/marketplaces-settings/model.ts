@@ -2,14 +2,14 @@
  * Pure logic for the Marketplaces (p04 layout), Settings and Activity screens. No React here, so
  * every rule is unit tested (model.test.ts).
  */
-import type { MarketplaceId } from '@/components/la/marketplace'
+import type { MarketplaceId, V1Marketplace } from '@/components/la/marketplace'
 import { ROADMAP } from '@/components/la/roadmap'
 import { NOT_YET } from '@/components/la/unavailable'
 import type { CurrentAccounts, Marketplace, MarketplaceAccount } from '@/features/marketplaces/api'
 
-export const SUPPORTED: readonly Marketplace[] = ['amazon', 'flipkart']
+export const SUPPORTED: readonly V1Marketplace[] = ['amazon', 'flipkart']
 
-export function isSupported(id: string): id is Marketplace {
+export function isSupported(id: string): id is V1Marketplace {
   return (SUPPORTED as readonly string[]).includes(id)
 }
 
@@ -17,7 +17,7 @@ export function isSupported(id: string): id is Marketplace {
 export type ConnectionKind = 'connected' | 'reconnect' | 'not-connected'
 
 export interface Connection {
-  marketplace: Marketplace
+  marketplace: V1Marketplace
   kind: ConnectionKind
   /** The live (non-revoked) account, if any. */
   account: MarketplaceAccount | null
@@ -25,7 +25,7 @@ export interface Connection {
   previous: MarketplaceAccount | null
 }
 
-export function connectionFor(current: CurrentAccounts, marketplace: Marketplace): Connection {
+export function connectionFor(current: CurrentAccounts, marketplace: V1Marketplace): Connection {
   const account = current.live[marketplace]
   const kind: ConnectionKind = !account
     ? 'not-connected'
@@ -39,7 +39,7 @@ export function connectionFor(current: CurrentAccounts, marketplace: Marketplace
  * The row selected when the URL names none: the first that needs the seller (reconnect), then the
  * first connected one, then Amazon. Matches p04, which opens on the row with something to do.
  */
-export function defaultSelection(current: CurrentAccounts | undefined): Marketplace {
+export function defaultSelection(current: CurrentAccounts | undefined): V1Marketplace {
   if (!current) return 'amazon'
   const rows = SUPPORTED.map((m) => connectionFor(current, m))
   return (rows.find((r) => r.kind === 'reconnect') ?? rows.find((r) => r.kind === 'connected') ?? rows[0]!).marketplace
@@ -50,7 +50,7 @@ export function defaultSelection(current: CurrentAccounts | undefined): Marketpl
  * deployment's one marketplace for it: Kuinn connects Amazon India (marketplace A21TJRUUN4KGV)
  * and Flipkart India only. With the API's `marketplace_id`, the id follows ("India · A21TJRUUN4KGV").
  */
-export const DEFAULT_REGION: Record<Marketplace, string> = { amazon: 'India', flipkart: 'India' }
+export const DEFAULT_REGION: Record<Marketplace, string> = { amazon: 'India', flipkart: 'India', myntra: 'India', meesho: 'India', nykaa: 'India' }
 
 export function regionText(account: Pick<MarketplaceAccount, 'marketplace' | 'region' | 'marketplace_id'>): string {
   const region = account.region?.trim() || DEFAULT_REGION[account.marketplace]
@@ -87,7 +87,7 @@ export function isTokenExpired(account: MarketplaceAccount | null, now: number):
  * disabled "Join waitlist" (la/unavailable `ROADMAP`, the landing page's wording; prod QA 9 Nov).
  */
 export interface WaitlistRow {
-  id: Exclude<MarketplaceId, Marketplace>
+  id: Exclude<MarketplaceId, V1Marketplace>
   /** Sub line under the name. */
   note: string
   reason: string

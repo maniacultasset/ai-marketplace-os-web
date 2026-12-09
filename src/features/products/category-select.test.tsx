@@ -76,8 +76,9 @@ describe('CategorySelect', () => {
 
   it('uses the backend group, and a slug map when the backend sends none', async () => {
     const catalog: CatalogCategory[] = [
-      { category: 'tshirts', label: 'T-shirts', enabled: true },
-      { category: 'jeans', label: 'Jeans', enabled: true },
+      // An older backend sends no `group` (the contract now defaults it to `other`).
+      { category: 'tshirts', label: 'T-shirts', enabled: true } as CatalogCategory,
+      { category: 'jeans', label: 'Jeans', enabled: true } as CatalogCategory,
       { category: 'sarees', label: 'Sarees', enabled: true, group: 'ethnic' },
     ]
     render(<Harness catalog={catalog} />)

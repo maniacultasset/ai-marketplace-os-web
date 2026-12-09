@@ -4,6 +4,7 @@
  * Search and the filters run over the loaded catalog (the API has no product search or facets);
  * the counts in the segmented filter are computed from the same rows, so they sum to All.
  */
+import type { V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
@@ -458,7 +459,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const setQ = (v: string) => setFilters({ q: v })
   const setBucket = (v: Bucket | 'all' | 'archived') => setFilters({ status: v === 'all' ? undefined : v })
   const setCategory = (v: string | null) => setFilters({ category: v ?? undefined })
-  const setMarketplace = (v: Marketplace | null) => setFilters({ marketplace: v ?? undefined })
+  const setMarketplace = (v: V1Marketplace | null) => setFilters({ marketplace: v ?? undefined })
   const [selection, setSelection] = useState<RowSelectionState>({})
   const [adding, setAdding] = useState<CatalogRow[] | null>(null)
   const [deleting, setDeleting] = useState<{ rows: CatalogRow[]; clear: () => void } | null>(null)
@@ -632,7 +633,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                   <FilterSelect
                     label="Marketplace"
                     value={marketplace}
-                    onChange={(v) => setMarketplace(v as Marketplace | null)}
+                    onChange={(v) => setMarketplace(v as V1Marketplace | null)}
                     options={[
                       { value: 'amazon', label: 'Listed on Amazon' },
                       { value: 'flipkart', label: 'Listed on Flipkart' },

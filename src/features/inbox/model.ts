@@ -20,7 +20,7 @@ export type IssueResolution = NonNullable<Issue['resolution']>
 
 export const ISSUE_STATUSES = ['open', 'auto_fixed', 'resolved', 'dismissed'] as const satisfies readonly IssueStatus[]
 export const TASK_STATUSES = ['open', 'answered', 'applied', 'cancelled'] as const satisfies readonly TaskStatus[]
-export const MARKETPLACES = ['amazon', 'flipkart'] as const satisfies readonly Marketplace[]
+export const MARKETPLACES = ['amazon', 'flipkart', 'myntra', 'meesho', 'nykaa'] as const satisfies readonly Marketplace[]
 
 export const ISSUE_STATUS_LABEL: Record<IssueStatus, string> = {
   open: 'Open',
@@ -44,6 +44,8 @@ export const SOURCE_LABEL: Record<ErrorSource, string> = {
   amazon_adapter: 'Amazon',
   flipkart_adapter: 'Flipkart',
   system: 'System',
+  health: 'Listing health',
+  monitor: 'Listing monitor',
 }
 export const SOURCES = [
   'schema',
@@ -53,9 +55,11 @@ export const SOURCES = [
   'amazon_adapter',
   'flipkart_adapter',
   'system',
+  'health',
+  'monitor',
 ] as const satisfies readonly ErrorSource[]
 
-export const MARKETPLACE_LABEL: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart' }
+export const MARKETPLACE_LABEL: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   missing_fact: 'Missing fact',
@@ -105,6 +109,9 @@ export const ERROR_CODES = [
   'SUBMISSION_IN_FLIGHT', 'SUBMISSION_NOT_APPLIED', 'TENANT_SUSPENDED', 'TIMEOUT', 'TOKEN_LIMIT', 'UNAUTHENTICATED',
   'UNKNOWN_FACT_KEY', 'UNSUPPORTED_CLAIM', 'VALIDATION_FAILED', 'VALUE_NOT_ALLOWED',
   'VARIANT_MATRIX_INCOMPLETE', 'VARIATION_INVALID',
+  // V2 Week 1: listing health, fixes and the monitor.
+  'CONTENT_DRIFT', 'FIX_VERIFY_FAILED', 'HEALTH_CONTENT_WEAK', 'HEALTH_SCORE_DROP', 'LISTING_NOT_BUYABLE',
+  'LISTING_NOT_IN_KUINN', 'LISTING_SUPPRESSED',
 ] as const satisfies readonly ErrorCode[]
 
 /** `BANNED_TERM` → "Banned term"; `PRICE_ABOVE_MRP` → "Price above MRP". */
@@ -318,7 +325,13 @@ export function linkedIssues(taskId: string, issues: readonly Issue[]): Issue[] 
   return issues.filter((i) => i.human_task_id === taskId).sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))
 }
 
-const SELLER_PORTAL: Record<Issue['marketplace'], string> = { amazon: 'Amazon Seller Central', flipkart: 'Flipkart Seller Hub' }
+const SELLER_PORTAL: Record<Issue['marketplace'], string> = {
+  amazon: 'Amazon Seller Central',
+  flipkart: 'Flipkart Seller Hub',
+  myntra: 'your Myntra seller account',
+  meesho: 'your Meesho seller account',
+  nykaa: 'your Nykaa Fashion seller account',
+}
 
 /**
  * What the person does about an account task, in plain words. `publishingPaused`: Amazon publishing

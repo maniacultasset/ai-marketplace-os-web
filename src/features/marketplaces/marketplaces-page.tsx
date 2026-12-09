@@ -1,9 +1,10 @@
 import { MarketplaceConnections } from '@/features/marketplaces-settings/marketplace-connections'
-import { useMarketplaceAccounts, type Marketplace } from './api'
+import type { V1Marketplace } from '@/components/la/marketplace'
+import { useMarketplaceAccounts } from './api'
 import { AccountsHistory } from './accounts-history'
 
 /** /marketplaces: hi-fi 04 list + detail, then every connection ever made (all statuses). */
-export function MarketplacesPage({ selected, onSelect }: { selected?: Marketplace; onSelect: (m: Marketplace) => void }) {
+export function MarketplacesPage({ selected, onSelect }: { selected?: V1Marketplace; onSelect: (m: V1Marketplace) => void }) {
   const list = useMarketplaceAccounts()
   return (
     <div className="flex flex-col gap-8">

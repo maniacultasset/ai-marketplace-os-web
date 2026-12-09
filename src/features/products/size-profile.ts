@@ -67,8 +67,8 @@ export const isBottomwear = (category: string | null | undefined) => categoryGro
 const isMeasure = (m: string): m is Measure => (MEASURES as readonly string[]).includes(m)
 
 function fromOut(p: SizeProfileOut): SizeProfile | null {
-  const measures = p.measures.filter(isMeasure)
-  const sizes = p.sizes.map((s) => s.trim()).filter(Boolean)
+  const measures = (p.measures ?? []).filter(isMeasure)
+  const sizes = (p.sizes ?? []).map((s) => s.trim()).filter(Boolean)
   if (!measures.length && !sizes.length) return null
   return { sizeSystem: p.size_system, sizes: sizes.length ? sizes : COMMON_SIZES, measures: measures.length ? measures : DEFAULT_MEASURES }
 }

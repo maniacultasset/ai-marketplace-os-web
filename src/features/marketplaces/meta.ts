@@ -10,6 +10,9 @@ export const MARKETPLACE_META: Record<
 > = {
   amazon: { name: 'Amazon', short: 'Amazon', console: 'Seller Central' },
   flipkart: { name: 'Flipkart', short: 'Flipkart', console: 'the Flipkart seller dashboard' },
+  myntra: { name: 'Myntra', short: 'Myntra', console: 'the Myntra seller portal' },
+  meesho: { name: 'Meesho', short: 'Meesho', console: 'the Meesho supplier panel' },
+  nykaa: { name: 'Nykaa Fashion', short: 'Nykaa', console: 'the Nykaa seller portal' },
 }
 
 /** Connection health → hi-fi status chip (glyph + word, never colour alone). */
@@ -26,7 +29,14 @@ export const STATUS_META: Record<AccountStatus | 'none', { label: string; chip: 
  * access is confirmed, so its drafts open only once the brand has Flipkart connected. Set flipkart
  * to true when the connector opens.
  */
-export const DRAFTS_BEFORE_CONNECT: Readonly<Record<Marketplace, boolean>> = { amazon: true, flipkart: false }
+export const DRAFTS_BEFORE_CONNECT: Readonly<Record<Marketplace, boolean>> = {
+  amazon: true,
+  flipkart: false,
+  // In the contract for the V2 engine only: no connector, no drafts.
+  myntra: false,
+  meesho: false,
+  nykaa: false,
+}
 
 /**
  * Publishing is not open for brands yet (Flipkart: "Next" on the landing page), and this brand has

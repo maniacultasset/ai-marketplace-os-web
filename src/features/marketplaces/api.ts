@@ -48,8 +48,8 @@ export function useCurrentMarketplaceAccounts() {
   return useQuery({
     queryKey: [...keys.marketplaceAccounts.list(), 'current'] as const,
     queryFn: async (): Promise<CurrentAccounts> => {
-      const live: CurrentAccounts['live'] = { amazon: null, flipkart: null }
-      const previous: CurrentAccounts['previous'] = { amazon: null, flipkart: null }
+      const live: CurrentAccounts['live'] = { amazon: null, flipkart: null, myntra: null, meesho: null, nykaa: null }
+      const previous: CurrentAccounts['previous'] = { amazon: null, flipkart: null, myntra: null, meesho: null, nykaa: null }
       let cursor: string | undefined
       for (;;) {
         const page = await unwrap(
