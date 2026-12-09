@@ -13,6 +13,8 @@ export interface ImportHistoryEntry {
   filename: string
   size: number
   created_at: string
+  /** V2: the server-side drafting run of this import, so its progress can be found again. */
+  batch_id?: string
 }
 
 const MAX_ENTRIES = 50
@@ -30,7 +32,8 @@ function isEntry(v: unknown): v is ImportHistoryEntry {
     typeof e.job_id === 'string' &&
     typeof e.filename === 'string' &&
     typeof e.size === 'number' &&
-    typeof e.created_at === 'string'
+    typeof e.created_at === 'string' &&
+    (e.batch_id === undefined || typeof e.batch_id === 'string')
   )
 }
 
@@ -111,6 +114,19 @@ export function useImportHistory() {
     [key],
   )
 
+  const setBatch = useCallback(
+    (importId: string, batchId: string) => {
+      if (!key) return
+      const current = read(key)
+      if (!current.some((e) => e.import_id === importId && e.batch_id !== batchId)) return
+      write(
+        key,
+        current.map((e) => (e.import_id === importId ? { ...e, batch_id: batchId } : e)),
+      )
+    },
+    [key],
+  )
+
   const remove = useCallback(
     (importId: string) => {
       if (!key) return
@@ -124,5 +140,5 @@ export function useImportHistory() {
     [key],
   )
 
-  return useMemo(() => ({ entries, add, setJob, remove }), [entries, add, setJob, remove])
+  return useMemo(() => ({ entries, add, setJob, setBatch, remove }), [entries, add, setJob, setBatch, remove])
 }

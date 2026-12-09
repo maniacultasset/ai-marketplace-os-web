@@ -37,7 +37,7 @@ import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
-import { approveEligibility, BATCH_MAX, chunks, foldResult, publishable, resultHeadline, REVIEW_FILTERS, summarizeBatch, type ActionResult, type ReviewFilter } from './model'
+import { BATCH_MAX, bulkApproveEligibility, chunks, foldResult, publishable, resultHeadline, REVIEW_FILTERS, summarizeBatch, type ActionResult, type ReviewFilter } from './model'
 
 export type BulkMarketplace = 'amazon' | 'flipkart'
 
@@ -192,7 +192,7 @@ export function BulkReviewPage({
       ? { ok: true, reason: '' }
       : { ok: false, reason: g.paused ? `Publishing to ${mpName(m)} is paused` : 'Publishing is not available here yet' }
   }
-  const approveE = approveEligibility(selected)
+  const approveE = bulkApproveEligibility(selected)
   const publishE = publishable(selected, open)
   // As on V1's Review screen, Publish is not offered at all where the marketplace can't be sent to now.
   const publishOpen = selected.some((r) => open(r.marketplace).ok)

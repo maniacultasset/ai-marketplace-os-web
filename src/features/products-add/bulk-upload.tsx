@@ -708,6 +708,8 @@ function CheckAndSend({
 
   const local = analyses.get(importId)
   const entry = history.entries.find((e) => e.import_id === importId)
+  // The run of this import: from the URL, else remembered with the import (a reopened tab).
+  const runBatch = batchId ?? entry?.batch_id ?? null
   const r = report.data
 
   // Both counts are read from the failed rows, so they wait for them: before, the first render
@@ -757,6 +759,8 @@ function CheckAndSend({
   const planProducts = new Set(plan.send.map((i) => i.product.id)).size
 
   const goToBatch = (id: string) => {
+    // Remembered with the import too, so the run is found again without the URL (a closed tab).
+    history.setBatch(importId, id)
     const on = serializeListOn(listOn)
     void navigate({ to: '/add/bulk', search: { import: importId, ...(jobId ? { job: jobId } : {}), batch: id, ...(on ? { on } : {}) } })
   }
@@ -931,12 +935,12 @@ function CheckAndSend({
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done && !batchId ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
+        {done && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
 
-        {batchId ? (
+        {runBatch ? (
           <BatchProgress
-            key={batchId}
-            batchId={batchId}
+            key={runBatch}
+            batchId={runBatch}
             onRetried={goToBatch}
             filename={`${name?.replace(/\.(csv|xlsx)$/i, '') ?? 'import'}-failed-rows.csv`}
           />
@@ -976,7 +980,7 @@ function CheckAndSend({
       </Page>
       <FooterBar
         status={
-          batchId
+          runBatch
             ? 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
             : done
             ? `${planProducts} ${planProducts === 1 ? 'product goes' : 'products go'} to the agent${
@@ -985,8 +989,8 @@ function CheckAndSend({
             : 'Sending opens once the import has run.'
         }
       >
-        {results || batchId ? (
-          <Button asChild variant={batchId ? 'secondary' : undefined} data-testid="bulk-open-products">
+        {results || runBatch ? (
+          <Button asChild variant={runBatch ? 'secondary' : undefined} data-testid="bulk-open-products">
             <Link to="/products">Open products</Link>
           </Button>
         ) : (
@@ -994,7 +998,7 @@ function CheckAndSend({
             <Link to="/products">Cancel</Link>
           </Button>
         )}
-        {results || batchId ? null : !can('listing:generate') ? (
+        {results || runBatch ? null : !can('listing:generate') ? (
           <UnavailableButton reason="Your role can’t start drafts. An owner or operator can.">Send to the agent</UnavailableButton>
         ) : aiPaused ? (
           <UnavailableButton reason={AI_PAUSED_REASON} data-testid="bulk-send">Send to the agent</UnavailableButton>

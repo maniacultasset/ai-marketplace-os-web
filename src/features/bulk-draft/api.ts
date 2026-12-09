@@ -69,13 +69,16 @@ export function useBatch(batchId: string | null | undefined) {
   // When the run ends, the products, listings and failed rows read again (once per batch).
   const ended = q.data && batchView(q.data).done ? q.data.batch_id : null
   const seen = useRef<string | null>(null)
+  const running = !!q.data && !ended
   useEffect(() => {
+    // A retry of the same batch runs again: its end then invalidates again.
+    if (running) seen.current = null
     if (!ended || seen.current === ended) return
     seen.current = ended
     void qc.invalidateQueries({ queryKey: keys.batches.failedItems(ended) })
     void qc.invalidateQueries({ queryKey: keys.products.list() })
     invalidateListingWork(qc, keys, [])
-  }, [ended, qc, keys])
+  }, [ended, running, qc, keys])
   return q
 }
 

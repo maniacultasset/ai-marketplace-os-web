@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunks, foldResult, publishable, resultHeadline } from './model'
+import { bulkApproveEligibility, chunks, foldResult, publishable, resultHeadline } from './model'
 
 import type { Listing } from '@/features/listings/model'
 
@@ -31,6 +31,15 @@ describe('publishable', () => {
       ['c', 'Not approved'],
       ['a', 'Publishing to Amazon is paused'],
     ])
+  })
+})
+
+describe('bulkApproveEligibility', () => {
+  it('applies the bulk rule even to one selected row: a listing with warnings is approved on its own page', () => {
+    const one = bulkApproveEligibility([row('n', { status: 'needs_review', approved_version_id: null })])
+    expect(one.eligible).toEqual([])
+    expect(one.skipped[0]?.reason).toBe('Needs review: approve it on its own')
+    expect(bulkApproveEligibility([row('v', { status: 'validated', approved_version_id: null })]).eligible).toHaveLength(1)
   })
 })
 

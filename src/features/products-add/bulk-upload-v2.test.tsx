@@ -159,6 +159,17 @@ describe('Bulk upload, V2 on', () => {
     expect(screen.queryByTestId('bulk-send')).toBeNull()
   })
 
+  it('finds the run again from the import history when the URL has no batch (a reopened tab)', async () => {
+    localStorage.setItem(
+      'mkos.imports.t1.u1',
+      JSON.stringify([{ import_id: IMPORT, job_id: JOB, filename: 'catalog.xlsx', size: 10, created_at: '2026-12-09T10:00:00Z', batch_id: BATCH }]),
+    )
+    serve((path) => (path === '/batches/{batch_id}' ? ok(batch('running', { drafted: 10, queued: 190 })) : undefined))
+    renderBulk({ importId: IMPORT, jobId: JOB })
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('Drafting 10 of 200…')
+    localStorage.clear()
+  })
+
   it('a partial run lists each failed row with its reason and next step, downloads them and retries only them', async () => {
     serve((path) => {
       if (path === '/batches/{batch_id}') return ok(batch('partial', { drafted: 180, failed: 20 }))

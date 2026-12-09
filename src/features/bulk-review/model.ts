@@ -42,7 +42,20 @@ export function publishable<T extends Row>(rows: readonly T[], open: (marketplac
   return out
 }
 
-export { approveEligibility }
+/**
+ * Approve eligibility on the bulk screen: V1's multi-item rule always, even for one selected row
+ * (only `validated`), so a listing with warnings is approved on its own Review page after they are read.
+ */
+export function bulkApproveEligibility<T extends Row>(rows: readonly T[]): Eligibility<T> {
+  const v1 = approveEligibility(rows)
+  if (rows.length !== 1) return v1
+  const out: Eligibility<T> = { eligible: [], skipped: [...v1.skipped] }
+  for (const r of v1.eligible) {
+    if (r.status === 'validated') out.eligible.push(r)
+    else out.skipped.push({ listing: r, reason: 'Needs review: approve it on its own' })
+  }
+  return out
+}
 
 /** One action's honest result: done, refused by the server (with why), skipped before sending, or not sent. */
 export interface ActionResult<T> {
