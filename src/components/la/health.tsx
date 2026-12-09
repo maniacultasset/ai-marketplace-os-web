@@ -21,6 +21,7 @@ import {
   BAND_META,
   COMPLIANCE_CHECK_NAME,
   COMPLIANCE_META,
+  complianceCheckMeta,
   CONFIDENCE_WORD,
   contentDimensions,
   COVERAGE_REASON,
@@ -38,6 +39,7 @@ import {
   SEVERITY_META,
   toNumber,
   type Band,
+  type CheckResult,
   type ComplianceState,
   type ComplianceStatus,
   type Confidence,
@@ -241,8 +243,9 @@ export function ScanScoreLine({
         <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-caption text-ink-2">
           <span className="font-semibold text-ink tabular-nums">Content score {score}</span>
           {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
+          {/* no leading separator: this part wraps to its own line in the narrow history column */}
           <span>
-            · {coverage} of checks · {CONFIDENCE_WORD[summary.confidence!]} confidence
+            {coverage} of checks · {CONFIDENCE_WORD[summary.confidence!]} confidence
           </span>
         </span>
       ) : null}
@@ -254,14 +257,18 @@ export function ScanScoreLine({
 export function CompliancePanel({
   compliance,
   hardGates = [],
+  results = [],
   className,
 }: {
   compliance: Pick<ComplianceStatus, 'state' | 'coverage' | 'checks'>
   hardGates?: readonly string[]
+  /** The report's C-dimension check results, for each check's outcome word. */
+  results?: readonly CheckResult[]
   className?: string
 }) {
   const meta = COMPLIANCE_META[compliance.state]
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
+  const byId = new Map(results.map((r) => [r.id, r]))
   return (
     <LaCard className={className} data-testid="compliance-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -278,7 +285,14 @@ export function CompliancePanel({
             <li key={id} className="flex items-center gap-2">
               <code className="w-9 font-mono text-caption text-ink-3">{id}</code>
               <span className="text-ink">{COMPLIANCE_CHECK_NAME[id] ?? id}</span>
-              {gates.has(id) ? <MetaChip meta={COMPLIANCE_META.blocked}>Blocking</MetaChip> : null}
+              {gates.has(id) ? (
+                <MetaChip meta={COMPLIANCE_META.blocked}>Blocking</MetaChip>
+              ) : (
+                (() => {
+                  const outcome = complianceCheckMeta(byId.get(id))
+                  return outcome ? <MetaChip meta={outcome} testId={`compliance-check-${id}`} /> : null
+                })()
+              )}
             </li>
           ))}
         </ul>

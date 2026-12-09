@@ -195,7 +195,11 @@ function HealthReportView({
           <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} onFixMoved={() => void invalidate()} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <CompliancePanel compliance={report.compliance_status} hardGates={report.hard_gates} />
+          <CompliancePanel
+            compliance={report.compliance_status}
+            hardGates={report.hard_gates}
+            results={report.dimensions?.find((d) => d.dimension === 'C')?.checks ?? []}
+          />
           <LaCard>
             <CardHead title="Not measured" sub="Left out of the score, so it never reads as a zero. Images are not scored in V2." />
             {report.not_measured?.length ? (

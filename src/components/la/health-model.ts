@@ -107,12 +107,29 @@ export function contentDimensions(dims: readonly DimensionResult[] | null | unde
 }
 
 /** Compliance check names (2.5 C01-C05). */
+// Topics, not outcomes: a name like "No rule violations" read as a pass next to a blocking C03.
+// The outcome is a separate word (`complianceCheckMeta`).
 export const COMPLIANCE_CHECK_NAME: Record<string, string> = {
   C01: 'Live and buyable',
-  C02: 'No open marketplace errors',
-  C03: 'No rule violations',
+  C02: 'Marketplace errors',
+  C03: 'Rule violations',
   C04: 'Category and brand approval',
-  C05: 'Marketplace schema passes',
+  C05: 'Marketplace schema',
+}
+
+/**
+ * One compliance check's outcome as a glyph and a word, from the report's C dimension. A check
+ * the server did not run (`not_applicable`, e.g. live status on a draft, or `no_data`) says so,
+ * so its name never reads as a pass. `undefined` when the report has no result for the id.
+ */
+export function complianceCheckMeta(check: CheckResult | undefined): Meta | undefined {
+  if (!check) return undefined
+  if (check.result === 'not_applicable') return { label: 'Not applicable', glyph: '–', tone: 'neutral' }
+  if (check.result === 'no_data') return { label: 'Not checked', glyph: '○', tone: 'neutral' }
+  if (check.status === 'fail') return { label: CHECK_STATUS_WORD.fail, glyph: '■', tone: 'attention' }
+  if (check.status === 'warn') return { label: CHECK_STATUS_WORD.warn, glyph: '▲', tone: 'attention' }
+  if (check.status === 'pass') return { label: CHECK_STATUS_WORD.pass, glyph: '●', tone: 'success' }
+  return undefined
 }
 
 export const SEVERITY_META: Record<Severity, Meta> = {
@@ -139,7 +156,7 @@ export const ROOT_CAUSE: Record<NonNullable<HealthIssue['root_cause']>, string> 
   wrong_product_type: 'The product type looks wrong',
 }
 
-/** A gate id in words ("C01" → "Live and buyable"); an unknown id stays as it is. */
+/** A gate id in words ("C03" → "Rule violations"); an unknown id stays as it is. */
 export const gateName = (id: string) => COMPLIANCE_CHECK_NAME[id] ?? id
 
 /** A "not measured" item as a sentence-case line ("images (V3)" → "Images: not scored in V2"). */

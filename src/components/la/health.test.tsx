@@ -137,6 +137,23 @@ describe('CompliancePanel', () => {
     expect(screen.getByTestId('compliance-chip').getAttribute('data-tone')).toBe('attention')
     expect(screen.getAllByText('Blocking')).toHaveLength(1)
   })
+
+  it('words each check\'s outcome, so a check not run on a draft never reads as a pass', () => {
+    const check = (id: string, result: 'score' | 'not_applicable' | 'no_data', status: 'pass' | 'fail' | null = null) => ({ id, result, status, score: null, source: 'code' as const, evidence: [] })
+    render(
+      <CompliancePanel
+        compliance={{ state: 'blocked', coverage: '0.57', checks: ['C01', 'C03', 'C04', 'C05'] }}
+        hardGates={['C04']}
+        results={[check('C01', 'not_applicable'), check('C03', 'score', 'pass'), check('C04', 'score', 'fail'), check('C05', 'no_data')]}
+      />,
+    )
+    expect(screen.getByTestId('compliance-check-C01').textContent).toContain('Not applicable')
+    expect(screen.getByTestId('compliance-check-C03').textContent).toContain('Passed')
+    expect(screen.getByTestId('compliance-check-C05').textContent).toContain('Not checked')
+    // a hard gate keeps its Blocking word instead of a second chip
+    expect(screen.queryByTestId('compliance-check-C04')).toBeNull()
+    expect(screen.getAllByText('Blocking')).toHaveLength(1)
+  })
 })
 
 describe('DimensionBars', () => {
@@ -185,7 +202,7 @@ describe('notMeasuredText and gateName', () => {
   it('words not-measured items and gate ids', () => {
     expect(notMeasuredText('images (V3)')).toBe('Images: not scored in V2')
     expect(notMeasuredText('sales and traffic')).toBe('Sales and traffic')
-    expect(gateName('C01')).toBe('Live and buyable')
+    expect(gateName('C03')).toBe('Rule violations')
     expect(gateName('T06')).toBe('T06')
   })
 })
