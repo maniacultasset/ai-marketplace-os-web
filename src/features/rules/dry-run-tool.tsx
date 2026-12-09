@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { AttributesSection, ContentSection, KeywordsSection, TargetSection } from './draft-fields'
 import { ErrorLine } from './error-line'
-import { CATEGORY_RE, type Marketplace } from './labels'
+import type { V1Marketplace } from '@/components/la/marketplace'
+import { CATEGORY_RE } from './labels'
 import {
   attrKeyForItemPath,
   bodyBytes,
@@ -67,7 +68,7 @@ const compact = (b: DryRunBody) => JSON.stringify(b)
 export function DryRunTool({
   initial,
 }: {
-  initial: { marketplace?: Marketplace; category?: string; productId?: string }
+  initial: { marketplace?: V1Marketplace; category?: string; productId?: string }
 }) {
   const keys = useKeys()
   const form = useForm<DraftValues>({
@@ -266,7 +267,7 @@ export function DryRunTool({
 
   const reset = () => {
     // Keep the target. In JSON mode it comes from the editor text (the form may be behind it).
-    let target: { marketplace?: Marketplace; category?: string } = {
+    let target: { marketplace?: V1Marketplace; category?: string } = {
       marketplace: values.marketplace || undefined,
       category: values.category || undefined,
     }

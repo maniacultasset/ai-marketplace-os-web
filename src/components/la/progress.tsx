@@ -6,6 +6,8 @@
  * By default every step before `current` is done (a gated sequence such as bulk upload). Pass
  * `done` when a step can be passed without being completed (setup): only steps whose entry is
  * true get the check; an earlier step that is not done reads "(not done yet)" to screen readers.
+ * Pass `stopped` for a sequence that ended off the happy path (a rejected fix): that step shows a
+ * cross in a neutral tone, reads "(stopped)", and no step is current.
  */
 import { cn } from '@/lib/utils'
 import { Icon } from './icons'
@@ -18,6 +20,7 @@ export function Stepper({
   steps,
   current,
   done,
+  stopped,
   className,
 }: {
   steps: readonly StepDef[]
@@ -25,14 +28,17 @@ export function Stepper({
   current: number
   /** Real completion per step. Omit only when position alone proves completion. */
   done?: readonly boolean[]
+  /** 0-based: the step where the sequence stopped. Nothing is current then. */
+  stopped?: number | null
   className?: string
 }) {
+  const halted = stopped !== undefined && stopped !== null
   return (
     <ol className={cn('flex gap-3', className)} aria-label="Progress">
       {steps.map((s, i) => {
-        const isDone = done ? !!done[i] && i !== current : i < current
-        const state = isDone ? 'done' : i === current ? 'on' : 'todo'
-        const skipped = state === 'todo' && i < current
+        const isDone = done ? !!done[i] && (halted || i !== current) : i < current
+        const state = halted && i === stopped ? 'stopped' : isDone ? 'done' : !halted && i === current ? 'on' : 'todo'
+        const skipped = state === 'todo' && !halted && i < current
         return (
           <li
             key={s.label}
@@ -42,6 +48,7 @@ export function Stepper({
               state === 'done' && 'border-success text-success',
               state === 'on' && 'border-brand text-ink',
               state === 'todo' && 'border-line-strong text-ink-3',
+              state === 'stopped' && 'border-ink-3 text-ink',
             )}
           >
             <span
@@ -50,14 +57,22 @@ export function Stepper({
                 state === 'done' && 'border-success bg-success text-white shadow-raised-sm',
                 state === 'on' && 'border-brand bg-brand text-white shadow-raised-brand',
                 state === 'todo' && 'border-line-strong bg-field text-ink-2 shadow-inset-sm',
+                state === 'stopped' && 'border-ink-3 bg-subtle text-ink-2',
               )}
             >
               {/* Status-dot exception: a check inside a filled circle takes stroke 2.5. */}
-              {state === 'done' ? <Icon name="check" size={14} strokeWidth={2.5} /> : i + 1}
+              {state === 'done' ? (
+                <Icon name="check" size={14} strokeWidth={2.5} />
+              ) : state === 'stopped' ? (
+                <Icon name="x" size={14} strokeWidth={2.5} />
+              ) : (
+                i + 1
+              )}
             </span>
             <span className="truncate">
               {s.label}
               {state === 'done' ? <span className="sr-only"> (done)</span> : null}
+              {state === 'stopped' ? <span className="sr-only"> (stopped)</span> : null}
               {skipped ? <span className="sr-only"> (not done yet)</span> : null}
             </span>
           </li>

@@ -9,6 +9,7 @@
  * so the count would not be true. Client item 15: `product_dimensions` (the lamp templates) is the
  * "Product itself" size now, so it counts.
  */
+import { V1_MARKETPLACES, type V1Marketplace } from '@/components/la/marketplace'
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { Schema } from '@/api/types'
@@ -63,8 +64,9 @@ export const NEED_FIELDS: readonly NeedField[] = [
   { id: 'size_chart', label: 'Size chart', keys: ['size_measurements'] },
 ]
 
-const NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart' }
-const ORDER: readonly Marketplace[] = ['amazon', 'flipkart']
+const NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
+/** The requirements answer names the V1 marketplaces only. */
+const ORDER: readonly V1Marketplace[] = V1_MARKETPLACES
 
 /**
  * Client feedback item 4: the backend's slug for "no category yet". It answers each marketplace's
@@ -108,8 +110,8 @@ export function neededBy(field: NeedField, req: Requirements | null | undefined,
  * template needs it; one that names it at another level wins.
  */
 function styleNeededBy(req: Requirements, sellOn: readonly Marketplace[]): Marketplace[] {
-  const named = (m: Marketplace) => (req[m] ?? []).includes('style') || req.levels?.[m]?.style != null
-  const needs = (m: Marketplace) =>
+  const named = (m: V1Marketplace) => (req[m] ?? []).includes('style') || req.levels?.[m]?.style != null
+  const needs = (m: V1Marketplace) =>
     (req[m] ?? []).includes('style') || req.levels?.[m]?.style === 'required' || (m === 'amazon' && !named(m) && isStyleCategory(req.category))
   return ORDER.filter((m) => sellOn.includes(m) && needs(m))
 }

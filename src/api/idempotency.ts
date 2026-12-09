@@ -41,6 +41,13 @@ export const IDEMPOTENT_OPS = [
   'POST /tasks/{task_id}/close',
   'POST /inbox/groups/answer',
   'POST /tenants',
+  // V2 Week 1: bulk draft on the server, listing health scans and fixes.
+  'POST /imports/{import_id}/draft',
+  'POST /listings/generate/batch',
+  'POST /batches/{batch_id}/retry-failed',
+  'POST /listing-health/scans',
+  'POST /listing-health/scans/{scan_id}/fix',
+  'POST /listing-health/snapshots/{snapshot_id}/adopt',
 ] as const
 
 export type IdempotentOp = (typeof IDEMPOTENT_OPS)[number]

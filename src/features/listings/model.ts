@@ -98,6 +98,8 @@ export const SOURCE_LABEL: Record<ErrorSource, string> = {
   amazon_adapter: 'Amazon mapping',
   flipkart_adapter: 'Flipkart mapping',
   system: 'System',
+  health: 'Listing health',
+  monitor: 'Listing monitor',
 }
 
 /** `snake_case` → "Snake case". */

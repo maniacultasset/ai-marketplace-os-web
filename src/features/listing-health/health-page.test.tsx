@@ -1,0 +1,358 @@
+/**
+ * Listing health page (V2 Week 1, FE-W1-05) against the real client and a fake fetch: the switch,
+ * the report from the backend's golden fixture, scan polling, and the calm states of Fix with Kuinn
+ * (nothing to fix, not available yet) and a fix's four safety checks.
+ */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, storeTokens } from '@/api/session'
+import { queryClient } from '@/lib/query-client'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
+import critical from '@/test/fixtures/health-report-critical.json'
+import report from '@/test/fixtures/health-report.json'
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
+})
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, 'data-testid': testId }: { children: ReactNode; to?: string; 'data-testid'?: string }) => (
+    <a href={to} data-testid={testId}>
+      {children}
+    </a>
+  ),
+}))
+vi.mock('@/components/app/page-header', () => ({
+  Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  PageHeader: ({ title, actions }: { title: ReactNode; actions?: ReactNode }) => (
+    <header>
+      <h1>{title}</h1>
+      {actions}
+    </header>
+  ),
+}))
+
+const { HealthPage } = await import('./health-page')
+
+const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
+const me = { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }
+const tenant = (on: boolean) => ({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { listing_health_enabled: on } })
+const listing = {
+  id: 'l1',
+  product_id: 'p1',
+  marketplace: 'amazon',
+  status: 'validated',
+  current_version_id: 'v1',
+  approved_version_id: null,
+  content: { content: { title: 'Organic cotton kurta set', bullets: [], description: '' }, attributes: {} },
+  created_at: '2026-12-09T09:00:00Z',
+  updated_at: '2026-12-09T09:00:00Z',
+  status_changed_at: '2026-12-09T09:00:00Z',
+}
+const summary = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  status: 'succeeded',
+  reason: 'manual',
+  created_at: '2026-12-09T10:00:00Z',
+  finished_at: '2026-12-09T10:00:05Z',
+  listing_id: 'l1',
+  listing_version_id: 'v1',
+  score: '72.5',
+  band: 'needs_work',
+  coverage: '1.0',
+  confidence: 'high',
+  hard_gates: [],
+  ...over,
+})
+const scan = (id: string, body: unknown, over: Record<string, unknown> = {}) => ({ ...summary(id, over), report: body })
+const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 20, next_cursor: null } })
+
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean } = {}) {
+  storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
+  const api = installFetch({
+    'GET /auth/me': () => json(200, me),
+    'GET /tenants/me': () => json(200, tenant(opts.on ?? true), { ETag: 'W/"1"' }),
+    'GET /listings/l1': () => json(200, listing, { ETag: 'W/"1"' }),
+    'GET /listing-health/scans': () => json(200, page([summary('s1')])),
+    'GET /listing-health/scans/s1': () => json(200, scan('s1', report)),
+    'GET /listing-health/fixes': () => json(200, page([])),
+    'GET /listing-health/listings/l1/fix-history': () => json(200, { listing_id: 'l1', events: [] }),
+    ...routes,
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <HealthPage listingId="l1" />
+    </QueryClientProvider>,
+  )
+  return { ...api, user }
+}
+
+afterEach(() => {
+  cleanup()
+  clearSession('logout')
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('HealthPage', () => {
+  it('shows nothing new when Listing Health is off for the brand, and reads no health route', async () => {
+    const { calls } = setup({}, { on: false })
+    expect(await screen.findByText('Listing health is not on for this brand')).toBeTruthy()
+    expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
+  })
+
+  it('shows the report: score with coverage and confidence, compliance apart, dimensions and the fixes in the server order', async () => {
+    setup()
+    expect(await screen.findByRole('img', { name: /Content Quality 73 out of 100\. Needs work/ })).toBeTruthy()
+    expect(screen.getAllByTestId('coverage-confidence')[0]!.textContent).toContain('Based on 100% of the checks.')
+    expect(within(screen.getByTestId('compliance-panel')).getByText('Clear')).toBeTruthy()
+    expect(screen.getAllByRole('meter')).toHaveLength(4)
+    expect(screen.getAllByTestId('not-scored-v2').length).toBeGreaterThan(0)
+    const fixes = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')
+    expect(fixes.map((f) => f.getAttribute('data-severity'))).toEqual(['medium', 'medium', 'low'])
+    expect(screen.queryByTestId('critical-banner')).toBeNull()
+    // Approve and Publish stay on the Review screen.
+    expect(screen.queryByRole('button', { name: /approve|publish/i })).toBeNull()
+  })
+
+  it('leads with the Critical banner on a hard gate', async () => {
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'critical', hard_gates: ['T06'] })])),
+      'GET /listing-health/scans/s1': () => json(200, scan('s1', critical, { band: 'critical', hard_gates: ['T06'] })),
+    })
+    const banner = await screen.findByTestId('critical-banner')
+    expect(banner.textContent).toContain('Critical')
+    expect(banner.textContent).toContain('T06')
+    expect(within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!.getAttribute('data-severity')).toBe('critical')
+  })
+
+  it('offers a first scan, sends it with an Idempotency-Key and follows it until it finishes', async () => {
+    const { user, calls } = setup({
+      'GET /listing-health/scans': [() => json(200, page([])), () => json(200, page([summary('s9')]))],
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+      'GET /listing-health/scans/s9': [() => json(200, summary('s9', { status: 'running', score: null, band: null })), () => json(200, scan('s9', report))],
+    })
+    expect(await screen.findByTestId('not-scanned')).toBeTruthy()
+    await user.click(screen.getAllByTestId('scan-now')[0]!)
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/scans')
+    expect(post?.body).toEqual({ targets: [{ listing_id: 'l1' }] })
+    expect(await screen.findByTestId('scan-running')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy(), { timeout: 4000 })
+  })
+
+  it('says calmly when Kuinn could not read the listing', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued' })] }),
+      'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'unavailable', score: null, band: null })),
+    })
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await user.click(screen.getByTestId('scan-now'))
+    expect(await screen.findByTestId('scan-unavailable')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: nothing to fix yet is a calm state with the questions and skips', async () => {
+    const { user, calls } = setup({
+      'POST /listing-health/scans/s1/fix': () =>
+        json(202, { fix: null, asks: [{ issue_key: 'k01:main_keyword_bullets', check_ids: ['K01'], task_id: 't9' }], skipped: [{ issue_key: 'a03:material_value', reason: 'locked' }] }),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    const calm = await screen.findByTestId('fix-nothing')
+    expect(calm.textContent).toContain('Nothing to fix yet')
+    expect(calm.textContent).toContain('one answer')
+    expect(calm.textContent).toContain('A person locked this field')
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/scans/s1/fix')
+    expect(post?.body).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: the 422 "nothing in this report can be fixed" is the same calm state', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans/s1/fix': () =>
+        json(422, { error: { type: 'VALIDATION_FAILED', message: 'Nothing in this report can be fixed.', status: 422, correlation_id: 'r', details: [{ loc: ['body', 'issue_keys'], msg: 'x', type: 'x' }], error_report: null } }),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-nothing')).textContent).toContain('Nothing to fix yet')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a scan older than the listing asks for a new scan, calmly', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'STALE_VERSION') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-stale')).textContent).toContain('Scan again first')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a fix or draft already running reads as busy, calmly', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'LISTING_BUSY') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-busy')).textContent).toContain('Already working on this listing')
+    expect(screen.queryByTestId('fix-not-available')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: 501 (Listing Health off) reads as not available yet and hides the action', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(501, 'NOT_IMPLEMENTED') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect(await screen.findByTestId('fix-not-available')).toBeTruthy()
+    expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: 409 NOT_IMPLEMENTED (no fix step installed) reads as not available yet', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'NOT_IMPLEMENTED', 'Fixes are not available yet.') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByTestId('fix-not-available')).textContent).toContain('Fixes are not available yet')
+    expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
+    expect(screen.queryByTestId('fix-stale')).toBeNull()
+    expect(screen.queryByTestId('fix-busy')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a 409 of another type (key reused) is an error with its reference, not a calm state', async () => {
+    const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'IDEMPOTENCY_KEY_REUSED') })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect((await screen.findByRole('alert')).textContent).toContain('Kuinn couldn’t start the fix')
+    expect(screen.queryByTestId('fix-not-available')).toBeNull()
+  })
+
+  it('Fix with Kuinn: a 422 not at issue_keys is an error, not "nothing to fix"', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans/s1/fix': () => envelope(422, 'VALIDATION_FAILED', 'Bad request.', [{ loc: ['body', 'scope'], msg: 'x', type: 'x' }]),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByTestId('fix-nothing')).toBeNull()
+  })
+
+  it('a checked fix shows its stepper, the four safety checks and the way to Review, with no Approve button', async () => {
+    const fix = {
+      id: 'f1',
+      listing_id: 'l1',
+      state: 'validated',
+      before_version_id: 'v0',
+      after_version_id: 'v1',
+      before_scan_id: 's1',
+      after_scan_id: 's1',
+      proposed_at: '2026-12-09T10:01:00Z',
+      changed_paths: ['content.title'],
+      before_score: '64',
+      after_score: '72.5',
+    }
+    setup({
+      'GET /listing-health/fixes': () => json(200, page([fix])),
+      'GET /listing-health/fixes/f1': () => json(200, fix),
+      'GET /listing-health/fixes/f1/history': () =>
+        json(200, {
+          listing_id: 'l1',
+          fix_id: 'f1',
+          events: [
+            {
+              id: 'e1',
+              fix_id: 'f1',
+              listing_id: 'l1',
+              seq: 1,
+              kind: 'validation',
+              round: 1,
+              passed: true,
+              created_at: '2026-12-09T10:02:00Z',
+              checks: [
+                { check: 'deterministic', outcome: 'passed', reasons: [] },
+                { check: 'marketplace', outcome: 'not_validated', reasons: [] },
+                { check: 'rescore', outcome: 'passed', reasons: ['T03 rose from 40 to 90'] },
+                { check: 'regression', outcome: 'passed', reasons: [] },
+              ],
+            },
+          ],
+        }),
+    })
+    const status = await screen.findByTestId('fix-status')
+    expect(status.getAttribute('data-state')).toBe('validated')
+    expect(within(status).getByRole('list', { name: 'Progress' })).toBeTruthy()
+    const checks = await screen.findByRole('list', { name: 'Safety checks' })
+    expect(checks.children).toHaveLength(4)
+    expect(within(screen.getByTestId('check-marketplace')).getByText('Not marketplace-validated')).toBeTruthy()
+    expect(screen.getByText('T03 rose from 40 to 90')).toBeTruthy()
+    expect(screen.getByTestId('fix-open-review').textContent).toContain('Open Review to approve')
+    const changed = screen.getByRole('list', { name: 'Changed fields' })
+    expect(changed.textContent).toContain('Organic cotton kurta set')
+    expect(screen.queryByRole('button', { name: /^approve|^publish/i })).toBeNull()
+  })
+
+  it('says the brand could not be read instead of "not on" when GET /tenants/me fails', async () => {
+    setup({ 'GET /tenants/me': () => envelope(403, 'PERMISSION_DENIED') })
+    expect(await screen.findByText('Couldn’t load your brand')).toBeTruthy()
+    expect(screen.queryByText('Listing health is not on for this brand')).toBeNull()
+  })
+
+  it('history: a low-confidence scan reads Provisional, with the overall band in its own slot', async () => {
+    setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1'), summary('s0', { confidence: 'low', band: 'critical', score: '85' })])) })
+    const history = await screen.findByTestId('health-history')
+    const rows = within(history).getAllByTestId('scan-score-line')
+    expect(rows[1]!.textContent).toContain('Overall:')
+    expect(rows[1]!.textContent).toContain('Content score 85')
+    expect(rows[1]!.textContent).toContain('Provisional')
+    expect(rows[0]!.textContent).not.toContain('Provisional')
+  })
+
+  it('a first scan that fails says there is no report yet, with one scan action', async () => {
+    const { user } = setup({
+      'GET /listing-health/scans': () => json(200, page([])),
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+      'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'failed', score: null, band: null, error_code: 'ENGINE_ERROR' })),
+    })
+    await screen.findByTestId('not-scanned')
+    await user.click(screen.getByTestId('scan-now'))
+    const banner = await screen.findByTestId('scan-failed')
+    expect(banner.textContent).toContain('There is no report yet')
+    expect(banner.textContent).not.toContain('stays below')
+    expect(screen.getAllByTestId('scan-now')).toHaveLength(1)
+    expect(screen.queryByTestId('not-scanned')).toBeNull()
+  })
+
+  it('today’s scan allowance reads calmly, in the server’s words, never as an alert', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans': () =>
+        json(
+          429,
+          { error: { type: 'BUDGET_EXCEEDED', message: 'Today’s listing scan budget for this brand is used up.', status: 429, correlation_id: 'r', details: [], error_report: null } },
+          { 'Retry-After': '7200' },
+        ),
+    })
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await user.click(screen.getByTestId('scan-now'))
+    const calm = await screen.findByTestId('scan-start-calm')
+    expect(calm.textContent).toContain('scan budget for this brand is used up')
+    expect(calm.textContent).toContain('about 2 hours')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a fix a reviewer rejected after its checks stops at Approved, and says who stopped it', async () => {
+    const fix = { id: 'f1', listing_id: 'l1', state: 'rejected', before_scan_id: 's1', proposed_at: '2026-12-09T10:01:00Z', changed_paths: [] }
+    const ev = (seq: number, over: Record<string, unknown>) => ({ id: `e${seq}`, fix_id: 'f1', listing_id: 'l1', seq, created_at: '2026-12-09T10:02:00Z', ...over })
+    setup({
+      'GET /listing-health/fixes': () => json(200, page([fix])),
+      'GET /listing-health/fixes/f1': () => json(200, fix),
+      'GET /listing-health/fixes/f1/history': () =>
+        json(200, {
+          listing_id: 'l1',
+          fix_id: 'f1',
+          events: [
+            ev(1, { kind: 'validation', round: 1, passed: true, checks: [] }),
+            ev(2, { kind: 'state', from_state: 'proposed', to_state: 'validated' }),
+            ev(3, { kind: 'feedback', reason_code: 'tone', note: 'Too long' }),
+            ev(4, { kind: 'state', from_state: 'validated', to_state: 'rejected' }),
+          ],
+        }),
+    })
+    const status = await screen.findByTestId('fix-status')
+    await waitFor(() => expect(status.textContent).toContain('A reviewer rejected this fix'))
+    const steps = within(status).getByRole('list', { name: 'Progress' }).children
+    expect(steps[1]!.textContent).toContain('(done)')
+    expect(steps[2]!.textContent).toContain('(stopped)')
+    expect(within(status).queryByRole('listitem', { current: 'step' })).toBeNull()
+  })
+})

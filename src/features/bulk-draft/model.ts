@@ -1,0 +1,123 @@
+/**
+ * Server-side bulk drafting (V2 Week 1, plan 2.9): the batch's per-row counts in words. The run's
+ * status is the batch's `items.outcome` (the driver job only tracks sending); a batch made before
+ * per-row state has only its jobs' counts. Every number is the server's; the browser only adds up
+ * the finished rows for the progress bar.
+ */
+import type { Schema } from '@/api/types'
+
+export type Batch = Schema<'BatchEnvelope'>
+export type BatchAccepted = Schema<'BatchDraftAccepted'>
+export type FailedItem = Schema<'FailedItemOut'>
+export type SheetRead = Schema<'SheetRead'>
+export type BatchOutcome = NonNullable<Batch['items']>['outcome']
+
+/** The server asks for at most one batch read per 3 s. */
+export const BATCH_POLL_MIN_MS = 3_000
+
+const n = (v: number | undefined) => v ?? 0
+const plural = (k: number, one: string, many = `${one}s`) => `${k.toLocaleString('en-IN')} ${k === 1 ? one : many}`
+
+export interface BatchView {
+  outcome: BatchOutcome
+  total: number
+  drafted: number
+  failed: number
+  skipped: number
+  /** Queued or drafting now. */
+  waiting: number
+  needsAttention: number
+  /** Finished rows (drafted, failed or skipped) over all rows, 0..1. */
+  progress: number
+  done: boolean
+  headline: string
+  line: string
+}
+
+const JOB_DONE: readonly string[] = ['succeeded', 'partial', 'failed', 'cancelled', 'dead_letter']
+
+/** The batch in words. */
+export function batchView(b: Batch): BatchView {
+  const total = b.item_count
+  if (!b.items) {
+    // A batch made before per-row state: read its jobs.
+    const c = b.counts_by_state ?? {}
+    const drafted = n(c.succeeded)
+    const failed = n(c.failed) + n(c.dead_letter) + n(c.cancelled)
+    const waiting = n(c.queued) + n(c.running)
+    const done = waiting === 0 && !!b.driver && JOB_DONE.includes(b.driver.status)
+    const outcome: BatchOutcome = !done ? 'running' : failed === 0 ? 'succeeded' : drafted === 0 ? 'failed' : 'partial'
+    return finish({ outcome, total, drafted, failed, skipped: 0, waiting, needsAttention: failed }, b)
+  }
+  const c = b.items.counts ?? {}
+  return finish(
+    {
+      outcome: b.items.outcome,
+      total,
+      drafted: n(c.drafted),
+      failed: n(c.failed),
+      skipped: n(c.skipped),
+      waiting: n(c.queued) + n(c.drafting),
+      needsAttention: b.items.needs_attention,
+    },
+    b,
+  )
+}
+
+function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b: Batch): BatchView {
+  const finished = v.drafted + v.failed + v.skipped
+  const progress = v.total > 0 ? Math.max(0, Math.min(1, finished / v.total)) : 0
+  const done = v.outcome !== 'running'
+  const stopped = b.driver?.stopped_reason
+  let headline: string
+  let line: string
+  switch (v.outcome) {
+    case 'running':
+      headline = `Drafting ${finished.toLocaleString('en-IN')} of ${v.total.toLocaleString('en-IN')}…`
+      line = 'Drafting runs on the server. You can close this tab; it keeps going and this page picks up where it is.'
+      break
+    case 'succeeded':
+      headline = `${plural(v.drafted, 'draft')} ready for review`
+      line = v.skipped ? `${plural(v.skipped, 'product')} needed no new draft.` : 'Every product was drafted. A person approves each one before it is sent.'
+      break
+    case 'partial':
+      headline = `${v.drafted.toLocaleString('en-IN')} drafted, ${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
+      line = 'Each row below says why and what to do. Fix them, then retry only those rows.'
+      break
+    case 'failed':
+      headline = 'No drafts were made'
+      line = 'Each row below says why. Fix them, then retry the failed rows.'
+      break
+    case 'stopped':
+      headline = `Stopped after ${plural(v.drafted, 'draft')}`
+      line =
+        stopped === 'budget'
+          ? 'Today’s AI allowance for this brand is used. The rest waits; retry tomorrow.'
+          : stopped === 'ai_paused'
+            ? 'AI drafting is paused. The rest waits and starts again once AI is back.'
+            : 'The run stopped before every row was drafted. The rest waits.'
+      break
+  }
+  return { ...v, progress, done, headline, line }
+}
+
+/** The next read of a running batch: the job backoff, never faster than 3 s; none once it ends. */
+export function batchPollDelay(b: Batch | undefined, base: number): number | false {
+  if (b && batchView(b).done) return false
+  return Math.max(BATCH_POLL_MIN_MS, base)
+}
+
+/** An XLSX file (by extension or type). */
+export function isXlsx(f: Pick<File, 'name' | 'type'>): boolean {
+  return /\.xlsx$/i.test(f.name) || f.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+}
+
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/** A US$ amount as the summary shows it ("US$0.42"); null when absent. */
+export function costText(v: number | string | null | undefined): string | null {
+  if (v === null || v === undefined || v === '') return null
+  const x = typeof v === 'number' ? v : Number(v)
+  if (!Number.isFinite(x)) return null
+  return `US$${x.toFixed(2)}`
+}

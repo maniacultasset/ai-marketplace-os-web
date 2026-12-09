@@ -16,7 +16,8 @@ export function listingToDraft(c: CanonicalListing): DraftValues {
     if (row) attributes.push(row)
   }
   return {
-    marketplace: c.marketplace,
+    // The editor drafts for the V1 marketplaces only; a listing elsewhere has no editor.
+    marketplace: c.marketplace as DraftValues['marketplace'],
     category: c.category,
     product_id: c.product_id,
     title: c.content.title,

@@ -22,6 +22,7 @@ import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HealthLink } from '@/features/listing-health/health-link'
 import { useListing, useListingHistory, useListingSubmissions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
 import { contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
@@ -206,6 +207,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
               </Link>
             </Button>
           ) : null}
+          <HealthLink listingId={listing.id} />
           {actions.refreshStatus.show && proof.state !== 'not-sent' ? (
             <Button
               variant="ghost"

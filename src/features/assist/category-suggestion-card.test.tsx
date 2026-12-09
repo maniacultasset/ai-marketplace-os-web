@@ -58,6 +58,7 @@ const product = (over: Partial<ProductDetail> = {}): ProductDetail => ({
 
 const suggested = {
   category: {
+    not_listed: false,
     status: 'suggested' as const,
     candidates: [
       { category: 'tshirts', confidence: 0.31, rationale: 'Short sleeves in one photo.' },
@@ -122,7 +123,7 @@ describe('CategorySuggestionCard (SI14)', () => {
       { category: 'tshirts', confidence: 0.7, rationale: 'Plain top.' },
       { category: 'jeans', confidence: 0.3, rationale: 'Denim.' },
     ]
-    setup(product({ title: 'Blue slim jeans', suggestions: { category: { status: 'suggested', candidates: cands, looks_like: 'bottomwear' } } }))
+    setup(product({ title: 'Blue slim jeans', suggestions: { category: { not_listed: false, status: 'suggested', candidates: cands, looks_like: 'bottomwear' } } }))
     expect(screen.getByTestId('category-suggestion-doubt').textContent).toBe('Your title says bottomwear. Check the category.')
     expect(screen.getAllByTestId('category-confidence').map((c) => c.textContent)).toEqual(['Closest, not a match', 'Unsure · 30%'])
   })
@@ -157,11 +158,11 @@ describe('CategorySuggestionCard (SI14)', () => {
   })
 
   it('says so when Kuinn has no confident answer, and offers a retry only after a failure', () => {
-    setup(product({ suggestions: { category: { status: 'failed' } } }))
+    setup(product({ suggestions: { category: { not_listed: false, status: 'failed' } } }))
     expect(screen.getByTestId('category-suggestion').dataset.view).toBe('none')
     expect(screen.getByTestId('category-ask').textContent).toBe('Try again')
     cleanup()
-    setup(product({ suggestions: { category: { status: 'unavailable' } } }))
+    setup(product({ suggestions: { category: { not_listed: false, status: 'unavailable' } } }))
     expect(screen.queryByTestId('category-ask')).toBeNull()
   })
 })

@@ -9,6 +9,7 @@
  * the lists are empty and the photos card keeps its four fixed tiles (`PHOTO_SLOTS`).
  * Backend reference: apps/api/app/services/photo_views.py.
  */
+import { isV1Marketplace } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
 import { PHOTO_SLOTS, photoSlotOf, photoSlotsFor, SLOT_LABEL, type ImageRole, type ImageSlot, type PhotoSlotDef, type PhotoSlotId } from './report'
 
@@ -30,7 +31,10 @@ const isTile = (view: string): view is PhotoSlotId => (TILE_IDS as readonly stri
  */
 export function requirementFor(rule: PhotoViewRule, sellOn?: readonly Marketplace[]): ViewRequirement {
   if (!sellOn?.length) return rule.requirement
-  const levels = sellOn.map((m) => rule[m]).filter((x): x is ViewRequirement => !!x)
+  const levels = sellOn
+    .filter(isV1Marketplace)
+    .map((m) => rule[m])
+    .filter((x): x is ViewRequirement => !!x)
   if (!levels.length) return 'optional'
   return levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a))
 }

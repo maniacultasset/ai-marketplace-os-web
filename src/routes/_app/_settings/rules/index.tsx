@@ -7,13 +7,14 @@ import { Page, PageHeader } from '@/components/app/page-header'
 import { Button } from '@/components/ui/button'
 import { Can } from '@/lib/permissions'
 import type { RulesFilters } from '@/lib/query-keys'
+import { CONTRACT_MARKETPLACES, isV1Marketplace } from '@/components/la/marketplace'
 import { CATEGORY_RE } from '@/features/rules/labels'
 import { RuleSheet } from '@/features/rules/rule-sheet'
 import { RulesTable } from '@/features/rules/rules-table'
 import { useRulesList } from '@/features/rules/use-rules'
 
 const searchSchema = z.object({
-  marketplace: z.enum(['amazon', 'flipkart']).optional().catch(undefined),
+  marketplace: z.enum(CONTRACT_MARKETPLACES).optional().catch(undefined),
   category: z.string().regex(CATEGORY_RE).optional().catch(undefined),
   rule: z.uuid().optional().catch(undefined),
 })
@@ -53,7 +54,7 @@ function RulesPage() {
             <Button asChild>
               <Link
                 to="/rules/check"
-                search={{ marketplace: search.marketplace, category: search.category }}
+                search={{ marketplace: isV1Marketplace(search.marketplace) ? search.marketplace : undefined, category: search.category }}
                 data-testid="check-draft"
               >
                 <IconGlyph icon={CONCEPT_ICON.dryRun} size={16} />

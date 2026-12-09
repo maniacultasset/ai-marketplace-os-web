@@ -82,6 +82,13 @@
   --attention-line: #e8c287;
   --attention-tint: #fcf8ef;
   --attention-ink: #5c3200;
+  /* V2 health band "At risk" (score under 60): an orange between attention amber and danger red,
+     so Needs work, At risk and Critical read apart even before the glyph and word. 6.2:1 on surface,
+     5.4:1 on its own tint. */
+  --risk: #a83a00;
+  --risk-bg: #fbe7dc;
+  --risk-line: #efbfa3;
+  --risk-ink: #6e2400;
   --danger: #ad2a1f;
   --danger-bg: #f8e5e2;
   --danger-line: #eab6af;
@@ -326,6 +333,10 @@
   --color-attention-line: var(--attention-line);
   --color-attention-tint: var(--attention-tint);
   --color-attention-ink: var(--attention-ink);
+  --color-risk: var(--risk);
+  --color-risk-bg: var(--risk-bg);
+  --color-risk-line: var(--risk-line);
+  --color-risk-ink: var(--risk-ink);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-danger-line: var(--danger-line);

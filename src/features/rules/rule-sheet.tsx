@@ -1,3 +1,4 @@
+import { isV1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { useState, type ReactNode } from 'react'
@@ -180,7 +181,7 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
             <Button asChild>
               <Link
                 to="/rules/check"
-                search={{ marketplace: rule.marketplace, category: rule.category ?? undefined }}
+                search={{ marketplace: isV1Marketplace(rule.marketplace) ? rule.marketplace : undefined, category: rule.category ?? undefined }}
                 data-testid="rule-sheet-check"
               >
                 <IconGlyph icon={CONCEPT_ICON.dryRun} size={16} />

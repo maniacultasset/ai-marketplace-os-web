@@ -5,6 +5,7 @@
  * Flipkart reads "Coming soon" with no Connect while publishing there is not open; the other four
  * read "On the roadmap" with one disabled "Join waitlist". Reused by /setup/marketplaces.
  */
+import { isV1Marketplace, type V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState, type ReactNode } from 'react'
 import { Banner } from '@/components/la/banner'
@@ -17,7 +18,7 @@ import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { useCurrentMarketplaceAccounts, type Marketplace } from '@/features/marketplaces/api'
+import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { accessText, formatDateTime, formatRelative } from '@/features/marketplaces/format'
 import { comingSoon, comingSoonReason, MARKETPLACE_META } from '@/features/marketplaces/meta'
 import { RevokeDialog } from '@/features/marketplaces/revoke-dialog'
@@ -37,8 +38,8 @@ export function MarketplaceConnections({
   showHeading = true,
 }: {
   /** Selected marketplace (from the URL); defaults to the row with something to do. */
-  selected?: Marketplace
-  onSelect: (m: Marketplace) => void
+  selected?: V1Marketplace
+  onSelect: (m: V1Marketplace) => void
   /**
    * The "Where do you sell?" heading above the list. /marketplaces turns it off: its page header
    * already names the page, and the list then starts on the same top edge as the detail card.
@@ -49,7 +50,7 @@ export function MarketplaceConnections({
   const can = useCan()
   const canConnect = can('marketplace:connect')
   // One connector per supported marketplace (fixed count), shared by the row and the detail card.
-  const connectors: Record<Marketplace, Connector> = {
+  const connectors: Record<V1Marketplace, Connector> = {
     amazon: useStartConnect('amazon'),
     flipkart: useStartConnect('flipkart'),
   }
@@ -64,7 +65,7 @@ export function MarketplaceConnections({
   }
 
   const selected = selectedProp ?? defaultSelection(current.data)
-  const select = (m: Marketplace) => {
+  const select = (m: V1Marketplace) => {
     onSelect(m)
     // Below lg the detail sits under the list: bring it into view.
     if (window.matchMedia?.('(max-width: 1023px)').matches) {
@@ -388,7 +389,7 @@ function ConnectedNext({ account, name }: { account: NonNullable<Connection['acc
             <Link to="/add">Add a product</Link>
           </Button>
           <Button size="sm" variant="secondary" asChild>
-            <Link to="/products" search={{ marketplace: account.marketplace }}>
+            <Link to="/products" search={{ marketplace: isV1Marketplace(account.marketplace) ? account.marketplace : undefined }}>
               See products
             </Link>
           </Button>

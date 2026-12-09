@@ -54,8 +54,12 @@ export type DataTableColumn<T extends RowData> = ColumnDef<DataTableFeatures, T,
 /** Typed column helper bound to the DataTable feature set. */
 export const columnHelper = <T extends RowData>() => createColumnHelper<DataTableFeatures, T>()
 
-/** Leading checkbox column (header toggles all loaded rows). */
-export function selectionColumn<T extends RowData>(): DataTableColumn<T> {
+/**
+ * Leading checkbox column (header toggles all loaded rows). `rowLabel` names each row's checkbox
+ * ("Select Cotton Kurta Set"), so a screen reader can tell the rows apart; without it every
+ * checkbox reads "Select row".
+ */
+export function selectionColumn<T extends RowData>(rowLabel?: (row: T) => string): DataTableColumn<T> {
   return {
     id: '__select',
     meta: { className: 'w-10 pr-0' },
@@ -68,7 +72,7 @@ export function selectionColumn<T extends RowData>(): DataTableColumn<T> {
     ),
     cell: ({ row }) => (
       <Checkbox
-        aria-label="Select row"
+        aria-label={rowLabel ? rowLabel(row.original) : 'Select row'}
         checked={row.getIsSelected()}
         disabled={!row.getCanSelect()}
         onCheckedChange={(v) => row.toggleSelected(!!v)}

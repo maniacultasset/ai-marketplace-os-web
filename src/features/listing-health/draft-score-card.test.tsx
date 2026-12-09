@@ -1,0 +1,111 @@
+/**
+ * Draft score on Review (V2 Week 1, FE-W1-06): shows the current version's score with its band,
+ * coverage and confidence; hides on 404, 501, no scan, and while Listing Health is off.
+ */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, storeTokens } from '@/api/session'
+import { queryClient } from '@/lib/query-client'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
+import report from '@/test/fixtures/health-report.json'
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
+})
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, 'data-testid': testId }: { children: ReactNode; 'data-testid'?: string }) => <a data-testid={testId}>{children}</a>,
+}))
+
+const { DraftScoreCard } = await import('./draft-score-card')
+
+const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
+const tenant = (on: boolean) => ({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { listing_health_enabled: on } })
+const summary = (id: string, version: string) => ({
+  id,
+  status: 'succeeded',
+  reason: 'creation_gate',
+  created_at: '2026-12-09T10:00:00Z',
+  listing_id: 'l1',
+  listing_version_id: version,
+  score: '72.5',
+  band: 'needs_work',
+  coverage: '1.0',
+  confidence: 'high',
+  hard_gates: [],
+})
+const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 5, next_cursor: null } })
+
+function setup(routes: Record<string, Handler | Handler[]>, on = true) {
+  storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
+  const api = installFetch({ 'GET /tenants/me': () => json(200, tenant(on), { ETag: 'W/"1"' }), ...routes })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2' }} />
+    </QueryClientProvider>,
+  )
+  return api
+}
+
+afterEach(() => {
+  cleanup()
+  clearSession('logout')
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('DraftScoreCard', () => {
+  it('shows the current version’s score with its band, coverage and confidence, and links to health', async () => {
+    const { calls } = setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s2', 'v2'), summary('s1', 'v1')])),
+      'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report }),
+    })
+    const card = await screen.findByTestId('draft-score-card')
+    expect(card.textContent).toContain('Draft score')
+    expect(card.textContent).toContain('Needs work')
+    expect(card.textContent).toContain('Based on 100% of the checks.')
+    expect(card.textContent).toContain('High confidence')
+    expect(screen.getByTestId('open-health')).toBeTruthy()
+    expect(card.textContent).not.toContain('earlier version')
+    expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
+  })
+
+  it('says when the score is from an earlier version', async () => {
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', 'v1')])),
+      'GET /listing-health/scans/s1': () => json(200, { ...summary('s1', 'v1'), report }),
+    })
+    expect((await screen.findByTestId('draft-score-card')).textContent).toContain('Scored on an earlier version')
+  })
+
+  it.each([
+    ['404', () => envelope(404, 'NOT_FOUND')],
+    ['501', () => envelope(501, 'NOT_IMPLEMENTED')],
+    ['403', () => envelope(403, 'PERMISSION_DENIED')],
+  ])('hides on %s (any failed read), with no line either', async (_name, handler) => {
+    const { calls } = setup({ 'GET /listing-health/scans': handler })
+    await waitFor(() => expect(calls.some((c) => c.path === '/listing-health/scans')).toBe(true))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('draft-score-card')).toBeNull()
+    expect(screen.queryByTestId('draft-not-scanned')).toBeNull()
+    expect(screen.queryByTestId('open-health')).toBeNull()
+  })
+
+  it('shows one quiet line with a way to health when the listing was never scanned', async () => {
+    setup({ 'GET /listing-health/scans': () => json(200, page([])) })
+    const line = await screen.findByTestId('draft-not-scanned')
+    expect(line.textContent).toContain('No health score yet.')
+    expect(screen.getByTestId('open-health')).toBeTruthy()
+    expect(screen.queryByTestId('draft-score-card')).toBeNull()
+  })
+
+  it('reads nothing while Listing Health is off', async () => {
+    const { calls } = setup({}, false)
+    await waitFor(() => expect(calls.some((c) => c.path === '/tenants/me')).toBe(true))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
+    expect(screen.queryByTestId('draft-score-card')).toBeNull()
+    expect(screen.queryByTestId('draft-not-scanned')).toBeNull()
+  })
+})

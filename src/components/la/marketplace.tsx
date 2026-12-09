@@ -10,7 +10,7 @@
  * - VariantCell: 34px matrix cell; unavailable combinations are dashed and stay in the data.
  *
  * MARKETPLACES lists every marketplace the design shows. Only `supported` ones exist in the API
- * (`Marketplace` enum: amazon | flipkart); the rest render honest "Join waitlist"/"Not available"
+ * as V1 marketplaces (amazon | flipkart); the rest render honest "Join waitlist"/"Not available"
  * states and never a live control.
  */
 import type { ReactNode } from 'react'
@@ -25,7 +25,19 @@ import myntraLogo from '@/assets/marketplaces/myntra.png'
 import nykaaLogo from '@/assets/marketplaces/nykaa.png'
 
 export type ApiMarketplace = Schema<'Marketplace'>
-export type MarketplaceId = ApiMarketplace | 'myntra' | 'ajio' | 'meesho' | 'nykaa'
+export type MarketplaceId = ApiMarketplace | 'ajio'
+
+/**
+ * Every marketplace the contract names (3.0.0 added myntra, meesho and nykaa to the enum so the
+ * V2 engine can describe them). Only the V1 ones below can be connected, drafted or published.
+ */
+export const CONTRACT_MARKETPLACES = ['amazon', 'flipkart', 'myntra', 'meesho', 'nykaa'] as const satisfies readonly ApiMarketplace[]
+
+/** The marketplaces with a live connector and listings in Kuinn (amazon live, flipkart built but off). */
+export type V1Marketplace = Extract<ApiMarketplace, 'amazon' | 'flipkart'>
+export const V1_MARKETPLACES = ['amazon', 'flipkart'] as const satisfies readonly V1Marketplace[]
+export const isV1Marketplace = (m: string | null | undefined): m is V1Marketplace =>
+  (V1_MARKETPLACES as readonly string[]).includes(m ?? '')
 
 export interface MarketplaceInfo {
   id: MarketplaceId

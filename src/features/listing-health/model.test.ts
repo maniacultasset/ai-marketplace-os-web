@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/api/errors'
+import { pollDelay } from './api'
+import { calmRefusal, eventText, fixStepView, fixUnavailable, latestRound, scanForVersion, valueAt, valueText, type HealthFixEvent } from './model'
+
+const ev = (over: Partial<HealthFixEvent>): HealthFixEvent => ({
+  id: `e${over.seq ?? 0}`,
+  fix_id: 'f1',
+  listing_id: 'l1',
+  seq: 0,
+  kind: 'state',
+  created_at: '2026-12-09T10:00:00Z',
+  ...over,
+}) as HealthFixEvent
+
+describe('scanForVersion', () => {
+  const scans = [
+    { id: 's3', status: 'failed' as const, listing_version_id: 'v2' },
+    { id: 's2', status: 'succeeded' as const, listing_version_id: 'v1' },
+    { id: 's1', status: 'succeeded' as const, listing_version_id: 'v2' },
+  ]
+  it('picks the newest finished scan of the version, keeping the server order', () => {
+    expect(scanForVersion(scans, 'v2')?.id).toBe('s1')
+    expect(scanForVersion(scans, 'v9')?.id).toBe('s2')
+    expect(scanForVersion(scans, null)?.id).toBe('s2')
+    expect(scanForVersion([], 'v1')).toBeNull()
+  })
+})
+
+describe('fixStepView', () => {
+  it('walks the change states', () => {
+    expect(fixStepView({ state: 'proposed' })).toMatchObject({ current: 0, done: [false, false, false, false, false], next: 'Kuinn is checking the fix…' })
+    expect(fixStepView({ state: 'validated' })).toMatchObject({ current: 1, done: [true, false, false, false, false] })
+    expect(fixStepView({ state: 'validated' }).next).toContain('Review screen')
+    expect(fixStepView({ state: 'verified_live' })).toMatchObject({ current: 5, done: [true, true, true, true, true], next: 'Live: the marketplace shows the fix.' })
+  })
+  it('says why a fix stopped', () => {
+    // Unknown cause while the events are unread: neutral words, never a guess.
+    expect(fixStepView({ state: 'rejected' }).stopped).toBe('This fix was stopped and will not go out.')
+    const failedRound = [{ kind: 'validation' as const, passed: false, seq: 2, to_state: null }]
+    expect(fixStepView({ state: 'rejected' }, failedRound)).toMatchObject({ stoppedAt: 1, done: [true, false, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, failedRound).stopped).toContain('did not pass its safety checks')
+    // Passed its checks, then a reviewer rejected it: Checked is done, it stopped at Approved.
+    const reviewed = [
+      { kind: 'validation' as const, passed: true, seq: 2, to_state: null },
+      { kind: 'state' as const, to_state: 'validated' as const, passed: null, seq: 3 },
+      { kind: 'feedback' as const, to_state: null, passed: null, seq: 4 },
+    ]
+    expect(fixStepView({ state: 'rejected' }, reviewed)).toMatchObject({ stoppedAt: 2, done: [true, true, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, reviewed).stopped).toContain('A reviewer rejected')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stoppedAt).toBe(4)
+    // A passed round proves Checked even with no state event for it; no feedback names all causes.
+    const passedOnly = [{ kind: 'validation' as const, passed: true, seq: 1, to_state: null }]
+    expect(fixStepView({ state: 'rejected' }, passedOnly)).toMatchObject({ stoppedAt: 2, done: [true, true, false, false, false] })
+    expect(fixStepView({ state: 'rejected' }, passedOnly).stopped).toContain('a reviewer turned it down, the listing changed')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stopped).toContain('Inbox warning')
+    expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'superseded' }).stopped).toContain('newer change')
+  })
+})
+
+describe('latestRound', () => {
+  it('returns the newest round with all four checks in order, unnamed ones as not run', () => {
+    const r = latestRound([
+      ev({ seq: 1, kind: 'request' }),
+      ev({ seq: 2, kind: 'validation', round: 1, passed: false, checks: [{ check: 'deterministic', outcome: 'failed', reasons: ['Banned term "best"'] }] }),
+      ev({
+        seq: 3,
+        kind: 'validation',
+        round: 2,
+        passed: true,
+        checks: [
+          { check: 'regression', outcome: 'passed', reasons: [] },
+          { check: 'deterministic', outcome: 'passed', reasons: [] },
+          { check: 'marketplace', outcome: 'not_validated', reasons: [] },
+        ],
+      }),
+    ])
+    expect(r?.round).toBe(2)
+    expect(r?.passed).toBe(true)
+    expect(r?.checks.map((c) => [c.check, c.outcome])).toEqual([
+      ['deterministic', 'passed'],
+      ['marketplace', 'not_validated'],
+      ['rescore', 'not_run'],
+      ['regression', 'passed'],
+    ])
+  })
+  it('is null without a validation event', () => {
+    expect(latestRound([ev({ kind: 'request' })])).toBeNull()
+    expect(latestRound(undefined)).toBeNull()
+  })
+})
+
+describe('eventText', () => {
+  it('words every event kind', () => {
+    expect(eventText(ev({ kind: 'state', to_state: 'validated' }))).toBe('Passed its checks')
+    expect(eventText(ev({ kind: 'request' }))).toBe('Fix with Kuinn was asked for')
+    expect(eventText(ev({ kind: 'validation', round: 1, passed: false }))).toBe('Safety checks, round 1: did not pass')
+    expect(eventText(ev({ kind: 'seller_edit', changed_paths: ['content.title'] }))).toBe('Edited by a person (1 field)')
+    expect(eventText(ev({ kind: 'feedback', note: 'Too long' }))).toBe('Feedback: Too long')
+  })
+})
+
+describe('valueAt / valueText', () => {
+  const listing = { content: { title: 'Kurta', bullets: ['A', 'B'] }, attributes: { material: { value: 'Cotton' } } }
+  it('reads a field by its path', () => {
+    expect(valueText(valueAt(listing, 'content.title'))).toBe('Kurta')
+    expect(valueText(valueAt(listing, 'content.bullets[1]'))).toBe('B')
+    expect(valueText(valueAt(listing, 'content.bullets'))).toBe('A\nB')
+    expect(valueText(valueAt(listing, 'attributes.material'))).toBe('Cotton')
+    expect(valueText(valueAt(listing, 'attributes.colour'))).toBe('—')
+  })
+})
+
+describe('pollDelay', () => {
+  const err = (status: number, retryAfter: number | null = null) =>
+    new ApiError({ type: status === 429 ? 'RATE_LIMITED' : 'NOT_FOUND', status, message: 'm', retryAfter })
+  it('backs off like a job, waits Retry-After on 429 and stops on 404, 403 and 501', () => {
+    expect(pollDelay(null, 0, 5_000)).toBe(1_000)
+    expect(pollDelay(null, 0, 30_000)).toBe(2_000)
+    expect(pollDelay(null, 0, 90_000)).toBe(5_000)
+    expect(pollDelay(err(429, 7), 0, 1)).toBe(7_000)
+    expect(pollDelay(err(404), 0, 1)).toBe(false)
+    expect(pollDelay(err(403), 0, 1)).toBe(false)
+    expect(pollDelay(err(501), 0, 1)).toBe(false)
+  })
+})
+
+describe('fix refusals are keyed on the error type, never the status alone', () => {
+  const e = (status: number, type: string, message = 'm', details: { loc: (string | number)[]; msg: string; type: string }[] = []) =>
+    new ApiError({ type: type as ApiError['type'], status, message, details })
+  it('501 NOT_IMPLEMENTED is Listing Health off; 409 NOT_IMPLEMENTED is fixes not available yet', () => {
+    expect(fixUnavailable(e(501, 'NOT_IMPLEMENTED'))).toBe('off')
+    expect(fixUnavailable(e(409, 'NOT_IMPLEMENTED', 'Fixes are not available yet.'))).toBe('not-yet')
+    expect(calmRefusal(e(409, 'NOT_IMPLEMENTED'))).toBeNull()
+  })
+  it('other 409 types are their own states, not "not available"', () => {
+    expect(fixUnavailable(e(409, 'STALE_VERSION'))).toBeNull()
+    expect(fixUnavailable(e(409, 'LISTING_BUSY'))).toBeNull()
+    expect(calmRefusal(e(409, 'STALE_VERSION'))?.testId).toBe('fix-stale')
+    expect(calmRefusal(e(409, 'LISTING_BUSY'))?.testId).toBe('fix-busy')
+    expect(calmRefusal(e(409, 'IDEMPOTENCY_KEY_REUSED'))).toBeNull()
+    expect(fixUnavailable(new Error('x'))).toBeNull()
+  })
+  it('the 422 is "nothing to fix" only at issue_keys', () => {
+    const at = (loc: string[]) => [{ loc, msg: 'x', type: 'x' }]
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'issue_keys'])))?.testId).toBe('fix-nothing')
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'Nothing in this report can be fixed.'))?.testId).toBe('fix-nothing')
+    expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'other'])))).toBeNull()
+  })
+})

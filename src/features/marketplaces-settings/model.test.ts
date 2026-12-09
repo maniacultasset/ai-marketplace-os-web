@@ -32,8 +32,8 @@ const account = (over: Partial<MarketplaceAccount> = {}): MarketplaceAccount => 
 })
 
 const current = (over: Partial<CurrentAccounts['live']> = {}, prev: Partial<CurrentAccounts['previous']> = {}): CurrentAccounts => ({
-  live: { amazon: null, flipkart: null, ...over },
-  previous: { amazon: null, flipkart: null, ...prev },
+  live: { amazon: null, flipkart: null, myntra: null, meesho: null, nykaa: null, ...over },
+  previous: { amazon: null, flipkart: null, myntra: null, meesho: null, nykaa: null, ...prev },
 })
 
 describe('connectionFor', () => {

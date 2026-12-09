@@ -4,6 +4,19 @@ export { BeingBuilt } from './being-built'
 export { BulkBar } from './bulk-bar'
 export { AttentionCard, CardHead, DashedCard, LaCard, MetricTile, TaskRow, type CardEmphasis } from './cards'
 export { fieldHintId, LaField, RequiredMark } from './field'
+export {
+  BandChip,
+  CompliancePanel,
+  ComplianceChip,
+  CoverageConfidence,
+  DimensionBars,
+  IssueCard,
+  NotScoredInV2,
+  ProvisionalTag,
+  ScanScoreLine,
+  ScoreSummary,
+  SeverityChip,
+} from './health'
 export { FooterBar } from './footer-bar'
 export {
   Icon,

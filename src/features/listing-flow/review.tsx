@@ -29,6 +29,7 @@
  *   - Feedback item 20 "Issues and fixes" (GET /listings/{id}/issue-history, every marketplace):
  *     each marketplace issue by who handles it and each fix Kuinn made; lands with the gates.
  */
+import { DraftScoreCard } from '@/features/listing-health/draft-score-card'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
@@ -546,6 +547,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 linkFields={false}
                 productId={can(OP_ACTION['PATCH /products/{product_id}']) ? listing.product_id : null}
               />
+              {/* V2: the draft's score above the gates; renders nothing while Listing Health is off. */}
+              <DraftScoreCard listing={listing} />
               <GatesCard
                 gates={checks.gates}
                 ready={checks.gatesReady && !fixesQ.isPending && !resolutionPending && !(listing.status === 'blocked' && listing.status_reason === 'human_task_open' && openTasks.isPending)}

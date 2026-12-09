@@ -4,7 +4,8 @@
  * A bad value is dropped (`.catch`), never an error page.
  */
 import { z } from 'zod'
-import { BUCKETS, LISTING_FILTERS, type Bucket, type ListingFilter, type Marketplace } from './catalog-model'
+import { V1_MARKETPLACES } from '@/components/la/marketplace'
+import { BUCKETS, LISTING_FILTERS, type Bucket, type ListingFilter } from './catalog-model'
 
 /** `archived` is the Archived view (`GET /products?archived=true`), not a listing bucket. */
 const STATUS_VALUES = [...BUCKETS.map((b) => b.value), 'archived'] as unknown as [Bucket | 'archived', ...(Bucket | 'archived')[]]
@@ -16,7 +17,7 @@ export const productsSearchSchema = z.object({
   /** Rows with a listing in this Home bucket (`catalog-model` `listingBucket`): what a Home tile opens. */
   listing: z.enum(LISTING_VALUES).optional().catch(undefined),
   /** Rows with a listing on this marketplace. */
-  marketplace: z.enum(['amazon', 'flipkart'] satisfies Marketplace[]).optional().catch(undefined),
+  marketplace: z.enum(V1_MARKETPLACES).optional().catch(undefined),
   /** A category slug, as the products carry it. */
   category: z
     .string()

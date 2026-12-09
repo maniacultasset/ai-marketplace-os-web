@@ -9,6 +9,9 @@ export const MARKETPLACES: readonly Marketplace[] = ['amazon', 'flipkart']
 export const MARKETPLACE_LABEL: Record<Marketplace, string> = {
   amazon: 'Amazon',
   flipkart: 'Flipkart',
+  myntra: 'Myntra',
+  meesho: 'Meesho',
+  nykaa: 'Nykaa Fashion',
 }
 
 /** `^[a-z0-9_]{2,64}$` — the backend `Slug` used by rule filters and listing.category. */

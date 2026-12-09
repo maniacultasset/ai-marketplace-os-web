@@ -1,0 +1,358 @@
+/**
+ * Fix with Kuinn (tech lead plan 2.13): ask for a fix of the shown scan, then follow it through
+ * its change states and the four safety checks, with the before and after. A fix that passes its
+ * checks goes into V1's approval: this panel links to Review and never offers Approve or Publish
+ * itself (maker-checker stays there).
+ *
+ * Calm states, never errors: nothing to fix (202 with no fix: the questions and the skipped
+ * issues), fixes not available yet (501 Listing Health off, or 409 NOT_IMPLEMENTED with no fix step), no change needed (no issue at Medium or above).
+ */
+import { Link } from '@tanstack/react-router'
+import { useState, type ReactNode } from 'react'
+import { describeError, isApiError, isNotImplemented } from '@/api/errors'
+import { useIntentKey } from '@/api/idempotency'
+import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
+import { fieldLabel, type HealthIssue } from '@/components/la/health-model'
+import { ReferenceId } from '@/components/states/reference-id'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
+import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
+import { clock } from '@/features/listing-flow/format'
+import type { ListingDetail } from '@/features/listings/model'
+import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
+import { OP_ACTION, useCan } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
+import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix } from './api'
+import {
+  calmRefusal,
+  CHECK_NAME,
+  FIX_STEPS,
+  fixIsWorking,
+  fixStepView,
+  fixUnavailable,
+  latestRound,
+  OUTCOME_LINE,
+  OUTCOME_META,
+  SKIP_REASON,
+  valueAt,
+  valueText,
+  type HealthFix,
+  type HealthFixAccepted,
+} from './model'
+
+const OUTCOME_TONE = {
+  success: 'bg-success-bg text-success border-success-line',
+  danger: 'bg-danger-bg text-danger border-danger-line',
+  attention: 'bg-attention-bg text-attention border-attention-line',
+  neutral: 'bg-subtle text-ink-2 border-line-strong border-dashed',
+} as const
+
+/** The four safety checks of the newest round, each with its outcome in words and its reasons. */
+export function ValidationResults({ listingId, fix }: { listingId: string; fix: HealthFix }) {
+  const events = useFixEvents(listingId, fix)
+  const round = latestRound(events.data?.events)
+  if (events.isPending) return <Skeleton className="h-24 w-full rounded-tile" />
+  if (events.error)
+    return <p className="text-small text-ink-2">{isNotImplemented(events.error) ? 'The safety check results are not available yet.' : 'Couldn’t load the safety checks.'}</p>
+  if (!round) return <p className="text-small text-ink-2" data-testid="checks-pending">{fixIsWorking(fix.state) ? 'Kuinn is running the four safety checks…' : 'No safety check results yet.'}</p>
+  return (
+    <div data-testid="validation-results">
+      <p className="text-small text-ink-2">
+        Safety checks{round.round ? `, round ${round.round}` : ''} · {clock(round.at)}
+      </p>
+      <ol className="mt-2 flex flex-col gap-2" aria-label="Safety checks">
+        {round.checks.map((c) => {
+          const meta = OUTCOME_META[c.outcome]
+          return (
+            <li key={c.check} className="rounded-tile border border-line bg-surface px-3 py-2" data-testid={`check-${c.check}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-small font-semibold text-ink">{CHECK_NAME[c.check]}</span>
+                <span className={cn('inline-flex h-[22px] items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold', OUTCOME_TONE[meta.tone])}>
+                  <span aria-hidden className="text-[10px] leading-none">
+                    {meta.glyph}
+                  </span>
+                  {meta.label}
+                </span>
+              </div>
+              {OUTCOME_LINE[c.outcome] ? <p className="mt-1 text-caption text-ink-2">{OUTCOME_LINE[c.outcome]}</p> : null}
+              {c.reasons?.length ? (
+                <ul className="mt-1 list-disc pl-4 text-caption text-ink-2">
+                  {c.reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          )
+        })}
+      </ol>
+      {round.passed === false ? (
+        <p className="mt-2 text-small text-ink" role="status">
+          Kuinn couldn’t fix this safely, so the change never reached approval. The reasons are above.
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: string | null | undefined; label: string }) {
+  const q = useHealthScan(listingId, scanId)
+  const quality = q.data?.report?.content_quality
+  // The heading names which score it is ("Content Quality before"), so heading navigation tells them apart.
+  const title = `Content Quality ${label.toLowerCase()}`
+  return (
+    <div className="rounded-tile border border-line bg-surface p-3">
+      {quality ? null : <h3 className="mb-2 text-small font-bold text-ink">{title}</h3>}
+      {!scanId ? (
+        <p className="text-small text-ink-2">Not scored yet.</p>
+      ) : q.isPending ? (
+        <Skeleton className="h-14 w-full" />
+      ) : quality ? (
+        <ScoreSummary quality={quality} compact title={title} />
+      ) : (
+        <p className="text-small text-ink-2">{q.data?.status === 'unavailable' ? 'Could not be scored.' : 'Being scored…'}</p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Before and after: both scores with their coverage and confidence, the changed fields, and the
+ * new text while the fix's version is the listing's current one. The earlier text is kept by the
+ * backend with the fix, but the API has no read for it yet, so the panel says so.
+ */
+export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fix: HealthFix; listing: ListingDetail | null | undefined }) {
+  const current = !!listing && !!fix.after_version_id && fix.after_version_id === listing.current_version_id
+  const paths = fix.changed_paths ?? []
+  return (
+    <div className="flex flex-col gap-3" data-testid="before-after">
+      <div className="grid gap-3 md:grid-cols-2">
+        <ScanQuality listingId={listingId} scanId={fix.before_scan_id} label="Before" />
+        <ScanQuality listingId={listingId} scanId={fix.after_scan_id} label="After" />
+      </div>
+      {paths.length ? (
+        <div>
+          <p className="text-small font-semibold text-ink">
+            {paths.length === 1 ? 'One field changed' : `${paths.length} fields changed`}; nothing else was touched.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2" aria-label="Changed fields">
+            {paths.map((p) => (
+              <li key={p} className="rounded-tile border border-line bg-surface p-3">
+                <p className="text-caption font-bold text-ink-3">{fieldLabel(p)}</p>
+                {current ? (
+                  <p className="mt-1 text-small whitespace-pre-line text-ink">{valueText(valueAt(listing!.content, p))}</p>
+                ) : (
+                  <p className="mt-1 text-small text-ink-2">The new text is on the version this fix wrote; open Review to read it.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-caption text-ink-3">The earlier text is kept with the fix. It can’t be shown here yet.</p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function FixStatus({ listingId, fix, listing }: { listingId: string; fix: HealthFix; listing: ListingDetail | null | undefined }) {
+  const can = useCan()
+  // The same read as ValidationResults (one query): a stopped fix's step and words come from its events.
+  const events = useFixEvents(listingId, fix)
+  const view = fixStepView(fix, events.data?.events)
+  const mayApprove = can(OP_ACTION['POST /listings/approve'])
+  return (
+    <div className="flex flex-col gap-4" data-testid="fix-status" data-state={fix.state}>
+      <div>
+        {/* Below md the labels go to screen readers only (as in setup); the sentence under it carries the state. */}
+        <Stepper steps={FIX_STEPS} current={view.current} done={view.done} stopped={view.stoppedAt} className="max-md:[&_li>span:last-child]:sr-only" />
+        <p className="mt-3 text-small text-ink" role="status">
+          {fixIsWorking(fix.state) ? <Spinner className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden /> : null}
+          {view.stopped ?? view.next}
+        </p>
+        <p className="mt-1 text-caption text-ink-3">Asked for {clock(fix.proposed_at)}</p>
+      </div>
+      {fix.state === 'validated' ? (
+        <div>
+          <Button asChild size="sm" data-testid="fix-open-review">
+            <Link to="/listings/$listingId/review" params={{ listingId }}>
+              <Icon name="eye" size={16} />
+              {mayApprove ? 'Open Review to approve' : 'Open Review'}
+            </Link>
+          </Button>
+          {mayApprove ? null : <p className="mt-1.5 text-caption text-ink-3">A teammate who can approve takes it from there.</p>}
+        </div>
+      ) : null}
+      <ValidationResults listingId={listingId} fix={fix} />
+      <BeforeAfter listingId={listingId} fix={fix} listing={listing} />
+    </div>
+  )
+}
+
+function Calm({ title, children, testId }: { title: string; children?: ReactNode; testId: string }) {
+  return (
+    <div className="rounded-tile border border-dashed border-line-strong px-4 py-3" data-testid={testId} role="status">
+      <p className="font-semibold text-ink">{title}</p>
+      {children ? <div className="mt-1 text-small text-ink-2">{children}</div> : null}
+    </div>
+  )
+}
+
+/** "Nothing to fix yet": the 202 named no fix. The questions went to the Inbox; the skipped issues say why. */
+function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonly HealthIssue[] }) {
+  const asks = out.asks ?? []
+  const skipped = out.skipped ?? []
+  const named = new Map(issues.map((i) => [i.issue_key, i.recommendation]))
+  return (
+    <Calm title="Nothing to fix yet" testId="fix-nothing">
+      {asks.length ? (
+        <p>
+          Kuinn needs {asks.length === 1 ? 'one answer' : `${asks.length} answers`} from you first.{' '}
+          <Link to="/inbox" className="font-semibold text-brand hover:underline">
+            Open the Inbox
+          </Link>
+        </p>
+      ) : null}
+      {skipped.length ? (
+        <ul className="mt-1 flex flex-col gap-0.5" aria-label="Issues left as they are">
+          {skipped.map((s) => (
+            <li key={s.issue_key}>
+              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {SKIP_REASON[s.reason]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!asks.length && !skipped.length ? <p>No issue here is one Kuinn can change on its own.</p> : null}
+    </Calm>
+  )
+}
+
+export function FixPanel({
+  listingId,
+  scanId,
+  listing,
+  issues = [],
+  noChange,
+  onFixMoved,
+}: {
+  listingId: string
+  scanId: string
+  listing: ListingDetail | null | undefined
+  /** The shown report's issues, to name the skipped ones in words. */
+  issues?: readonly HealthIssue[]
+  /** No issue reaches Medium: nothing is proposed. */
+  noChange: boolean
+  onFixMoved?: () => void
+}) {
+  const can = useCan()
+  const aiPaused = useAiPaused()
+  const intent = useIntentKey()
+  const request = useRequestFix(listingId)
+  const latest = useLatestFix(listingId)
+  const invalidate = useInvalidateHealth(listingId)
+  const [asked, setAsked] = useState<HealthFixAccepted | null>(null)
+  const fixId = asked?.fix?.id ?? latest.data?.id ?? null
+  // The fix's job (by job id): once it has ended, a fix still "proposed" no longer moves by itself,
+  // so its poll stops. A fix that moves on to another job polls again.
+  const [jobEnded, setJobEnded] = useState<string | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const fix = useHealthFix(
+    listingId,
+    fixId,
+    () => {
+      void invalidate()
+      onFixMoved?.()
+    },
+    { stop: !!jobEnded && jobEnded === jobId },
+  )
+  const currentJob = fixIsWorking(fix.data?.state) ? (fix.data?.job_id ?? null) : null
+  if (currentJob !== jobId) setJobId(currentJob)
+  const job = useJobPolling(currentJob, {
+    onTerminal: (j) => {
+      void fix.refetch().then(() => setJobEnded(j.job_id))
+    },
+  })
+  const stalled = !!currentJob && jobEnded === currentJob && isTerminalJob(job.job?.status)
+  const mayFix = can(OP_ACTION['POST /listing-health/scans/{scan_id}/fix'])
+  const err = request.error
+  // Keyed on the type: 501 NOT_IMPLEMENTED (Listing Health off) and 409 NOT_IMPLEMENTED (no fix step
+  // installed) both read "not available yet"; other 409s are the stale and busy states below.
+  const notAvailable = fixUnavailable(err) !== null || (isNotImplemented(latest.error) && !asked)
+  const calm = calmRefusal(err)
+  const working = fixIsWorking(fix.data?.state) && !stalled
+
+  const ask = () =>
+    request.mutate(
+      { scanId, key: intent.get() },
+      {
+        onSuccess: (out) => {
+          intent.reset()
+          setAsked(out)
+        },
+        onError: (e) => {
+          if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
+        },
+      },
+    )
+
+  // No action when nothing reaches Medium (the "No change needed" block says why).
+  const action = !mayFix || noChange ? null : aiPaused ? (
+    <UnavailableButton reason={AI_PAUSED_REASON}>Fix with Kuinn</UnavailableButton>
+  ) : (
+    <Button
+      size="sm"
+      // One primary per view: while a checked fix waits on Review, that link is the primary.
+      variant={fix.data?.state === 'validated' ? 'secondary' : 'primary'}
+      onClick={ask}
+      disabled={request.isPending || working}
+      data-testid="fix-with-kuinn"
+    >
+      {request.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="spark" size={16} />}
+      {request.isPending ? 'Asking Kuinn…' : 'Fix with Kuinn'}
+    </Button>
+  )
+
+  return (
+    <LaCard data-testid="fix-panel">
+      <CardHead
+        title="Fix with Kuinn"
+        sub="Kuinn rewrites only the fields the issues name. Every fix passes four safety checks, then a person approves it."
+        action={notAvailable ? null : action}
+      />
+      <div className="mt-4 flex flex-col gap-4">
+        {notAvailable ? (
+          <Calm title="Fixes are not available yet" testId="fix-not-available">
+            <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
+          </Calm>
+        ) : noChange && !fix.data ? (
+          <Calm title="No change needed" testId="fix-no-change">
+            <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
+          </Calm>
+        ) : null}
+        {calm ? (
+          <Calm title={calm.title} testId={calm.testId}>
+            <p>{calm.line}</p>
+          </Calm>
+        ) : null}
+        {stalled ? (
+          <Calm title="Kuinn stopped before the fix was checked" testId="fix-stalled">
+            <p>The fix was not sent for approval. You can ask for it again.</p>
+          </Calm>
+        ) : null}
+        {err && !notAvailable && !calm ? (
+          <Banner tone="danger" role="alert" title="Kuinn couldn’t start the fix">
+            <p>{describeError(err)}</p>
+            {isApiError(err) ? <ReferenceId id={err.correlationId} /> : null}
+          </Banner>
+        ) : null}
+        {asked && !asked.fix ? <NothingToFix out={asked} issues={issues} /> : null}
+        {fix.data ? (
+          <FixStatus listingId={listingId} fix={fix.data} listing={listing} />
+        ) : fixId && fix.isPending ? (
+          <Skeleton className="h-28 w-full rounded-tile" />
+        ) : null}
+      </div>
+    </LaCard>
+  )
+}

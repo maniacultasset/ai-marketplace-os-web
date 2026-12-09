@@ -42,6 +42,7 @@ vi.mock('@/features/listings/api', () => ({
 // Item 17: owner approval off (the brand read is mocked above without a QueryClient).
 vi.mock('@/features/team-account/approver', async (orig) => ({ ...(await orig<object>()), useOwnerMayApproveOwn: () => false }))
 vi.mock('./list-on', () => ({ ListOnButton: () => null }))
+vi.mock('@/features/listing-health/health-link', () => ({ HealthLink: () => null }))
 vi.mock('@/features/listings/job-memory', () => ({ recallJob: () => 'job-1' }))
 vi.mock('@/features/products/api', () => ({ useProduct: () => ({ isPending: false, data: { title: 'Kurta set', sku: 'K1' } }) }))
 vi.mock('./api', () => ({

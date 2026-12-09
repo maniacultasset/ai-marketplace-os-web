@@ -72,6 +72,8 @@ function serve({ connected = ['amazon'] as string[] } = {}) {
     }
     if (path === '/marketplaces/accounts') return ok(page(connected.map((m, i) => ({ id: `a${i}`, marketplace: m, status: 'active' }))))
     if (path === '/products' || path === '/listings') return ok(page([]))
+    // A V1 brand (the picker waits for the brand read before it offers V1 or V2 drafting).
+    if (path === '/tenants/me') return ok({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { listing_health_enabled: false } })
     return new Promise(() => {})
   })
   return { release: () => release() }

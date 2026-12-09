@@ -4,6 +4,8 @@
  * Search and the filters run over the loaded catalog (the API has no product search or facets);
  * the counts in the segmented filter are computed from the same rows, so they sum to All.
  */
+import { useListingHealthEnabled } from '@/features/listing-health/api'
+import type { V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
@@ -36,7 +38,7 @@ import { RelativeTime } from '@/features/products/format'
 import { deleteBlock } from '@/features/products/delete'
 import { DeleteProductsDialog } from '@/features/products/delete-dialog'
 import { useRefreshListViews } from '@/features/products/image-views'
-import { Can, useCan } from '@/lib/permissions'
+import { Can, OP_ACTION, useCan } from '@/lib/permissions'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useChipContext } from '@/features/listing-flow/publishing'
@@ -455,10 +457,11 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const marketplace: Marketplace | null = filters.marketplace ?? null
   const listing = filters.listing ?? null
   const { amazonPublishingPaused } = useChipContext()
+  const bulkReview = useListingHealthEnabled()
   const setQ = (v: string) => setFilters({ q: v })
   const setBucket = (v: Bucket | 'all' | 'archived') => setFilters({ status: v === 'all' ? undefined : v })
   const setCategory = (v: string | null) => setFilters({ category: v ?? undefined })
-  const setMarketplace = (v: Marketplace | null) => setFilters({ marketplace: v ?? undefined })
+  const setMarketplace = (v: V1Marketplace | null) => setFilters({ marketplace: v ?? undefined })
   const [selection, setSelection] = useState<RowSelectionState>({})
   const [adding, setAdding] = useState<CatalogRow[] | null>(null)
   const [deleting, setDeleting] = useState<{ rows: CatalogRow[]; clear: () => void } | null>(null)
@@ -572,6 +575,15 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         description={<span data-testid="products-count">{sub}</span>}
         actions={
           <>
+            {/* V2: bulk review, only while Listing Health is on, for a role that can approve or publish. */}
+            {bulkReview && (can(OP_ACTION['POST /listings/approve']) || can(OP_ACTION['POST /listings/publish'])) ? (
+              <Button variant="secondary" asChild>
+                <Link to="/listings/bulk" data-testid="bulk-review-link">
+                  <Icon name="eye" size={16} />
+                  Review in bulk
+                </Link>
+              </Button>
+            ) : null}
             <Can action="product:import">
               <Button asChild>
                 <Link to="/add" data-testid="new-product">
@@ -632,7 +644,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                   <FilterSelect
                     label="Marketplace"
                     value={marketplace}
-                    onChange={(v) => setMarketplace(v as Marketplace | null)}
+                    onChange={(v) => setMarketplace(v as V1Marketplace | null)}
                     options={[
                       { value: 'amazon', label: 'Listed on Amazon' },
                       { value: 'flipkart', label: 'Listed on Flipkart' },

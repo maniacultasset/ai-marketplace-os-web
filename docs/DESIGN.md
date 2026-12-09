@@ -28,6 +28,7 @@ in a component. Use these Tailwind names:
 | brand `#2F46D6`, brand-hover, brand-bg, brand-line | `bg-brand`, `hover:bg-brand-hover`, `bg-brand-bg`, `border-brand-line` | One primary action, selected state, in progress |
 | scrim | `bg-scrim` | Dialog, sheet and alert overlays (flat, never blurred) |
 | success, attention, danger (+ `-bg`, `-line`, `-tint`, `-ink`) | `text-success`, `bg-attention-bg`, `border-danger-line`, `bg-attention-tint` … | Live and passed / needs you and blocked / error and destructive |
+| risk `#A83A00` (+ `-bg`, `-line`, `-ink`) | `text-risk`, `bg-risk-bg`, `border-risk-line` | V2 health: the "At risk" band and High severity only. An orange between attention (Needs work) and danger (Critical), 6.2:1 on surface |
 | photo `#EBE9E5` | `bg-photo` | The soft neutral behind the landing's product photos, seen only while a photo loads |
 | hero-field, hero-field-corner | `hero-field`, `hero-field-corner` utilities | The landing's light field: surface fading into canvas from the top left. Hero (full bleed) and final call to action only. See **Landing hero** |
 
@@ -162,6 +163,20 @@ Concept map. Each meaning has one glyph, and each glyph one meaning family.
 
 Status glyphs in `StatusChip` (● ◐ ▲ ■ ✕ ○ –) are a separate typographic system, not icons.
 
+Health glyphs (`la/health-model.ts`, V2) reuse the same set and the same meaning families:
+
+| Glyph | Family | StatusChip | Health |
+|---|---|---|---|
+| ● | good, done | Live | Healthy, Clear, check Passed |
+| ◐ | partway | Working (brand) | Needs work, Medium severity (attention) |
+| ▲ | look at this | Needs you | At risk (risk token), High severity, Issues, check Not marketplace-validated |
+| ■ | blocked | Blocked (attention) | Critical band (danger), compliance Blocked (attention, the same as StatusChip) |
+| ✕ | failed | Error | check Failed; a stopped step on a Stepper (neutral) |
+| ○ | light, empty | Draft | Low severity |
+| – | did not happen | Not listed | check Not run or Could not run, Images Not scored in V2 |
+
+A word always sits next to the glyph. Among the health states only Critical (band, severity and banner) uses the danger tone.
+
 ## Components
 
 The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn pieces are in
@@ -187,6 +202,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
 | `Icon`, `IconGlyph`, `IconTile`, `MonogramTile`, `LogoMark`, `Wordmark` | `la/icons` | See **Icons**. The hi-fi icon paths (24 grid, 1.75 stroke), any-source glyph, matte icon tiles and monogram tiles. |
+| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The score ring is only reachable through `ScoreSummary`, so a score always shows with its coverage and confidence in words; Low confidence adds "Provisional". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. Compliance & Status is its own panel (● Clear, ▲ Issues, ■ Blocked), state and coverage only (no confidence, so no bare number). `ScanScoreLine` is the one way to show a scan in a list. Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md and **Health glyphs** below. |
 | States | `components/states` | `ErrorState` (with reference id), `EmptyState`, `Forbidden`, `NotFound`, `RequireAction`. Loading uses skeletons shaped like the content. |
 
 ## Landing hero
@@ -321,6 +337,8 @@ features. The owner restyles them to this system.
 | `/add/guided`, `/add/variants` | `routes/_app/add/*` | add | built to p09, p10 (`/products/new` redirects to `/add/guided`) |
 | `/add/bulk` | `routes/_app/add/bulk.tsx` | add | built to p11 (`/imports/*`, `/jobs/$jobId` still work) |
 | `/runs/$runId` (p12; the run id is the listing job id, GET /jobs/{id}) | `routes/_app/runs/$runId.tsx` → `features/listing-flow/agent-run.tsx` | listing-flow | built |
+| `/listings/$listingId/health` (V2, behind `capabilities.listing_health_enabled`) | `routes/_app/listings/$listingId/health.tsx` → `features/listing-health/health-page.tsx` | listing-health | built (FE-W1-05; flows in docs/V2-W1-FLOWS.md) |
+| `/listings/bulk` (V2, same switch) | `routes/_app/listings/bulk.tsx` → `features/bulk-review/bulk-review-page.tsx` | bulk-review | built (FE-W1-02) |
 | `/listings/$listingId/review` (p13), `/listings/$listingId/live` (p14) | `routes/_app/listings/$listingId/*` → `features/listing-flow/review.tsx`, `live.tsx` | listing-flow | built |
 | `/inbox` | `routes/_app/inbox.tsx` → `features/home-inbox/inbox-page.tsx` | home-inbox | built (p15, p15b; fact questions answered with `features/photo-facts/answer-card.tsx`; a refused publish's account tasks show the marketplace's words and real links, `home-inbox/account-task.tsx`; other kinds disabled) |
 | `/issues/$issueId` | `routes/_app/issues/$issueId.tsx` → `features/home-inbox/issue-detail-page.tsx` | home-inbox | built (p16; pass `?listing=<listing_id>` when linking, the API has no GET /issues/{id}) |

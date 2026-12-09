@@ -28,7 +28,7 @@ import {
 } from './generate'
 import { neededForApproval, viewGaps } from '@/features/analytics-images/images/photo-views'
 
-const API_NAMES: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart' }
+const API_NAMES: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 
 export function AddMarketplaceDialog({
   open,

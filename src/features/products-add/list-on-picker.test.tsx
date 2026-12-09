@@ -16,7 +16,7 @@ const picker = (connected: ('amazon' | 'flipkart')[] | null, value: ('amazon' | 
 
 describe('draftOpen', () => {
   it('Amazon drafts can start before connecting; Flipkart only once it is connected', () => {
-    expect(DRAFTS_BEFORE_CONNECT).toEqual({ amazon: true, flipkart: false })
+    expect(DRAFTS_BEFORE_CONNECT).toEqual({ amazon: true, flipkart: false, myntra: false, meesho: false, nykaa: false })
     expect(draftOpen('amazon', [])).toBe(true)
     expect(draftOpen('flipkart', [])).toBe(false)
     expect(draftOpen('flipkart', null)).toBe(false)
