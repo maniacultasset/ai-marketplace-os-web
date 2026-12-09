@@ -51,15 +51,29 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 - 202 with no fix: "Nothing to fix yet", with the questions sent to the Inbox and the skipped
   issues in plain words. A calm state.
 - 501: "Fixes are not available yet". A calm state.
-- A validated fix goes into V1's approval: the page links to Review. It never shows Approve or
-  Publish itself (maker-checker stays on the Review screen).
+- Other refusals that are states, not faults, are calm too: a stale scan or busy listing (409),
+  a listing that is not Kuinn's, paused, archived or in a status that can't be rewritten (409),
+  today's AI allowance (429) and AI paused (503).
+- A fix that stopped (rejected, not seen live) shows a stopped step on the stepper. Its events say
+  why: a reviewer rejected it, it failed its safety checks, or the listing moved on.
+- A `published` fix is re-read every 45 s (visible tab) until the live check settles it.
+- A validated fix goes into V1's approval: the page links to Review ("Open Review to approve" only
+  for a role that can approve). It never shows Approve or Publish itself (maker-checker stays on
+  the Review screen).
+
+History: each scan row shows the overall band in its own slot, then the Content Quality score
+with its coverage and confidence (Provisional on Low); without coverage or confidence the number
+is left out. Compliance & Status shows its state and coverage, never a bare number, because the
+contract gives it no confidence of its own.
 
 ## Flow 2: draft score on Review (FE-W1-06)
 
 On `/listings/$listingId/review`, above Quality gates: the scan of the current version (else the
 newest) as a compact card: ScoreRing, band word, coverage and confidence in words, and "Open
-health". Hidden when the switch is off, on 404 or 501, and while there is no scan, so V1 is
-unchanged.
+health". Hidden when the switch is off and on 404, 501 or any failed read, so V1 is unchanged.
+With no scan yet it is one quiet line, "Not scanned yet. Open health". Nothing shows while it
+loads, so Quality gates never jump. The Live screen has a "Listing health" link behind the same
+switch.
 
 ## Flow 3: bulk upload and server drafting (FE-W1-03)
 
@@ -82,6 +96,9 @@ template ─► upload (CSV, or XLSX when on) ─► check rows ─► Send N to
 ```
 
 A stopped run (`budget`, `ai_paused`) says why and that the rest waits; it never reads as failed.
+A run saved with the import (URL or history) is used only while the switch is on: switched off,
+the import drafts the V1 way and no `/batches` read is made. Refusals that are states (nothing
+left to draft, another run going, today's allowance, AI paused) read calm.
 
 ## Flow 4: bulk review, approve and publish (`/listings/bulk`, FE-W1-02)
 
@@ -103,7 +120,9 @@ filter (status, marketplace) ─► multi-select (page of up to 200) ─► Appr
 Approve shows only for a role with `listing:approve`; the server still refuses an item the same
 person made (`MAKER_CHECKER_VIOLATION`) and the result says so. Publish shows only for a role with
 `listing:publish` and only for marketplaces whose publishing is open (`publishGate`: Amazon
-paused hides it).
+paused hides it). Publish asks first, naming the count and the marketplaces. The approval rule
+(two-person or owner approval) shows above the list for approvers. A role that can do neither has
+no selection.
 
 ## States checklist (every screen)
 

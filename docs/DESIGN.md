@@ -163,6 +163,20 @@ Concept map. Each meaning has one glyph, and each glyph one meaning family.
 
 Status glyphs in `StatusChip` (● ◐ ▲ ■ ✕ ○ –) are a separate typographic system, not icons.
 
+Health glyphs (`la/health-model.ts`, V2) reuse the same set and the same meaning families:
+
+| Glyph | Family | StatusChip | Health |
+|---|---|---|---|
+| ● | good, done | Live | Healthy, Clear, check Passed |
+| ◐ | partway | Working (brand) | Needs work, Medium severity (attention) |
+| ▲ | look at this | Needs you | At risk (risk token), High severity, Issues, check Not marketplace-validated |
+| ■ | blocked | Blocked (attention) | Critical band (danger), compliance Blocked (attention, the same as StatusChip) |
+| ✕ | failed | Error | check Failed; a stopped step on a Stepper (neutral) |
+| ○ | light, empty | Draft | Low severity |
+| – | did not happen | Not listed | check Not run or Could not run, Images Not scored in V2 |
+
+A word always sits next to the glyph. Among the health states only Critical (band, severity and banner) uses the danger tone.
+
 ## Components
 
 The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn pieces are in
@@ -188,7 +202,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
 | `Icon`, `IconGlyph`, `IconTile`, `MonogramTile`, `LogoMark`, `Wordmark` | `la/icons` | See **Icons**. The hi-fi icon paths (24 grid, 1.75 stroke), any-source glyph, matte icon tiles and monogram tiles. |
-| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The score ring is only reachable through `ScoreSummary`, so a score always shows with its coverage and confidence in words; Low confidence adds "Provisional". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. Compliance & Status is its own panel (● Clear, ▲ Issues, ■ Blocked). Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md. |
+| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The score ring is only reachable through `ScoreSummary`, so a score always shows with its coverage and confidence in words; Low confidence adds "Provisional". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. Compliance & Status is its own panel (● Clear, ▲ Issues, ■ Blocked), state and coverage only (no confidence, so no bare number). `ScanScoreLine` is the one way to show a scan in a list. Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md and **Health glyphs** below. |
 | States | `components/states` | `ErrorState` (with reference id), `EmptyState`, `Forbidden`, `NotFound`, `RequireAction`. Loading uses skeletons shaped like the content. |
 
 ## Landing hero
