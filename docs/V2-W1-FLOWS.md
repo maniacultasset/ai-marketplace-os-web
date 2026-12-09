@@ -1,0 +1,123 @@
+# V2 Week 1 flows: listing health, bulk review, draft score
+
+The flows for the Week 1 screens (tech lead plan, section 7: FE-W1-02 to FE-W1-06), built to
+[DESIGN.md](DESIGN.md). Calm, honest statuses, never colour alone. Scores, bands, coverage,
+confidence and the fix order all come from the server; the browser only words them.
+
+## Who sees it
+
+Every V2 screen, link and card is behind one switch: `GET /tenants/me`
+`capabilities.listing_health_enabled` (backend `LISTING_HEALTH_ENABLED`, `on` or `pilot` with the
+brand in the pilot list). The same switch gates the bulk draft run, the batch reads, the XLSX read
+and the listing health routes (they answer 501 while it is off). A brand without it sees V1
+exactly as before: no health link, no score card, CSV only, drafts sent from the browser.
+
+Roles come from `OP_ACTION` (unit-tested against the contract): scanning needs `product:import`,
+Fix with Kuinn `listing:regenerate`, the bulk draft and its retry `listing:generate`, approve
+`listing:approve`, publish `listing:publish`. A control the role can never use is hidden.
+
+## Flow 1: listing health page (`/listings/$listingId/health`, FE-W1-05)
+
+Entry: the "Health" link on the Review screen's score card, and on the bulk review rows.
+
+```
+open page ─► latest finished scan (GET /listing-health/scans?listing_id, newest first)
+   │             │
+   │       none ─┴─► "Not scanned yet" + Scan now
+   │
+   └─► scan detail (GET /listing-health/scans/{id}) ─► report
+            │
+            ├─ Critical band or hard gates ─► Critical banner (first, says what blocks)
+            ├─ Content Quality: ScoreRing + band word, coverage and confidence in words
+            │     Low confidence ─► score reads "Provisional", asks for a re-scan
+            ├─ Compliance & Status panel apart: Clear / Issues / Blocked
+            ├─ Dimensions T S A K as bars, each with coverage; Images "Not scored in V2"
+            ├─ Fixes in the server's order (issue cards); none at Medium or above ─► "No change needed"
+            └─ History: earlier scans (score, band, reason) and the fix timeline
+```
+
+Scan now: `POST /listing-health/scans` (Idempotency-Key) answers one queued scan; the page polls
+`GET /listing-health/scans/{id}` with the job backoff (1 s, 2 s, then 5 s; paused in a hidden tab;
+429 waits Retry-After) until `succeeded`, `unavailable` or `failed`. `unavailable` is a calm state
+("Kuinn could not read this listing now"), not an error.
+
+Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
+
+- 202 with a fix: the change-state stepper (Proposed, Checked, Approved, Published, Live) follows
+  `GET /listing-health/fixes/{fix_id}`; the four safety checks (deterministic, marketplace,
+  re-score, regression) and their reasons come from `GET /listing-health/fixes/{fix_id}/history`.
+  Before and after: the before and after scores, the changed fields, and the current text of
+  those fields. The earlier text is kept by the backend but has no read yet, so the page says so.
+- 202 with no fix: "Nothing to fix yet", with the questions sent to the Inbox and the skipped
+  issues in plain words. A calm state.
+- 501: "Fixes are not available yet". A calm state.
+- A validated fix goes into V1's approval: the page links to Review. It never shows Approve or
+  Publish itself (maker-checker stays on the Review screen).
+
+## Flow 2: draft score on Review (FE-W1-06)
+
+On `/listings/$listingId/review`, above Quality gates: the scan of the current version (else the
+newest) as a compact card: ScoreRing, band word, coverage and confidence in words, and "Open
+health". Hidden when the switch is off, on 404 or 501, and while there is no scan, so V1 is
+unchanged.
+
+## Flow 3: bulk upload and server drafting (FE-W1-03)
+
+```
+template ─► upload (CSV, or XLSX when on) ─► check rows ─► Send N to the agent
+                 │                                              │
+  XLSX: POST /imports/sheet-read                POST /imports/{import_id}/draft (Idempotency-Key)
+  (sheet picker when 2+ sheets;                  │
+   the columns are matched on its CSV)          ▼
+                                     batch progress (GET /batches/{id}, every 3 s or more)
+                                     the batch id rides in the URL, so a reload or a later
+                                     visit resumes the progress; the run keeps going with the
+                                     tab closed
+                                                │
+                              outcome partial / failed ─► partial-failure report:
+                              "180 drafted, 20 need attention", each failed row with its reason
+                              and next step (GET /batches/{id}/failed-items), Download CSV
+                              (GET .../failed-items.csv), Retry failed rows
+                              (POST /batches/{id}/retry-failed)
+```
+
+A stopped run (`budget`, `ai_paused`) says why and that the rest waits; it never reads as failed.
+
+## Flow 4: bulk review, approve and publish (`/listings/bulk`, FE-W1-02)
+
+```
+filter (status, marketplace) ─► multi-select (page of up to 200) ─► Approve N / Publish N
+                                                                   │
+                                     V1 rules decide who is eligible (approveEligibility,
+                                     publishEligibility): the rest are listed as skipped with
+                                     the reason before anything is sent
+                                                                   │
+                                     POST /listings/approve or /listings/publish, at most 200
+                                     items per call (Idempotency-Key per call)
+                                                                   │
+                                     honest per-item results: done, refused with the reason
+                                     (maker-checker, stale version, paused), never a total that
+                                     hides a refusal
+```
+
+Approve shows only for a role with `listing:approve`; the server still refuses an item the same
+person made (`MAKER_CHECKER_VIOLATION`) and the result says so. Publish shows only for a role with
+`listing:publish` and only for marketplaces whose publishing is open (`publishGate`: Amazon
+paused hides it).
+
+## States checklist (every screen)
+
+| State | What it shows |
+|---|---|
+| Loading | Skeletons shaped like the content, `aria-busy` |
+| Switch off | Nothing new (no link, no card) |
+| Not scanned / nothing to fix / fixes not available | Calm empty card with the one next action |
+| Scan unavailable | Neutral banner, "Scan again" |
+| Error | `ErrorState` with the reference id and Retry |
+| Low confidence | "Provisional" on the score, the reasons, "Scan again" |
+| Partial bulk | Counts per outcome, the failed rows, CSV, retry failed |
+
+Accessibility: every status has a glyph and a word; the score ring has an accessible name with the
+score, band and coverage; bars are `meter`s with labels; steppers are ordered lists with
+`aria-current`; focus rings on every control; motion respects `prefers-reduced-motion`; below
+1024px the bulk table renders as cards and the health page stacks to one column.
