@@ -323,6 +323,8 @@ features. The owner restyles them to this system.
 | `/add/guided`, `/add/variants` | `routes/_app/add/*` | add | built to p09, p10 (`/products/new` redirects to `/add/guided`) |
 | `/add/bulk` | `routes/_app/add/bulk.tsx` | add | built to p11 (`/imports/*`, `/jobs/$jobId` still work) |
 | `/runs/$runId` (p12; the run id is the listing job id, GET /jobs/{id}) | `routes/_app/runs/$runId.tsx` → `features/listing-flow/agent-run.tsx` | listing-flow | built |
+| `/listings/$listingId/health` (V2, behind `capabilities.listing_health_enabled`) | `routes/_app/listings/$listingId/health.tsx` → `features/listing-health/health-page.tsx` | listing-health | built (FE-W1-05; flows in docs/V2-W1-FLOWS.md) |
+| `/listings/bulk` (V2, same switch) | `routes/_app/listings/bulk.tsx` → `features/bulk-review/bulk-review-page.tsx` | bulk-review | built (FE-W1-02) |
 | `/listings/$listingId/review` (p13), `/listings/$listingId/live` (p14) | `routes/_app/listings/$listingId/*` → `features/listing-flow/review.tsx`, `live.tsx` | listing-flow | built |
 | `/inbox` | `routes/_app/inbox.tsx` → `features/home-inbox/inbox-page.tsx` | home-inbox | built (p15, p15b; fact questions answered with `features/photo-facts/answer-card.tsx`; a refused publish's account tasks show the marketplace's words and real links, `home-inbox/account-task.tsx`; other kinds disabled) |
 | `/issues/$issueId` | `routes/_app/issues/$issueId.tsx` → `features/home-inbox/issue-detail-page.tsx` | home-inbox | built (p16; pass `?listing=<listing_id>` when linking, the API has no GET /issues/{id}) |

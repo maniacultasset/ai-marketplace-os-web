@@ -31,6 +31,7 @@ and appears when the route exists, the role allows it, and its backend capabilit
 | `features/products-add` | Products (07), product detail (17), add chooser, guided form, bulk upload, variants (08-10) |
 | `features/listing-flow` | Agent run, review and approve, field mapping, live (12-15) |
 | `features/marketplaces-settings` | Marketplaces (18), Autonomy, settings sub-nav, activity |
+| `features/listing-health`, `features/bulk-draft`, `features/bulk-review` | V2 Week 1 (docs/V2-W1-FLOWS.md): listing health page, draft score card on Review, server bulk drafting with XLSX and the failure report, bulk review. All behind `GET /tenants/me` `capabilities.listing_health_enabled` (`useListingHealthEnabled`). |
 | `features/{imports,rules,brand,team-account,signup-admin,analytics-images}` | Shared pieces reused by the screens above |
 
 Honesty rules: counts are derived from API pages (walked with a page cap, shown as "N+" when capped);
@@ -122,6 +123,8 @@ keys.rules.list({ marketplace, category })   keys.rules.all()
 keys.members.list()
 keys.listings.list({ status, marketplace, productId })   keys.listings.lists()   keys.listings.detail(id)
 keys.listings.history(id) / preview(id) / status(id) / submissions(id)   // all prefixed by detail(id)
+keys.listings.health(id) / healthScans(id) / healthScan(id, scanId) / healthFixes(id) / healthFix(id, fixId) / healthFixEvents(id, fixId) / healthFixHistory(id)   // V2, all under detail(id)
+keys.batches.detail(batchId) / failedItems(batchId)   // V2 bulk draft runs
 keys.issues.list({ status, listingId, source, errorCode, marketplace })   keys.issues.all()
 keys.tasks.list(status)           keys.analytics.summary({ from, to })   keys.analytics.all()
 keys.brand.profile()              keys.brand.documents()        keys.brand.all()
