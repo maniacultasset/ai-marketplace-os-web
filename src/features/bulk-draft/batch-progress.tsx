@@ -1,0 +1,199 @@
+/**
+ * The server-side bulk draft run (V2 Week 1, FE-W1-03): live progress that resumes from the batch
+ * id in the URL, then the partial-failure report ("180 drafted, 20 need attention"), each failed
+ * row with its reason and next step, the CSV download and "Retry failed rows".
+ */
+import { useState } from 'react'
+import { describeError, isApiError } from '@/api/errors'
+import { useIntentKey } from '@/api/idempotency'
+import { Banner, CardHead, Icon, LaCard, ProgressBar, StatusChip, UnavailableButton } from '@/components/la'
+import { ErrorState } from '@/components/states/error-state'
+import { ReferenceId } from '@/components/states/reference-id'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
+import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
+import { mpName } from '@/features/listing-flow/format'
+import { toastError } from '@/lib/toast'
+import { OP_ACTION, useCan } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
+import { downloadFailedCsv, useBatch, useFailedItems, useRetryFailed } from './api'
+import { batchView, costText, type BatchView } from './model'
+
+const OUTCOME_CHIP: Record<BatchView['outcome'], { status: Parameters<typeof StatusChip>[0]['status']; label: string }> = {
+  running: { status: 'working', label: 'Drafting' },
+  succeeded: { status: 'ready', label: 'Done' },
+  partial: { status: 'needs-you', label: 'Partly done' },
+  failed: { status: 'error', label: 'Not drafted' },
+  stopped: { status: 'paused', label: 'Stopped' },
+}
+
+function Count({ value, label, tone }: { value: number; label: string; tone?: 'success' | 'attention' }) {
+  return (
+    <div className="rounded-tile border border-line bg-surface px-3 py-2">
+      <p className={cn('font-display text-h2 tabular-nums', tone === 'success' ? 'text-success' : tone === 'attention' ? 'text-attention' : 'text-ink')}>
+        {value.toLocaleString('en-IN')}
+      </p>
+      <p className="text-small text-ink-2">{label}</p>
+    </div>
+  )
+}
+
+function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; view: BatchView; onRetried: (batchId: string) => void; filename: string }) {
+  const can = useCan()
+  const aiPaused = useAiPaused()
+  const rows = useFailedItems(batchId, view.done && view.failed > 0)
+  const retry = useRetryFailed(batchId)
+  const intent = useIntentKey()
+  const [downloading, setDownloading] = useState(false)
+  const mayRetry = can(OP_ACTION['POST /batches/{batch_id}/retry-failed'])
+  const list = rows.data?.rows ?? []
+
+  const download = async () => {
+    setDownloading(true)
+    try {
+      await downloadFailedCsv(batchId, filename)
+    } catch (e) {
+      toastError(e, 'Couldn’t download the failed rows')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <LaCard pad="none" className="overflow-hidden" data-testid="failed-rows">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <CardHead title="Rows that need attention" sub="Why each row was not drafted, and what to do next." />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void download()} disabled={downloading} data-testid="failed-csv">
+            {downloading ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="download" size={16} />}
+            Download CSV
+          </Button>
+          {!mayRetry ? null : aiPaused ? (
+            <UnavailableButton reason={AI_PAUSED_REASON}>Retry failed rows</UnavailableButton>
+          ) : (
+            <Button
+              size="sm"
+              disabled={retry.isPending}
+              data-testid="retry-failed"
+              onClick={() =>
+                retry.mutate(
+                  { key: intent.get() },
+                  {
+                    onSuccess: (out) => {
+                      intent.reset()
+                      onRetried(out.batch_id)
+                    },
+                    onError: (e) => {
+                      if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
+                    },
+                  },
+                )
+              }
+            >
+              {retry.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="refresh" size={16} />}
+              Retry failed rows
+            </Button>
+          )}
+        </div>
+      </div>
+      {retry.error ? (
+        <div className="px-4 pb-4">
+          <Banner tone="danger" role="alert" title="The failed rows were not sent again">
+            <p>
+              {isApiError(retry.error) && retry.error.type === 'INVALID_STATUS_TRANSITION'
+                ? 'There is nothing to retry: every failed row is already queued or fixed.'
+                : isApiError(retry.error) && retry.error.type === 'RATE_LIMITED'
+                  ? 'Another bulk run is going for this brand. Retry once it ends.'
+                  : describeError(retry.error)}
+            </p>
+            {isApiError(retry.error) ? <ReferenceId id={retry.error.correlationId} /> : null}
+          </Banner>
+        </div>
+      ) : null}
+      {rows.isPending ? (
+        <div className="flex flex-col gap-2 border-t border-line p-4">
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-3/4" />
+        </div>
+      ) : rows.error ? (
+        <ErrorState error={rows.error} compact onRetry={() => void rows.refetch()} />
+      ) : (
+        <div className="overflow-x-auto border-t border-line">
+          <table className="w-full text-small" aria-label="Rows that need attention">
+            <thead>
+              <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
+                <th className="w-14 px-4">Row</th>
+                <th className="px-2">SKU</th>
+                <th className="px-2">Marketplace</th>
+                <th className="px-4">Why</th>
+                <th className="px-4">Next step</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.item_id} className="border-t border-line align-top" data-testid="failed-row">
+                  <td className="px-4 py-3 tabular-nums">{r.position + 1}</td>
+                  <td className="px-2 py-3">{r.sku ?? <span className="text-ink-3">No SKU</span>}</td>
+                  <td className="px-2 py-3">{mpName(r.marketplace)}</td>
+                  <td className="px-4 py-3 text-ink">
+                    {r.reason}
+                    {r.retryable ? <span className="block text-caption text-ink-3">Temporary: tried {r.attempts} times.</span> : null}
+                  </td>
+                  <td className="px-4 py-3 text-ink-2">{r.next_step}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.data?.truncated ? <p className="border-t border-line px-4 py-3 text-small text-ink-2">More rows are in the CSV.</p> : null}
+        </div>
+      )}
+    </LaCard>
+  )
+}
+
+export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv' }: { batchId: string; onRetried: (batchId: string) => void; filename?: string }) {
+  const q = useBatch(batchId)
+  if (q.isPending)
+    return (
+      <LaCard aria-busy="true" className="mt-4">
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="mt-3 h-1.5 w-full" />
+      </LaCard>
+    )
+  if (q.error)
+    return (
+      <LaCard pad="none" className="mt-4">
+        <ErrorState error={q.error} title="Couldn’t read the drafting run" onRetry={() => void q.refetch()} />
+      </LaCard>
+    )
+  const b = q.data
+  const view = batchView(b)
+  const chip = OUTCOME_CHIP[view.outcome]
+  const cost = costText(b.items?.cost_usd)
+  return (
+    <div className="mt-4 flex flex-col gap-4" data-testid="batch-progress" data-outcome={view.outcome}>
+      <LaCard>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-h3 text-ink" role="status" aria-live="polite">
+              {view.headline}
+            </h3>
+            <p className="mt-0.5 text-small text-ink-2">{view.line}</p>
+          </div>
+          <StatusChip status={chip.status}>{chip.label}</StatusChip>
+        </div>
+        <ProgressBar value={view.progress} tone={view.done && view.failed === 0 ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Count value={view.drafted} label="drafted" tone="success" />
+          <Count value={view.waiting} label="queued or drafting" />
+          <Count value={view.needsAttention} label="need attention" tone={view.needsAttention ? 'attention' : undefined} />
+          <Count value={view.skipped} label="needed no draft" />
+        </div>
+        {cost ? <p className="mt-3 text-caption text-ink-3">AI cost so far: {cost}</p> : null}
+      </LaCard>
+      {view.done && view.failed > 0 ? <FailedRows batchId={batchId} view={view} onRetried={onRetried} filename={filename} /> : null}
+    </div>
+  )
+}

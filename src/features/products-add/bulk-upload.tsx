@@ -14,7 +14,14 @@
  * or a sheet of exact names, keeps the read-only table of what the server will do with each column
  * (./csv-header.ts). The check step shows what the upload used: the confirmed map read-only when
  * there was one, else that table.
- * XLSX is not accepted by the API: the dropzone takes .csv only.
+ * V2 (GET /tenants/me `capabilities.listing_health_enabled`, else exactly as before):
+ *   - the dropzone also takes .xlsx: POST /imports/sheet-read turns the chosen sheet into CSV text so
+ *     the columns are matched as for a CSV (a sheet picker when the workbook has 2+), and the upload
+ *     sends the XLSX with its `sheet`;
+ *   - "Send to the agent" drafts on the server (POST /imports/{import_id}/draft): the batch id rides
+ *     in the URL (`batch`), so progress resumes after a reload and the run goes on with the tab
+ *     closed; a partial run lists each failed row with its reason and next step, as a CSV too, and
+ *     retries only those rows (features/bulk-draft).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -26,6 +33,12 @@ import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CONCEPT_ICON, FooterBar, Icon, IconTile, LaCard, ProgressBar, StatusChip, Stepper, UnavailableButton } from '@/components/la'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useImportDraft, useSheetRead } from '@/features/bulk-draft/api'
+import { BatchProgress } from '@/features/bulk-draft/batch-progress'
+import { isXlsx, XLSX_MIME } from '@/features/bulk-draft/model'
+import { useListingHealthEnabled } from '@/features/listing-health/api'
+import { openForDrafts } from '@/features/marketplaces/meta'
 import { ErrorState } from '@/components/states/error-state'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
@@ -70,6 +83,17 @@ import {
 } from '@/features/assist/column-map'
 
 type ImportRow = Schema<'ImportRowResult'>
+
+/** Why an Excel file could not be read, in words (POST /imports/sheet-read refusals). */
+function sheetProblem(e: unknown): string {
+  if (isApiError(e)) {
+    if (e.type === 'IMPORT_FAILED') return (e.errorReport?.errors ?? []).map((x) => sentenceCase(x.message)).join(' ') || sentenceCase(e.message)
+    if (e.type === 'RATE_LIMITED') return 'Another Excel file is being read for this brand. Try again in a moment.'
+    if (e.type === 'NOT_IMPLEMENTED') return 'Excel files are not accepted yet: save as CSV first.'
+    if (e.type === 'PAYLOAD_TOO_LARGE') return 'The file is larger than 10 MB.'
+  }
+  return describeError(e)
+}
 
 const rowsLabel = (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'row' : 'rows'}`
 
@@ -146,6 +170,11 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
   const lamps = useLampsEnabled()
   // G2: photos are downloaded from the photo link columns (else they are kept, never fetched).
   const sheetPhotos = useSheetPhotos()
+  // V2: Excel files, read on the server one sheet at a time (nothing is stored until the upload).
+  const xlsxOn = useListingHealthEnabled()
+  const sheetRead = useSheetRead()
+  const [sheets, setSheets] = useState<string[] | null>(null)
+  const [sheet, setSheet] = useState<string | null>(null)
 
   // SI14 column review: the backend matches the headers and the seller checks the weak matches.
   // `null` until a map exists; a backend without column maps leaves the old read-only table.
@@ -179,6 +208,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
       const fd = new FormData()
       fd.append('file', f, f.name)
       if (used) fd.append('column_map_id', used.id)
+      if (isXlsx(f) && sheet) fd.append('sheet', sheet)
       const res = await unwrap(api.POST('/products/bulk', { params: { header: idempotencyHeader(intent.get()) }, body: fd as never }))
       return { res, used }
     },
@@ -195,28 +225,40 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
     },
   })
 
-  const pick = async (f: File | null, rejected?: FileRejection) => {
+  const clear = () => {
     intent.reset()
     confirmIntent.reset()
     upload.reset()
     setProblem(null)
     setAnalysis(null)
     setText(null)
-    setFile(null)
     setMapSeed(null)
     setAnswers({})
-    if (rejected) {
-      setProblem(rejected.errors[0]?.code === 'file-invalid-type' ? 'Choose a .csv file. Excel files are not accepted yet: save as CSV first.' : 'Upload one file at a time.')
-      return
-    }
-    if (!f) return
-    if (f.size === 0) return setProblem('The file is empty.')
-    if (f.size > MAX_FILE_BYTES) return setProblem(`The file is larger than 10 MB (${formatBytes(f.size)}).`)
-    setFile(f)
-    let next: HeaderAnalysis
+  }
+
+  /** Reads the file (an XLSX through the server, one sheet), then matches its columns. */
+  const load = async (f: File, sheetName?: string) => {
     let raw: string
+    if (isXlsx(f)) {
+      try {
+        const read = await sheetRead.mutateAsync({ file: f, sheet: sheetName })
+        raw = read.csv
+        setSheets(read.sheets)
+        setSheet(read.sheet)
+      } catch (e) {
+        setProblem(sheetProblem(e))
+        return
+      }
+    } else {
+      try {
+        raw = await f.text()
+      } catch {
+        setProblem('This file could not be read as text.')
+        return
+      }
+    }
+    let next: HeaderAnalysis
     try {
-      raw = await f.text()
       next = analyzeCsv(raw)
     } catch {
       setProblem('This file could not be read as text.')
@@ -236,11 +278,42 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
     }
   }
 
+  const pick = async (f: File | null, rejected?: FileRejection) => {
+    clear()
+    setFile(null)
+    setSheets(null)
+    setSheet(null)
+    if (rejected) {
+      setProblem(
+        rejected.errors[0]?.code === 'file-invalid-type'
+          ? xlsxOn
+            ? 'Choose a .csv or .xlsx file.'
+            : 'Choose a .csv file. Excel files are not accepted yet: save as CSV first.'
+          : 'Upload one file at a time.',
+      )
+      return
+    }
+    if (!f) return
+    if (f.size === 0) return setProblem('The file is empty.')
+    if (f.size > MAX_FILE_BYTES) return setProblem(`The file is larger than 10 MB (${formatBytes(f.size)}).`)
+    if (isXlsx(f) && !xlsxOn) return setProblem('Choose a .csv file. Excel files are not accepted yet: save as CSV first.')
+    setFile(f)
+    await load(f)
+  }
+
+  /** Another sheet of the same workbook: read it and match its columns again. */
+  const pickSheet = (name: string) => {
+    if (!file || name === sheet) return
+    clear()
+    setSheet(name)
+    void load(file, name)
+  }
+
   const dz = useDropzone({
     onDrop: (ok, bad) => void pick(ok[0] ?? null, ok[0] ? undefined : bad[0]),
     multiple: false,
-    accept: { 'text/csv': ['.csv'] },
-    disabled: upload.isPending,
+    accept: xlsxOn ? { 'text/csv': ['.csv'], [XLSX_MIME]: ['.xlsx'] } : { 'text/csv': ['.csv'] },
+    disabled: upload.isPending || sheetRead.isPending,
   })
 
   const tooMany = (analysis?.rows ?? 0) > MAX_IMPORT_ROWS
@@ -251,7 +324,13 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
       <Page className="flex-1">
-        <PageHeader title="Bulk upload" description={file ? `${file.name}${analysis ? ` · ${rowsLabel(analysis.rows)}` : ''}` : 'Fill the template, then upload it as a CSV file.'} />
+        <PageHeader title="Bulk upload" description={
+            file
+              ? `${file.name}${sheet ? ` · ${sheet}` : ''}${analysis ? ` · ${rowsLabel(analysis.rows)}` : ''}`
+              : xlsxOn
+                ? 'Fill the template, then upload it as a CSV or Excel file.'
+                : 'Fill the template, then upload it as a CSV file.'
+          } />
         <Stepper steps={STEPS} current={step} className="mb-6" />
 
         {step === 0 ? (
@@ -302,15 +381,41 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
                     dz.isDragActive ? 'border-brand bg-brand-bg' : 'border-line-strong bg-sunken hover:border-ink-3',
                     problem && 'border-danger-line',
                   ),
-                  'aria-label': 'CSV file drop zone',
+                  'aria-label': xlsxOn ? 'CSV or Excel file drop zone' : 'CSV file drop zone',
                 })}
                 data-testid="csv-dropzone"
               >
-                <input {...dz.getInputProps({ 'aria-label': 'CSV file' })} />
+                <input {...dz.getInputProps({ 'aria-label': xlsxOn ? 'CSV or Excel file' : 'CSV file' })} />
                 <IconTile icon={file ? 'table' : 'upload'} tone="brand" size="lg" className="mb-1" />
-                <p className="font-semibold text-ink">{file ? file.name : 'Drop your CSV here, or choose a file'}</p>
-                <p className="text-small text-ink-2">{file ? `${formatBytes(file.size)} · ${analysis ? rowsLabel(analysis.rows) : '…'}` : 'CSV only, up to 10 MB'}</p>
+                <p className="font-semibold text-ink">{file ? file.name : xlsxOn ? 'Drop your CSV or Excel file here, or choose a file' : 'Drop your CSV here, or choose a file'}</p>
+                <p className="text-small text-ink-2">
+                  {file
+                    ? `${formatBytes(file.size)} · ${sheetRead.isPending ? 'Reading the sheet…' : analysis ? rowsLabel(analysis.rows) : '…'}`
+                    : xlsxOn
+                      ? 'CSV or Excel (.xlsx), up to 10 MB'
+                      : 'CSV only, up to 10 MB'}
+                </p>
               </div>
+              {sheets && sheets.length > 1 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="sheet-picker">
+                  <label htmlFor="bulk-sheet" className="text-small font-semibold text-ink">
+                    Sheet
+                  </label>
+                  <Select value={sheet ?? undefined} onValueChange={pickSheet} disabled={sheetRead.isPending || upload.isPending}>
+                    <SelectTrigger id="bulk-sheet" size="sm" className="min-w-48" aria-label="Sheet to import">
+                      <SelectValue placeholder="Choose a sheet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sheets.map((name) => (
+                        <SelectItem key={name} value={name}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span className="text-small text-ink-2">Only this sheet is imported.</span>
+                </div>
+              ) : null}
               {problem ? (
                 <p role="alert" className="mt-3 text-small font-semibold text-danger">
                   {problem}
@@ -434,7 +539,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
           </Button>
         ) : (
           <Button
-            disabled={!file || !analysis || (map ? mapWaiting : analysis.refused || createMap.isPending) || tooMany || empty || upload.isPending}
+            disabled={!file || !analysis || (map ? mapWaiting : analysis.refused || createMap.isPending) || tooMany || empty || upload.isPending || sheetRead.isPending}
             onClick={() => file && upload.mutate(file)}
             data-testid="bulk-upload"
           >
@@ -561,8 +666,24 @@ function Tile({ value, caption, tone, pending }: { value: ReactNode; caption: st
   )
 }
 
-function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: string; jobId: string | null; listOn: Marketplace[] }) {
+function CheckAndSend({
+  importId,
+  jobId,
+  batchId,
+  listOn: initialListOn,
+}: {
+  importId: string
+  jobId: string | null
+  /** V2: the server-side drafting run of this import, from the URL. */
+  batchId: string | null
+  listOn: Marketplace[]
+}) {
   const keys = useKeys()
+  const navigate = useNavigate()
+  // V2: drafts are made on the server for the whole import (else from this tab, as before).
+  const serverDraft = useListingHealthEnabled()
+  const importDraft = useImportDraft(importId)
+  const draftIntent = useIntentKey()
   const qc = useQueryClient()
   const can = useCan()
   const aiPaused = useAiPaused()
@@ -635,7 +756,27 @@ function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: st
   const plan = planGenerate(sendable, listOn, listingsOf)
   const planProducts = new Set(plan.send.map((i) => i.product.id)).size
 
+  const goToBatch = (id: string) => {
+    const on = serializeListOn(listOn)
+    void navigate({ to: '/add/bulk', search: { import: importId, ...(jobId ? { job: jobId } : {}), batch: id, ...(on ? { on } : {}) } })
+  }
+
   const send = async () => {
+    if (serverDraft) {
+      importDraft.mutate(
+        { marketplaces: openForDrafts(listOn, connected), key: draftIntent.get() },
+        {
+          onSuccess: (out) => {
+            draftIntent.reset()
+            goToBatch(out.batch_id)
+          },
+          onError: (e) => {
+            if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') draftIntent.reset()
+          },
+        },
+      )
+      return
+    }
     setSending({ done: 0, total: plan.send.length })
     const out = await generateMany(plan.send, (d) => setSending({ done: d, total: plan.send.length }))
     setSending(null)
@@ -790,7 +931,29 @@ function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: st
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
+        {done && !batchId ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
+
+        {batchId ? (
+          <BatchProgress
+            key={batchId}
+            batchId={batchId}
+            onRetried={goToBatch}
+            filename={`${name?.replace(/\.(csv|xlsx)$/i, '') ?? 'import'}-failed-rows.csv`}
+          />
+        ) : null}
+
+        {importDraft.error ? (
+          <Banner tone="danger" role="alert" className="mt-4" title="Drafting did not start">
+            <p>
+              {isApiError(importDraft.error) && importDraft.error.type === 'RATE_LIMITED'
+                ? 'A bulk run is already going for this brand. It carries on by itself; start this one when it ends.'
+                : isApiError(importDraft.error) && importDraft.error.status === 409
+                  ? 'Nothing is left to draft: every product of this file already has a draft there.'
+                  : describeError(importDraft.error)}
+            </p>
+            {isApiError(importDraft.error) ? <ReferenceId id={importDraft.error.correlationId} /> : null}
+          </Banner>
+        ) : null}
 
         {results ? (
           <div className="mt-4 flex flex-col gap-3">
@@ -813,15 +976,17 @@ function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: st
       </Page>
       <FooterBar
         status={
-          done
+          batchId
+            ? 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
+            : done
             ? `${planProducts} ${planProducts === 1 ? 'product goes' : 'products go'} to the agent${
                 sendable.length > planProducts && listOn.length ? ` (${sendable.length - planProducts} already drafted there)` : ''
               }. ${rowsLabel(r?.failed ?? 0)} ${r?.failed === 1 ? 'waits' : 'wait'} for you.`
             : 'Sending opens once the import has run.'
         }
       >
-        {results ? (
-          <Button asChild data-testid="bulk-open-products">
+        {results || batchId ? (
+          <Button asChild variant={batchId ? 'secondary' : undefined} data-testid="bulk-open-products">
             <Link to="/products">Open products</Link>
           </Button>
         ) : (
@@ -829,13 +994,18 @@ function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: st
             <Link to="/products">Cancel</Link>
           </Button>
         )}
-        {results ? null : !can('listing:generate') ? (
+        {results || batchId ? null : !can('listing:generate') ? (
           <UnavailableButton reason="Your role can’t start drafts. An owner or operator can.">Send to the agent</UnavailableButton>
         ) : aiPaused ? (
           <UnavailableButton reason={AI_PAUSED_REASON} data-testid="bulk-send">Send to the agent</UnavailableButton>
         ) : (
-          <Button className="min-w-44" disabled={!done || plan.send.length === 0 || !!sending} onClick={() => void send()} data-testid="bulk-send">
-            {sending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+          <Button
+            className="min-w-44"
+            disabled={!done || plan.send.length === 0 || !!sending || importDraft.isPending}
+            onClick={() => void send()}
+            data-testid="bulk-send"
+          >
+            {sending || importDraft.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {sending
               ? `Starting drafts ${sending.done}/${sending.total}…`
               : listOn.length === 0
@@ -848,7 +1018,17 @@ function CheckAndSend({ importId, jobId, listOn: initialListOn }: { importId: st
   )
 }
 
-export function BulkUpload({ listOn, importId, jobId }: { listOn: Marketplace[]; importId: string | null; jobId: string | null }) {
-  if (importId) return <CheckAndSend key={importId} importId={importId} jobId={jobId} listOn={listOn} />
+export function BulkUpload({
+  listOn,
+  importId,
+  jobId,
+  batchId = null,
+}: {
+  listOn: Marketplace[]
+  importId: string | null
+  jobId: string | null
+  batchId?: string | null
+}) {
+  if (importId) return <CheckAndSend key={importId} importId={importId} jobId={jobId} batchId={batchId} listOn={listOn} />
   return <UploadSteps listOn={listOn} />
 }
