@@ -13,7 +13,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, gateName, isCritical, noChangeNeeded, notEnoughData, notMeasuredText, SEVERITY_META } from '@/components/la/health-model'
+import { complianceUnmeasured, gateName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -29,7 +29,7 @@ import { useListing } from '@/features/listings/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { eventText, isScanDone, scanForVersion, scanReason, type HealthScan, type HealthScanSummary } from './model'
+import { eventText, isScanDone, noChangeView, scanForVersion, scanReason, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -154,16 +154,16 @@ function HealthReportView({
   const critical = isCritical(report)
   const issues = report.issues ?? []
   const noChange = noChangeNeeded(issues)
-  // Thin data or unmeasured compliance: an empty fix list is not a clean bill of health.
-  const thin = notEnoughData(report)
+  // Ungraded (too little checked, or only compliance unmeasured) or unmeasured compliance: an empty
+  // fix list is not a clean bill of health, and the words say which.
+  const reason = ungradedReason(report)
   const unmeasured = complianceUnmeasured(report.compliance_status.state)
+  const quiet = noChangeView(reason, unmeasured)
   const fixHead = !noChange
     ? { title: 'Fixes, most important first', sub: 'Grouped by cause and ordered by Kuinn. Critical issues always come first.' }
-    : thin
-      ? { title: 'Nothing to fix yet', sub: 'Kuinn could check too little of this listing to call it good. Scan again later or add the missing facts.' }
-      : unmeasured
-        ? { title: 'No content change needed', sub: 'No content issue reaches Medium. Compliance & Status is not measured yet, so this is not a full pass.' }
-        : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
+    : quiet
+      ? { title: quiet.title, sub: quiet.head }
+      : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
   const invalidate = useInvalidateHealth(listingId)
   const firstCritical = issues.find((i) => i.severity === 'critical')
   return (
@@ -178,11 +178,11 @@ function HealthReportView({
       <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <LaCard>
-            <ScoreSummary quality={report.content_quality} overall={report.overall} />
+            <ScoreSummary quality={report.content_quality} overall={report.overall} compliance={report.compliance_status.state} />
           </LaCard>
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance, each with how much of it could be checked." />
-            <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} className="mt-4" />
+            <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} ungraded={reason} className="mt-4" />
           </LaCard>
           <LaCard data-testid="fix-list">
             <CardHead title={fixHead.title} sub={fixHead.sub} />
@@ -199,7 +199,7 @@ function HealthReportView({
               <p className="mt-3 text-caption text-ink-3">{SEVERITY_META.low.label} issues stay here as ideas; they never go to the Inbox.</p>
             ) : null}
           </LaCard>
-          <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} thinData={thin} onFixMoved={() => void invalidate()} />
+          <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <CompliancePanel

@@ -5,7 +5,7 @@
  */
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BandChip, CompliancePanel, ComplianceChip, IssueCard, ScanScoreLine, ScoreSummary, SeverityChip } from './health'
+import { BandChip, CompliancePanel, ComplianceChip, DimensionBars, IssueCard, ScanScoreLine, ScoreSummary, SeverityChip } from './health'
 import {
   bandMeta,
   complianceCheckMeta,
@@ -20,8 +20,10 @@ import {
   notEnoughData,
   rootCauseText,
   scoreSentence,
+  scoreShown,
   severityMeta,
   shownBand,
+  ungradedReason,
   type Band,
   type CheckResult,
   type ComplianceState,
@@ -153,5 +155,65 @@ describe('values this build does not know', () => {
     expect(screen.getAllByTestId('compliance-chip')[0]!.getAttribute('data-tone')).toBe('neutral')
     expect(screen.getByTestId('score-ring').textContent).not.toContain('90')
     expect(screen.getByTestId('issue-card').textContent).toContain('Do a thing')
+  })
+})
+
+describe('why a report is ungraded (the engine order of scoring.overall)', () => {
+  const content = (over: Record<string, unknown> = {}) => ({ band: 'healthy' as Band, score: '88.0', coverage: '0.95', ...over })
+
+  it('is null for a real score band', () => {
+    expect(ungradedReason({ overall: 'healthy', content_quality: content(), compliance_status: { state: 'clear' } })).toBeNull()
+    expect(ungradedReason({ overall: 'needs_work', content_quality: content(), compliance_status: { state: 'unknown' } })).toBeNull()
+  })
+
+  it('is coverage when no content score or coverage under 0.6', () => {
+    expect(ungradedReason({ overall: 'insufficient_data', content_quality: content({ coverage: '0.59' }), compliance_status: { state: 'unknown' } })).toBe('coverage')
+    expect(ungradedReason({ overall: 'insufficient_data', content_quality: content({ score: null }), compliance_status: { state: 'clear' } })).toBe('coverage')
+    expect(ungradedReason({ overall: 'healthy', content_quality: content({ band: 'insufficient_data' }) })).toBe('coverage')
+  })
+
+  it('is compliance when the content was scored on enough checks and compliance is unmeasured', () => {
+    expect(ungradedReason({ overall: 'insufficient_data', content_quality: content({ coverage: '0.60' }), compliance_status: { state: 'unknown' } })).toBe('compliance')
+  })
+
+  it('is unknown_band for an overall band this build does not know', () => {
+    expect(ungradedReason({ overall: future, content_quality: content(), compliance_status: { state: 'clear' } })).toBe('unknown_band')
+  })
+
+  it('keeps the measured number only in the compliance case', () => {
+    expect(scoreShown('insufficient_data', 'compliance')).toBe(true)
+    expect(scoreShown('insufficient_data', 'coverage')).toBe(false)
+    expect(scoreShown('insufficient_data', null)).toBe(false)
+    expect(scoreShown('healthy', null)).toBe(true)
+  })
+
+  it('the summary says compliance is why, with the number, and not "too little"', () => {
+    render(<ScoreSummary quality={{ score: '88.0', band: 'healthy', coverage: '0.95', confidence: 'medium' }} overall="insufficient_data" compliance="unknown" />)
+    const summary = screen.getByTestId('score-summary')
+    expect(screen.getByTestId('score-ring').textContent).toContain('88')
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Content Quality 88 out of 100\. Not enough data\./)
+    expect(within(summary).getByTestId('compliance-ungraded-line')).toBeTruthy()
+    expect(within(summary).queryByTestId('low-coverage-line')).toBeNull()
+  })
+
+  it('a thin summary hides the number even when compliance is also unknown', () => {
+    render(<ScoreSummary quality={{ score: '100', band: 'healthy', coverage: '0.09', confidence: 'low' }} overall="insufficient_data" compliance="unknown" />)
+    expect(screen.getByTestId('score-ring').textContent).toBe('–')
+    expect(screen.getByTestId('low-coverage-line')).toBeTruthy()
+    expect(screen.queryByText('Provisional')).toBeNull()
+  })
+})
+
+describe('dimension bars under Not enough data', () => {
+  const dims = [{ dimension: 'T', score: '100', weight: '0.3', coverage: '0.2', checks: [] }] as never
+
+  it('say the numbers are not a grade on a thin scan', () => {
+    render(<DimensionBars dimensions={dims} confidence="low" ungraded="coverage" />)
+    expect(screen.getByTestId('dimension-not-a-grade')).toBeTruthy()
+  })
+
+  it('say nothing extra when only compliance is unmeasured or the report is graded', () => {
+    render(<DimensionBars dimensions={dims} confidence="medium" ungraded="compliance" />)
+    expect(screen.queryByTestId('dimension-not-a-grade')).toBeNull()
   })
 })

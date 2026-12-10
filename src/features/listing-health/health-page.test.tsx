@@ -321,6 +321,8 @@ describe('HealthPage', () => {
     expect(fixList.textContent).not.toContain('already good')
     expect(await screen.findByTestId('fix-thin-data')).toBeTruthy()
     expect(screen.queryByTestId('fix-no-change')).toBeNull()
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('they are not a grade')
+    expect(screen.getByTestId('low-coverage-line')).toBeTruthy()
     expect(screen.queryByText('Healthy')).toBeNull()
     // The history line says it too, without a number.
     const line = within(screen.getByTestId('health-history')).getByTestId('scan-score-line')
@@ -328,13 +330,60 @@ describe('HealthPage', () => {
     expect(line.textContent).not.toContain('Content score')
   })
 
-  it('compliance unknown with good coverage says the content is fine but compliance is not measured', async () => {
-    const body = { ...report, compliance_status: { state: 'unknown', coverage: '0', checks: [] }, issues: [] }
+  it('compliance unknown under a real band (Needs work) says no content change, not a full pass, in the list and the fix panel', async () => {
+    // The engine keeps the worse band when compliance is unknown and the content is not Healthy.
+    const body = { ...report, overall: 'needs_work', compliance_status: { state: 'unknown', coverage: '0', checks: [] }, issues: [] }
     setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', body)) })
     const fixList = await screen.findByTestId('fix-list')
     expect(fixList.textContent).toContain('No content change needed')
     expect(fixList.textContent).toContain('not a full pass')
     expect(screen.getByTestId('compliance-chip').textContent).toContain('Not measured yet')
+    const panel = await screen.findByTestId('fix-compliance-unmeasured')
+    expect(panel.textContent).toContain('No content change needed')
+    expect(panel.textContent).toContain('not a full pass')
+    expect(screen.queryByTestId('fix-no-change')).toBeNull()
+  })
+
+  it('Healthy content on good coverage with compliance unknown (the engine sends Not enough data) says compliance is why, never "too little"', async () => {
+    // The engine's real output (scoring.overall): content Healthy at 95% coverage, compliance unknown.
+    const body = {
+      ...report,
+      overall: 'insufficient_data',
+      content_quality: {
+        ...report.content_quality,
+        band: 'healthy',
+        score: '88.0',
+        coverage: '0.95',
+        confidence: 'medium',
+        confidence_reasons: ['Compliance & Status was not measured: no compliance check could be scored', 'Based on 95% of the checks'],
+      },
+      compliance_status: { state: 'unknown', coverage: '0', checks: ['C01', 'C02', 'C03', 'C04', 'C05'] },
+      issues: [],
+    }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'insufficient_data', score: '88.0', coverage: '0.95', confidence: 'medium' })])),
+      'GET /listing-health/scans/s1': () => json(200, scan('s1', body)),
+    })
+    const summaryCard = await screen.findByTestId('score-summary')
+    // The measured content number stays, in a neutral tone, under the Not enough data chip.
+    const ring = within(summaryCard).getByRole('img', { name: /^Content Quality 88 out of 100\. Not enough data\./ })
+    expect(ring.textContent).toContain('88')
+    expect(within(summaryCard).getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
+    expect(within(summaryCard).getByTestId('compliance-ungraded-line').textContent).toContain('Compliance & Status could not be measured')
+    expect(within(summaryCard).queryByTestId('low-coverage-line')).toBeNull()
+    expect(summaryCard.textContent).not.toContain('could check too little')
+    expect(screen.queryByText('Healthy')).toBeNull()
+    const fixList = screen.getByTestId('fix-list')
+    expect(fixList.textContent).toContain('Not graded yet')
+    expect(fixList.textContent).not.toContain('could check too little')
+    expect(fixList.textContent).not.toContain('already good')
+    const panel = await screen.findByTestId('fix-not-graded')
+    expect(panel.textContent).toContain('Not graded yet')
+    expect(panel.textContent).toContain('not a pass')
+    expect(screen.queryByTestId('fix-thin-data')).toBeNull()
+    expect(screen.queryByTestId('fix-no-change')).toBeNull()
+    // The content was graded on enough checks, so the dimension numbers carry no "not a grade" note.
+    expect(screen.queryByTestId('dimension-not-a-grade')).toBeNull()
   })
 
   it('a scan reason, band or compliance state this build does not know still renders the page', async () => {

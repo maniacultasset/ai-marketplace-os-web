@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
-import { fieldLabel, type HealthIssue } from '@/components/la/health-model'
+import { fieldLabel, type HealthIssue, type UngradedReason } from '@/components/la/health-model'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,6 +32,7 @@ import {
   fixIsWorking,
   fixStepView,
   fixUnavailable,
+  noChangeView,
   latestRound,
   OUTCOME_LINE,
   outcomeMeta,
@@ -110,7 +111,7 @@ function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: 
       ) : q.isPending ? (
         <Skeleton className="h-14 w-full" />
       ) : quality ? (
-        <ScoreSummary quality={quality} overall={q.data?.report?.overall} compact title={title} />
+        <ScoreSummary quality={quality} overall={q.data?.report?.overall} compliance={q.data?.report?.compliance_status?.state} compact title={title} />
       ) : (
         <p className="text-small text-ink-2">{q.data?.status === 'unavailable' ? 'Could not be scored.' : 'Being scored…'}</p>
       )}
@@ -234,7 +235,8 @@ export function FixPanel({
   listing,
   issues = [],
   noChange,
-  thinData = false,
+  ungraded = null,
+  complianceUnmeasured = false,
   onFixMoved,
 }: {
   listingId: string
@@ -244,11 +246,14 @@ export function FixPanel({
   issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
-  /** The scan checked too little to call the listing good ("Not enough data"). */
-  thinData?: boolean
+  /** Why the report is ungraded (`ungradedReason`): too little checked, or only compliance unmeasured. */
+  ungraded?: UngradedReason | null
+  /** Compliance & Status was not measured: "no change" is then not a full pass. */
+  complianceUnmeasured?: boolean
   onFixMoved?: () => void
 }) {
   const can = useCan()
+  const quiet = noChangeView(ungraded, complianceUnmeasured)
   const aiPaused = useAiPaused()
   const intent = useIntentKey()
   const request = useRequestFix(listingId)
@@ -329,9 +334,9 @@ export function FixPanel({
             <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
-          thinData ? (
-            <Calm title="Nothing to fix yet" testId="fix-thin-data">
-              <p>Kuinn could check too little of this listing to propose a fix. Scan again once more data is in.</p>
+          quiet ? (
+            <Calm title={quiet.title} testId={quiet.testId}>
+              <p>{quiet.panel}</p>
             </Calm>
           ) : (
             <Calm title="No change needed" testId="fix-no-change">

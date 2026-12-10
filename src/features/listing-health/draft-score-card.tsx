@@ -43,6 +43,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
       <ScoreSummary
         quality={report.content_quality}
         overall={report.overall}
+        compliance={report.compliance_status?.state}
         compact
         title="Draft score"
         action={

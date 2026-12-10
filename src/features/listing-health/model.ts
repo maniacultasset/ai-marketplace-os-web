@@ -5,7 +5,7 @@
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
-import { lookup, UNKNOWN_META } from '@/components/la/health-model'
+import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
@@ -61,6 +61,47 @@ export const SNAPSHOT_ORIGIN: Record<SnapshotOrigin, string> = {
 }
 
 export const snapshotOrigin = (origin: string | null | undefined) => lookup<string>(SNAPSHOT_ORIGIN, origin, 'Read from the marketplace')
+
+/**
+ * The words when no issue reaches Medium, by why (if at all) the report is ungraded and whether
+ * Compliance & Status was measured, so the fix-list head and the fix panel always agree. `head` is
+ * the fix-list card, `panel` the fix panel. Null for a graded, fully measured report (the plain
+ * "No change needed").
+ */
+export function noChangeView(
+  reason: UngradedReason | null,
+  complianceUnmeasured: boolean,
+): { title: string; head: string; panel: string; testId: string } | null {
+  if (reason === 'compliance')
+    return {
+      title: 'Not graded yet',
+      head: 'No content issue reaches Medium, but Compliance & Status could not be measured, so Kuinn does not grade this listing yet. Scan again once marketplace data is in.',
+      panel: 'No content issue reaches Medium, so Kuinn proposes nothing. Compliance & Status could not be measured, so this is not a pass.',
+      testId: 'fix-not-graded',
+    }
+  if (reason === 'coverage')
+    return {
+      title: 'Nothing to fix yet',
+      head: 'Kuinn could check too little of this listing to call it good. Scan again later or add the missing facts.',
+      panel: 'Kuinn could check too little of this listing to propose a fix. Scan again once more data is in.',
+      testId: 'fix-thin-data',
+    }
+  if (reason === 'unknown_band')
+    return {
+      title: 'Nothing to fix yet',
+      head: 'Kuinn cannot read the grade of this scan yet, so this is not a pass. Refresh the page or scan again.',
+      panel: 'Kuinn proposes nothing until it can read the grade of this scan. Refresh the page or scan again.',
+      testId: 'fix-thin-data',
+    }
+  if (complianceUnmeasured)
+    return {
+      title: 'No content change needed',
+      head: 'No content issue reaches Medium. Compliance & Status is not measured yet, so this is not a full pass.',
+      panel: 'No content issue reaches Medium, so Kuinn proposes nothing. Compliance & Status is not measured yet, so this is not a full pass.',
+      testId: 'fix-compliance-unmeasured',
+    }
+  return null
+}
 
 /** The change-state stepper (2.7): proposed → validated → approved → published → verified live. */
 export const FIX_STEPS: readonly { state: FixState; label: string }[] = [

@@ -116,6 +116,55 @@ export function notEnoughData(report: { overall?: Band | null; content_quality: 
   return !!report && ((report.overall != null && isUngraded(report.overall)) || isLowCoverage(report.content_quality.band))
 }
 
+/** The engine's `config.LOW_COVERAGE`: under this shown content coverage the overall band is Not enough data. */
+export const LOW_COVERAGE = 0.6
+
+/**
+ * Why a report is ungraded, read in the engine's order (`scoring.overall`), so the words say the
+ * real cause:
+ * - `coverage`: no content check was scored, or the content coverage is under `LOW_COVERAGE`.
+ * - `compliance`: the content was scored on enough checks, but Compliance & Status could not be
+ *   measured, so the listing is not graded yet (the engine never calls it Healthy then).
+ * - `unknown_band`: an overall band this build does not know.
+ * Null when the report has a real score band.
+ */
+export type UngradedReason = 'coverage' | 'compliance' | 'unknown_band'
+
+type GradeInput = {
+  overall?: Band | null
+  content_quality: { band: Band; score?: number | string | null; coverage?: number | string | null }
+  compliance_status?: { state: ComplianceState } | null
+}
+
+export function ungradedReason(report: GradeInput | null | undefined): UngradedReason | null {
+  if (!report) return null
+  const q = report.content_quality
+  if (isLowCoverage(q.band)) return 'coverage'
+  const overall = report.overall
+  if (overall == null || !isUngraded(overall)) return null
+  if (!isLowCoverage(overall)) return 'unknown_band'
+  const coverage = toNumber(q.coverage)
+  if (toNumber(q.score) === null || coverage === null || coverage < LOW_COVERAGE) return 'coverage'
+  if (report.compliance_status && complianceUnmeasured(report.compliance_status.state)) return 'compliance'
+  // Not enough data for a reason this build cannot see: say the plain thing.
+  return 'coverage'
+}
+
+/**
+ * When only Compliance & Status is unmeasured, the content score was measured on enough checks, so
+ * its number stays on the ring (in a neutral tone, never a band colour). Open for the owner: set
+ * false to hide it as for a thin scan.
+ */
+export const SHOW_SCORE_WHEN_COMPLIANCE_UNMEASURED = true
+
+/** The ring may show its number: a real score band, or a measured content score with only compliance unmeasured. */
+export function scoreShown(band: Band, reason?: UngradedReason | null): boolean {
+  return !isUngraded(band) || (reason === 'compliance' && SHOW_SCORE_WHEN_COMPLIANCE_UNMEASURED)
+}
+
+export const COMPLIANCE_UNGRADED_LINE =
+  'Compliance & Status could not be measured, so Kuinn does not grade this listing yet. The content score is measured; scan again once marketplace data is in.'
+
 /** `lineNoChecks` replaces `line` when the report lists no checks, so the text never points at an empty list. */
 export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lineNoChecks?: string }> = {
   clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
@@ -283,10 +332,10 @@ export const CHECK_STATUS_WORD: Record<NonNullable<CheckResult['status']>, strin
 }
 
 /** One sentence that names the score and its context, for an accessible name. */
-export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'confidence'> & { band: Band }): string {
+export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'confidence'> & { band: Band }, reason?: UngradedReason | null): string {
   const s = scoreText(q.score)
   const head =
-    s === null || isUngraded(q.band)
+    s === null || !scoreShown(q.band, reason)
       ? 'Content Quality not scored'
       : `Content Quality ${s} out of 100${isProvisional(q.confidence) ? ', provisional' : ''}`
   return `${head}. ${bandMeta(q.band).label}. ${coverageText(q.coverage)} ${confidenceWord(q.confidence)} confidence.`
