@@ -42,6 +42,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
     <LaCard data-testid="draft-score-card">
       <ScoreSummary
         quality={report.content_quality}
+        overall={report.overall}
         compact
         title="Draft score"
         action={

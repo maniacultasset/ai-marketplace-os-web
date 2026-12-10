@@ -298,6 +298,57 @@ describe('HealthPage', () => {
     expect(rows[0]!.textContent).not.toContain('Provisional')
   })
 
+  it('a thin scan (overall Not enough data, compliance unknown) never reads Healthy, Clear or "no change needed"', async () => {
+    const thin = {
+      ...report,
+      overall: 'insufficient_data',
+      content_quality: { ...report.content_quality, band: 'healthy', score: '100', coverage: '0.09', confidence: 'low' },
+      compliance_status: { state: 'unknown', coverage: '0', checks: ['C01', 'C02', 'C03', 'C04', 'C05'] },
+      issues: [],
+    }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'insufficient_data', score: '100', coverage: '0.09', confidence: 'low' })])),
+      'GET /listing-health/scans/s1': () => json(200, scan('s1', thin)),
+    })
+    const ring = await screen.findByRole('img', { name: /^Content Quality not scored\. Not enough data\./ })
+    expect(ring.textContent).toBe('–')
+    const panel = screen.getByTestId('compliance-panel')
+    expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Not measured yet')
+    expect(within(panel).getByTestId('compliance-chip').getAttribute('data-tone')).toBe('neutral')
+    expect(panel.textContent).not.toContain('Clear')
+    const fixList = screen.getByTestId('fix-list')
+    expect(fixList.textContent).toContain('Nothing to fix yet')
+    expect(fixList.textContent).not.toContain('already good')
+    expect(await screen.findByTestId('fix-thin-data')).toBeTruthy()
+    expect(screen.queryByTestId('fix-no-change')).toBeNull()
+    expect(screen.queryByText('Healthy')).toBeNull()
+    // The history line says it too, without a number.
+    const line = within(screen.getByTestId('health-history')).getByTestId('scan-score-line')
+    expect(line.textContent).toContain('Not enough data')
+    expect(line.textContent).not.toContain('Content score')
+  })
+
+  it('compliance unknown with good coverage says the content is fine but compliance is not measured', async () => {
+    const body = { ...report, compliance_status: { state: 'unknown', coverage: '0', checks: [] }, issues: [] }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', body)) })
+    const fixList = await screen.findByTestId('fix-list')
+    expect(fixList.textContent).toContain('No content change needed')
+    expect(fixList.textContent).toContain('not a full pass')
+    expect(screen.getByTestId('compliance-chip').textContent).toContain('Not measured yet')
+  })
+
+  it('a scan reason, band or compliance state this build does not know still renders the page', async () => {
+    const body = { ...report, overall: 'brand_new_band', compliance_status: { ...report.compliance_status, state: 'brand_new_state' } }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', { reason: 'brand_new_reason', band: 'brand_new_band' })])),
+      'GET /listing-health/scans/s1': () => json(200, scan('s1', body)),
+    })
+    const history = await screen.findByTestId('health-history')
+    expect(history.textContent).toContain('Scan')
+    expect(within(history).getByTestId('band-chip').textContent).toContain('Not known yet')
+    expect(screen.getByTestId('compliance-chip').getAttribute('data-tone')).toBe('neutral')
+  })
+
   it('a first scan that fails says there is no report yet, with one scan action', async () => {
     const { user } = setup({
       'GET /listing-health/scans': () => json(200, page([])),

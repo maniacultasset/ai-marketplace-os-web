@@ -27,15 +27,15 @@ import { cn } from '@/lib/utils'
 import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix } from './api'
 import {
   calmRefusal,
-  CHECK_NAME,
+  checkName,
   FIX_STEPS,
   fixIsWorking,
   fixStepView,
   fixUnavailable,
   latestRound,
   OUTCOME_LINE,
-  OUTCOME_META,
-  SKIP_REASON,
+  outcomeMeta,
+  skipReason,
   valueAt,
   valueText,
   type HealthFix,
@@ -64,11 +64,11 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
       </p>
       <ol className="mt-2 flex flex-col gap-2" aria-label="Safety checks">
         {round.checks.map((c) => {
-          const meta = OUTCOME_META[c.outcome]
+          const meta = outcomeMeta(c.outcome)
           return (
             <li key={c.check} className="rounded-tile border border-line bg-surface px-3 py-2" data-testid={`check-${c.check}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-small font-semibold text-ink">{CHECK_NAME[c.check]}</span>
+                <span className="text-small font-semibold text-ink">{checkName(c.check)}</span>
                 <span className={cn('inline-flex h-[22px] items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold', OUTCOME_TONE[meta.tone])}>
                   <span aria-hidden className="text-[10px] leading-none">
                     {meta.glyph}
@@ -110,7 +110,7 @@ function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: 
       ) : q.isPending ? (
         <Skeleton className="h-14 w-full" />
       ) : quality ? (
-        <ScoreSummary quality={quality} compact title={title} />
+        <ScoreSummary quality={quality} overall={q.data?.report?.overall} compact title={title} />
       ) : (
         <p className="text-small text-ink-2">{q.data?.status === 'unavailable' ? 'Could not be scored.' : 'Being scored…'}</p>
       )}
@@ -218,7 +218,7 @@ function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonl
         <ul className="mt-1 flex flex-col gap-0.5" aria-label="Issues left as they are">
           {skipped.map((s) => (
             <li key={s.issue_key}>
-              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {SKIP_REASON[s.reason]}
+              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {skipReason(s.reason)}
             </li>
           ))}
         </ul>
@@ -234,6 +234,7 @@ export function FixPanel({
   listing,
   issues = [],
   noChange,
+  thinData = false,
   onFixMoved,
 }: {
   listingId: string
@@ -243,6 +244,8 @@ export function FixPanel({
   issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
+  /** The scan checked too little to call the listing good ("Not enough data"). */
+  thinData?: boolean
   onFixMoved?: () => void
 }) {
   const can = useCan()
@@ -326,9 +329,15 @@ export function FixPanel({
             <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
-          <Calm title="No change needed" testId="fix-no-change">
-            <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
-          </Calm>
+          thinData ? (
+            <Calm title="Nothing to fix yet" testId="fix-thin-data">
+              <p>Kuinn could check too little of this listing to propose a fix. Scan again once more data is in.</p>
+            </Calm>
+          ) : (
+            <Calm title="No change needed" testId="fix-no-change">
+              <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
+            </Calm>
+          )
         ) : null}
         {calm ? (
           <Calm title={calm.title} testId={calm.testId}>
