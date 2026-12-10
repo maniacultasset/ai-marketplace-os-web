@@ -91,12 +91,16 @@ describe('low-coverage band (Not enough data)', () => {
     expect(shownBand('healthy', 'critical')).toBe('healthy')
     expect(shownBand('healthy', null)).toBe('healthy')
     expect(shownBand('healthy', 'insufficient_data')).toBe('insufficient_data')
+    // An overall band this build does not know never leaves a green content band showing.
+    expect(shownBand('healthy', future)).toBe(future)
   })
 
   it('reads either field as not enough data for the report', () => {
     expect(notEnoughData({ overall: 'insufficient_data', content_quality: { band: 'healthy' } })).toBe(true)
     expect(notEnoughData({ overall: 'healthy', content_quality: { band: 'insufficient_data' } })).toBe(true)
     expect(notEnoughData({ overall: 'healthy', content_quality: { band: 'healthy' } })).toBe(false)
+    expect(notEnoughData({ overall: future, content_quality: { band: 'healthy' } })).toBe(true)
+    expect(notEnoughData({ overall: null, content_quality: { band: 'healthy' } })).toBe(false)
   })
 
   it('leaves the number out of a scan history line', () => {

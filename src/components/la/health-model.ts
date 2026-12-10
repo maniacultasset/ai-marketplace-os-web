@@ -30,7 +30,8 @@ export const LOW_COVERAGE_BAND = 'insufficient_data' as const
 /** Compliance & Status when no C check could run (owner-approved 10 Dec). Same TODO as above. */
 export const COMPLIANCE_UNKNOWN = 'unknown' as const
 
-export type Band = ContentQuality['band'] | typeof LOW_COVERAGE_BAND
+// The overall band is the wider one (the contract adds the value there); the content band is a subset.
+export type Band = HealthReport['overall'] | ContentQuality['band'] | typeof LOW_COVERAGE_BAND
 export type ComplianceState = ComplianceStatus['state'] | typeof COMPLIANCE_UNKNOWN
 export type Confidence = ContentQuality['confidence']
 export type Severity = HealthIssue['severity']
@@ -100,16 +101,19 @@ export const isUngraded = (band: string | null | undefined) => isLowCoverage(ban
 export const LOW_COVERAGE_LINE = 'Not enough data: Kuinn could check too little of this listing to grade it. Scan again later or add the missing facts.'
 
 /**
- * The band the score summary shows: the low-coverage band wins when either the content band or the
- * report's overall band says so, so a thin scan never sits under a green chip.
+ * The band the score summary shows: an ungraded overall band (low coverage, or one this build does
+ * not know) wins over the content band, so a thin scan never sits under a green chip.
  */
 export function shownBand(contentBand: Band, overall?: Band | null): Band {
-  return isLowCoverage(overall) ? LOW_COVERAGE_BAND : contentBand
+  return overall != null && isUngraded(overall) ? overall : contentBand
 }
 
-/** The report checked too little to call the listing good (low coverage on content or overall). */
+/**
+ * The report checked too little to call the listing good: the content band is low coverage, or
+ * the overall band is ungraded (low coverage, or a value this build does not know).
+ */
 export function notEnoughData(report: { overall?: Band | null; content_quality: { band: Band } } | null | undefined): boolean {
-  return !!report && (isLowCoverage(report.overall) || isLowCoverage(report.content_quality.band))
+  return !!report && ((report.overall != null && isUngraded(report.overall)) || isLowCoverage(report.content_quality.band))
 }
 
 /** `lineNoChecks` replaces `line` when the report lists no checks, so the text never points at an empty list. */

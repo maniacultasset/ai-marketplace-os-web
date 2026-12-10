@@ -349,6 +349,22 @@ describe('HealthPage', () => {
     expect(screen.getByTestId('compliance-chip').getAttribute('data-tone')).toBe('neutral')
   })
 
+  it('an overall band this build does not know never leaves a green content band, a number or "already good"', async () => {
+    const body = {
+      ...report,
+      overall: 'brand_new_band',
+      content_quality: { ...report.content_quality, band: 'healthy', score: '95' },
+      issues: [],
+    }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', body)) })
+    const summary = await screen.findByTestId('score-summary')
+    const chip = within(summary).getByTestId('band-chip')
+    expect(chip.getAttribute('data-tone')).toBe('neutral')
+    expect(chip.textContent).not.toContain('Healthy')
+    expect(within(summary).getByTestId('score-ring').textContent).toBe('–')
+    expect(screen.getByTestId('fix-list').textContent).not.toContain('already good')
+  })
+
   it('a first scan that fails says there is no report yet, with one scan action', async () => {
     const { user } = setup({
       'GET /listing-health/scans': () => json(200, page([])),
