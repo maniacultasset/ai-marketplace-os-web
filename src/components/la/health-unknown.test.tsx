@@ -21,6 +21,7 @@ import {
   rootCauseText,
   scoreSentence,
   scoreShown,
+  PROVISIONAL_LINE,
   severityMeta,
   shownBand,
   ungradedReason,
@@ -194,6 +195,14 @@ describe('why a report is ungraded (the engine order of scoring.overall)', () =>
     expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Content Quality 88 out of 100\. Not enough data\./)
     expect(within(summary).getByTestId('compliance-ungraded-line')).toBeTruthy()
     expect(within(summary).queryByTestId('low-coverage-line')).toBeNull()
+  })
+
+  it('a low-confidence content number in the compliance case still says it is provisional', () => {
+    render(<ScoreSummary quality={{ score: '88.0', band: 'healthy', coverage: '0.95', confidence: 'low' }} overall="insufficient_data" compliance="unknown" />)
+    const summary = screen.getByTestId('score-summary')
+    expect(within(summary).getByTestId('compliance-ungraded-line')).toBeTruthy()
+    expect(within(summary).getByText(PROVISIONAL_LINE)).toBeTruthy()
+    expect(within(summary).getByText('Provisional')).toBeTruthy()
   })
 
   it('a thin summary hides the number even when compliance is also unknown', () => {

@@ -193,9 +193,13 @@ export function CoverageConfidence({
           {LOW_COVERAGE_LINE}
         </p>
       ) : why === 'compliance' ? (
-        <p className="text-ink" data-testid="compliance-ungraded-line">
-          {COMPLIANCE_UNGRADED_LINE}
-        </p>
+        <>
+          <p className="text-ink" data-testid="compliance-ungraded-line">
+            {COMPLIANCE_UNGRADED_LINE}
+          </p>
+          {/* The content number stays on the ring here, so a low-confidence one still says it is provisional. */}
+          {isProvisional(quality.confidence) ? <p className="text-ink">{PROVISIONAL_LINE}</p> : null}
+        </>
       ) : isProvisional(quality.confidence) ? (
         <p className="text-ink">{PROVISIONAL_LINE}</p>
       ) : null}
