@@ -5,6 +5,7 @@
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
+import { lookup, UNKNOWN_META } from '@/components/la/health-model'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
@@ -39,6 +40,27 @@ export const SCAN_REASON: Record<HealthScan['reason'], string> = {
   monitor: 'Monitoring',
   fix_verify: 'After a fix',
 }
+
+/** Why a scan ran, in words; a reason this build does not know reads plainly. */
+export const scanReason = (reason: string | null | undefined) => lookup<string>(SCAN_REASON, reason, 'Scan')
+
+/**
+ * Why a marketplace snapshot was read (ListingSnapshotOut `origin`). `scan_refresh` is the fresh
+ * read a scan of a published listing makes (owner-approved 10 Dec).
+ * TODO(contract 3.0.0): drop the local widening once `pnpm gen:api` brings `scan_refresh` in.
+ * No screen lists snapshots yet; this is ready for the one that will.
+ */
+export type SnapshotOrigin = Schema<'ListingSnapshotOut'>['origin'] | 'scan_refresh'
+
+export const SNAPSHOT_ORIGIN: Record<SnapshotOrigin, string> = {
+  status_sync: 'Read with the status check',
+  catalog_import: 'Read from the catalog',
+  monitor: 'Read by monitoring',
+  fix_verify: 'Read to check a fix',
+  scan_refresh: 'Read for a scan',
+}
+
+export const snapshotOrigin = (origin: string | null | undefined) => lookup<string>(SNAPSHOT_ORIGIN, origin, 'Read from the marketplace')
 
 /** The change-state stepper (2.7): proposed → validated → approved → published → verified live. */
 export const FIX_STEPS: readonly { state: FixState; label: string }[] = [
@@ -107,6 +129,9 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
     return { current: FIX_STEPS.length, done: order.map(() => true), stoppedAt: null, stopped: null, next: 'Live: the marketplace shows the fix.' }
   }
   const at = order.indexOf(fix.state)
+  // A state this build does not know yet: no step is claimed, and the line says so plainly.
+  if (at < 0)
+    return { current: 0, done: order.map(() => false), stoppedAt: null, stopped: null, next: 'This fix moved on. Refresh the page to see where it is.' }
   const done = order.map((_, i) => i < at)
   const next =
     fix.state === 'proposed'
@@ -129,6 +154,8 @@ export const CHECK_NAME: Record<HealthFixCheck['check'], string> = {
   regression: 'No new problems',
 }
 
+export const checkName = (check: string) => lookup<string>(CHECK_NAME, check, check)
+
 export const CHECK_ORDER: readonly HealthFixCheck['check'][] = ['deterministic', 'marketplace', 'rescore', 'regression']
 
 export const OUTCOME_META: Record<HealthFixCheck['outcome'], { label: string; glyph: string; tone: 'success' | 'danger' | 'neutral' | 'attention' }> = {
@@ -138,6 +165,9 @@ export const OUTCOME_META: Record<HealthFixCheck['outcome'], { label: string; gl
   unavailable: { label: 'Could not run', glyph: '–', tone: 'neutral' },
   not_run: { label: 'Not run', glyph: '–', tone: 'neutral' },
 }
+
+export const outcomeMeta = (outcome: string | null | undefined) =>
+  lookup<(typeof OUTCOME_META)[HealthFixCheck['outcome']]>(OUTCOME_META, outcome, { label: UNKNOWN_META.label, glyph: UNKNOWN_META.glyph, tone: 'neutral' })
 
 /** One line per outcome that is not a plain pass, so "not validated" is never read as a pass. */
 export const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
@@ -182,7 +212,7 @@ const STATE_WORD: Record<FixState, string> = {
 export function eventText(e: Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'round' | 'changed_paths' | 'reason_code' | 'note'>): string {
   switch (e.kind) {
     case 'state':
-      return e.to_state ? STATE_WORD[e.to_state] : 'State changed'
+      return e.to_state ? lookup<string>(STATE_WORD, e.to_state, 'State changed') : 'State changed'
     case 'request':
       return 'Fix with Kuinn was asked for'
     case 'validation':
@@ -191,6 +221,9 @@ export function eventText(e: Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed'
       return e.changed_paths?.length ? `Edited by a person (${e.changed_paths.length} ${e.changed_paths.length === 1 ? 'field' : 'fields'})` : 'Edited by a person'
     case 'feedback':
       return e.note ? `Feedback: ${e.note}` : 'Feedback recorded'
+    default:
+      // An event kind this build does not know yet.
+      return 'Updated'
   }
 }
 
@@ -201,6 +234,8 @@ export const SKIP_REASON: Record<Schema<'HealthFixSkip'>['reason'], string> = {
   below_threshold: 'Too small to change',
   over_cap: 'Left for a later fix (one fix changes a few fields at a time)',
 }
+
+export const skipReason = (reason: string | null | undefined) => lookup<string>(SKIP_REASON, reason, 'Left out of this fix')
 
 /** A value in the listing by its path ("content.title", "attributes.material", "content.bullets[1]"). */
 export function valueAt(root: unknown, path: string): unknown {
