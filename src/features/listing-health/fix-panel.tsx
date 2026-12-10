@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
-import { fieldLabel, type HealthIssue } from '@/components/la/health-model'
+import { fieldLabel, type HealthIssue, type UngradedReason } from '@/components/la/health-model'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -27,15 +27,16 @@ import { cn } from '@/lib/utils'
 import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix } from './api'
 import {
   calmRefusal,
-  CHECK_NAME,
+  checkName,
   FIX_STEPS,
   fixIsWorking,
   fixStepView,
   fixUnavailable,
+  noChangeView,
   latestRound,
   OUTCOME_LINE,
-  OUTCOME_META,
-  SKIP_REASON,
+  outcomeMeta,
+  skipReason,
   valueAt,
   valueText,
   type HealthFix,
@@ -64,11 +65,11 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
       </p>
       <ol className="mt-2 flex flex-col gap-2" aria-label="Safety checks">
         {round.checks.map((c) => {
-          const meta = OUTCOME_META[c.outcome]
+          const meta = outcomeMeta(c.outcome)
           return (
             <li key={c.check} className="rounded-tile border border-line bg-surface px-3 py-2" data-testid={`check-${c.check}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-small font-semibold text-ink">{CHECK_NAME[c.check]}</span>
+                <span className="text-small font-semibold text-ink">{checkName(c.check)}</span>
                 <span className={cn('inline-flex h-[22px] items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold', OUTCOME_TONE[meta.tone])}>
                   <span aria-hidden className="text-[10px] leading-none">
                     {meta.glyph}
@@ -110,7 +111,7 @@ function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: 
       ) : q.isPending ? (
         <Skeleton className="h-14 w-full" />
       ) : quality ? (
-        <ScoreSummary quality={quality} compact title={title} />
+        <ScoreSummary quality={quality} overall={q.data?.report?.overall} compliance={q.data?.report?.compliance_status?.state} compact title={title} />
       ) : (
         <p className="text-small text-ink-2">{q.data?.status === 'unavailable' ? 'Could not be scored.' : 'Being scored…'}</p>
       )}
@@ -218,7 +219,7 @@ function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonl
         <ul className="mt-1 flex flex-col gap-0.5" aria-label="Issues left as they are">
           {skipped.map((s) => (
             <li key={s.issue_key}>
-              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {SKIP_REASON[s.reason]}
+              <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {skipReason(s.reason)}
             </li>
           ))}
         </ul>
@@ -234,6 +235,8 @@ export function FixPanel({
   listing,
   issues = [],
   noChange,
+  ungraded = null,
+  complianceUnmeasured = false,
   onFixMoved,
 }: {
   listingId: string
@@ -243,9 +246,14 @@ export function FixPanel({
   issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
+  /** Why the report is ungraded (`ungradedReason`): too little checked, or only compliance unmeasured. */
+  ungraded?: UngradedReason | null
+  /** Compliance & Status was not measured: "no change" is then not a full pass. */
+  complianceUnmeasured?: boolean
   onFixMoved?: () => void
 }) {
   const can = useCan()
+  const quiet = noChangeView(ungraded, complianceUnmeasured)
   const aiPaused = useAiPaused()
   const intent = useIntentKey()
   const request = useRequestFix(listingId)
@@ -326,9 +334,15 @@ export function FixPanel({
             <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
-          <Calm title="No change needed" testId="fix-no-change">
-            <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
-          </Calm>
+          quiet ? (
+            <Calm title={quiet.title} testId={quiet.testId}>
+              <p>{quiet.panel}</p>
+            </Calm>
+          ) : (
+            <Calm title="No change needed" testId="fix-no-change">
+              <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
+            </Calm>
+          )
         ) : null}
         {calm ? (
           <Calm title={calm.title} testId={calm.testId}>

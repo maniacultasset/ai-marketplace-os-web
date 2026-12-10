@@ -6,7 +6,8 @@
  * - `ScoreSummary`: the Content Quality score as a ring with its band word, ALWAYS with coverage and
  *   confidence in plain words (the ring is not exported on its own, so a score can never appear
  *   without them). Low confidence shows the score as "Provisional".
- * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Blocked).
+ * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Blocked / Not
+ *   measured yet).
  * - `DimensionBars`: the four content dimensions as labelled meters, plus "Images: Not scored in V2".
  * - `IssueCard`: one fix-list item, in the server's order (the caller keeps the array order).
  * - `BandChip`, `ComplianceChip`, `SeverityChip`: the chips, same shape as StatusChip.
@@ -18,26 +19,34 @@ import { cn } from '@/lib/utils'
 import { LaCard } from './cards'
 import { TagChip } from './status-chip'
 import {
-  BAND_META,
+  bandMeta,
   COMPLIANCE_CHECK_NAME,
   COMPLIANCE_META,
   complianceCheckMeta,
-  CONFIDENCE_WORD,
+  complianceMeta,
+  COMPLIANCE_UNGRADED_LINE,
+  confidenceWord,
   contentDimensions,
-  COVERAGE_REASON,
+  coverageReason,
   coverageText,
-  DIMENSION_NAME,
+  dimensionName,
   effortText,
   fieldLabel,
-  ISSUE_LABEL,
+  isLowCoverage,
   isProvisional,
+  isUngraded,
+  issueLabel,
+  LOW_COVERAGE_LINE,
   percentText,
   PROVISIONAL_LINE,
-  ROOT_CAUSE,
+  rootCauseText,
   scoreSentence,
+  scoreShown,
   scoreText,
-  SEVERITY_META,
+  severityMeta,
+  shownBand,
   toNumber,
+  ungradedReason,
   type Band,
   type CheckResult,
   type ComplianceState,
@@ -48,6 +57,7 @@ import {
   type HealthIssue,
   type Meta,
   type Severity,
+  type UngradedReason,
   type Tone,
 } from './health-model'
 
@@ -83,18 +93,18 @@ function MetaChip({ meta, children, className, testId }: { meta: Meta; children?
   )
 }
 
-/** "● Healthy", "◐ Needs work", "▲ At risk" (the orange token), "■ Critical". */
+/** "● Healthy", "◐ Needs work", "▲ At risk" (the orange token), "■ Critical", "○ Not enough data" (neutral). */
 export function BandChip({ band, className }: { band: Band; className?: string }) {
-  return <MetaChip meta={BAND_META[band]} className={className} testId="band-chip" />
+  return <MetaChip meta={bandMeta(band)} className={className} testId="band-chip" />
 }
 
-/** "● Clear", "▲ Issues", "■ Blocked". */
+/** "● Clear", "▲ Issues", "■ Blocked", "○ Not measured yet" (neutral). */
 export function ComplianceChip({ state, className }: { state: ComplianceState; className?: string }) {
-  return <MetaChip meta={COMPLIANCE_META[state]} className={className} testId="compliance-chip" />
+  return <MetaChip meta={complianceMeta(state)} className={className} testId="compliance-chip" />
 }
 
 export function SeverityChip({ severity, className }: { severity: Severity; className?: string }) {
-  return <MetaChip meta={SEVERITY_META[severity]} className={className} />
+  return <MetaChip meta={severityMeta(severity)} className={className} />
 }
 
 /** "Provisional": a low-confidence score (2.4). */
@@ -106,23 +116,26 @@ export function ProvisionalTag({ className }: { className?: string }) {
   )
 }
 
-type Quality = Pick<ContentQuality, 'score' | 'band' | 'coverage' | 'confidence'> &
+type Quality = Pick<ContentQuality, 'score' | 'coverage' | 'confidence'> & { band: Band } &
   Partial<Pick<ContentQuality, 'coverage_notes' | 'confidence_reasons'>>
 
 /** The ring. Private: use ScoreSummary, which always carries coverage and confidence. */
-function ScoreRing({ quality, size }: { quality: Quality; size: number }) {
+function ScoreRing({ quality, reason, size }: { quality: Quality; reason?: UngradedReason | null; size: number }) {
   const stroke = size >= 72 ? 7 : 6
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const score = toNumber(quality.score)
+  // A thin scan (or a band this build does not know): no number and no arc, so it never shows a
+  // score that looks earned. Only compliance unmeasured: the measured content number stays, neutral.
+  const shown = scoreShown(quality.band, reason)
+  const score = shown ? toNumber(quality.score) : null
   const frac = score === null ? 0 : Math.max(0, Math.min(1, score / 100))
-  // A provisional score is drawn in the neutral ink-3 tone at full strength (4.7:1 on the track,
-  // 5.9:1 on the surface); the "Provisional" word beside the ring carries the meaning.
-  const tone = isProvisional(quality.confidence) ? 'neutral' : BAND_META[quality.band].tone
+  // A provisional or ungraded score is drawn in the neutral ink-3 tone at full strength (4.7:1 on
+  // the track, 5.9:1 on the surface); the word beside the ring carries the meaning.
+  const tone = isProvisional(quality.confidence) || isUngraded(quality.band) ? 'neutral' : bandMeta(quality.band).tone
   return (
     <div
       role="img"
-      aria-label={scoreSentence(quality)}
+      aria-label={scoreSentence(quality, reason)}
       data-testid="score-ring"
       className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-surface shadow-raised-sm"
       style={{ width: size, height: size }}
@@ -145,25 +158,51 @@ function ScoreRing({ quality, size }: { quality: Quality; size: number }) {
         ) : null}
       </svg>
       <span aria-hidden className="absolute flex flex-col items-center leading-none">
-        <b className={cn('font-display font-bold text-ink tabular-nums', size >= 72 ? 'text-h2' : 'text-h3')}>{scoreText(quality.score) ?? '–'}</b>
-        {size >= 72 ? <span className="mt-0.5 text-caption text-ink-3">of 100</span> : null}
+        <b className={cn('font-display font-bold text-ink tabular-nums', size >= 72 ? 'text-h2' : 'text-h3')}>{scoreText(score) ?? '–'}</b>
+        {size >= 72 && score !== null ? <span className="mt-0.5 text-caption text-ink-3">of 100</span> : null}
       </span>
     </div>
   )
 }
 
 /** Coverage and confidence in plain words, with their reasons (2.4). */
-export function CoverageConfidence({ quality, compact, className }: { quality: Quality; compact?: boolean; className?: string }) {
+export function CoverageConfidence({
+  quality,
+  reason,
+  compact,
+  className,
+}: {
+  quality: Quality
+  /** Why the report is ungraded (`ungradedReason`); without it a low-coverage band still reads so. */
+  reason?: UngradedReason | null
+  compact?: boolean
+  className?: string
+}) {
   const notes = quality.coverage_notes ?? []
   const reasons = quality.confidence_reasons ?? []
+  const why = reason ?? (isLowCoverage(quality.band) ? 'coverage' : null)
   return (
     <div className={cn('flex flex-col gap-1 text-small text-ink-2', className)} data-testid="coverage-confidence">
       <p>{coverageText(quality.coverage)}</p>
       <p>
-        <span className="font-semibold text-ink">{CONFIDENCE_WORD[quality.confidence]} confidence</span>
+        <span className="font-semibold text-ink">{confidenceWord(quality.confidence)} confidence</span>
         {reasons.length ? <span>: {reasons.join('; ')}</span> : null}
       </p>
-      {isProvisional(quality.confidence) ? <p className="text-ink">{PROVISIONAL_LINE}</p> : null}
+      {why === 'coverage' ? (
+        <p className="text-ink" data-testid="low-coverage-line">
+          {LOW_COVERAGE_LINE}
+        </p>
+      ) : why === 'compliance' ? (
+        <>
+          <p className="text-ink" data-testid="compliance-ungraded-line">
+            {COMPLIANCE_UNGRADED_LINE}
+          </p>
+          {/* The content number stays on the ring here, so a low-confidence one still says it is provisional. */}
+          {isProvisional(quality.confidence) ? <p className="text-ink">{PROVISIONAL_LINE}</p> : null}
+        </>
+      ) : isProvisional(quality.confidence) ? (
+        <p className="text-ink">{PROVISIONAL_LINE}</p>
+      ) : null}
       {!compact && notes.length ? (
         <details className="group mt-1">
           <summary className="cursor-pointer rounded-sm font-semibold text-ink-2 hover:text-ink">
@@ -174,7 +213,7 @@ export function CoverageConfidence({ quality, compact, className }: { quality: Q
               <li key={`${n.check}-${n.reason}`} className="flex flex-wrap gap-x-2">
                 <code className="font-mono text-caption text-ink-3">{n.check}</code>
                 <span className="text-ink">{n.text}</span>
-                <span className="text-ink-3">({COVERAGE_REASON[n.reason]})</span>
+                <span className="text-ink-3">({coverageReason(n.reason)})</span>
               </li>
             ))}
           </ul>
@@ -186,32 +225,41 @@ export function CoverageConfidence({ quality, compact, className }: { quality: Q
 
 /**
  * The Content Quality score: ring, band word, coverage and confidence. `compact` for the Review
- * card (smaller ring, notes left out); `action` sits on the right.
+ * card (smaller ring, notes left out); `action` sits on the right. `overall` is the report's band:
+ * when it is "Not enough data" the summary reads so too, whatever the content band says.
+ * `compliance` is the report's Compliance & Status state, so the summary can say why it is ungraded
+ * (too little checked, or only compliance unmeasured).
  */
 export function ScoreSummary({
-  quality,
+  quality: raw,
+  overall,
+  compliance,
   compact,
   title = 'Content Quality',
   action,
   className,
 }: {
   quality: Quality
+  overall?: Band | null
+  compliance?: ComplianceState | null
   compact?: boolean
   title?: ReactNode
   action?: ReactNode
   className?: string
 }) {
+  const quality = { ...raw, band: shownBand(raw.band, overall) }
+  const reason = ungradedReason({ overall, content_quality: raw, compliance_status: compliance != null ? { state: compliance } : null })
   return (
     <div className={cn('flex flex-wrap items-start gap-4', className)} data-testid="score-summary">
-      <ScoreRing quality={quality} size={compact ? 56 : 80} />
+      <ScoreRing quality={quality} reason={reason} size={compact ? 56 : 80} />
       {/* basis-48: on a phone the action wraps below instead of squeezing the words. */}
       <div className="min-w-0 flex-1 basis-48">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-h3 text-ink">{title}</h3>
           <BandChip band={quality.band} />
-          {isProvisional(quality.confidence) ? <ProvisionalTag /> : null}
+          {isProvisional(quality.confidence) && scoreShown(quality.band, reason) ? <ProvisionalTag /> : null}
         </div>
-        <CoverageConfidence quality={quality} compact={compact} className="mt-1" />
+        <CoverageConfidence quality={quality} reason={reason} compact={compact} className="mt-1" />
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>
@@ -232,7 +280,8 @@ export function ScanScoreLine({
 }) {
   const score = scoreText(summary.score)
   const coverage = percentText(summary.coverage)
-  const showScore = score !== null && coverage !== null && !!summary.confidence
+  // No number under "Not enough data" (or a band this build does not know): it would read as earned.
+  const showScore = score !== null && coverage !== null && !!summary.confidence && !isUngraded(summary.band)
   return (
     <span className={cn('flex flex-col items-end gap-0.5 text-right', className)} data-testid="scan-score-line">
       <span className="flex items-center gap-1.5">
@@ -245,7 +294,7 @@ export function ScanScoreLine({
           {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
           {/* no leading separator: this part wraps to its own line in the narrow history column */}
           <span>
-            {coverage} of checks · {CONFIDENCE_WORD[summary.confidence!]} confidence
+            {coverage} of checks · {confidenceWord(summary.confidence)} confidence
           </span>
         </span>
       ) : null}
@@ -260,13 +309,13 @@ export function CompliancePanel({
   results = [],
   className,
 }: {
-  compliance: Pick<ComplianceStatus, 'state' | 'coverage' | 'checks'>
+  compliance: Pick<ComplianceStatus, 'coverage' | 'checks'> & { state: ComplianceState }
   hardGates?: readonly string[]
   /** The report's C-dimension check results, for each check's outcome word. */
   results?: readonly CheckResult[]
   className?: string
 }) {
-  const meta = COMPLIANCE_META[compliance.state]
+  const meta = complianceMeta(compliance.state)
   const line = !compliance.checks?.length && meta.lineNoChecks ? meta.lineNoChecks : meta.line
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   const byId = new Map(results.map((r) => [r.id, r]))
@@ -321,24 +370,30 @@ export function NotScoredInV2({ label = 'Images', className }: { label?: string;
 export function DimensionBars({
   dimensions,
   confidence,
+  ungraded,
   className,
 }: {
   dimensions: readonly DimensionResult[]
   /** The Content Quality confidence: the dimensions have none of their own, so they share it. */
   confidence: Confidence
+  /** Why the report is ungraded (`ungradedReason`): on a thin scan the numbers say they are no grade. */
+  ungraded?: UngradedReason | null
   className?: string
 }) {
   const rows = contentDimensions(dimensions)
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <p className="text-small text-ink-2" data-testid="dimension-confidence">
-        {CONFIDENCE_WORD[confidence]} confidence, the same as the Content Quality score
+        {confidenceWord(confidence)} confidence, the same as the Content Quality score
         {isProvisional(confidence) ? '; each number is provisional' : ''}.
+        {ungraded && ungraded !== 'compliance' ? (
+          <span data-testid="dimension-not-a-grade"> These numbers cover only what could be checked, so they are not a grade.</span>
+        ) : null}
       </p>
       <ul className="flex flex-col gap-4" aria-label="Content dimensions">
         {rows.map((d) => {
           const score = toNumber(d.score)
-          const name = DIMENSION_NAME[d.dimension]
+          const name = dimensionName(d.dimension)
           return (
             <li key={d.dimension} data-testid={`dimension-${d.dimension}`}>
               <div className="flex items-baseline justify-between gap-3">
@@ -391,14 +446,14 @@ export function IssueCard({ issue, position, action, className }: { issue: Healt
           </span>
         ) : null}
         <SeverityChip severity={issue.severity} />
-        <TagChip tone="tag">{ISSUE_LABEL[issue.label]}</TagChip>
+        <TagChip tone="tag">{issueLabel(issue.label)}</TagChip>
       </div>
       <p className="mt-2 text-body font-semibold text-ink">{issue.recommendation}</p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-small text-ink-2 sm:grid-cols-[auto_1fr]">
-        {issue.root_cause ? (
+        {rootCauseText(issue.root_cause) ? (
           <>
             <dt className="text-ink-3">Why</dt>
-            <dd>{ROOT_CAUSE[issue.root_cause]}</dd>
+            <dd>{rootCauseText(issue.root_cause)}</dd>
           </>
         ) : null}
         <dt className="text-ink-3">Who</dt>

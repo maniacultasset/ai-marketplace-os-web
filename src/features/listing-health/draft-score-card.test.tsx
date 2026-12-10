@@ -71,6 +71,37 @@ describe('DraftScoreCard', () => {
     expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
   })
 
+  it('reads Not enough data, with no number, when the overall band is low coverage', async () => {
+    const thin = { ...report, overall: 'insufficient_data', content_quality: { ...report.content_quality, band: 'healthy', score: '100', coverage: '0.09' } }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s2', 'v2')])),
+      'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report: thin }),
+    })
+    const card = await screen.findByTestId('draft-score-card')
+    expect(card.textContent).toContain('Not enough data')
+    expect(card.textContent).not.toContain('Healthy')
+    expect(screen.getByTestId('score-ring').textContent).toBe('–')
+    expect(screen.getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
+  })
+
+  it('says compliance is why, not "too little", when Healthy content on good coverage has compliance unknown', async () => {
+    const body = {
+      ...report,
+      overall: 'insufficient_data',
+      content_quality: { ...report.content_quality, band: 'healthy', score: '88.0', coverage: '0.95', confidence: 'medium' },
+      compliance_status: { ...report.compliance_status, state: 'unknown', coverage: '0' },
+    }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s2', 'v2')])),
+      'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report: body }),
+    })
+    const card = await screen.findByTestId('draft-score-card')
+    expect(card.textContent).not.toContain('Healthy')
+    expect(card.textContent).not.toContain('could check too little')
+    expect(screen.getByTestId('compliance-ungraded-line')).toBeTruthy()
+    expect(screen.getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
+  })
+
   it('says when the score is from an earlier version', async () => {
     setup({
       'GET /listing-health/scans': () => json(200, page([summary('s1', 'v1')])),

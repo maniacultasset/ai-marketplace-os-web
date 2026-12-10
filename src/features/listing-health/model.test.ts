@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { pollDelay } from './api'
-import { calmRefusal, eventText, fixStepView, fixUnavailable, latestRound, scanForVersion, valueAt, valueText, type HealthFixEvent } from './model'
+import {
+  calmRefusal,
+  checkName,
+  eventText,
+  fixStepView,
+  fixUnavailable,
+  latestRound,
+  noChangeView,
+  outcomeMeta,
+  scanForVersion,
+  scanReason,
+  skipReason,
+  SNAPSHOT_ORIGIN,
+  snapshotOrigin,
+  valueAt,
+  valueText,
+  type HealthFixEvent,
+} from './model'
 
 const ev = (over: Partial<HealthFixEvent>): HealthFixEvent => ({
   id: `e${over.seq ?? 0}`,
@@ -146,5 +163,56 @@ describe('fix refusals are keyed on the error type, never the status alone', () 
     expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'issue_keys'])))?.testId).toBe('fix-nothing')
     expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'Nothing in this report can be fixed.'))?.testId).toBe('fix-nothing')
     expect(calmRefusal(e(422, 'VALIDATION_FAILED', 'm', at(['body', 'other'])))).toBeNull()
+  })
+})
+
+describe('values added on 10 Dec and values this build does not know', () => {
+  it('words the scan_refresh snapshot origin, and every known one', () => {
+    expect(snapshotOrigin('scan_refresh')).toBe('Read for a scan')
+    for (const o of Object.keys(SNAPSHOT_ORIGIN)) expect(snapshotOrigin(o).length).toBeGreaterThan(0)
+    expect(snapshotOrigin('brand_new_origin')).toBe('Read from the marketplace')
+    expect(snapshotOrigin(null)).toBe('Read from the marketplace')
+  })
+
+  it('falls back for an unknown scan reason, check, outcome and skip reason', () => {
+    expect(scanReason('manual')).toBe('Scanned on request')
+    expect(scanReason('brand_new_reason')).toBe('Scan')
+    expect(checkName('brand_new_check')).toBe('brand_new_check')
+    expect(outcomeMeta('brand_new_outcome')).toMatchObject({ tone: 'neutral' })
+    expect(skipReason('brand_new_reason')).toBe('Left out of this fix')
+  })
+
+  it('words an unknown event kind and fix state without crashing', () => {
+    expect(eventText({ kind: 'brand_new_kind' as never })).toBe('Updated')
+    expect(eventText({ kind: 'state', to_state: 'brand_new_state' as never })).toBe('State changed')
+    const v = fixStepView({ state: 'brand_new_state' as never, verify_failed_reason: null })
+    expect(v.done.every((d) => !d)).toBe(true)
+    expect(v.stoppedAt).toBeNull()
+    expect(v.next).toContain('Refresh')
+  })
+})
+
+describe('noChangeView: the fix list and the fix panel say the same thing', () => {
+  it('is null for a graded, fully measured report (the plain "No change needed")', () => {
+    expect(noChangeView(null, false)).toBeNull()
+  })
+
+  it('names compliance as the reason, never "too little", when only compliance is unmeasured', () => {
+    const v = noChangeView('compliance', true)!
+    expect(v.title).toBe('Not graded yet')
+    expect(v.head + v.panel).not.toContain('too little')
+    expect(v.panel).toContain('not a pass')
+  })
+
+  it('says too little was checked on a thin scan, whatever compliance says', () => {
+    expect(noChangeView('coverage', true)!.testId).toBe('fix-thin-data')
+    expect(noChangeView('coverage', false)!.head).toContain('too little')
+  })
+
+  it('says "not a full pass" when compliance is unmeasured under a real band', () => {
+    const v = noChangeView(null, true)!
+    expect(v.title).toBe('No content change needed')
+    expect(v.head).toContain('not a full pass')
+    expect(v.panel).toContain('not a full pass')
   })
 })

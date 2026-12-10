@@ -13,7 +13,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { gateName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META } from '@/components/la/health-model'
+import { complianceUnmeasured, gateName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -29,7 +29,7 @@ import { useListing } from '@/features/listings/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { eventText, isScanDone, SCAN_REASON, scanForVersion, type HealthScan, type HealthScanSummary } from './model'
+import { eventText, isScanDone, noChangeView, scanForVersion, scanReason, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -99,7 +99,7 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
           {scans.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0" aria-current={s.id === shownId ? 'true' : undefined}>
               <span className="min-w-0">
-                <span className="block text-small text-ink">{SCAN_REASON[s.reason]}</span>
+                <span className="block text-small text-ink">{scanReason(s.reason)}</span>
                 <span className="block text-caption text-ink-3">
                   {clock(s.finished_at ?? s.created_at)}
                   {s.id === shownId ? ' · shown above' : ''}
@@ -154,6 +154,16 @@ function HealthReportView({
   const critical = isCritical(report)
   const issues = report.issues ?? []
   const noChange = noChangeNeeded(issues)
+  // Ungraded (too little checked, or only compliance unmeasured) or unmeasured compliance: an empty
+  // fix list is not a clean bill of health, and the words say which.
+  const reason = ungradedReason(report)
+  const unmeasured = complianceUnmeasured(report.compliance_status.state)
+  const quiet = noChangeView(reason, unmeasured)
+  const fixHead = !noChange
+    ? { title: 'Fixes, most important first', sub: 'Grouped by cause and ordered by Kuinn. Critical issues always come first.' }
+    : quiet
+      ? { title: quiet.title, sub: quiet.head }
+      : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
   const invalidate = useInvalidateHealth(listingId)
   const firstCritical = issues.find((i) => i.severity === 'critical')
   return (
@@ -168,17 +178,14 @@ function HealthReportView({
       <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <LaCard>
-            <ScoreSummary quality={report.content_quality} />
+            <ScoreSummary quality={report.content_quality} overall={report.overall} compliance={report.compliance_status.state} />
           </LaCard>
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance, each with how much of it could be checked." />
-            <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} className="mt-4" />
+            <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} ungraded={reason} className="mt-4" />
           </LaCard>
           <LaCard data-testid="fix-list">
-            <CardHead
-              title={noChange ? 'No change needed' : 'Fixes, most important first'}
-              sub={noChange ? 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' : 'Grouped by cause and ordered by Kuinn. Critical issues always come first.'}
-            />
+            <CardHead title={fixHead.title} sub={fixHead.sub} />
             {issues.length ? (
               <ol className="mt-4 flex flex-col gap-3" aria-label="Fixes in order">
                 {issues.map((issue, i) => (
@@ -192,7 +199,7 @@ function HealthReportView({
               <p className="mt-3 text-caption text-ink-3">{SEVERITY_META.low.label} issues stay here as ideas; they never go to the Inbox.</p>
             ) : null}
           </LaCard>
-          <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} onFixMoved={() => void invalidate()} />
+          <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <CompliancePanel
