@@ -62,9 +62,18 @@ export const BAND_META: Record<Band, Meta> = {
   critical: { label: 'Critical', glyph: '■', tone: 'danger' },
 }
 
-export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string }> = {
+/** `lineNoChecks` replaces `line` when the report lists no checks, so the text never points at an empty list. */
+export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lineNoChecks?: string }> = {
   clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
-  issues: { label: 'Issues', glyph: '▲', tone: 'attention', line: 'Warnings or errors that do not block the listing.' },
+  // "Issues" can still sit beside a listing that is blocked elsewhere (a V1 gate such as a missing
+  // barcode), so this line never says the listing is not blocked; the Review screen owns that answer.
+  issues: {
+    label: 'Issues',
+    glyph: '▲',
+    tone: 'attention',
+    line: 'Compliance problems found. See each check below; the Review screen shows whether the listing is blocked.',
+    lineNoChecks: 'Compliance problems found. The Review screen shows whether the listing is blocked.',
+  },
   // The same "■ Blocked" as StatusChip (attention tone), so one word never has two colours; the
   // Critical band and banner carry the danger tone.
   blocked: { label: 'Blocked', glyph: '■', tone: 'attention', line: 'A verified problem blocks this listing until it is fixed.' },

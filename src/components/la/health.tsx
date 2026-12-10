@@ -267,6 +267,7 @@ export function CompliancePanel({
   className?: string
 }) {
   const meta = COMPLIANCE_META[compliance.state]
+  const line = !compliance.checks?.length && meta.lineNoChecks ? meta.lineNoChecks : meta.line
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   const byId = new Map(results.map((r) => [r.id, r]))
   return (
@@ -275,7 +276,7 @@ export function CompliancePanel({
         <h3 className="text-h3 text-ink">Compliance &amp; Status</h3>
         <ComplianceChip state={compliance.state} />
       </div>
-      <p className="mt-1 text-small text-ink-2">{meta.line} Kept apart from the Content Quality score.</p>
+      <p className="mt-1 text-small text-ink-2">{line} Kept apart from the Content Quality score.</p>
       {/* The state, not a number: the contract gives compliance no confidence of its own, and a
           score is never shown without both (2.4). */}
       <p className="mt-2 text-small text-ink-2">{coverageText(compliance.coverage)}</p>

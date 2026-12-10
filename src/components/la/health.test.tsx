@@ -138,6 +138,30 @@ describe('CompliancePanel', () => {
     expect(screen.getAllByText('Blocking')).toHaveLength(1)
   })
 
+  it('never says an Issues listing is not blocked (a V1 gate can still block it)', () => {
+    render(<CompliancePanel compliance={{ state: 'issues', coverage: '0.8', checks: ['C01', 'C02'] }} />)
+    const panel = screen.getByTestId('compliance-panel')
+    expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Issues')
+    expect(panel.textContent).toContain(
+      'Compliance problems found. See each check below; the Review screen shows whether the listing is blocked. Kept apart from the Content Quality score.',
+    )
+    expect(panel.textContent).not.toMatch(/do(es)? not block/)
+    for (const m of Object.values(COMPLIANCE_META)) {
+      expect(m.line).not.toMatch(/not block/)
+      expect(m.lineNoChecks ?? '').not.toMatch(/not block/)
+    }
+  })
+
+  it('does not point at a check list when the report lists no checks', () => {
+    render(<CompliancePanel compliance={{ state: 'issues', coverage: '0.8', checks: [] }} />)
+    const panel = screen.getByTestId('compliance-panel')
+    expect(panel.textContent).toContain(
+      'Compliance problems found. The Review screen shows whether the listing is blocked. Kept apart from the Content Quality score.',
+    )
+    expect(panel.textContent).not.toContain('See each check below')
+    expect(within(panel).queryByRole('list', { name: 'Compliance checks' })).toBeNull()
+  })
+
   it('words each check\'s outcome, so a check not run on a draft never reads as a pass', () => {
     const check = (id: string, result: 'score' | 'not_applicable' | 'no_data', status: 'pass' | 'fail' | null = null) => ({ id, result, status, score: null, source: 'code' as const, evidence: [] })
     render(
