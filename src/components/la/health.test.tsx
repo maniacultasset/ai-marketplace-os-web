@@ -44,7 +44,7 @@ describe('health model', () => {
       expect(m.glyph.length).toBeGreaterThan(0)
       expect(m.label.length).toBeGreaterThan(0)
     }
-    expect(new Set(Object.values(BAND_META).map((m) => m.glyph)).size).toBe(4)
+    expect(new Set(Object.values(BAND_META).map((m) => m.glyph)).size).toBe(Object.keys(BAND_META).length)
     expect(BAND_META.at_risk).toMatchObject({ label: 'At risk', tone: 'risk' })
   })
 

@@ -6,6 +6,9 @@
  * Scoring rules the words follow (tech lead plan 2.4): bands Healthy >= 80, Needs work 60-79,
  * At risk < 60, Critical on any hard gate; Compliance & Status apart (Clear, Issues, Blocked); a
  * score is never shown without its coverage and confidence; Low confidence shows it as Provisional.
+ * Missing data is unknown, never zero and never a pass (owner-approved 10 Dec): low coverage reads
+ * "Not enough data" and a compliance state with no check run reads "Not measured yet", both neutral.
+ * A value this build does not know yet reads neutrally through `lookup`, so no screen crashes on it.
  */
 import type { Schema } from '@/api/types'
 
@@ -16,10 +19,32 @@ export type DimensionResult = Schema<'DimensionResult'>
 export type HealthIssue = Schema<'HealthIssue'>
 export type CoverageNote = Schema<'CoverageNote'>
 export type CheckResult = Schema<'CheckResult'>
-export type Band = ContentQuality['band']
-export type ComplianceState = ComplianceStatus['state']
+/**
+ * The low-coverage band (owner-approved 10 Dec): a scan that could check too little of the listing
+ * reads "Not enough data", never a score band. The contract sends it on the report's `overall`
+ * and on a scan summary's `band`; `content_quality.band` is read the same way, to be safe.
+ * TODO(contract 3.0.0): drop the local widening below once the backend contract lands and
+ * `pnpm gen:api` regenerates schema.d.ts with this value (the union then collapses to the schema's).
+ */
+export const LOW_COVERAGE_BAND = 'insufficient_data' as const
+/** Compliance & Status when no C check could run (owner-approved 10 Dec). Same TODO as above. */
+export const COMPLIANCE_UNKNOWN = 'unknown' as const
+
+export type Band = ContentQuality['band'] | typeof LOW_COVERAGE_BAND
+export type ComplianceState = ComplianceStatus['state'] | typeof COMPLIANCE_UNKNOWN
 export type Confidence = ContentQuality['confidence']
 export type Severity = HealthIssue['severity']
+
+/**
+ * A server enum value to its words, never throwing on a value this build does not know yet (the
+ * frontend ships before the backend, and a newer server may add values): the fallback then.
+ */
+export function lookup<T>(map: Readonly<Record<string, T>>, key: string | null | undefined, fallback: T): T {
+  return key != null && Object.hasOwn(map, key) ? map[key]! : fallback
+}
+
+/** A value this build has no words for: a neutral status, never a score colour or a pass. */
+export const UNKNOWN_META: Meta = { label: 'Not known yet', glyph: '–', tone: 'neutral' }
 
 /** The contract sends decimals as a number or a decimal string ("72.5"). Null when absent or unreadable. */
 export function toNumber(v: number | string | null | undefined): number | null {
@@ -60,6 +85,31 @@ export const BAND_META: Record<Band, Meta> = {
   needs_work: { label: 'Needs work', glyph: '◐', tone: 'attention' },
   at_risk: { label: 'At risk', glyph: '▲', tone: 'risk' },
   critical: { label: 'Critical', glyph: '■', tone: 'danger' },
+  // Too little could be checked to grade the listing: neutral, so thin data never reads as good or bad.
+  insufficient_data: { label: 'Not enough data', glyph: '○', tone: 'neutral' },
+}
+
+export const bandMeta = (band: string | null | undefined): Meta => lookup(BAND_META, band, UNKNOWN_META)
+
+/** The scan checked too little to grade the listing (the low-coverage band). */
+export const isLowCoverage = (band: string | null | undefined) => band === LOW_COVERAGE_BAND
+
+/** Not a known score band (low coverage, or a value this build does not know): no score colour, no number. */
+export const isUngraded = (band: string | null | undefined) => isLowCoverage(band) || !Object.hasOwn(BAND_META, band ?? '')
+
+export const LOW_COVERAGE_LINE = 'Not enough data: Kuinn could check too little of this listing to grade it. Scan again later or add the missing facts.'
+
+/**
+ * The band the score summary shows: the low-coverage band wins when either the content band or the
+ * report's overall band says so, so a thin scan never sits under a green chip.
+ */
+export function shownBand(contentBand: Band, overall?: Band | null): Band {
+  return isLowCoverage(overall) ? LOW_COVERAGE_BAND : contentBand
+}
+
+/** The report checked too little to call the listing good (low coverage on content or overall). */
+export function notEnoughData(report: { overall?: Band | null; content_quality: { band: Band } } | null | undefined): boolean {
+  return !!report && (isLowCoverage(report.overall) || isLowCoverage(report.content_quality.band))
 }
 
 /** `lineNoChecks` replaces `line` when the report lists no checks, so the text never points at an empty list. */
@@ -77,13 +127,32 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
   // The same "■ Blocked" as StatusChip (attention tone), so one word never has two colours; the
   // Critical band and banner carry the danger tone.
   blocked: { label: 'Blocked', glyph: '■', tone: 'attention', line: 'A verified problem blocks this listing until it is fixed.' },
+  // No C check could run (no marketplace data yet, or every check is not applicable). Never green:
+  // "nothing found" is not "nothing wrong".
+  unknown: {
+    label: 'Not measured yet',
+    glyph: '○',
+    tone: 'neutral',
+    line: 'No compliance or status check could run on this scan, so this is not a pass.',
+  },
 }
+
+const COMPLIANCE_FALLBACK = { ...UNKNOWN_META, line: 'Kuinn could not read this compliance state, so this is not a pass.' }
+
+export const complianceMeta = (state: string | null | undefined): Meta & { line: string; lineNoChecks?: string } =>
+  lookup(COMPLIANCE_META, state, COMPLIANCE_FALLBACK)
+
+/** Compliance & Status could not be measured (state `unknown`, or one this build does not know). */
+export const complianceUnmeasured = (state: string | null | undefined) =>
+  state === COMPLIANCE_UNKNOWN || !Object.hasOwn(COMPLIANCE_META, state ?? '')
 
 export const CONFIDENCE_WORD: Record<Confidence, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
 }
+
+export const confidenceWord = (c: string | null | undefined) => lookup<string>(CONFIDENCE_WORD, c, 'Unknown')
 
 /** Low confidence: the score is shown as Provisional and the page asks for a re-scan (2.4). */
 export const isProvisional = (confidence: Confidence | null | undefined) => confidence === 'low'
@@ -97,6 +166,8 @@ export const COVERAGE_REASON: Record<CoverageNote['reason'], string> = {
   not_applicable: 'Not applicable to this category',
 }
 
+export const coverageReason = (r: string | null | undefined) => lookup<string>(COVERAGE_REASON, r, 'Not counted')
+
 /** The dimension names the seller reads (2.5). C is Compliance & Status, shown in its own panel. */
 export const DIMENSION_NAME: Record<DimensionResult['dimension'], string> = {
   T: 'Title',
@@ -105,6 +176,8 @@ export const DIMENSION_NAME: Record<DimensionResult['dimension'], string> = {
   K: 'Search relevance',
   C: 'Compliance and status',
 }
+
+export const dimensionName = (d: string) => lookup<string>(DIMENSION_NAME, d, d)
 
 /** The Content Quality dimensions, in the plan's order. */
 export const CONTENT_DIMENSIONS = ['T', 'S', 'A', 'K'] as const
@@ -138,6 +211,8 @@ export function complianceCheckMeta(check: CheckResult | undefined): Meta | unde
   if (check.status === 'fail') return { label: CHECK_STATUS_WORD.fail, glyph: '■', tone: 'attention' }
   if (check.status === 'warn') return { label: CHECK_STATUS_WORD.warn, glyph: '▲', tone: 'attention' }
   if (check.status === 'pass') return { label: CHECK_STATUS_WORD.pass, glyph: '●', tone: 'success' }
+  // A result or status this build does not know: say so, never a pass.
+  if (check.result !== 'score' || check.status != null) return UNKNOWN_META
   return undefined
 }
 
@@ -147,6 +222,8 @@ export const SEVERITY_META: Record<Severity, Meta> = {
   medium: { label: 'Medium', glyph: '◐', tone: 'attention' },
   low: { label: 'Low', glyph: '○', tone: 'neutral' },
 }
+
+export const severityMeta = (s: string | null | undefined): Meta => lookup(SEVERITY_META, s, UNKNOWN_META)
 
 /** Each label leads to a different action (2.5 C findings). */
 export const ISSUE_LABEL: Record<HealthIssue['label'], string> = {
@@ -164,6 +241,9 @@ export const ROOT_CAUSE: Record<NonNullable<HealthIssue['root_cause']>, string> 
   required_attribute_missing: 'A required attribute is missing',
   wrong_product_type: 'The product type looks wrong',
 }
+
+export const issueLabel = (l: string | null | undefined) => lookup<string>(ISSUE_LABEL, l, 'Issue')
+export const rootCauseText = (r: string | null | undefined) => lookup<string | null>(ROOT_CAUSE, r, null)
 
 /** A gate id in words ("C03" → "Rule violations"); an unknown id stays as it is. */
 export const gateName = (id: string) => COMPLIANCE_CHECK_NAME[id] ?? id
@@ -199,10 +279,13 @@ export const CHECK_STATUS_WORD: Record<NonNullable<CheckResult['status']>, strin
 }
 
 /** One sentence that names the score and its context, for an accessible name. */
-export function scoreSentence(q: Pick<ContentQuality, 'score' | 'band' | 'coverage' | 'confidence'>): string {
+export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'confidence'> & { band: Band }): string {
   const s = scoreText(q.score)
-  const head = s === null ? 'Content Quality not scored' : `Content Quality ${s} out of 100${isProvisional(q.confidence) ? ', provisional' : ''}`
-  return `${head}. ${BAND_META[q.band].label}. ${coverageText(q.coverage)} ${CONFIDENCE_WORD[q.confidence]} confidence.`
+  const head =
+    s === null || isUngraded(q.band)
+      ? 'Content Quality not scored'
+      : `Content Quality ${s} out of 100${isProvisional(q.confidence) ? ', provisional' : ''}`
+  return `${head}. ${bandMeta(q.band).label}. ${coverageText(q.coverage)} ${confidenceWord(q.confidence)} confidence.`
 }
 
 const FIELD_LABEL: Record<string, string> = {
