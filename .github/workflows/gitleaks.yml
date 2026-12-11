@@ -1,0 +1,29 @@
+# Secret scan with a pinned, checksum-verified gitleaks (scripts/ci/gitleaks.sh, .gitleaks.toml),
+# mirroring the backend repo's ci-meta `gitleaks` job and main-gitleaks workflow.
+# A PR scans base..head; a push to main scans before..after, and a zero or unknown `before` falls
+# back to a full-history scan. Push runs are never cancelled, so no pushed range is left unscanned.
+name: gitleaks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: gitleaks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: scripts/ci/gitleaks.sh
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.after }}

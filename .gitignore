@@ -37,3 +37,6 @@ playwright-report/
 
 .vercel
 .env*
+
+# Pinned CI tools (scripts/ci/gitleaks.sh)
+.tools/
