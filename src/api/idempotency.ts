@@ -48,6 +48,9 @@ export const IDEMPOTENT_OPS = [
   'POST /listing-health/scans',
   'POST /listing-health/scans/{scan_id}/fix',
   'POST /listing-health/snapshots/{snapshot_id}/adopt',
+  'POST /listing-health/listings/{listing_id}/refresh-snapshot',
+  // V2 Week 2: keyword apply. Acknowledging an alert needs no key: the server makes it idempotent.
+  'POST /keywords/listings/{listing_id}/apply',
 ] as const
 
 export type IdempotentOp = (typeof IDEMPOTENT_OPS)[number]

@@ -52,6 +52,13 @@ export type InviteStatus = NonNullable<QueryOf<'/invites'>['status']>
 /** GET /admin/tenants `status`; absent lists every tenant. */
 export type TenantStatus = NonNullable<QueryOf<'/admin/tenants'>['status']>
 
+/** GET /monitoring/alerts `state`; the backend default is 'open' (open and acknowledged). */
+export type MonitoringAlertState = NonNullable<QueryOf<'/monitoring/alerts'>['state']>
+export interface MonitoringAlertsFilters {
+  state?: MonitoringAlertState
+  listingId?: string
+}
+
 export function keysFor(tid: string) {
   const T = ['t', tid] as const
   return {
@@ -149,6 +156,20 @@ export function keysFor(tid: string) {
         [...T, 'listings', 'detail', listingId, 'health', 'fix', fixId, 'history'] as const,
       /** GET /listing-health/listings/{listing_id}/fix-history (every fix event of the listing). */
       healthFixHistory: (listingId: string) => [...T, 'listings', 'detail', listingId, 'health', 'fix-history'] as const,
+      /** V2 Week 2: GET /keywords/listings/{listing_id} (the latest keyword set and its coverage). */
+      keywords: (listingId: string) => [...T, 'listings', 'detail', listingId, 'keywords'] as const,
+      /** V2 Week 2: GET /monitoring/listings/{listing_id}/timeline (change events, newest first). */
+      monitoringTimeline: (listingId: string) => [...T, 'listings', 'detail', listingId, 'monitoring-timeline'] as const,
+    },
+    /**
+     * V2 Week 2 monitoring alerts. `all()` prefixes every list and every alert: after an
+     * acknowledge invalidate it.
+     */
+    monitoring: {
+      all: () => [...T, 'monitoring'] as const,
+      alerts: (f: MonitoringAlertsFilters = {}) =>
+        [...T, 'monitoring', 'alerts', { state: f.state ?? 'open', listingId: f.listingId ?? null }] as const,
+      alert: (alertId: string) => [...T, 'monitoring', 'alert', alertId] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

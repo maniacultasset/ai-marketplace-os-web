@@ -104,6 +104,26 @@ describe('HealthPage', () => {
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
   })
 
+  it('V2 Week 2: links to keywords and shows the change timeline only while their switches are on', async () => {
+    const { calls } = setup({
+      'GET /tenants/me': () =>
+        json(200, { ...tenant(true), capabilities: { listing_health_enabled: true, keywords_enabled: true, monitoring_enabled: true } }, { ETag: 'W/"1"' }),
+      'GET /monitoring/listings/l1/timeline': () =>
+        json(200, { data: [{ kind: 'buyable_lost', severity: 'high', occurred_at: '2026-12-10T09:00:00Z', marketplace_account_id: 'a1', seller_sku: 'K1', detail: {} }], page: { has_more: false, limit: 50, next_cursor: null } }),
+    })
+    expect(await screen.findByTestId('open-keywords')).toBeTruthy()
+    expect((await screen.findByTestId('timeline-event')).textContent).toContain('Shoppers can no longer buy it')
+    expect(calls.some((c) => c.path === '/monitoring/listings/l1/timeline')).toBe(true)
+  })
+
+  it('V2 Week 2: no keywords link and no timeline (and no timeline read) while their switches are off', async () => {
+    const { calls } = setup()
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    expect(screen.queryByTestId('open-keywords')).toBeNull()
+    expect(screen.queryByTestId('monitoring-timeline')).toBeNull()
+    expect(calls.some((c) => c.path.startsWith('/monitoring') || c.path.startsWith('/keywords'))).toBe(false)
+  })
+
   it('shows the report: score with coverage and confidence, compliance apart, dimensions and the fixes in the server order', async () => {
     setup()
     expect(await screen.findByRole('img', { name: /Content Quality 73 out of 100\. Needs work/ })).toBeTruthy()

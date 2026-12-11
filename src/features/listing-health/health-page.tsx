@@ -4,6 +4,9 @@
  * Compliance & Status apart, the dimensions, the fixes in the server's order, Fix with Kuinn and
  * the history. Behind GET /tenants/me `capabilities.listing_health_enabled`.
  *
+ * Week 2 adds a link to the listing's keywords (capabilities.keywords_enabled) and the change
+ * timeline (capabilities.monitoring_enabled), each hidden while its switch is off.
+ *
  * Scan now: POST /listing-health/scans, then GET /listing-health/scans/{id} polled with the job
  * backoff until it is succeeded, unavailable or failed. The page never computes a score or an order.
  */
@@ -25,7 +28,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
+import { KeywordsLink } from '@/features/keywords/keywords-link'
 import { useListing } from '@/features/listings/api'
+import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
@@ -339,6 +344,7 @@ export function HealthPage({ listingId }: { listingId: string }) {
                 Back to review
               </Link>
             </Button>
+            <KeywordsLink listingId={listingId} />
             {slot === 'header' ? scanButton : null}
           </>
         }
@@ -385,6 +391,8 @@ export function HealthPage({ listingId }: { listingId: string }) {
             <EmptyState icon="clock" title="This report is not ready" description="Scan again to get a fresh report." />
           </LaCard>
         )}
+        {/* V2 Week 2: the change timeline, only while monitoring is on (draft pending the team's flow review). */}
+        <TimelineCard listingId={listingId} notSent={listing.data?.data.marketplace_state === 'not_submitted'} />
       </div>
     </Page>
   )
