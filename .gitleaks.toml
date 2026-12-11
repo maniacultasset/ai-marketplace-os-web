@@ -1,0 +1,10 @@
+# gitleaks config: the default rules. Allowlist entries are exact, anchored values of proven false
+# positives only; never paths.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Proven false positives: test fixture values"
+regexes = [
+  '''^Tulip-Rain-2026$''',  # the new-password fixture in src/features/mfa/*.test.tsx
+]
