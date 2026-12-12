@@ -4,8 +4,8 @@ import { fixHeadline, fixItemLine, foldFixes, scanSkipReason } from './fix-model
 describe('bulk fix model', () => {
   it('skips a listing with no finished health check, or one that did not succeed', () => {
     expect(scanSkipReason(null)).toBe('No health check yet')
-    expect(scanSkipReason({ status: 'failed' })).toBe('Its last health check did not finish')
-    expect(scanSkipReason({ status: 'unavailable' })).toBe('Its last health check did not finish')
+    expect(scanSkipReason({ status: 'failed' })).toBe('Its last health check failed. Check the listing again.')
+    expect(scanSkipReason({ status: 'unavailable' })).toBe('Its last health check could not read the listing. Check it again.')
     expect(scanSkipReason({ status: 'succeeded' })).toBeNull()
   })
 

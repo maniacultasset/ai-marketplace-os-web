@@ -59,6 +59,8 @@ describe('marketplace listings model', () => {
     expect(standalone?.line).toMatch(/variation.*not active.*SKU/)
     const text = adoptRefusal(err(422, 'VALIDATION_FAILED', { details: [{ loc: ['body', 'content', 'title'], msg: 'Invalid value.' }] }))
     expect(text).toMatchObject({ testId: 'adopt-text' })
+    const bullet = adoptRefusal(err(422, 'VALIDATION_FAILED', { details: [{ loc: ['body', 'content', 'bullets', 2], msg: 'Invalid value.' }] }))
+    expect(bullet?.line).toContain('Bullet 3 is missing')
     expect(text?.line).toContain('Title')
     expect(adoptRefusal(err(500, 'INTERNAL_ERROR'))).toBeNull()
     expect(adoptOff(err(501, 'NOT_IMPLEMENTED'))).toBe(true)

@@ -64,7 +64,11 @@ export function useStartCatalogImport() {
   })
 }
 
-/** Bring one read into Kuinn. On success every snapshot list and the products are read again. */
+/**
+ * Bring one read into Kuinn. On success the snapshot lists and the products are read again; the
+ * read's own `in_kuinn` stays false until Kuinn's next listing read records the link, so the page
+ * keeps the answer's listing id for that row meanwhile.
+ */
 export function useAdoptSnapshot() {
   const keys = useKeys()
   const qc = useQueryClient()

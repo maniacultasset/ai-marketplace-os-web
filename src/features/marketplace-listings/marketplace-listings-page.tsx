@@ -13,7 +13,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { newIdempotencyKey, useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -162,7 +162,7 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
         </div>
       ) : null}
       {refusal ? (
-        <Banner tone="attention" title={refusal.title} className="mt-3" data-testid={refusal.testId}>
+        <Banner tone="attention" role="status" title={refusal.title} className="mt-3" data-testid={refusal.testId}>
           <p>{refusal.line}</p>
           {refusal.link ? (
             <Link to={refusal.link.to} className="font-semibold hover:underline">
@@ -182,67 +182,74 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
 
 type AdoptResult = { snapshotId: string; name: string; sku: string } & ({ ok: true; out: AdoptOut } | { ok: false; error: unknown })
 
-function AdoptResults({ results, onClose }: { results: AdoptResult[]; onClose: () => void }) {
+function AdoptResults({ results, onClose, focusRef }: { results: AdoptResult[]; onClose: () => void; focusRef: RefObject<HTMLDivElement | null> }) {
   if (!results.length) return null
+  // After a run the row's button may be gone (it becomes Open in Kuinn): focus moves here.
   return (
-    <Banner
-      tone={results.every((r) => r.ok) ? 'success' : 'attention'}
-      role="status"
-      title="Bring into Kuinn"
-      data-testid="adopt-results"
-      action={
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      }
-    >
-      <ul className="mt-1 flex flex-col gap-2 text-small" aria-label="Bring into Kuinn results, newest first">
-        {results.map((r) => {
-          if (r.ok)
+    <div ref={focusRef} tabIndex={-1} className="outline-none">
+      <Banner
+        tone={results.every((r) => r.ok) ? 'success' : 'attention'}
+        role="status"
+        title="Bring into Kuinn"
+        data-testid="adopt-results"
+        action={
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        <ul className="mt-1 flex flex-col gap-2 text-small" aria-label="Bring into Kuinn results, newest first">
+          {results.map((r) => {
+            if (r.ok)
+              return (
+                <li key={r.snapshotId} data-testid="adopt-done">
+                  <span className="font-semibold">{r.name}</span>: {r.out.created ? 'now a Kuinn listing.' : 'already a Kuinn listing.'}{' '}
+                  <Link to="/listings/$listingId/review" params={{ listingId: r.out.listing_id }} className="font-semibold hover:underline">
+                    Open the Kuinn listing
+                  </Link>
+                </li>
+              )
+            const refusal = adoptRefusal(r.error)
             return (
-              <li key={r.snapshotId} data-testid="adopt-done">
-                <span className="font-semibold">{r.name}</span>: {r.out.created ? 'now a Kuinn listing.' : 'already a Kuinn listing.'}{' '}
-                <Link to="/listings/$listingId/review" params={{ listingId: r.out.listing_id }} className="font-semibold hover:underline">
-                  Open the Kuinn listing
-                </Link>
+              <li key={r.snapshotId} data-testid={refusal?.testId ?? 'adopt-error'}>
+                <span className="font-semibold">{r.name}</span>: {refusal ? `${refusal.title}. ${refusal.line}` : `Kuinn couldn’t bring it in. ${describeError(r.error)}`}{' '}
+                {refusal?.link ? (
+                  <Link to={refusal.link.to} className="font-semibold hover:underline">
+                    {refusal.link.label}
+                  </Link>
+                ) : null}
+                {!refusal && isApiError(r.error) ? <ReferenceId id={r.error.correlationId} className="inline" /> : null}
               </li>
             )
-          const refusal = adoptRefusal(r.error)
-          return (
-            <li key={r.snapshotId} data-testid={refusal?.testId ?? 'adopt-error'}>
-              <span className="font-semibold">{r.name}</span>: {refusal ? `${refusal.title}. ${refusal.line}` : `Kuinn couldn’t bring it in. ${describeError(r.error)}`}{' '}
-              {refusal?.link ? (
-                <Link to={refusal.link.to} className="font-semibold hover:underline">
-                  {refusal.link.label}
-                </Link>
-              ) : null}
-              {!refusal && isApiError(r.error) ? <ReferenceId id={r.error.correlationId} className="inline" /> : null}
-            </li>
-          )
-        })}
-      </ul>
-    </Banner>
+          })}
+        </ul>
+      </Banner>
+    </div>
   )
 }
 
 function RowAction({
   s,
+  adoptedListingId,
   adoptable,
   pending,
   busy,
   onAdopt,
 }: {
   s: ListingSnapshot
+  /** The listing a Bring into Kuinn on this page made: the read itself says so only after Kuinn reads it again. */
+  adoptedListingId: string | undefined
   adoptable: boolean
   pending: boolean
   /** Another Bring into Kuinn is running: one at a time, so every answer is shown. */
   busy: boolean
   onAdopt: (s: ListingSnapshot) => void
 }) {
-  if (s.in_kuinn && s.listing_id)
+  const listingId = s.in_kuinn && s.listing_id ? s.listing_id : adoptedListingId
+  if (listingId)
     return (
       <Button variant="ghost" size="sm" asChild>
-        <Link to="/listings/$listingId/review" params={{ listingId: s.listing_id }}>
+        <Link to="/listings/$listingId/review" params={{ listingId }} data-testid="open-in-kuinn">
           Open in Kuinn<span className="sr-only"> {rowName(s)}</span>
         </Link>
       </Button>
@@ -270,6 +277,14 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const [confirm, setConfirm] = useState<ListingSnapshot | null>(null)
   const [results, setResults] = useState<AdoptResult[]>([])
   const [adoptHidden, setAdoptHidden] = useState(false)
+  // snapshot id -> the Kuinn listing its Bring into Kuinn made or found. The read is not rewritten by
+  // the adopt (only the next listing read records the link), so the row trusts this answer meanwhile.
+  const [adopted, setAdopted] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const [answered, setAnswered] = useState(0)
+  const resultsRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (answered) resultsRef.current?.focus()
+  }, [answered])
 
   if (profile.isPending)
     return (
@@ -306,18 +321,24 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
     adopt.mutate(
       { snapshotId: s.id, key: newIdempotencyKey() },
       {
-        onSuccess: (out) => setResults((r) => [{ ...base, ok: true as const, out }, ...r.filter((x) => x.snapshotId !== s.id)]),
+        onSuccess: (out) => {
+          setAdopted((m) => new Map(m).set(s.id, out.listing_id))
+          setResults((r) => [{ ...base, ok: true as const, out }, ...r.filter((x) => x.snapshotId !== s.id)])
+          setAnswered((n) => n + 1)
+        },
         onError: (error) => {
           if (adoptOff(error)) {
             setAdoptHidden(true)
             return
           }
           setResults((r) => [{ ...base, ok: false as const, error }, ...r.filter((x) => x.snapshotId !== s.id)])
+          setAnswered((n) => n + 1)
         },
       },
     )
   }
   const pendingId = adopt.isPending ? adopt.variables?.snapshotId : undefined
+  const inKuinn = (s: ListingSnapshot) => s.in_kuinn || adopted.has(s.id)
 
   const col = columnHelper<ListingSnapshot>()
   const columns = col.columns([
@@ -336,7 +357,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
       meta: { className: 'max-w-96' },
     }),
     col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
-    col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <span className="text-ink-2">{row.original.in_kuinn ? 'Yes' : 'No'}</span> }),
+    col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <span className="text-ink-2">{inKuinn(row.original) ? 'Yes' : 'No'}</span> }),
     col.display({
       id: 'read',
       header: 'Last read',
@@ -352,7 +373,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
       header: () => <span className="sr-only">Action</span>,
       cell: ({ row }) => (
         <div className="flex justify-end">
-          <RowAction s={row.original} adoptable={adoptable} pending={pendingId === row.original.id} busy={adopt.isPending} onAdopt={setConfirm} />
+          <RowAction s={row.original} adoptedListingId={adopted.get(row.original.id)} adoptable={adoptable} pending={pendingId === row.original.id} busy={adopt.isPending} onAdopt={setConfirm} />
         </div>
       ),
       meta: { className: 'w-44 text-right' },
@@ -406,7 +427,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
         <div className="flex flex-col gap-4">
           {/* Only once the accounts read lands: a failed read must not claim there is no Amazon account. */}
           {mayImport && current.data ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} /> : null}
-          <AdoptResults results={results} onClose={() => setResults([])} />
+          <AdoptResults results={results} onClose={() => setResults([])} focusRef={resultsRef} />
           <DataTable<ListingSnapshot>
             label="Marketplace listings"
             data={list.rows}
@@ -427,9 +448,9 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StateChip s={s} />
-                  <span className="text-small text-ink-2">{s.in_kuinn ? 'In Kuinn' : 'Not in Kuinn'} · read {clock(s.fetched_at)}</span>
+                  <span className="text-small text-ink-2">{inKuinn(s) ? 'In Kuinn' : 'Not in Kuinn'} · read {clock(s.fetched_at)}</span>
                 </div>
-                <RowAction s={s} adoptable={adoptable} pending={pendingId === s.id} busy={adopt.isPending} onAdopt={setConfirm} />
+                <RowAction s={s} adoptedListingId={adopted.get(s.id)} adoptable={adoptable} pending={pendingId === s.id} busy={adopt.isPending} onAdopt={setConfirm} />
               </LaCard>
             )}
             empty={
@@ -454,8 +475,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-ink-2" data-testid="adopt-promise">
-            <li>Later, Kuinn only ever sends changed text, and only after a teammate approves it.</li>
-            <li>Kuinn never sends images, price or product facts for this listing.</li>
+            <li>Later, Kuinn only ever sends changed text, and only after it is approved in Kuinn.</li>
+            <li>Kuinn never sends images, price or your seller details for this listing.</li>
           </ul>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

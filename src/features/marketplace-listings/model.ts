@@ -166,12 +166,20 @@ export function adoptRefusal(err: unknown): Refusal | null {
   if (e.status === 404) return { title: 'Listing read not found', line: 'This read is gone or belongs to another brand. The list has been read again.', testId: 'adopt-not-found' }
   if (e.type === 'VALIDATION_FAILED') {
     const loc = e.details[0]?.loc ?? []
-    const field = loc[0] === 'body' ? loc.slice(1).join('.') : ''
+    // The API splits `content.bullets[2]` into ["body", "content", "bullets", 2]: put the index back.
+    const field =
+      loc[0] === 'body' ? loc.slice(1).reduce<string>((p, seg) => (typeof seg === 'number' ? `${p}[${seg}]` : p ? `${p}.${seg}` : String(seg)), '') : ''
     if (!field || field === 'snapshot_id')
       return {
         title: 'Kuinn can’t bring this listing in',
         line: 'Kuinn brings in single listings only. This one is a variation, its seller account is not active, or its SKU is one Kuinn can’t use.',
         testId: 'adopt-not-standalone',
+      }
+    if (field === 'attributes')
+      return {
+        title: 'Its text doesn’t fit Kuinn',
+        line: 'It has more attributes than Kuinn can hold, so Kuinn can’t bring it in.',
+        testId: 'adopt-attributes',
       }
     return {
       title: 'Its text doesn’t fit Kuinn',

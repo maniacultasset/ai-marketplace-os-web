@@ -210,12 +210,17 @@ describe('MarketplaceListingsPage', () => {
     await rows()
     await user.click(adoptButtons()[0]!)
     const promise = await screen.findByTestId('adopt-promise')
-    expect(promise.textContent).toContain('only after a teammate approves')
-    expect(promise.textContent).toContain('never sends images, price or product facts')
+    expect(promise.textContent).toContain('only after it is approved in Kuinn')
+    expect(promise.textContent).toContain('never sends images, price or your seller details')
     await user.click(screen.getByTestId('adopt-confirm'))
     const done = await screen.findByTestId('adopt-done')
     expect(done.textContent).toContain('now a Kuinn listing')
     expect(within(done).getByRole('link').getAttribute('href')).toBe('/listings/L9/review')
+    // Focus moves to the answer, since the row's button is replaced.
+    await waitFor(() => expect(done.closest('[tabindex="-1"]')).toBe(document.activeElement))
+    // The read still says not in Kuinn until the next listing read; the row trusts the answer.
+    await waitFor(() => expect(within(table()).getAllByRole('link', { name: /Open in Kuinn/ }).map((l) => l.getAttribute('href'))).toContain('/listings/L9/review'))
+    expect(adoptButtons()).toHaveLength(0)
     const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/snapshots/s1/adopt')
     expect(post).toBeTruthy()
   })
@@ -239,6 +244,7 @@ describe('MarketplaceListingsPage', () => {
     ['adopt-not-standalone', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'snapshot_id'], msg: 'Invalid value.' }]), 'single listings only'],
     ['adopt-text', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'content', 'title'], msg: 'Invalid value.' }]), 'missing or longer than Kuinn allows'],
     ['adopt-not-found', () => envelope(404, 'NOT_FOUND'), 'Listing read not found'],
+    ['adopt-attributes', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'attributes'], msg: 'Invalid value.' }]), 'more attributes than Kuinn can hold'],
   ] as const)('refusal %s reads in plain words', async (testId, answer, words) => {
     const { user } = setup({ 'POST /listing-health/snapshots/s1/adopt': answer })
     await rows()

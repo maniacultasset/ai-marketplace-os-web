@@ -2,7 +2,7 @@
  * Bulk "Fix selected" (V2 Week 2, POST /listing-health/fixes). Draft pending the team's flow review.
  *
  * Each selected listing's latest finished health check is the fix's scan; a listing with none, or
- * whose latest check did not finish, is skipped before sending. The server answers every item in
+ * whose latest check failed or could not read the listing, is skipped before sending. The server answers every item in
  * request order: a fix (and its job), only seller questions (all three ids null), or the code that
  * refused it. Every drafted version waits for a second person's approval; nothing is published here.
  */
@@ -66,7 +66,7 @@ export function foldFixes<T>(skipped: { listing: T; reason: string }[], calls: F
   return r
 }
 
-/** "3 being fixed · 1 questions asked · 2 refused · 1 skipped" (only the parts that happened). */
+/** "3 being fixed · 1 with questions for you · 2 refused · 1 skipped" (only the parts that happened). */
 export function fixHeadline(r: FixRunResult<unknown>): string {
   const n = (k: number) => k.toLocaleString('en-IN')
   return [
@@ -83,6 +83,8 @@ export function fixHeadline(r: FixRunResult<unknown>): string {
 /** Why a listing is skipped before sending, from its latest finished health check (or none). */
 export function scanSkipReason(scan: { status: string } | null | undefined): string | null {
   if (!scan) return 'No health check yet'
-  if (scan.status !== 'succeeded') return 'Its last health check did not finish'
+  // The scans list holds finished scans only: not succeeded is failed or unavailable.
+  if (scan.status === 'unavailable') return 'Its last health check could not read the listing. Check it again.'
+  if (scan.status !== 'succeeded') return 'Its last health check failed. Check the listing again.'
   return null
 }

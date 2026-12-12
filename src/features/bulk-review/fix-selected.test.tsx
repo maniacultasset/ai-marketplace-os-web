@@ -143,12 +143,15 @@ describe('Fix selected', () => {
         }),
     })
     await selectAll(user)
-    await user.click(await screen.findByTestId('bulk-fix'))
+    // The button names how many listings it acts on, like Approve and Publish.
+    const fixButton = await screen.findByTestId('bulk-fix')
+    expect(fixButton.textContent).toBe('Fix 4')
+    await user.click(fixButton)
     const result = await screen.findByTestId('fix-result')
     expect(result.textContent).toContain('1 being fixed · 1 refused · 2 skipped')
     expect(within(result).getByTestId('fix-refused').textContent).toContain('The listing changed after its last health check')
     const skipped = within(result).getByTestId('fix-skipped').textContent
-    expect(skipped).toContain('Its last health check did not finish')
+    expect(skipped).toContain('Its last health check failed. Check the listing again.')
     expect(skipped).toContain('No health check yet')
     expect(result.textContent).toContain('a person approves it before anything is published')
     const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/fixes')

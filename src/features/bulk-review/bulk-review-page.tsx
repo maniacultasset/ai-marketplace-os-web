@@ -428,7 +428,7 @@ export function BulkReviewPage({
               ) : null}
               {fixShown ? (
                 <Button size="sm" variant="secondary" disabled={busy} onClick={runFix} data-testid="bulk-fix">
-                  Fix selected
+                  Fix {sel.length.toLocaleString('en-IN')}
                 </Button>
               ) : null}
               <p className="w-full text-caption text-ink-2" data-testid="bulk-skips">
