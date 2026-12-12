@@ -248,6 +248,37 @@ describe('MarketplaceListingsPage', () => {
     expect(screen.queryByTestId('adopt-done')).toBeNull()
   })
 
+  it('one Bring into Kuinn at a time: the other rows wait, so every answer is shown', async () => {
+    let release: (r: Response) => void = () => undefined
+    const { user } = setup({
+      'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s3')])),
+      'POST /listing-health/snapshots/s1/adopt': () => new Promise<Response>((r) => (release = r)),
+    })
+    await rows()
+    await user.click(adoptButtons()[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    await waitFor(() => expect(adoptButtons().every((b) => b.hasAttribute('disabled'))).toBe(true))
+    release(json(201, { product_id: 'P9', listing_id: 'L9', listing_version_id: 'V9', created: true }))
+    expect(await screen.findByTestId('adopt-done')).toBeTruthy()
+    await waitFor(() => expect(adoptButtons().some((b) => !b.hasAttribute('disabled'))).toBe(true))
+  })
+
+  it('a newer read (409 STALE_VERSION) reads the list again', async () => {
+    const { user, calls } = setup({ 'POST /listing-health/snapshots/s1/adopt': () => envelope(409, 'STALE_VERSION') })
+    await rows()
+    const before = calls.filter((c) => c.path === '/listing-health/snapshots').length
+    await user.click(adoptButtons()[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    expect((await screen.findByTestId('adopt-stale')).textContent).toContain('The list now shows it')
+    await waitFor(() => expect(calls.filter((c) => c.path === '/listing-health/snapshots').length).toBeGreaterThan(before))
+  })
+
+  it('a failed accounts read never claims there is no Amazon account', async () => {
+    setup({ 'GET /marketplaces/accounts': () => envelope(500, 'INTERNAL_ERROR') })
+    await rows()
+    expect(screen.queryByText('Connect Amazon to import your listings')).toBeNull()
+  })
+
   it('a 501 on Bring into Kuinn hides it on every row', async () => {
     const { user } = setup({
       'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s3')])),

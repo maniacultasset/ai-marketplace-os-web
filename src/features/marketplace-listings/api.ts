@@ -21,7 +21,7 @@ import type { Schema } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
 import { PAGE_SIZE, useCursorList } from '@/hooks/use-cursor-list'
 import { useKeys, type SnapshotFilters } from '@/lib/query-keys'
-import type { AdoptOut, ListingSnapshot } from './model'
+import { adoptListStale, type AdoptOut, type ListingSnapshot } from './model'
 
 /** The catalog import (and so this screen) is on for this brand. False until the read lands. */
 export function useCatalogImportEnabled(): boolean {
@@ -80,6 +80,10 @@ export function useAdoptSnapshot() {
       void qc.invalidateQueries({ queryKey: keys.listingHealth.snapshots() })
       void qc.invalidateQueries({ queryKey: keys.products.all() })
       void qc.invalidateQueries({ queryKey: keys.listings.lists() })
+    },
+    // A newer read exists, or this one is gone: read the list again so it shows what is current.
+    onError: (err) => {
+      if (adoptListStale(err)) void qc.invalidateQueries({ queryKey: keys.listingHealth.snapshots() })
     },
   })
 }

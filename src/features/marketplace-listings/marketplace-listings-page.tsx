@@ -225,7 +225,20 @@ function AdoptResults({ results, onClose }: { results: AdoptResult[]; onClose: (
   )
 }
 
-function RowAction({ s, adoptable, pending, onAdopt }: { s: ListingSnapshot; adoptable: boolean; pending: boolean; onAdopt: (s: ListingSnapshot) => void }) {
+function RowAction({
+  s,
+  adoptable,
+  pending,
+  busy,
+  onAdopt,
+}: {
+  s: ListingSnapshot
+  adoptable: boolean
+  pending: boolean
+  /** Another Bring into Kuinn is running: one at a time, so every answer is shown. */
+  busy: boolean
+  onAdopt: (s: ListingSnapshot) => void
+}) {
   if (s.in_kuinn && s.listing_id)
     return (
       <Button variant="ghost" size="sm" asChild>
@@ -236,7 +249,7 @@ function RowAction({ s, adoptable, pending, onAdopt }: { s: ListingSnapshot; ado
     )
   if (s.in_kuinn || !adoptable) return null
   return (
-    <Button variant="outline" size="sm" onClick={() => onAdopt(s)} disabled={pending} data-testid="adopt">
+    <Button variant="outline" size="sm" onClick={() => onAdopt(s)} disabled={busy} data-testid="adopt">
       {pending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
       Bring into Kuinn<span className="sr-only"> {rowName(s)}</span>
     </Button>
@@ -339,7 +352,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
       header: () => <span className="sr-only">Action</span>,
       cell: ({ row }) => (
         <div className="flex justify-end">
-          <RowAction s={row.original} adoptable={adoptable} pending={pendingId === row.original.id} onAdopt={setConfirm} />
+          <RowAction s={row.original} adoptable={adoptable} pending={pendingId === row.original.id} busy={adopt.isPending} onAdopt={setConfirm} />
         </div>
       ),
       meta: { className: 'w-44 text-right' },
@@ -391,7 +404,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
         </LaCard>
       ) : (
         <div className="flex flex-col gap-4">
-          {mayImport && !current.isPending ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} /> : null}
+          {/* Only once the accounts read lands: a failed read must not claim there is no Amazon account. */}
+          {mayImport && current.data ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} /> : null}
           <AdoptResults results={results} onClose={() => setResults([])} />
           <DataTable<ListingSnapshot>
             label="Marketplace listings"
@@ -415,7 +429,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                   <StateChip s={s} />
                   <span className="text-small text-ink-2">{s.in_kuinn ? 'In Kuinn' : 'Not in Kuinn'} · read {clock(s.fetched_at)}</span>
                 </div>
-                <RowAction s={s} adoptable={adoptable} pending={pendingId === s.id} onAdopt={setConfirm} />
+                <RowAction s={s} adoptable={adoptable} pending={pendingId === s.id} busy={adopt.isPending} onAdopt={setConfirm} />
               </LaCard>
             )}
             empty={

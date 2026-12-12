@@ -151,7 +151,7 @@ export function adoptRefusal(err: unknown): Refusal | null {
   if (!isApiError(err)) return null
   const e: ApiError = err
   if (e.type === 'STALE_VERSION')
-    return { title: 'Amazon shows a newer version', line: 'The listing changed on Amazon after this read. Import again, then bring the newest read in.', testId: 'adopt-stale' }
+    return { title: 'Amazon shows a newer version', line: 'Kuinn has a newer read of this listing. The list now shows it; bring that one in.', testId: 'adopt-stale' }
   if (e.type === 'SKU_CONFLICT')
     return {
       title: 'This SKU is already a Kuinn product',
@@ -163,7 +163,7 @@ export function adoptRefusal(err: unknown): Refusal | null {
     return { title: 'Category not supported yet', line: 'Kuinn doesn’t have a category for this Amazon product type yet, so it can’t bring this listing in.', testId: 'adopt-category' }
   if (e.type === 'IDEMPOTENCY_KEY_REUSED')
     return { title: 'Try again', line: 'This request was already sent with different details. Try again.', testId: 'adopt-key' }
-  if (e.status === 404) return { title: 'Listing read not found', line: 'This read is gone or belongs to another brand. Reload the list.', testId: 'adopt-not-found' }
+  if (e.status === 404) return { title: 'Listing read not found', line: 'This read is gone or belongs to another brand. The list has been read again.', testId: 'adopt-not-found' }
   if (e.type === 'VALIDATION_FAILED') {
     const loc = e.details[0]?.loc ?? []
     const field = loc[0] === 'body' ? loc.slice(1).join('.') : ''
@@ -183,3 +183,6 @@ export function adoptRefusal(err: unknown): Refusal | null {
 }
 
 export const adoptOff = (err: unknown) => isApiError(err) && err.type === 'NOT_IMPLEMENTED'
+
+/** A refusal that means the list is out of date (a newer read exists, or this one is gone). */
+export const adoptListStale = (err: unknown) => isApiError(err) && (err.type === 'STALE_VERSION' || err.status === 404)
