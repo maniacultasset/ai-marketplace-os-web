@@ -58,6 +58,12 @@ export interface MonitoringAlertsFilters {
   state?: MonitoringAlertState
   listingId?: string
 }
+/** GET /listing-health/snapshots filters (V2 Week 2 marketplace listings); absent: every one. */
+export interface SnapshotFilters {
+  accountId?: string
+  inKuinn?: boolean
+  suppressed?: boolean
+}
 
 export function keysFor(tid: string) {
   const T = ['t', tid] as const
@@ -170,6 +176,24 @@ export function keysFor(tid: string) {
       alerts: (f: MonitoringAlertsFilters = {}) =>
         [...T, 'monitoring', 'alerts', { state: f.state ?? 'open', listingId: f.listingId ?? null }] as const,
       alert: (alertId: string) => [...T, 'monitoring', 'alert', alertId] as const,
+    },
+    /**
+     * V2 Week 2 Listing Health reads that are not one listing's: the marketplace listings (latest
+     * reads) and whether any fix has run for the brand. `all()` prefixes both: after a catalog
+     * import or a Bring into Kuinn invalidate `snapshots()` (every filter).
+     */
+    listingHealth: {
+      all: () => [...T, 'listing-health'] as const,
+      snapshots: () => [...T, 'listing-health', 'snapshots'] as const,
+      snapshotList: (f: SnapshotFilters = {}) =>
+        [
+          ...T,
+          'listing-health',
+          'snapshots',
+          { accountId: f.accountId ?? null, inKuinn: f.inKuinn ?? null, suppressed: f.suppressed ?? null },
+        ] as const,
+      /** GET /listing-health/fixes?limit=1 (any fix at all: the bulk "Fix selected" shows only then). */
+      anyFix: () => [...T, 'listing-health', 'any-fix'] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

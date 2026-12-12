@@ -43,14 +43,15 @@ export interface NavItem {
 }
 
 /** The V2 tenant switches a nav item can wait for. */
-export type TenantFlag = keyof Pick<Schema<'TenantCapabilitiesOut'>, 'monitoring_enabled'>
+export type TenantFlag = keyof Pick<Schema<'TenantCapabilitiesOut'>, 'monitoring_enabled' | 'catalog_import_enabled'>
 
 export type NavSection = 'Main' | 'Platform'
 export const NAV_SECTIONS: readonly NavSection[] = ['Main', 'Platform']
 
 /**
- * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Monitoring (V2, only while
- * it is on for the brand), Marketplaces, Activity, Settings; then Platform (platform admins only).
+ * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Monitoring and Marketplace
+ * listings (V2, each only while it is on for the brand), Marketplaces, Activity, Settings; then
+ * Platform (platform admins only).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
@@ -114,6 +115,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     placement: 'main',
     keywords: ['alerts', 'changes', 'suppressed', 'live', 'watch'],
     description: 'Changes on your live listings that need a look',
+  },
+  {
+    // V2 Week 2 catalog import and Bring into Kuinn. Draft pending the team's flow review.
+    id: 'marketplace-listings',
+    section: 'Main',
+    label: 'Marketplace listings',
+    to: '/marketplace-listings',
+    icon: 'download',
+    action: 'tenant:read',
+    tenantFlag: 'catalog_import_enabled',
+    placement: 'main',
+    keywords: ['amazon', 'import', 'existing', 'catalog', 'adopt', 'bring into kuinn'],
+    description: 'Your Amazon listings, including the ones Kuinn did not create',
   },
   {
     id: 'marketplaces',

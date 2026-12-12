@@ -1,0 +1,262 @@
+/**
+ * Marketplace listings (V2 Week 2) against the real client and a fake fetch: the switches, 501,
+ * the list in the server order, the catalog import with its job and cooldown, and Bring into Kuinn
+ * with its promise, its success link and each refusal.
+ */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, storeTokens } from '@/api/session'
+import type { Schema } from '@/api/types'
+import { queryClient } from '@/lib/query-client'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
+})
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, params }: { children: ReactNode; to?: string; params?: Record<string, string> }) => (
+    <a href={params ? Object.entries(params).reduce((p, [k, v]) => p!.replace(`$${k}`, v), to) : to}>{children}</a>
+  ),
+}))
+vi.mock('@/components/app/page-header', () => ({
+  Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  PageHeader: ({ title }: { title: ReactNode }) => (
+    <header>
+      <h1>{title}</h1>
+    </header>
+  ),
+}))
+
+const { MarketplaceListingsPage } = await import('./marketplace-listings-page')
+type Search = Parameters<typeof MarketplaceListingsPage>[0]['search']
+
+const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
+const me = { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }
+const tenant = (caps: { importOn?: boolean; adoptOn?: boolean }) => ({
+  id: 't1',
+  name: 'Acme',
+  slug: 'acme',
+  status: 'active',
+  capabilities: { listing_health_enabled: true, catalog_import_enabled: caps.importOn ?? true, listing_health_adopt_enabled: caps.adoptOn ?? true },
+})
+const account = (over: Record<string, unknown> = {}) => ({
+  id: 'acc1',
+  marketplace: 'amazon',
+  status: 'active',
+  seller_id: 'A1SELLER',
+  publishing_enabled: true,
+  created_at: '2026-11-01T00:00:00Z',
+  ...over,
+})
+const snap = (id: string, over: Partial<Schema<'ListingSnapshotOut'>> = {}): Schema<'ListingSnapshotOut'> => ({
+  id,
+  marketplace_account_id: 'acc1',
+  marketplace: 'amazon',
+  seller_sku: `SKU-${id}`,
+  asin: 'B0TEST',
+  listing_id: null,
+  in_kuinn: false,
+  origin: 'catalog_import',
+  statuses: ['BUYABLE', 'DISCOVERABLE'],
+  suppressed: false,
+  suppressed_signal: null,
+  title: `Kurta ${id}`,
+  content_digest: 'a'.repeat(64),
+  fetched_at: '2026-12-10T08:00:00Z',
+  ...over,
+})
+const page = (data: unknown[], next: string | null = null) => ({ data, page: { has_more: !!next, limit: 50, next_cursor: next } })
+const job = (status: string, over: Record<string, unknown> = {}) => ({
+  job_id: 'j1',
+  status,
+  attempt: 1,
+  max_attempts: 3,
+  progress_pct: 0,
+  queued_at: '2026-12-12T08:00:00Z',
+  request_id: 'req-j',
+  schema_version: '3.0.0',
+  waiting_for_slot: false,
+  ...over,
+})
+
+function Harness({ initial }: { initial: Search }) {
+  const [search, setSearch] = useState<Search>(initial)
+  return <MarketplaceListingsPage search={search} onSearch={(p) => setSearch((s) => ({ ...s, ...p }))} />
+}
+
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { importOn?: boolean; adoptOn?: boolean; accounts?: unknown[]; search?: Search } = {}) {
+  storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
+  const api = installFetch({
+    'GET /auth/me': () => json(200, me),
+    'GET /tenants/me': () => json(200, tenant(opts), { ETag: 'W/"1"' }),
+    'GET /marketplaces/accounts': () => json(200, page(opts.accounts ?? [account()])),
+    'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s2', { in_kuinn: true, listing_id: 'L2' })])),
+    ...routes,
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Harness initial={opts.search ?? {}} />
+    </QueryClientProvider>,
+  )
+  return { ...api, user }
+}
+
+const table = () => screen.getByRole('table', { name: 'Marketplace listings' })
+const rows = async () => within(await screen.findByRole('table', { name: 'Marketplace listings' })).findAllByRole('row')
+/** The table's Bring into Kuinn buttons (the small-screen cards repeat them). */
+const adoptButtons = () => within(table()).queryAllByTestId('adopt')
+
+beforeEach(() => {
+  Element.prototype.hasPointerCapture ??= () => false
+  Element.prototype.releasePointerCapture ??= () => {}
+  Element.prototype.scrollIntoView ??= () => {}
+})
+afterEach(() => {
+  cleanup()
+  clearSession('logout')
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('MarketplaceListingsPage', () => {
+  it('shows nothing new while the catalog import is off, and reads no listing-health route', async () => {
+    const { calls } = setup({}, { importOn: false })
+    expect(await screen.findByText('Marketplace listings are not on for this brand')).toBeTruthy()
+    expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
+  })
+
+  it('a 501 on the list reads as not available yet, never as an error', async () => {
+    setup({ 'GET /listing-health/snapshots': () => envelope(501, 'NOT_IMPLEMENTED') })
+    expect(await screen.findByText('Marketplace listings are not available yet')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('lists the reads in the server order with their state in words, and filters on the server', async () => {
+    const { user, calls } = setup()
+    await rows()
+    const body = (await within(table()).findAllByRole('row')).filter((r) => r.textContent?.includes('Kurta'))
+    const text = body.map((r) => r.textContent)
+    expect(text[0]).toContain('Kurta s1')
+    expect(text[0]).toContain('Live')
+    expect(text[1]).toContain('Kurta s2')
+    // A listing already in Kuinn links to it instead of offering Bring into Kuinn.
+    expect(within(body[1]!).getByRole('link').getAttribute('href')).toBe('/listings/L2/review')
+    await user.click(screen.getByRole('radio', { name: 'Not in Kuinn' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/listing-health/snapshots' && c.query.includes('in_kuinn=false'))).toBe(true))
+    await user.click(screen.getByRole('radio', { name: 'Suppressed only' }))
+    await waitFor(() => expect(calls.some((c) => c.query.includes('suppressed=true'))).toBe(true))
+  })
+
+  it('starts the import and follows its job until it ends, then reads the list again', async () => {
+    const { user, calls } = setup({
+      'POST /listing-health/catalog-imports': () => json(202, { job_id: 'j1', status: 'queued', poll_url: '/api/v1/jobs/j1', estimated_duration_seconds: 30, waiting_for_slot: false }),
+      'GET /jobs/j1': [() => json(200, job('running', { progress_pct: 40 })), () => json(200, job('succeeded', { progress_pct: 100 }))],
+    })
+    await rows()
+    await user.click(screen.getByTestId('import-start'))
+    const status = await screen.findByTestId('import-job')
+    await waitFor(() => expect(status.textContent).toContain('Reading your Amazon listings'))
+    expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('40')
+    const before = calls.filter((c) => c.path === '/listing-health/snapshots').length
+    await waitFor(() => expect(screen.getByTestId('import-job').textContent).toContain('Import finished'), { timeout: 4000 })
+    await waitFor(() => expect(calls.filter((c) => c.path === '/listing-health/snapshots').length).toBeGreaterThan(before))
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/catalog-imports')
+    expect(post?.body).toEqual({ marketplace_account_id: 'acc1' })
+  })
+
+  it('the one-day cooldown reads as a wait with the server’s time, never as an error', async () => {
+    const { user } = setup({ 'POST /listing-health/catalog-imports': () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '36000' }) })
+    await rows()
+    await user.click(screen.getByTestId('import-start'))
+    expect((await screen.findByTestId('import-cooldown')).textContent).toContain('import again in about 10 hours')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('an account that must reconnect says so, with the way to fix it', async () => {
+    const { user } = setup({ 'POST /listing-health/catalog-imports': () => envelope(409, 'AUTH_EXPIRED') })
+    await rows()
+    await user.click(screen.getByTestId('import-start'))
+    expect((await screen.findByTestId('import-reconnect')).textContent).toContain('Go to marketplaces')
+  })
+
+  it('a 501 on the import hides the action and keeps the list', async () => {
+    const { user } = setup({ 'POST /listing-health/catalog-imports': () => envelope(501, 'NOT_IMPLEMENTED') })
+    await rows()
+    await user.click(screen.getByTestId('import-start'))
+    await waitFor(() => expect(screen.queryByTestId('import-card')).toBeNull())
+    expect(screen.getByRole('table', { name: 'Marketplace listings' })).toBeTruthy()
+  })
+
+  it('with no Amazon account, offers to connect one instead of importing', async () => {
+    setup({}, { accounts: [] })
+    expect((await screen.findByTestId('import-card')).textContent).toContain('Connect Amazon to import your listings')
+    expect(screen.queryByTestId('import-start')).toBeNull()
+  })
+
+  it('offers no Bring into Kuinn while adopt is off', async () => {
+    setup({}, { adoptOn: false })
+    await rows()
+    expect(screen.queryAllByTestId('adopt')).toHaveLength(0)
+  })
+
+  it('Bring into Kuinn says what Kuinn will and will not send, then links to the new listing', async () => {
+    const { user, calls } = setup({
+      'POST /listing-health/snapshots/s1/adopt': () => json(201, { product_id: 'P9', listing_id: 'L9', listing_version_id: 'V9', created: true }),
+    })
+    await rows()
+    await user.click(adoptButtons()[0]!)
+    const promise = await screen.findByTestId('adopt-promise')
+    expect(promise.textContent).toContain('only after a teammate approves')
+    expect(promise.textContent).toContain('never sends images, price or product facts')
+    await user.click(screen.getByTestId('adopt-confirm'))
+    const done = await screen.findByTestId('adopt-done')
+    expect(done.textContent).toContain('now a Kuinn listing')
+    expect(within(done).getByRole('link').getAttribute('href')).toBe('/listings/L9/review')
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/snapshots/s1/adopt')
+    expect(post).toBeTruthy()
+  })
+
+  it('a SKU already in Kuinn (200, created false) is a success that links to that listing', async () => {
+    const { user } = setup({
+      'POST /listing-health/snapshots/s1/adopt': () => json(200, { product_id: 'P2', listing_id: 'L2', listing_version_id: 'V2', created: false }),
+    })
+    await rows()
+    await user.click(adoptButtons()[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    const done = await screen.findByTestId('adopt-done')
+    expect(done.textContent).toContain('already a Kuinn listing')
+    expect(within(done).getByRole('link').getAttribute('href')).toBe('/listings/L2/review')
+  })
+
+  it.each([
+    ['adopt-stale', () => envelope(409, 'STALE_VERSION'), 'Amazon shows a newer version'],
+    ['adopt-sku-conflict', () => envelope(409, 'SKU_CONFLICT'), 'already a Kuinn product'],
+    ['adopt-category', () => envelope(422, 'CATEGORY_NOT_MAPPED'), 'Category not supported yet'],
+    ['adopt-not-standalone', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'snapshot_id'], msg: 'Invalid value.' }]), 'single listings only'],
+    ['adopt-text', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'content', 'title'], msg: 'Invalid value.' }]), 'missing or longer than Kuinn allows'],
+    ['adopt-not-found', () => envelope(404, 'NOT_FOUND'), 'Listing read not found'],
+  ] as const)('refusal %s reads in plain words', async (testId, answer, words) => {
+    const { user } = setup({ 'POST /listing-health/snapshots/s1/adopt': answer })
+    await rows()
+    await user.click(adoptButtons()[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    expect((await screen.findByTestId(testId)).textContent).toContain(words)
+    expect(screen.queryByTestId('adopt-done')).toBeNull()
+  })
+
+  it('a 501 on Bring into Kuinn hides it on every row', async () => {
+    const { user } = setup({
+      'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s3')])),
+      'POST /listing-health/snapshots/s1/adopt': () => envelope(501, 'NOT_IMPLEMENTED'),
+    })
+    await rows()
+    await user.click(adoptButtons()[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    await waitFor(() => expect(screen.queryAllByTestId('adopt')).toHaveLength(0))
+    expect(screen.queryByTestId('adopt-results')).toBeNull()
+  })
+})

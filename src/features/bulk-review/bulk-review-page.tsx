@@ -7,6 +7,9 @@
  * only for marketplaces whose publishing is open (`publishGate`). Who is eligible is V1's own rule;
  * the server still refuses an item its maker approves (maker-checker) and the result says so.
  * Behind GET /tenants/me `capabilities.listing_health_enabled`.
+ *
+ * V2 Week 2 adds "Fix selected" (./fix-selected.tsx, draft pending the team's flow review): only
+ * while fixes are on for the brand and the role may fix, with each item's answer shown.
  */
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -49,6 +52,7 @@ import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
+import { FixResult, FixRunning, FixUnavailable, useFixSelected, useFixSelectedShown } from './fix-selected'
 import { BATCH_MAX, bulkApproveEligibility, chunks, foldResult, publishable, resultHeadline, REVIEW_FILTERS, summarizeBatch, type ActionResult, type ReviewFilter } from './model'
 
 export type BulkMarketplace = 'amazon' | 'flipkart'
@@ -235,12 +239,14 @@ export function BulkReviewPage({
   const [running, setRunning] = useState<{ action: 'approve' | 'publish'; done: number; total: number } | null>(null)
   const [result, setResult] = useState<ActionResult<ReviewRow> | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const fixShown = useFixSelectedShown()
+  const fix = useFixSelected<ReviewRow>()
   const resultRef = useRef<HTMLDivElement | null>(null)
   const publishRef = useRef<HTMLButtonElement>(null)
   // After a run the bulk bar (and its button) unmounts: move focus to the result.
   useEffect(() => {
-    if (result) resultRef.current?.focus()
-  }, [result])
+    if (result || fix.result || fix.unavailable) resultRef.current?.focus()
+  }, [result, fix.result, fix.unavailable])
 
   const byId = useMemo(() => new Map((products.data?.rows ?? []).map((p) => [p.id, p])), [products.data])
   const rows: ReviewRow[] = useMemo(() => list.rows.map((l) => ({ ...l, product: byId.get(l.product_id) })), [list.rows, byId])
@@ -265,6 +271,7 @@ export function BulkReviewPage({
     const calls: Parameters<typeof foldResult<ReviewRow>>[2] = []
     let done = 0
     setResult(null)
+    fix.clear()
     setRunning({ action, done, total: e.eligible.length })
     for (const part of chunks(e.eligible)) {
       try {
@@ -307,9 +314,15 @@ export function BulkReviewPage({
       </Page>
     )
 
-  const busy = !!running
-  // A role that can neither approve nor publish only browses: no selection, no empty bulk bar.
-  const mayAct = mayApprove || mayPublish
+  const busy = !!running || !!fix.running
+  // A role that can neither approve nor publish (nor fix) only browses: no selection, no empty bulk bar.
+  const mayAct = mayApprove || mayPublish || fixShown
+  const runFix = () => {
+    setResult(null)
+    const rows = selected
+    setSelection({})
+    void fix.run(rows)
+  }
   const publishMarkets = [...new Set(publishE.eligible.map((r) => mpName(r.marketplace)))].join(' and ')
   const approvePrimary = filter !== 'approved'
   const toolbar = (
@@ -356,7 +369,14 @@ export function BulkReviewPage({
             <ProgressBar value={running.total ? running.done / running.total : 0} label="Bulk action progress" className="mt-3" />
           </LaCard>
         ) : null}
+        {fix.running ? <FixRunning running={fix.running} /> : null}
         {result ? <ResultCard result={result} names={names} focusRef={resultRef} onClose={() => setResult(null)} /> : null}
+        {fix.result ? <FixResult result={fix.result} names={names} focusRef={resultRef} onClose={fix.clear} /> : null}
+        {fix.unavailable ? (
+          <div ref={resultRef} tabIndex={-1} className="outline-none">
+            <FixUnavailable onClose={fix.clear} />
+          </div>
+        ) : null}
         {mayApprove ? <ApprovalRule /> : null}
         {amazon.paused && mayPublish ? (
           <Banner tone="neutral" role="status">
@@ -405,9 +425,15 @@ export function BulkReviewPage({
                   Publish {publishE.eligible.length}
                 </Button>
               ) : null}
+              {fixShown ? (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={runFix} data-testid="bulk-fix">
+                  Fix selected
+                </Button>
+              ) : null}
               <p className="w-full text-caption text-ink-2" data-testid="bulk-skips">
                 {mayApprove && approveE.skipped.length ? `Approve skips ${skippedSummary(approveE.skipped)}. ` : ''}
-                {mayPublish && publishOpen && publishE.skipped.length ? `Publish skips ${skippedSummary(publishE.skipped)}.` : ''}
+                {mayPublish && publishOpen && publishE.skipped.length ? `Publish skips ${skippedSummary(publishE.skipped)}. ` : ''}
+                {fixShown ? 'Fix selected uses each listing’s latest health check; listings without one are skipped.' : ''}
               </p>
             </BulkBar>
           )}

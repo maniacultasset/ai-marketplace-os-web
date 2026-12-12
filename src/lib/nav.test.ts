@@ -30,6 +30,7 @@ describe('nav registry', () => {
       'Add products',
       'Inbox',
       'Monitoring',
+      'Marketplace listings',
       'Marketplaces',
       'Activity',
       'Settings',
@@ -48,6 +49,11 @@ describe('nav registry', () => {
     expect(tenantFlagOn(monitoring, {})).toBe(false)
     expect(tenantFlagOn(monitoring, { monitoring_enabled: false })).toBe(false)
     expect(tenantFlagOn(monitoring, { monitoring_enabled: true })).toBe(true)
+    const listings = NAV_ITEMS.find((i) => i.id === 'marketplace-listings')!
+    expect(listings.tenantFlag).toBe('catalog_import_enabled')
+    expect(tenantFlagOn(listings, { monitoring_enabled: true })).toBe(false)
+    expect(tenantFlagOn(listings, { catalog_import_enabled: false })).toBe(false)
+    expect(tenantFlagOn(listings, { catalog_import_enabled: true })).toBe(true)
     // Items without a switch are never held back by it.
     expect(tenantFlagOn(NAV_ITEMS.find((i) => i.id === 'home')!, undefined)).toBe(true)
   })

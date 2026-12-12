@@ -25,6 +25,7 @@ import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
+import { Route as AppMarketplaceListingsRouteImport } from './routes/_app/marketplace-listings'
 import { Route as AppMonitoringRouteImport } from './routes/_app/monitoring'
 import { Route as AuthGoogleRouteImport } from './routes/auth/google'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
@@ -142,6 +143,11 @@ const AppHomeRoute = AppHomeRouteImport.update({
 const AppInboxRoute = AppInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMarketplaceListingsRoute = AppMarketplaceListingsRouteImport.update({
+  id: '/marketplace-listings',
+  path: '/marketplace-listings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMonitoringRoute = AppMonitoringRouteImport.update({
@@ -370,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
+  '/marketplace-listings': typeof AppMarketplaceListingsRoute
   '/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
+  '/marketplace-listings': typeof AppMarketplaceListingsRoute
   '/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
@@ -484,6 +492,7 @@ export interface FileRoutesById {
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/inbox': typeof AppInboxRoute
+  '/_app/marketplace-listings': typeof AppMarketplaceListingsRoute
   '/_app/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
@@ -542,6 +551,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/home'
     | '/inbox'
+    | '/marketplace-listings'
     | '/monitoring'
     | '/auth/google'
     | '/signup/status'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/home'
     | '/inbox'
+    | '/marketplace-listings'
     | '/monitoring'
     | '/auth/google'
     | '/signup/status'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/_app/analytics'
     | '/_app/home'
     | '/_app/inbox'
+    | '/_app/marketplace-listings'
     | '/_app/monitoring'
     | '/auth/google'
     | '/signup/status'
@@ -822,6 +834,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/marketplace-listings': {
+      id: '/_app/marketplace-listings'
+      path: '/marketplace-listings'
+      fullPath: '/marketplace-listings'
+      preLoaderRoute: typeof AppMarketplaceListingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/monitoring': {
@@ -1143,6 +1162,7 @@ interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppHomeRoute: typeof AppHomeRoute
   AppInboxRoute: typeof AppInboxRoute
+  AppMarketplaceListingsRoute: typeof AppMarketplaceListingsRoute
   AppMonitoringRoute: typeof AppMonitoringRoute
   AppAddBulkRoute: typeof AppAddBulkRoute
   AppAddGuidedRoute: typeof AppAddGuidedRoute
@@ -1181,6 +1201,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppHomeRoute: AppHomeRoute,
   AppInboxRoute: AppInboxRoute,
+  AppMarketplaceListingsRoute: AppMarketplaceListingsRoute,
   AppMonitoringRoute: AppMonitoringRoute,
   AppAddBulkRoute: AppAddBulkRoute,
   AppAddGuidedRoute: AppAddGuidedRoute,
