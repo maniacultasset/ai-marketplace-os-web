@@ -18238,6 +18238,12 @@
             "title": "Listing Health Enabled",
             "type": "boolean"
           },
+          "listing_health_fixes_enabled": {
+            "default": false,
+            "description": "V2: a Listing Health fix can run for this tenant: `listing_health_enabled` is true **and** the installed AI engine has the fix step, the same two checks the fix routes make (`POST /listing-health/scans/{scan_id}/fix` and `POST /listing-health/fixes`). False while either is missing: those routes answer 501 (Listing Health off) or 409 `NOT_IMPLEMENTED` \"Fixes are not available yet.\" (no fix step), so hide or disable the fix actions.",
+            "title": "Listing Health Fixes Enabled",
+            "type": "boolean"
+          },
           "monitoring_enabled": {
             "default": false,
             "description": "`MONITORING_ENABLED` (V2, v2-4): listing monitoring is on for this tenant. True only when `listing_health_enabled` is true too (monitoring runs on top of Listing Health). The same `off|pilot|on` rule as `listing_health_enabled`; false: hide the feature.",

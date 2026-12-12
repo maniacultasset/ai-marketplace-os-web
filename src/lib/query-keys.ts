@@ -192,8 +192,6 @@ export function keysFor(tid: string) {
           'snapshots',
           { accountId: f.accountId ?? null, inKuinn: f.inKuinn ?? null, suppressed: f.suppressed ?? null },
         ] as const,
-      /** GET /listing-health/fixes?limit=1 (any fix at all: the bulk "Fix selected" shows only then). */
-      anyFix: () => [...T, 'listing-health', 'any-fix'] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

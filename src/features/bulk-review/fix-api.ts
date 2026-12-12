@@ -2,42 +2,30 @@
  * Bulk "Fix selected" hooks (V2 Week 2, POST /listing-health/fixes). Draft pending the team's flow
  * review. The screen parts are in ./fix-selected.tsx.
  *
- * GET /tenants/me has no switch for fixes: they are off whenever the single fix is off (501 with
- * Listing Health off, 409 NOT_IMPLEMENTED while the installed pipeline has no fix step), and a
- * refused fix writes nothing. So the action waits for proof that fixes run for this brand
- * (GET /listing-health/fixes?limit=1 has a fix) and never probes with a write. A NOT_IMPLEMENTED
- * answer hides it until that read is next refreshed (five minutes). Today no fix has run, so it
- * stays hidden.
+ * The action shows only while GET /tenants/me `capabilities.listing_health_fixes_enabled` is true:
+ * Listing Health on and the installed AI engine has the fix step, the same two checks the fix
+ * routes make. A fix that still answers NOT_IMPLEMENTED (501 or 409) wrote nothing; the cached
+ * switch is turned off so the action hides until /tenants/me is next read.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, unwrap } from '@/api/client'
+import type { Versioned } from '@/api/etag'
 import { describeError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
-import { useListingHealthEnabled } from '@/features/listing-health/api'
+import { useBrandProfile } from '@/features/brand/api'
+import type { TenantOut } from '@/features/brand/profile-model'
 import { calmRefusal, fixUnavailable } from '@/features/listing-health/model'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { BATCH_MAX, chunks } from './model'
 import { foldFixes, scanSkipReason, type FixCall, type FixRunResult } from './fix-model'
 
-/** Whether "Fix selected" is offered: Listing Health on, the role may fix, and a fix has run here. */
+/** Whether "Fix selected" is offered: fixes can run for this brand and the role may fix. */
 export function useFixSelectedShown(): boolean {
-  const keys = useKeys()
   const can = useCan()
-  const health = useListingHealthEnabled()
-  const may = can(OP_ACTION['POST /listing-health/fixes'])
-  const q = useQuery({
-    queryKey: keys.listingHealth.anyFix(),
-    enabled: health && may,
-    retry: false,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const page = await unwrap(api.GET('/listing-health/fixes', { params: { query: { limit: 1 } } }))
-      return page.data.length > 0
-    },
-  })
-  return health && may && q.data === true
+  const on = useBrandProfile().data?.data.capabilities?.listing_health_fixes_enabled === true
+  return on && can(OP_ACTION['POST /listing-health/fixes'])
 }
 
 export interface Running {
@@ -72,7 +60,9 @@ export function useFixSelected<T extends Row>() {
   const [unavailable, setUnavailable] = useState(false)
 
   const hide = () => {
-    qc.setQueryData(keys.listingHealth.anyFix(), false)
+    qc.setQueryData<Versioned<TenantOut>>(keys.brand.profile(), (old) =>
+      old?.data.capabilities ? { ...old, data: { ...old.data, capabilities: { ...old.data.capabilities, listing_health_fixes_enabled: false } } } : old,
+    )
     setUnavailable(true)
   }
 
@@ -131,7 +121,6 @@ export function useFixSelected<T extends Row>() {
     const folded = foldFixes(skipped, calls)
     for (const id of [...folded.fixing.map((f) => f.listingId), ...folded.questions]) void qc.invalidateQueries({ queryKey: keys.listings.health(id) })
     if (folded.fixing.length || folded.questions.length) {
-      void qc.invalidateQueries({ queryKey: keys.listingHealth.anyFix() })
       void qc.invalidateQueries({ queryKey: keys.tasks.all() })
       void qc.invalidateQueries({ queryKey: keys.listings.lists() })
     }

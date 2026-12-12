@@ -168,6 +168,20 @@ describe('MarketplaceListingsPage', () => {
     expect(post?.body).toEqual({ marketplace_account_id: 'acc1' })
   })
 
+  it('the bar follows the job’s progress_pct: none while Amazon prepares the report (0), then the share of SKUs read', async () => {
+    const { user } = setup({
+      'POST /listing-health/catalog-imports': () => json(202, { job_id: 'j1', status: 'queued', poll_url: '/api/v1/jobs/j1', estimated_duration_seconds: 30, waiting_for_slot: false }),
+      'GET /jobs/j1': [() => json(200, job('running', { progress_pct: 0 })), () => json(200, job('running', { progress_pct: 44 })), () => json(200, job('running', { progress_pct: 88 }))],
+    })
+    await rows()
+    await user.click(screen.getByTestId('import-start'))
+    const status = await screen.findByTestId('import-job')
+    await waitFor(() => expect(status.textContent).toContain('Reading your Amazon listings'))
+    expect(screen.queryByRole('progressbar', { name: 'Import progress' })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('44'), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('88'), { timeout: 4000 })
+  })
+
   it('the one-day cooldown reads as a wait with the server’s time, never as an error', async () => {
     const { user } = setup({ 'POST /listing-health/catalog-imports': () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '36000' }) })
     await rows()

@@ -155,7 +155,7 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
             {view.title}
           </p>
           <p className="mt-1 text-small text-ink-2">{view.line}</p>
-          {/* Only the server's own percentage; no bar while it reports none. */}
+          {/* Only the server's own progress_pct (0 while Amazon prepares the report, then the share of SKUs read); no bar at 0. */}
           {view.working && pct > 0 ? <ProgressBar value={pct / 100} label="Import progress" className="mt-2" /> : null}
           {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">Waiting for a worker…</p> : null}
           {job.rateLimitedFor !== null ? <p className="mt-1 text-caption text-ink-3">Checking again in {job.rateLimitedFor} s.</p> : null}

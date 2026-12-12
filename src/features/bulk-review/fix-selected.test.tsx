@@ -1,7 +1,7 @@
 /**
  * Bulk "Fix selected" (V2 Week 2) on the bulk review screen, against the real client and a fake
- * fetch for the Listing Health routes: hidden while Listing Health is off, for a role that can't
- * fix, and while no fix has run for the brand (today); shown once one has; each item's answer;
+ * fetch for GET /tenants/me and the Listing Health routes: shown only while
+ * `capabilities.listing_health_fixes_enabled` is true and the role may fix; each item's answer;
  * a NOT_IMPLEMENTED answer hides it again.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -19,6 +19,7 @@ vi.hoisted(() => {
 
 const s = vi.hoisted(() => ({
   on: true,
+  fixes: true,
   actions: new Set<string>(['listing:approve', 'listing:regenerate', 'tenant:read']),
   rows: [] as unknown[],
 }))
@@ -31,7 +32,6 @@ vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/aut
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => (a: string) => s.actions.has(a) }))
 vi.mock('@/features/brand/api', async (orig) => ({
   ...(await orig<object>()),
-  useBrandProfile: () => ({ isPending: false, isError: false, data: { data: { capabilities: { listing_health_enabled: s.on, amazon_publishing_enabled: true } } } }),
   useAmazonPublishing: () => ({ paused: false, known: true }),
 }))
 vi.mock('@/features/products-add/catalog', () => ({
@@ -67,12 +67,18 @@ const scan = (id: string, listingId: string, status = 'succeeded') => ({
   checks_version: '1',
   engine_version: '0.10.0',
 })
-const aFix = { id: 'F0', listing_id: 'La', state: 'proposed', proposed_at: '2026-12-10T08:00:00Z', changed_paths: [] }
+const tenant = () => ({
+  id: 't1',
+  name: 'Acme',
+  slug: 'acme',
+  status: 'active',
+  capabilities: { listing_health_enabled: s.on, listing_health_fixes_enabled: s.on && s.fixes, amazon_publishing_enabled: true },
+})
 
 function setup(routes: Record<string, Handler | Handler[]> = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships: [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' }] })
   const api = installFetch({
-    'GET /listing-health/fixes': () => json(200, page([aFix])),
+    'GET /tenants/me': () => json(200, tenant(), { ETag: 'W/"1"' }),
     'GET /listing-health/scans': (c) =>
       json(200, page(c.query.includes('listing_id=a') ? [scan('Sa', 'a')] : c.query.includes('listing_id=b') ? [scan('Sb', 'b')] : c.query.includes('listing_id=c') ? [scan('Sc', 'c', 'failed')] : [])),
     ...routes,
@@ -96,6 +102,7 @@ async function selectAll(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   s.on = true
+  s.fixes = true
   s.actions = new Set(['listing:approve', 'listing:regenerate', 'tenant:read'])
   s.rows = [listing('a'), listing('b'), listing('c'), listing('d')]
   Element.prototype.hasPointerCapture ??= () => false
@@ -109,10 +116,11 @@ afterEach(() => {
 })
 
 describe('Fix selected', () => {
-  it('is hidden while no fix has run for the brand (fixes off today), and sends nothing', async () => {
-    const { user, calls } = setup({ 'GET /listing-health/fixes': () => json(200, page([])) })
+  it('is hidden while fixes are off for the brand (listing_health_fixes_enabled false), and sends nothing', async () => {
+    s.fixes = false
+    const { user, calls } = setup()
     await selectAll(user)
-    await waitFor(() => expect(calls.some((c) => c.path === '/listing-health/fixes')).toBe(true))
+    await waitFor(() => expect(calls.some((c) => c.path === '/tenants/me')).toBe(true))
     expect(screen.getByTestId('bulk-approve')).toBeTruthy()
     expect(screen.queryByTestId('bulk-fix')).toBeNull()
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
@@ -122,13 +130,22 @@ describe('Fix selected', () => {
     s.actions = new Set(['listing:approve', 'tenant:read'])
     const { user, calls } = setup()
     await selectAll(user)
+    await waitFor(() => expect(calls.some((c) => c.path === '/tenants/me')).toBe(true))
     expect(screen.queryByTestId('bulk-fix')).toBeNull()
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
   })
 
-  it('is hidden when the fixes read answers 501', async () => {
-    const { user } = setup({ 'GET /listing-health/fixes': () => envelope(501, 'NOT_IMPLEMENTED') })
+  it('is shown from the tenant switch alone: no fix has to have run, and no fixes list is read', async () => {
+    const { user, calls } = setup()
     await selectAll(user)
+    expect(await screen.findByTestId('bulk-fix')).toBeTruthy()
+    expect(calls.some((c) => c.path.startsWith('/listing-health/fixes'))).toBe(false)
+  })
+
+  it('is hidden while Listing Health is off (the fixes switch is false with it)', async () => {
+    s.on = false
+    const { calls } = setup()
+    await waitFor(() => expect(calls.some((c) => c.path === '/tenants/me')).toBe(true))
     expect(screen.queryByTestId('bulk-fix')).toBeNull()
   })
 
