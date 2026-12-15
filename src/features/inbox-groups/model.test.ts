@@ -6,6 +6,7 @@ import {
   brandListings,
   chunks,
   countsAgree,
+  defaultAnswerMode,
   distinctListings,
   distinctProducts,
   groupMeta,
@@ -15,6 +16,7 @@ import {
   memberItems,
   mergeAnswers,
   normalizeGroups,
+  perProductFact,
   recheckSummary,
   heldReason,
   aRole,
@@ -31,6 +33,7 @@ import {
   type InboxGroup,
 } from './model'
 import { ApiError } from '@/api/errors'
+import { PHOTO_KEYS } from '@/features/photo-facts/model'
 
 const AT = '2026-11-15T09:30:00Z'
 const U = (n: number) => `0b1c2d3e-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -146,6 +149,28 @@ describe('members', () => {
     expect([g.members[0]!.issue_ids, g.members[0]!.items]).toEqual([[], 1])
     expect([g.members[1]!.issue_ids, g.members[1]!.items]).toEqual([[U(7)], 1])
     expect(normalizeGroups({ ...raw, groups: undefined } as never).groups).toEqual([])
+  })
+})
+
+describe('default scope', () => {
+  it('starts on all products for a shared fact and for the barcode exemption', () => {
+    for (const field of ['gender', 'brand_name', 'hsn_code', 'country_of_origin']) {
+      expect(perProductFact(group({ field }))).toBe(false)
+      expect(defaultAnswerMode(group({ field }))).toBe('all')
+    }
+    expect(defaultAnswerMode(group({ scope: 'exemption', field: 'identifier' }))).toBe('all')
+  })
+  it('starts with no product ticked for a fact that can differ by product, colour first', () => {
+    for (const field of PHOTO_KEYS) {
+      expect(perProductFact(group({ field }))).toBe(true)
+      expect(defaultAnswerMode(group({ field }))).toBe('pick')
+    }
+    // An attribute the screen does not know is treated as per product.
+    expect(defaultAnswerMode(group({ field: 'material' }))).toBe('pick')
+    expect(defaultAnswerMode(group({ field: null }))).toBe('pick')
+  })
+  it('starts on the one product when only one is open', () => {
+    expect(defaultAnswerMode(group({ field: 'color', members: [member(1), member(2, { has_value: true })] }))).toBe('all')
   })
 })
 

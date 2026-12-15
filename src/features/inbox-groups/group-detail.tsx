@@ -43,6 +43,7 @@ import {
   brandRole,
   canRedraftItem,
   checkOnlyPlan,
+  defaultAnswerMode,
   distinctListings,
   distinctProducts,
   fullPlan,
@@ -53,6 +54,7 @@ import {
   memberItemKey,
   memberItems,
   otherSkips,
+  perProductFact,
   recheckSummary,
   redraftPlan,
   redraftSummary,
@@ -82,7 +84,7 @@ export function GroupDetail({
   onDone?: (group: InboxGroup, line: string) => void
 }) {
   const [rowStatus, setRowStatus] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const [mode, setMode] = useState<'all' | 'pick'>('all')
+  const [mode, setMode] = useState<'all' | 'pick'>(() => defaultAnswerMode(group))
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
   const answers = group.scope === 'product_fact' || group.scope === 'exemption'
 
@@ -97,7 +99,9 @@ export function GroupDetail({
         </p>
         <p className="mt-2 text-body text-ink" data-testid="group-sub">
           {answers
-            ? 'Answer once for all of them, or pick some.'
+            ? perProductFact(group)
+              ? `${group.field ? factLabel(group.field) : 'The answer'} can differ by product. Choose the products that share one answer.`
+              : 'Answer once for all of them, or pick some.'
             : group.scope === 'per_item'
               ? 'Each one needs its own fix. Open one to start.'
               : null}
