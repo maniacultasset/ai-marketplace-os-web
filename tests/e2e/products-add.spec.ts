@@ -250,6 +250,10 @@ test.describe('add products (p08-p11)', () => {
     const colours = page.getByLabel('Colours')
     await colours.fill('Black')
     await colours.press('Enter')
+    // A style with no size chart starts with no sizes (never a stock S-XL run), so add one.
+    const sizes = page.getByLabel('Sizes')
+    await sizes.fill('S')
+    await sizes.press('Enter')
     const bulk = page.waitForRequest((r) => r.url().endsWith('/api/v1/products/bulk') && r.method() === 'POST')
     await page.getByTestId('variants-save').click()
     const sent = await bulk
