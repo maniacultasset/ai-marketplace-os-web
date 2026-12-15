@@ -15,6 +15,8 @@ import {
   moneyProblem,
   normalizeMoney,
   parseComposition,
+  PARTY_REQUIRED,
+  partyComplete,
   partyProblems,
   priceAboveMrp,
   sizeChartProblems,
@@ -185,6 +187,17 @@ describe('party', () => {
     const e = partyProblems({ ...emptyParty(), state_code: 'XX', postal_code: '012345', gstin: 'abc' })
     expect(Object.keys(e).sort()).toEqual(['address_line1', 'city', 'gstin', 'legal_name', 'postal_code', 'state_code'])
     expect(partyProblems({ ...good, gstin: '08abcde1234f1z5' })).toEqual({})
+  })
+  it('is complete only with every field PartyIn requires (an opened, empty form is not a manufacturer)', () => {
+    expect(partyComplete(good)).toBe(true)
+    expect(partyComplete(emptyParty())).toBe(false)
+    // Each required field alone missing (blank or spaces) leaves it incomplete, the State included.
+    for (const k of PARTY_REQUIRED) {
+      expect(partyComplete({ ...good, [k]: ' ' })).toBe(false)
+      expect(Object.keys(partyProblems({ ...good, [k]: '' }))).toEqual([k])
+    }
+    // GSTIN and the second address line are optional.
+    expect(partyComplete({ ...good, gstin: '', address_line2: '' })).toBe(true)
   })
   it('builds the body without blank optional fields', () => {
     expect(toPartyIn({ ...good, gstin: ' 08abcde1234f1z5 ' })).toEqual({

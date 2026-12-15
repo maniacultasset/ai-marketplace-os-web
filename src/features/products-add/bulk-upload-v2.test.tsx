@@ -128,6 +128,43 @@ describe('Bulk upload, V2 on', () => {
     expect(fd.get('sheet')).toBe('Products')
   })
 
+  it('an Excel file waits in the neutral "Matching columns" state until its column match is back', async () => {
+    serve()
+    const csv = 'SKU,Product Title,category\nKS-1,Kurta,ethnic_wear_kurta_sets\n'
+    const known = {
+      id: '0b1c2d3e-0000-4000-8000-000000007005',
+      status: 'ready',
+      created_at: '2026-12-09T10:00:00Z',
+      needs_review_count: 0,
+      mappings: [
+        { position: 1, header_shown: 'SKU', key: 'seller_sku', method: 'alias', confidence: 1, needs_review: false },
+        { position: 2, header_shown: 'Product Title', key: 'product_name', method: 'alias', confidence: 1, needs_review: false },
+        { position: 3, header_shown: 'category', key: 'category', method: 'exact', confidence: 1, needs_review: false },
+      ],
+    }
+    let answer: (v: unknown) => void = () => {}
+    post.mockImplementation((path: string) => {
+      if (path === '/imports/sheet-read') return ok({ sheets: ['Products'], sheet: 'Products', csv })
+      if (path === '/imports/column-maps') return new Promise((r) => (answer = r))
+      return new Promise(() => {})
+    })
+    renderBulk({ importId: null, jobId: null })
+    await userEvent.click(screen.getByTestId('bulk-next'))
+    await userEvent.upload(await screen.findByLabelText('CSV or Excel file'), new File(['PK'], 'catalog.xlsx', { type: XLSX }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/imports/column-maps', expect.anything()))
+    expect(screen.getByTestId('column-matching').textContent).toBe('Matching columns…')
+    expect(screen.queryByText('Unknown')).toBeNull()
+    const upload = screen.getByTestId('bulk-upload') as HTMLButtonElement
+    expect(upload.textContent).toBe('Matching columns…')
+    expect(upload.disabled).toBe(true)
+
+    answer(await ok(known, 201))
+    await screen.findByTestId('column-map-review')
+    expect(screen.queryByTestId('column-matching')).toBeNull()
+    await waitFor(() => expect(upload.disabled).toBe(false))
+    expect(upload.textContent).toBe('Upload 1 row')
+  })
+
   it('drafts the import on the server and puts the batch in the URL', async () => {
     serve()
     post.mockImplementation((path: string) =>
