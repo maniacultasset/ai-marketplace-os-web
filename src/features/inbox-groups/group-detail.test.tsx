@@ -195,6 +195,7 @@ describe('GroupDetail, one answer for many products', () => {
     expect((screen.getByTestId('group-scope-all') as HTMLInputElement).checked).toBe(false)
     fireEvent.click(chip(/Black/))
     expect(screen.getByTestId('group-submit').hasAttribute('disabled')).toBe(true)
+    expect(screen.getByTestId('group-submit').textContent).toBe('Choose products to save')
     expect(post).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getAllByTestId('group-member-pick')[1]!)
@@ -202,6 +203,26 @@ describe('GroupDetail, one answer for many products', () => {
     fireEvent.click(screen.getByTestId('group-submit'))
     await screen.findByTestId('group-result')
     expect(calls('/inbox/groups/answer')[0]!.body).toEqual({ group: 't|missing_fact|facts.attributes.color|aaaaaaaaaaaa', task_ids: [U(1002)], value: 'black' })
+  })
+
+  it('a colour group with no answer form shows no tick boxes', () => {
+    const colour = { field: 'color', answer: { kind: 'enum', allowed_values: ['black', 'white'] } }
+    can.actions = new Set(['tenant:read'])
+    setup(group(colour))
+    expect(screen.getByTestId('group-no-permission')).toBeTruthy()
+    expect(screen.queryAllByTestId('group-member-pick')).toHaveLength(0)
+    expect(screen.getByTestId('group-sub').textContent).toBe('Answer once for all of them, or pick some.')
+    cleanup()
+    can.actions = new Set(OWNER)
+    setup(group({ ...colour, answer: { kind: 'multi_enum', allowed_values: ['black', 'white'] } }))
+    expect(screen.getByTestId('group-read-only')).toBeTruthy()
+    expect(screen.queryAllByTestId('group-member-pick')).toHaveLength(0)
+  })
+
+  it('a colour group with one open product starts on it', () => {
+    setup(group({ field: 'color', answer: { kind: 'enum', allowed_values: ['black'] }, members: [member(1), member(2, { has_value: true })] }))
+    expect((screen.getByTestId('group-scope-all') as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByTestId('group-sub').textContent).toBe('Answer once for all of them, or pick some.')
   })
 
   it('a colour group can still be answered for all, by choosing it', () => {

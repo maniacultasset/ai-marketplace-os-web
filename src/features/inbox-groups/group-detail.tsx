@@ -54,7 +54,6 @@ import {
   memberItemKey,
   memberItems,
   otherSkips,
-  perProductFact,
   recheckSummary,
   redraftPlan,
   redraftSummary,
@@ -84,9 +83,17 @@ export function GroupDetail({
   onDone?: (group: InboxGroup, line: string) => void
 }) {
   const [rowStatus, setRowStatus] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const [mode, setMode] = useState<'all' | 'pick'>(() => defaultAnswerMode(group))
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
   const answers = group.scope === 'product_fact' || group.scope === 'exemption'
+  const can = useCan()
+  // Tick boxes only start shown when the answer form shows: a role that can answer, and a
+  // question the form can take here.
+  const formShown =
+    answers &&
+    can(OP_ACTION['POST /inbox/groups/answer']) &&
+    (group.scope === 'exemption' || answerMode(parseAnswerSpec(group.answer, group.field ?? null)).mode === 'input')
+  const startPick = formShown && defaultAnswerMode(group) === 'pick'
+  const [mode, setMode] = useState<'all' | 'pick'>(startPick ? 'pick' : 'all')
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
 
   return (
     <article className="flex max-w-[760px] flex-col gap-4" data-testid="group-detail" data-scope={group.scope}>
@@ -99,7 +106,7 @@ export function GroupDetail({
         </p>
         <p className="mt-2 text-body text-ink" data-testid="group-sub">
           {answers
-            ? perProductFact(group)
+            ? startPick
               ? `${group.field ? factLabel(group.field) : 'The answer'} can differ by product. Choose the products that share one answer.`
               : 'Answer once for all of them, or pick some.'
             : group.scope === 'per_item'
@@ -322,7 +329,13 @@ function ManyAnswer({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Button type="submit" size="lg" className="max-sm:h-[52px] max-sm:w-full" disabled={busy || !targets.length} data-testid="group-submit">
             {busy ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-            {busy ? 'Saving…' : exemption ? `Mark ${productsWord(targetProducts)} as exempt` : `Save for ${productsWord(targetProducts)}`}
+            {busy
+              ? 'Saving…'
+              : mode === 'pick' && !targets.length
+                ? 'Choose products to save'
+                : exemption
+                  ? `Mark ${productsWord(targetProducts)} as exempt`
+                  : `Save for ${productsWord(targetProducts)}`}
           </Button>
         </div>
         <p className="text-caption text-ink-3">
