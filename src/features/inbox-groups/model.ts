@@ -194,6 +194,28 @@ export const keptLabel = (scope: GroupScope) => (scope === 'exemption' ? 'Has a 
 
 /* ------------------------------------------------------------------------------ Answer */
 
+/**
+ * Product facts that are usually the same across a brand's products (the backend's product
+ * columns): one answer for all of them is a safe default. Any other fact (colour, pattern,
+ * neckline, an unknown attribute) can differ from product to product.
+ */
+export const SHARED_FACTS: readonly string[] = ['gender', 'brand_name', 'hsn_code', 'country_of_origin']
+
+/** A product_fact group whose answer can differ by product, such as the colour. */
+export function perProductFact(g: Pick<InboxGroup, 'scope' | 'field'>): boolean {
+  return g.scope === 'product_fact' && !SHARED_FACTS.includes(g.field ?? '')
+}
+
+/**
+ * Which products the answer starts on: all of them for a shared fact or the barcode exemption;
+ * none ticked for a fact that can differ by product, so one click never gives twenty products
+ * one colour. A group with one open product starts on it.
+ */
+export function defaultAnswerMode(g: Pick<InboxGroup, 'scope' | 'field' | 'members'>): 'all' | 'pick' {
+  if (!perProductFact(g)) return 'all'
+  return distinctProducts(answerable(g.members)) > 1 ? 'pick' : 'all'
+}
+
 /** Members one answer can go to: an open question without a value of its own. */
 export function answerable(members: readonly GroupMember[]): GroupMember[] {
   return members.filter((m) => !!m.task_id && !m.has_value)
