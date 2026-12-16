@@ -189,6 +189,17 @@ export const OP_ACTION = {
   'GET /listing-health/listings/{listing_id}/fix-history': 'tenant:read',
   'GET /listing-health/snapshots': 'tenant:read',
   'POST /listing-health/snapshots/{snapshot_id}/adopt': 'product:import',
+  'POST /listing-health/listings/{listing_id}/refresh-snapshot': PLATFORM_ADMIN,
+  // V2 Week 2: catalog import (capabilities.catalog_import_enabled) and bulk "Fix selected".
+  'POST /listing-health/catalog-imports': 'product:import',
+  'POST /listing-health/fixes': 'listing:regenerate',
+  // V2 Week 2: keywords (capabilities.keywords_enabled) and monitoring (capabilities.monitoring_enabled).
+  'GET /keywords/listings/{listing_id}': 'tenant:read',
+  'POST /keywords/listings/{listing_id}/apply': 'listing:edit',
+  'GET /monitoring/alerts': 'tenant:read',
+  'GET /monitoring/alerts/{alert_id}': 'tenant:read',
+  'POST /monitoring/alerts/{alert_id}/acknowledge': 'tenant:read',
+  'GET /monitoring/listings/{listing_id}/timeline': 'tenant:read',
   'GET /admin/quality': PLATFORM_ADMIN,
   'GET /admin/signup-requests': PLATFORM_ADMIN,
   'POST /admin/signup-requests/{request_id}/approve': PLATFORM_ADMIN,

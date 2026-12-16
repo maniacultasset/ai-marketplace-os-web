@@ -17,6 +17,14 @@ describe('query keys', () => {
     expect(isPrefix(k.listings.lists(), k.listings.list({ marketplace: 'amazon' }))).toBe(true)
     expect(isPrefix(k.listings.lists(), d)).toBe(false)
   })
+  it('V2 Week 2: keywords and the timeline sit under the listing detail; monitoring alerts share one prefix', () => {
+    const d = k.listings.detail('L')
+    expect(isPrefix(d, k.listings.keywords('L'))).toBe(true)
+    expect(isPrefix(d, k.listings.monitoringTimeline('L'))).toBe(true)
+    expect(isPrefix(k.monitoring.all(), k.monitoring.alerts({ state: 'all' }))).toBe(true)
+    expect(isPrefix(k.monitoring.all(), k.monitoring.alert('A'))).toBe(true)
+    expect(k.monitoring.alerts()).toEqual(k.monitoring.alerts({ state: 'open' }))
+  })
   it('normalizes filter defaults so equal filters share one cache entry', () => {
     expect(k.issues.list()).toEqual(k.issues.list({ status: 'open' }))
     expect(k.tasks.list()).toEqual(k.tasks.list('open'))

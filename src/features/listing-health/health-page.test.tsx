@@ -38,7 +38,13 @@ const { HealthPage } = await import('./health-page')
 
 const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
 const me = { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }
-const tenant = (on: boolean) => ({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { listing_health_enabled: on } })
+const tenant = (on: boolean, fixes = on) => ({
+  id: 't1',
+  name: 'Acme',
+  slug: 'acme',
+  status: 'active',
+  capabilities: { listing_health_enabled: on, listing_health_fixes_enabled: on && fixes },
+})
 const listing = {
   id: 'l1',
   product_id: 'p1',
@@ -69,11 +75,11 @@ const summary = (id: string, over: Record<string, unknown> = {}) => ({
 const scan = (id: string, body: unknown, over: Record<string, unknown> = {}) => ({ ...summary(id, over), report: body })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 20, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; fixes?: boolean } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
     'GET /auth/me': () => json(200, me),
-    'GET /tenants/me': () => json(200, tenant(opts.on ?? true), { ETag: 'W/"1"' }),
+    'GET /tenants/me': () => json(200, tenant(opts.on ?? true, opts.fixes ?? true), { ETag: 'W/"1"' }),
     'GET /listings/l1': () => json(200, listing, { ETag: 'W/"1"' }),
     'GET /listing-health/scans': () => json(200, page([summary('s1')])),
     'GET /listing-health/scans/s1': () => json(200, scan('s1', report)),
@@ -102,6 +108,26 @@ describe('HealthPage', () => {
     const { calls } = setup({}, { on: false })
     expect(await screen.findByText('Listing health is not on for this brand')).toBeTruthy()
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
+  })
+
+  it('V2 Week 2: links to keywords and shows the change timeline only while their switches are on', async () => {
+    const { calls } = setup({
+      'GET /tenants/me': () =>
+        json(200, { ...tenant(true), capabilities: { listing_health_enabled: true, keywords_enabled: true, monitoring_enabled: true } }, { ETag: 'W/"1"' }),
+      'GET /monitoring/listings/l1/timeline': () =>
+        json(200, { data: [{ kind: 'buyable_lost', severity: 'high', occurred_at: '2026-12-10T09:00:00Z', marketplace_account_id: 'a1', seller_sku: 'K1', detail: {} }], page: { has_more: false, limit: 50, next_cursor: null } }),
+    })
+    expect(await screen.findByTestId('open-keywords')).toBeTruthy()
+    expect((await screen.findByTestId('timeline-event')).textContent).toContain('Shoppers can no longer buy it')
+    expect(calls.some((c) => c.path === '/monitoring/listings/l1/timeline')).toBe(true)
+  })
+
+  it('V2 Week 2: no keywords link and no timeline (and no timeline read) while their switches are off', async () => {
+    const { calls } = setup()
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    expect(screen.queryByTestId('open-keywords')).toBeNull()
+    expect(screen.queryByTestId('monitoring-timeline')).toBeNull()
+    expect(calls.some((c) => c.path.startsWith('/monitoring') || c.path.startsWith('/keywords'))).toBe(false)
   })
 
   it('shows the report: score with coverage and confidence, compliance apart, dimensions and the fixes in the server order', async () => {
@@ -192,6 +218,24 @@ describe('HealthPage', () => {
     expect((await screen.findByTestId('fix-busy')).textContent).toContain('Already working on this listing')
     expect(screen.queryByTestId('fix-not-available')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Fix with Kuinn: while listing_health_fixes_enabled is false, not available yet shows up front with no button, and nothing is sent', async () => {
+    const { calls } = setup({}, { fixes: false })
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    expect((await screen.findByTestId('fix-not-available')).textContent).toContain('Fixes are not available yet')
+    expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
+    expect(screen.queryByTestId('fix-no-change')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/fix'))).toBe(false)
+  })
+
+  it('Fix with Kuinn: while listing_health_fixes_enabled is true, the button shows and the fix is asked for', async () => {
+    const { user, calls } = setup({ 'POST /listing-health/scans/s1/fix': () => json(202, { fix: null, asks: [], skipped: [] }) })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    expect(await screen.findByTestId('fix-nothing')).toBeTruthy()
+    expect(screen.queryByTestId('fix-not-available')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/listing-health/scans/s1/fix')).toBe(true)
   })
 
   it('Fix with Kuinn: 501 (Listing Health off) reads as not available yet and hides the action', async () => {

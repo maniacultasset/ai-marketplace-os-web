@@ -1,0 +1,82 @@
+/**
+ * Monitoring API (V2 Week 2). Draft pending the team's flow review. Every op is in OP_ACTION.
+ * Behind GET /tenants/me `capabilities.monitoring_enabled` (backend MONITORING_ENABLED and
+ * LISTING_HEALTH_ENABLED): while it is false nothing here is read, and the routes answer 501.
+ *
+ *   GET  /monitoring/alerts?listing_id&state=open|all   newest first; `open` includes acknowledged
+ *   GET  /monitoring/alerts/{alert_id}                  one alert and its lifecycle
+ *   POST /monitoring/alerts/{alert_id}/acknowledge      idempotent on the server (no key): a second
+ *                                                       call answers the alert as it is
+ *   GET  /monitoring/listings/{listing_id}/timeline     the listing's change events, newest first
+ *
+ * Every list is shown in the server's order, paged with its cursor.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, unwrap } from '@/api/client'
+import { useBrandProfile } from '@/features/brand/api'
+import { PAGE_SIZE, useCursorList } from '@/hooks/use-cursor-list'
+import { useKeys, type MonitoringAlertsFilters } from '@/lib/query-keys'
+import type { MonitoringAlert, MonitoringEvent } from './model'
+
+/** Monitoring is on for this brand (GET /tenants/me). False until the read lands. */
+export function useMonitoringEnabled(): boolean {
+  return useBrandProfile().data?.data.capabilities?.monitoring_enabled === true
+}
+
+export function useMonitoringAlerts(f: MonitoringAlertsFilters) {
+  const keys = useKeys()
+  const enabled = useMonitoringEnabled()
+  return useCursorList<MonitoringAlert>({
+    queryKey: keys.monitoring.alerts(f),
+    enabled,
+    fetchPage: (cursor) =>
+      unwrap(
+        api.GET('/monitoring/alerts', {
+          params: { query: { state: f.state ?? 'open', listing_id: f.listingId, limit: PAGE_SIZE, cursor } },
+        }),
+      ),
+  })
+}
+
+export function useMonitoringAlert(alertId: string | null | undefined) {
+  const keys = useKeys()
+  const enabled = useMonitoringEnabled() && !!alertId
+  return useQuery({
+    queryKey: keys.monitoring.alert(alertId ?? 'none'),
+    enabled,
+    queryFn: (): Promise<MonitoringAlert> =>
+      unwrap(api.GET('/monitoring/alerts/{alert_id}', { params: { path: { alert_id: alertId! } } })),
+  })
+}
+
+/** Acknowledge one alert. The answer is the alert as it now is. */
+export function useAcknowledgeAlert() {
+  const keys = useKeys()
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { toast: false },
+    mutationFn: (alertId: string): Promise<MonitoringAlert> =>
+      unwrap(api.POST('/monitoring/alerts/{alert_id}/acknowledge', { params: { path: { alert_id: alertId } } })),
+    onSuccess: (alert) => {
+      qc.setQueryData(keys.monitoring.alert(alert.id), alert)
+      void qc.invalidateQueries({ queryKey: [...keys.monitoring.all(), 'alerts'] })
+    },
+  })
+}
+
+/** The listing's change events, newest first. */
+export function useListingTimeline(listingId: string) {
+  const keys = useKeys()
+  const enabled = useMonitoringEnabled()
+  return useCursorList<MonitoringEvent>({
+    queryKey: keys.listings.monitoringTimeline(listingId),
+    enabled,
+    keepPrevious: false,
+    fetchPage: (cursor) =>
+      unwrap(
+        api.GET('/monitoring/listings/{listing_id}/timeline', {
+          params: { path: { listing_id: listingId }, query: { limit: PAGE_SIZE, cursor } },
+        }),
+      ),
+  })
+}

@@ -6,6 +6,10 @@
  *
  * Calm states, never errors: nothing to fix (202 with no fix: the questions and the skipped
  * issues), fixes not available yet (501 Listing Health off, or 409 NOT_IMPLEMENTED with no fix step), no change needed (no issue at Medium or above).
+ *
+ * "Not available yet" shows up front, with no button, while GET /tenants/me
+ * `capabilities.listing_health_fixes_enabled` is false (the switch "Fix selected" reads). The 501 and
+ * 409 NOT_IMPLEMENTED answers still lead there when the switch is on or could not be read.
  */
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
@@ -19,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
+import { useBrandProfile } from '@/features/brand/api'
 import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
 import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
@@ -255,6 +260,8 @@ export function FixPanel({
   const can = useCan()
   const quiet = noChangeView(ungraded, complianceUnmeasured)
   const aiPaused = useAiPaused()
+  // The cached GET /tenants/me the page already read: only an explicit false turns fixes off here.
+  const fixesOff = useBrandProfile().data?.data.capabilities?.listing_health_fixes_enabled === false
   const intent = useIntentKey()
   const request = useRequestFix(listingId)
   const latest = useLatestFix(listingId)
@@ -286,7 +293,7 @@ export function FixPanel({
   const err = request.error
   // Keyed on the type: 501 NOT_IMPLEMENTED (Listing Health off) and 409 NOT_IMPLEMENTED (no fix step
   // installed) both read "not available yet"; other 409s are the stale and busy states below.
-  const notAvailable = fixUnavailable(err) !== null || (isNotImplemented(latest.error) && !asked)
+  const notAvailable = fixesOff || fixUnavailable(err) !== null || (isNotImplemented(latest.error) && !asked)
   const calm = calmRefusal(err)
   const working = fixIsWorking(fix.data?.state) && !stalled
 

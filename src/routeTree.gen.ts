@@ -25,6 +25,8 @@ import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
+import { Route as AppMarketplaceListingsRouteImport } from './routes/_app/marketplace-listings'
+import { Route as AppMonitoringRouteImport } from './routes/_app/monitoring'
 import { Route as AuthGoogleRouteImport } from './routes/auth/google'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
 import { Route as SignupStatusRouteImport } from './routes/signup/status'
@@ -60,6 +62,7 @@ import { Route as AppSettingsSettingsComplianceRouteImport } from './routes/_app
 import { Route as AppSettingsSettingsImportsRouteImport } from './routes/_app/_settings/settings/imports'
 import { Route as AppSettingsSettingsSecurityRouteImport } from './routes/_app/_settings/settings/security'
 import { Route as AppListingsListingIdHealthRouteImport } from './routes/_app/listings/$listingId/health'
+import { Route as AppListingsListingIdKeywordsRouteImport } from './routes/_app/listings/$listingId/keywords'
 import { Route as AppListingsListingIdLiveRouteImport } from './routes/_app/listings/$listingId/live'
 import { Route as AppListingsListingIdMappingRouteImport } from './routes/_app/listings/$listingId/mapping'
 import { Route as AppListingsListingIdReviewRouteImport } from './routes/_app/listings/$listingId/review'
@@ -140,6 +143,16 @@ const AppHomeRoute = AppHomeRouteImport.update({
 const AppInboxRoute = AppInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMarketplaceListingsRoute = AppMarketplaceListingsRouteImport.update({
+  id: '/marketplace-listings',
+  path: '/marketplace-listings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMonitoringRoute = AppMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => AppRoute,
 } as any)
 const AuthGoogleRoute = AuthGoogleRouteImport.update({
@@ -323,6 +336,12 @@ const AppListingsListingIdHealthRoute =
     path: '/listings/$listingId/health',
     getParentRoute: () => AppRoute,
   } as any)
+const AppListingsListingIdKeywordsRoute =
+  AppListingsListingIdKeywordsRouteImport.update({
+    id: '/listings/$listingId/keywords',
+    path: '/listings/$listingId/keywords',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppListingsListingIdLiveRoute =
   AppListingsListingIdLiveRouteImport.update({
     id: '/listings/$listingId/live',
@@ -357,6 +376,8 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
+  '/marketplace-listings': typeof AppMarketplaceListingsRoute
+  '/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
   '/signup/': typeof SignupIndexRoute
@@ -390,6 +411,7 @@ export interface FileRoutesByFullPath {
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
   '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
+  '/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -410,6 +432,8 @@ export interface FileRoutesByTo {
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
+  '/marketplace-listings': typeof AppMarketplaceListingsRoute
+  '/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
   '/signup': typeof SignupIndexRoute
@@ -443,6 +467,7 @@ export interface FileRoutesByTo {
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
   '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
+  '/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -467,6 +492,8 @@ export interface FileRoutesById {
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/inbox': typeof AppInboxRoute
+  '/_app/marketplace-listings': typeof AppMarketplaceListingsRoute
+  '/_app/monitoring': typeof AppMonitoringRoute
   '/auth/google': typeof AuthGoogleRoute
   '/signup/status': typeof SignupStatusRoute
   '/signup/': typeof SignupIndexRoute
@@ -500,6 +527,7 @@ export interface FileRoutesById {
   '/_app/_settings/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/_app/_settings/settings/security': typeof AppSettingsSettingsSecurityRoute
   '/_app/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
+  '/_app/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/_app/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/_app/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/_app/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
@@ -523,6 +551,8 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/home'
     | '/inbox'
+    | '/marketplace-listings'
+    | '/monitoring'
     | '/auth/google'
     | '/signup/status'
     | '/signup/'
@@ -556,6 +586,7 @@ export interface FileRouteTypes {
     | '/settings/imports'
     | '/settings/security'
     | '/listings/$listingId/health'
+    | '/listings/$listingId/keywords'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/review'
@@ -576,6 +607,8 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/home'
     | '/inbox'
+    | '/marketplace-listings'
+    | '/monitoring'
     | '/auth/google'
     | '/signup/status'
     | '/signup'
@@ -609,6 +642,7 @@ export interface FileRouteTypes {
     | '/settings/imports'
     | '/settings/security'
     | '/listings/$listingId/health'
+    | '/listings/$listingId/keywords'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/review'
@@ -632,6 +666,8 @@ export interface FileRouteTypes {
     | '/_app/analytics'
     | '/_app/home'
     | '/_app/inbox'
+    | '/_app/marketplace-listings'
+    | '/_app/monitoring'
     | '/auth/google'
     | '/signup/status'
     | '/signup/'
@@ -665,6 +701,7 @@ export interface FileRouteTypes {
     | '/_app/_settings/settings/imports'
     | '/_app/_settings/settings/security'
     | '/_app/listings/$listingId/health'
+    | '/_app/listings/$listingId/keywords'
     | '/_app/listings/$listingId/live'
     | '/_app/listings/$listingId/mapping'
     | '/_app/listings/$listingId/review'
@@ -797,6 +834,20 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/marketplace-listings': {
+      id: '/_app/marketplace-listings'
+      path: '/marketplace-listings'
+      fullPath: '/marketplace-listings'
+      preLoaderRoute: typeof AppMarketplaceListingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/monitoring': {
+      id: '/_app/monitoring'
+      path: '/monitoring'
+      fullPath: '/monitoring'
+      preLoaderRoute: typeof AppMonitoringRouteImport
       parentRoute: typeof AppRoute
     }
     '/auth/google': {
@@ -1044,6 +1095,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppListingsListingIdHealthRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/listings/$listingId/keywords': {
+      id: '/_app/listings/$listingId/keywords'
+      path: '/listings/$listingId/keywords'
+      fullPath: '/listings/$listingId/keywords'
+      preLoaderRoute: typeof AppListingsListingIdKeywordsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/listings/$listingId/live': {
       id: '/_app/listings/$listingId/live'
       path: '/listings/$listingId/live'
@@ -1104,6 +1162,8 @@ interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppHomeRoute: typeof AppHomeRoute
   AppInboxRoute: typeof AppInboxRoute
+  AppMarketplaceListingsRoute: typeof AppMarketplaceListingsRoute
+  AppMonitoringRoute: typeof AppMonitoringRoute
   AppAddBulkRoute: typeof AppAddBulkRoute
   AppAddGuidedRoute: typeof AppAddGuidedRoute
   AppAddVariantsRoute: typeof AppAddVariantsRoute
@@ -1127,6 +1187,7 @@ interface AppRouteChildren {
   AppMarketplacesIndexRoute: typeof AppMarketplacesIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
   AppListingsListingIdHealthRoute: typeof AppListingsListingIdHealthRoute
+  AppListingsListingIdKeywordsRoute: typeof AppListingsListingIdKeywordsRoute
   AppListingsListingIdLiveRoute: typeof AppListingsListingIdLiveRoute
   AppListingsListingIdMappingRoute: typeof AppListingsListingIdMappingRoute
   AppListingsListingIdReviewRoute: typeof AppListingsListingIdReviewRoute
@@ -1140,6 +1201,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppHomeRoute: AppHomeRoute,
   AppInboxRoute: AppInboxRoute,
+  AppMarketplaceListingsRoute: AppMarketplaceListingsRoute,
+  AppMonitoringRoute: AppMonitoringRoute,
   AppAddBulkRoute: AppAddBulkRoute,
   AppAddGuidedRoute: AppAddGuidedRoute,
   AppAddVariantsRoute: AppAddVariantsRoute,
@@ -1163,6 +1226,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMarketplacesIndexRoute: AppMarketplacesIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
   AppListingsListingIdHealthRoute: AppListingsListingIdHealthRoute,
+  AppListingsListingIdKeywordsRoute: AppListingsListingIdKeywordsRoute,
   AppListingsListingIdLiveRoute: AppListingsListingIdLiveRoute,
   AppListingsListingIdMappingRoute: AppListingsListingIdMappingRoute,
   AppListingsListingIdReviewRoute: AppListingsListingIdReviewRoute,

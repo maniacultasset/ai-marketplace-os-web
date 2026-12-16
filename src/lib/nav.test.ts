@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT, CAPABILITIES } from '@/api/capabilities'
-import { activeNavId, isNavActive, NAV_ITEMS, NAV_SECTIONS } from './nav'
+import { activeNavId, isNavActive, NAV_ITEMS, NAV_SECTIONS, tenantFlagOn } from './nav'
 import { ACTIONS, PLATFORM_ADMIN } from './permissions'
 
 describe('nav registry', () => {
@@ -29,13 +29,33 @@ describe('nav registry', () => {
       'Products',
       'Add products',
       'Inbox',
+      'Monitoring',
+      'Marketplace listings',
       'Marketplaces',
       'Activity',
       'Settings',
     ])
     expect(NAV_ITEMS.find((i) => i.id === 'inbox')?.capability).toBe('inbox')
+    // Monitoring waits for the brand's switch, never the probe (which keeps items while it loads).
+    const monitoring = NAV_ITEMS.find((i) => i.id === 'monitoring')
+    expect(monitoring?.tenantFlag).toBe('monitoring_enabled')
+    expect(monitoring?.capability).toBeUndefined()
     expect(NAV_ITEMS.find((i) => i.id === 'signups')?.capability).toBe('signups')
     expect(Object.keys(BUILT).sort()).toEqual([...CAPABILITIES].sort())
+  })
+  it('shows Monitoring only once the brand read says monitoring is on', () => {
+    const monitoring = NAV_ITEMS.find((i) => i.id === 'monitoring')!
+    expect(tenantFlagOn(monitoring, undefined)).toBe(false)
+    expect(tenantFlagOn(monitoring, {})).toBe(false)
+    expect(tenantFlagOn(monitoring, { monitoring_enabled: false })).toBe(false)
+    expect(tenantFlagOn(monitoring, { monitoring_enabled: true })).toBe(true)
+    const listings = NAV_ITEMS.find((i) => i.id === 'marketplace-listings')!
+    expect(listings.tenantFlag).toBe('catalog_import_enabled')
+    expect(tenantFlagOn(listings, { monitoring_enabled: true })).toBe(false)
+    expect(tenantFlagOn(listings, { catalog_import_enabled: false })).toBe(false)
+    expect(tenantFlagOn(listings, { catalog_import_enabled: true })).toBe(true)
+    // Items without a switch are never held back by it.
+    expect(tenantFlagOn(NAV_ITEMS.find((i) => i.id === 'home')!, undefined)).toBe(true)
   })
   it('keeps a section highlighted on its sub-pages', () => {
     const settings = NAV_ITEMS.find((i) => i.id === 'settings')!

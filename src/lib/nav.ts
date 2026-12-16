@@ -9,6 +9,8 @@ import { useMemo } from 'react'
 import { BUILT, type Capability } from '@/api/capabilities'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import type { IconName } from '@/components/la/icons'
+import type { Schema } from '@/api/types'
+import { useBrandProfile } from '@/features/brand/api'
 import { useCapabilityProbe } from '@/hooks/use-capabilities'
 import { useCan, type Policy } from '@/lib/permissions'
 
@@ -24,6 +26,11 @@ export interface NavItem {
   placement: 'main' | 'user'
   /** Pending backend capability; hidden until BUILT and live. */
   capability?: Capability
+  /**
+   * A V2 switch from GET /tenants/me `capabilities`: the item shows only once the read says true
+   * (hidden while it loads, when it failed, and when the switch is off).
+   */
+  tenantFlag?: TenantFlag
   /** Only in dev builds. */
   devOnly?: boolean
   /** Extra words for the command palette. */
@@ -35,12 +42,16 @@ export interface NavItem {
   activeFor?: readonly string[]
 }
 
+/** The V2 tenant switches a nav item can wait for. */
+export type TenantFlag = keyof Pick<Schema<'TenantCapabilitiesOut'>, 'monitoring_enabled' | 'catalog_import_enabled'>
+
 export type NavSection = 'Main' | 'Platform'
 export const NAV_SECTIONS: readonly NavSection[] = ['Main', 'Platform']
 
 /**
- * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Marketplaces, Activity,
- * Settings; then Platform (platform admins only).
+ * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Monitoring and Marketplace
+ * listings (V2, each only while it is on for the brand), Marketplaces, Activity, Settings; then
+ * Platform (platform admins only).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
@@ -91,6 +102,32 @@ export const NAV_ITEMS: readonly NavItem[] = [
     placement: 'main',
     keywords: ['issues', 'tasks', 'questions', 'todo'],
     description: 'Questions and issues that need you',
+  },
+  {
+    // V2 Week 2 monitoring alerts. Draft pending the team's flow review.
+    id: 'monitoring',
+    section: 'Main',
+    label: 'Monitoring',
+    to: '/monitoring',
+    icon: 'bell',
+    action: 'tenant:read',
+    tenantFlag: 'monitoring_enabled',
+    placement: 'main',
+    keywords: ['alerts', 'changes', 'suppressed', 'live', 'watch'],
+    description: 'Changes on your live listings that need a look',
+  },
+  {
+    // V2 Week 2 catalog import and Bring into Kuinn. Draft pending the team's flow review.
+    id: 'marketplace-listings',
+    section: 'Main',
+    label: 'Marketplace listings',
+    to: '/marketplace-listings',
+    icon: 'download',
+    action: 'tenant:read',
+    tenantFlag: 'catalog_import_enabled',
+    placement: 'main',
+    keywords: ['amazon', 'import', 'existing', 'catalog', 'adopt', 'bring into kuinn'],
+    description: 'Your Amazon listings, including the ones Kuinn did not create',
   },
   {
     id: 'marketplaces',
@@ -172,6 +209,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
 ]
 
+/** Whether `item`'s V2 switch (if any) is on: only a read that says true shows it. */
+export function tenantFlagOn(item: Pick<NavItem, 'tenantFlag'>, flags: Partial<Record<TenantFlag, boolean>> | null | undefined): boolean {
+  return !item.tenantFlag || flags?.[item.tenantFlag] === true
+}
+
 /** Length of the longest of `item`'s paths that `pathname` falls under, or -1. */
 function matchLength(item: Pick<NavItem, 'to' | 'activeFor'>, pathname: string) {
   let best = -1
@@ -216,6 +258,7 @@ export function useNavItems(placement?: NavItem['placement']) {
   const needsProbe = NAV_ITEMS.some((i) => i.capability && BUILT[i.capability])
   const probe = useCapabilityProbe({ enabled: needsProbe })
   const probed = probe.data
+  const flags = useBrandProfile().data?.data.capabilities
   return useMemo(() => {
     // Hidden only once the probe says the route is a stub (501). While it is pending, or when it
     // failed (500, 429, offline), the item stays: the page shows its own error, the menu never
@@ -226,8 +269,9 @@ export function useNavItems(placement?: NavItem['placement']) {
           (!placement || item.placement === placement) &&
           (!item.devOnly || import.meta.env.DEV) &&
           (!item.capability || live(item.capability)) &&
+          tenantFlagOn(item, flags) &&
           exists(item.to) &&
         can(item.action),
     )
-  }, [can, exists, placement, probed])
+  }, [can, exists, placement, probed, flags])
 }

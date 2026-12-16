@@ -1,0 +1,281 @@
+/**
+ * Monitoring alerts, /monitoring (V2 Week 2). Draft pending the team's flow review.
+ *
+ * The alerts monitoring raised on live listings, newest first as the server sends them, paged
+ * with its cursor; an open/all filter; each alert's lifecycle (open, acknowledged, resolved) in
+ * words; the chosen alert's detail with Acknowledge. Behind GET /tenants/me
+ * `capabilities.monitoring_enabled`; a 501 hides the list.
+ */
+import { Link } from '@tanstack/react-router'
+import { useRef } from 'react'
+import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
+import { STICKY_ASIDE } from '@/components/app/split-layout'
+import { Page, PageHeader } from '@/components/app/page-header'
+import { Banner, CardHead, LaCard } from '@/components/la'
+import { CHIP_TONE } from '@/components/la/status-chip'
+import { Segmented } from '@/components/la/tabs'
+import { EmptyState } from '@/components/states/empty-state'
+import { ErrorState } from '@/components/states/error-state'
+import { NotAvailableYet } from '@/components/states/not-available-yet'
+import { NotFound } from '@/components/states/not-found'
+import { ReferenceId } from '@/components/states/reference-id'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { useBrandProfile } from '@/features/brand/api'
+import { MARKETPLACE_LABEL } from '@/features/inbox/model'
+import { clock, fieldLabel } from '@/features/listing-flow/format'
+import { OP_ACTION, useCan } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
+import { useAcknowledgeAlert, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled } from './api'
+import { ALERT_FILTERS, alertSeverity, canAcknowledge, lifecycleMeta, lifecycleSteps, type MonitoringAlert, type MonitoringSearch } from './model'
+
+function LifecycleChip({ lifecycle }: { lifecycle: string }) {
+  const m = lifecycleMeta(lifecycle)
+  return (
+    <span data-lifecycle={lifecycle} className={cn('inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold whitespace-nowrap', CHIP_TONE[m.tone])}>
+      <span aria-hidden className="text-[10px] leading-none">
+        {m.glyph}
+      </span>
+      {m.label}
+    </span>
+  )
+}
+
+function AlertRow({ alert, selected, onOpen }: { alert: MonitoringAlert; selected: boolean; onOpen: () => void }) {
+  const sev = alertSeverity(alert.severity)
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={selected ? 'true' : undefined}
+        data-testid="alert-row"
+        className={cn(
+          'focus-ring flex w-full flex-col gap-1 rounded-tile border px-4 py-3 text-left transition-colors duration-150',
+          selected ? 'border-brand bg-surface' : 'border-line bg-surface hover:border-line-strong',
+        )}
+      >
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0 text-body font-medium text-ink">{alert.message}</span>
+          <LifecycleChip lifecycle={alert.lifecycle} />
+        </span>
+        <span className="text-caption text-ink-2">
+          <span aria-hidden>{sev.glyph} </span>
+          {sev.label} · {MARKETPLACE_LABEL[alert.marketplace] ?? alert.marketplace}
+          {alert.seller_sku ? ` · SKU ${alert.seller_sku}` : ''} · last seen {clock(alert.last_seen_at)}
+          {alert.reraised ? ' · raised again' : ''}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function LifecycleSteps({ alert }: { alert: MonitoringAlert }) {
+  const steps = lifecycleSteps(alert)
+  return (
+    <ol className="mt-4 flex flex-wrap items-center gap-2" aria-label="Alert lifecycle">
+      {steps.map((s, i) => (
+        <li key={s.state} className="flex items-center gap-2" aria-current={s.current ? 'step' : undefined}>
+          <span className={cn('text-small', s.current ? 'font-bold text-ink' : s.reached ? 'text-ink-2' : 'text-ink-3')}>
+            <span aria-hidden>{s.reached ? '● ' : '○ '}</span>
+            {s.label}
+            <span className="sr-only">{s.current ? ' (now)' : s.reached ? ' (done)' : ' (not yet)'}</span>
+          </span>
+          {i < steps.length - 1 ? (
+            <span aria-hidden className="text-ink-3">
+              →
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => void }) {
+  const q = useMonitoringAlert(alertId)
+  const ack = useAcknowledgeAlert()
+  const can = useCan()
+  const canAck = can(OP_ACTION['POST /monitoring/alerts/{alert_id}/acknowledge'])
+  // Acknowledge unmounts its own button: focus moves to the lifecycle line, which also announces it.
+  const lifeLine = useRef<HTMLParagraphElement>(null)
+  if (q.isPending) return <Skeleton className="h-64 rounded-card" />
+  if (q.error)
+    return (
+      <LaCard pad="none">
+        {isNotFound(q.error) ? (
+          <EmptyState compact icon="file" title="Alert not found" description="It may belong to another brand, or the link is wrong." actions={<Button variant="outline" size="sm" onClick={onClose}>Back to the list</Button>} />
+        ) : (
+          <ErrorState compact error={q.error} title="Couldn’t load this alert" onRetry={() => void q.refetch()} />
+        )}
+      </LaCard>
+    )
+  const a = q.data
+  const life = lifecycleMeta(a.lifecycle)
+  const sev = alertSeverity(a.severity)
+  return (
+    <LaCard data-testid="alert-detail">
+      <CardHead title={a.message} sub={`${sev.label} · ${MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace}`} action={<LifecycleChip lifecycle={a.lifecycle} />} />
+      <LifecycleSteps alert={a} />
+      <p ref={lifeLine} tabIndex={-1} role="status" aria-live="polite" className="mt-3 text-small text-ink-2 outline-none" data-testid="alert-lifecycle-line">
+        {life.line}
+        {a.reraised ? ' It was raised again by a new change after someone acknowledged it.' : ''}
+      </p>
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
+        <dt className="text-ink-3">Field</dt>
+        <dd className="text-ink">{fieldLabel(a.field_path)}</dd>
+        {a.seller_sku ? (
+          <>
+            <dt className="text-ink-3">SKU</dt>
+            <dd className="text-ink">{a.seller_sku}</dd>
+          </>
+        ) : null}
+        <dt className="text-ink-3">First seen</dt>
+        <dd className="text-ink">{clock(a.first_seen_at)}</dd>
+        <dt className="text-ink-3">Last seen</dt>
+        <dd className="text-ink">
+          {clock(a.last_seen_at)}
+          {a.occurrences > 1 ? ` · seen ${a.occurrences} times` : ''}
+        </dd>
+        {a.acknowledged_at ? (
+          <>
+            <dt className="text-ink-3">Acknowledged</dt>
+            <dd className="text-ink">{clock(a.acknowledged_at)}</dd>
+          </>
+        ) : null}
+        {a.resolved_at ? (
+          <>
+            <dt className="text-ink-3">Resolved</dt>
+            <dd className="text-ink">{clock(a.resolved_at)}</dd>
+          </>
+        ) : null}
+      </dl>
+      {ack.error ? (
+        <Banner tone="danger" role="alert" title="Couldn’t acknowledge this alert" className="mt-4">
+          <p>{describeError(ack.error)}</p>
+          {isApiError(ack.error) ? <ReferenceId id={ack.error.correlationId} /> : null}
+        </Banner>
+      ) : null}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {canAck && canAcknowledge(a) ? (
+          <Button onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
+            {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            Acknowledge
+          </Button>
+        ) : null}
+        <Button variant="ghost" asChild>
+          <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
+            Open listing health
+          </Link>
+        </Button>
+      </div>
+      {canAck && canAcknowledge(a) ? (
+        <p className="mt-2 text-caption text-ink-3">Acknowledging tells your team you have seen it. The alert closes by itself once the marketplace shows it is fixed.</p>
+      ) : null}
+    </LaCard>
+  )
+}
+
+export type OnMonitoringSearch = (patch: Partial<MonitoringSearch>, opts?: { replace?: boolean }) => void
+
+export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onSearch: OnMonitoringSearch }) {
+  const profile = useBrandProfile()
+  const enabled = useMonitoringEnabled()
+  const state = search.state ?? 'open'
+  const list = useMonitoringAlerts({ state, listingId: search.listing })
+
+  if (profile.isPending)
+    return (
+      <Page>
+        <Skeleton className="h-64 rounded-card" />
+      </Page>
+    )
+  if (profile.isError && !profile.data)
+    return (
+      <Page>
+        <LaCard pad="none">
+          <ErrorState error={profile.error} title="Couldn’t load your brand" onRetry={() => void profile.refetch()} />
+        </LaCard>
+      </Page>
+    )
+  if (!enabled)
+    return (
+      <Page>
+        <NotFound title="Monitoring is not on for this brand" description="Your listings are still checked when you publish them." backTo="/home" backLabel="Go to home" />
+      </Page>
+    )
+
+  const off = isNotImplemented(list.error)
+  return (
+    <Page className="max-w-[1180px]">
+      <PageHeader title="Monitoring" description="Changes the marketplace made to your live listings that need a look." />
+      {off ? (
+        <LaCard pad="none">
+          <NotAvailableYet title="Monitoring is not available yet" description="Your listings are still checked when you publish them." />
+        </LaCard>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Below 1024px one pane at a time, as in the Inbox: the list, or the alert with a way back. */}
+          <section className={cn('min-w-0 flex-col gap-3', search.alert ? 'hidden lg:flex' : 'flex')} aria-label="Alerts">
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented<'open' | 'all'>
+                label="Which alerts"
+                value={state}
+                options={ALERT_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
+                onChange={(v) => onSearch({ state: v === 'open' ? undefined : v, alert: undefined })}
+              />
+              {search.listing ? (
+                <Button variant="ghost" size="sm" onClick={() => onSearch({ listing: undefined, alert: undefined })} data-testid="clear-listing">
+                  Show every listing
+                </Button>
+              ) : null}
+            </div>
+            {list.isPending ? (
+              <Skeleton className="h-40 rounded-card" />
+            ) : list.error && !list.rows.length ? (
+              <LaCard pad="none">
+                <ErrorState error={list.error} title="Couldn’t load the alerts" onRetry={() => void list.refetch()} />
+              </LaCard>
+            ) : list.rows.length ? (
+              <>
+                <ul className={cn('flex flex-col gap-2', list.isPlaceholderData && 'opacity-60')} aria-label="Alerts, newest first">
+                  {list.rows.map((a) => (
+                    <AlertRow key={a.id} alert={a} selected={a.id === search.alert} onOpen={() => onSearch({ alert: a.id })} />
+                  ))}
+                </ul>
+                {list.hasNextPage ? (
+                  <Button variant="ghost" size="sm" className="self-start" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage} data-testid="alerts-more">
+                    {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                  </Button>
+                ) : null}
+              </>
+            ) : list.hasNextPage ? null : (
+              <LaCard pad="none" data-testid="alerts-empty">
+                <EmptyState
+                  icon="check"
+                  title={state === 'open' ? 'Nothing needs a look' : 'No alerts yet'}
+                  description={state === 'open' ? 'Kuinn keeps reading your live listings and lists any change that needs you here.' : 'Kuinn has not raised an alert for your live listings.'}
+                />
+              </LaCard>
+            )}
+          </section>
+          <aside className={cn('min-w-0', STICKY_ASIDE)} aria-label="Alert detail">
+            {search.alert ? (
+              <div className="flex flex-col gap-2">
+                <Button variant="ghost" size="sm" className="self-start lg:hidden" onClick={() => onSearch({ alert: undefined })} data-testid="alert-back">
+                  Back to the alerts
+                </Button>
+                <AlertDetail key={search.alert} alertId={search.alert} onClose={() => onSearch({ alert: undefined })} />
+              </div>
+            ) : (
+              <LaCard pad="none" className="hidden lg:block">
+                <EmptyState compact icon="bell" title="Pick an alert" description="Its detail and lifecycle show here." />
+              </LaCard>
+            )}
+          </aside>
+        </div>
+      )}
+    </Page>
+  )
+}
