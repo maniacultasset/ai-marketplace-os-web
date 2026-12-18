@@ -22,7 +22,7 @@ vi.mock('@tanstack/react-router', () => ({
 const can = vi.hoisted(() => ({ all: true }))
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => can.all }))
 // The Monitoring row has its own read and its own tests (features/monitoring/home-tile.test.tsx).
-vi.mock('@/features/monitoring/home-tile', () => ({ MonitoringHomeTile: () => null }))
+vi.mock('@/features/monitoring/home-tile', () => ({ MonitoringHomeTile: () => <div data-testid="home-monitoring-slot" /> }))
 
 const { DashboardBody } = await import('./home-page')
 
@@ -41,6 +41,12 @@ const view = (s: HomeSummary = summary()) =>
 const href = (el: HTMLElement) => el.getAttribute('href')
 
 describe('Home from the summary', () => {
+  it('places the Monitoring row right after the tiles', () => {
+    view()
+    const slot = screen.getByTestId('home-monitoring-slot')
+    expect(slot.previousElementSibling).toBe(screen.getByTestId('home-tiles'))
+  })
+
   it('every tile shows its exact number, says what it counts and links to its filtered list', () => {
     view()
     expect(screen.getByTestId('tile-live-value').textContent).toBe('4')
