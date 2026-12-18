@@ -41,6 +41,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useAmazonPublishing, useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
+import { PublishNote } from '@/features/listing-flow/publish-note-line'
 import { publishGate, useChipContext } from '@/features/listing-flow/publishing'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { fetchListingsPage, usePublishListings, useReviewListings } from '@/features/listings/api'
@@ -80,7 +81,16 @@ const columns = col.columns([
     ),
     meta: { className: 'max-w-80' },
   }),
-  col.accessor('marketplace', { header: 'Marketplace', cell: (c) => mpName(c.getValue()) }),
+  col.accessor('marketplace', {
+    header: 'Marketplace',
+    // W3C-42: the backend's publishable as a calm label; it never changes who is sent.
+    cell: (c) => (
+      <>
+        {mpName(c.getValue())}
+        <PublishNote category={c.row.original.category} marketplace={c.getValue()} />
+      </>
+    ),
+  }),
   col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
@@ -122,6 +132,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
         <p className="text-small text-ink-2">
           {mpName(row.marketplace)} · {clock(row.updated_at)}
         </p>
+        <PublishNote category={row.category} marketplace={row.marketplace} />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <RowChip row={row} />
           <Link to="/listings/$listingId/review" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">

@@ -42,8 +42,11 @@ export interface NavItem {
   activeFor?: readonly string[]
 }
 
-/** The V2 tenant switches a nav item can wait for. */
-export type TenantFlag = keyof Pick<Schema<'TenantCapabilitiesOut'>, 'monitoring_enabled' | 'catalog_import_enabled'>
+/** The V2 tenant switches a nav item or entry link can wait for. */
+export type TenantFlag = keyof Pick<
+  Schema<'TenantCapabilitiesOut'>,
+  'monitoring_enabled' | 'catalog_import_enabled' | 'ai_spend_view_enabled'
+>
 
 export type NavSection = 'Main' | 'Platform'
 export const NAV_SECTIONS: readonly NavSection[] = ['Main', 'Platform']
@@ -64,7 +67,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     placement: 'main',
     keywords: ['dashboard', 'overview', 'start'],
     description: 'What is live, in progress and waiting for you',
-    activeFor: ['/analytics'],
+    activeFor: ['/analytics', '/ai-spend'],
   },
   {
     id: 'products',

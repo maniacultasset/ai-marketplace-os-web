@@ -17,6 +17,10 @@ describe('brandCategoryChoices', () => {
     expect(brandCategoryChoices(false, 'tshirts').filter((c) => c.value === 'tshirts')).toHaveLength(1)
   })
 
+  it('W3C-41: the built-in list says nothing about availability (only the backend knows it)', () => {
+    expect(brandCategoryChoices(true).every((c) => c.note === undefined)).toBe(true)
+  })
+
   it('knows which categories the agent can list', () => {
     expect(isMappedCategory(' tshirts ')).toBe(true)
     expect(isMappedCategory('ethnic_wear_kurta_sets')).toBe(true)

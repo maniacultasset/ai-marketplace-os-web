@@ -3,7 +3,8 @@
  * as Topwear, Bottomwear, Ethnic, Home and Other. The slug is what is saved. A current value with
  * no template stays visible and says so. The list comes from the backend (`catalog`,
  * ./catalog-categories.ts) once it is read; until then, or when the read failed, the built-in list
- * (./category-options.ts) stands in. With `onNotListed`, the last item is "My category isn’t here":
+ * (./category-options.ts) stands in. A category's availability shows as a quiet word beside it
+ * (W3C-41); it never hides one. With `onNotListed`, the last item is "My category isn’t here":
  * it leaves the category empty, so the seller can still save the product.
  */
 import { ChevronsUpDown } from 'lucide-react'
@@ -101,7 +102,12 @@ export function CategoryCombobox({
                       close()
                     }}
                   >
-                    {c.mapped ? c.label : `${c.label} (no template)`}
+                    <span className="min-w-0 flex-1 truncate">{c.mapped ? c.label : `${c.label} (no template)`}</span>
+                    {c.note ? (
+                      <span className="shrink-0 text-caption text-ink-3" data-testid="category-option-note">
+                        {c.note}
+                      </span>
+                    ) : null}
                   </CommandItem>
                 ))}
               </CommandGroup>

@@ -215,7 +215,9 @@ export const PROVISIONAL_LINE = 'Provisional: scan again or add the missing fact
 export const COVERAGE_REASON: Record<CoverageNote['reason'], string> = {
   no_data: 'No data yet',
   stale: 'Data older than 24 hours',
-  not_supported: 'Not available from this marketplace',
+  // A capability Kuinn cannot read there yet (a staged marketplace or an unsupported cell, MKT-11):
+  // not measured, so it never reads as the marketplace refusing or as a failed check.
+  not_supported: 'Not measured yet: Kuinn cannot read this on this marketplace',
   not_applicable: 'Not applicable to this category',
 }
 

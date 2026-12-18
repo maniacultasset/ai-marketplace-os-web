@@ -1,3 +1,4 @@
+import { hasAdapter } from '@/components/la/marketplace'
 import type { ChipStatus } from '@/components/la/status-chip'
 import type { AccountStatus, Marketplace } from './api'
 
@@ -45,16 +46,20 @@ export const DRAFTS_BEFORE_CONNECT: Readonly<Record<Marketplace, boolean>> = {
  * same switch as `DRAFTS_BEFORE_CONNECT`. `connected` null (loading) reads as not connected.
  */
 export function comingSoon(m: Marketplace, connected: readonly Marketplace[] | null | undefined): boolean {
-  return !DRAFTS_BEFORE_CONNECT[m] && !connected?.includes(m)
+  // A staged marketplace (no adapter) is on the roadmap, not coming soon: `ROADMAP` words it.
+  return hasAdapter(m) && !DRAFTS_BEFORE_CONNECT[m] && !connected?.includes(m)
 }
 
 /** The one sentence for a Coming soon marketplace, on every screen. */
 export const comingSoonReason = (m: Marketplace) =>
   `Publishing to ${MARKETPLACE_META[m].name} is coming soon. Kuinn lists on Amazon for now.`
 
-/** Drafts can be started for `m`: allowed before connecting, or the brand has it connected. */
+/**
+ * Drafts can be started for `m`: allowed before connecting, or the brand has it connected. Never
+ * for a marketplace with no adapter, even if an account for it comes back from the API.
+ */
 export function draftOpen(m: Marketplace, connected: readonly Marketplace[] | null | undefined): boolean {
-  return DRAFTS_BEFORE_CONNECT[m] || !!connected?.includes(m)
+  return hasAdapter(m) && (DRAFTS_BEFORE_CONNECT[m] || !!connected?.includes(m))
 }
 
 /** The marketplaces in `ms` that drafts can be started for now. */

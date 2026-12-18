@@ -63,4 +63,8 @@ describe('OP_ACTION', () => {
       }
     expect(OP_ACTION).toEqual(contract)
   })
+  it('V2 Week 3: every role may read its own brand AI spend (Q27)', () => {
+    expect(OP_ACTION['GET /analytics/ai-spend']).toBe('analytics:read')
+    for (const role of ['owner', 'operator', 'reviewer', 'admin'] as const) expect(allows(role, 'analytics:read')).toBe(true)
+  })
 })

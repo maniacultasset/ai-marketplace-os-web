@@ -64,6 +64,15 @@ describe('not listed and looks like (client feedback 17 Nov)', () => {
     expect(draftView({ suggestion_id: 's', status: 'suggested', candidates: [], not_listed: true }, false)).toEqual({ kind: 'none', notListed: true, looksLike: null })
   })
 
+  it('W3C-41: never offers a category the catalog does not offer to this brand', () => {
+    const shirts = { category: 'shirts', label: 'Shirts', confidence: 0.99, rationale: 'Collar.', unsure: false }
+    const answer = { suggestion_id: 's', status: 'suggested' as const, candidates: [shirts, tee], not_listed: false, looks_like: null }
+    expect(draftView(answer, false, new Set(['shirts']))).toEqual({ kind: 'chips', candidates: [tee], notListed: false, looksLike: null })
+    expect(draftView({ ...answer, candidates: [shirts] }, false, new Set(['shirts']))).toEqual({ kind: 'none', notListed: false, looksLike: null })
+    // No catalog read: the answer as it came.
+    expect(draftView(answer, false).kind === 'chips' && draftView(answer, false)).toMatchObject({ candidates: [shirts, tee] })
+  })
+
   it('says it in plain words', () => {
     expect(looksLikeText('bottomwear')).toBe('Your title says bottomwear. Check the category.')
     expect(NOT_LISTED_TEXT).toBe('None of our categories fit this yet. Pick the closest, or leave the category empty for now.')

@@ -109,6 +109,20 @@ describe('ScoreSummary', () => {
     expect(screen.getByText('(Data older than 24 hours)')).toBeTruthy()
   })
 
+  it('MKT-11: a check a staged marketplace cannot give reads as not measured, never as the marketplace refusing', () => {
+    render(
+      <ScoreSummary
+        quality={{
+          ...healthy.content_quality,
+          coverage_notes: [{ check: 'C02', reason: 'not_supported', text: 'Listing status is not read on Myntra' }],
+        }}
+      />,
+    )
+    const notes = screen.getByRole('list', { name: 'Checks that did not count' })
+    expect(within(notes).getByText('(Not measured yet: Kuinn cannot read this on this marketplace)')).toBeTruthy()
+    expect(notes.textContent).not.toMatch(/not available|not supported|failed/i)
+  })
+
   it('marks the At risk band with its own token and word', () => {
     render(<ScoreSummary quality={{ score: '41', band: 'at_risk', coverage: '0.9', confidence: 'medium' }} compact />)
     const chip = screen.getByTestId('band-chip')

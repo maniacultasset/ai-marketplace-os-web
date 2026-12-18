@@ -23,6 +23,17 @@ describe('chunks', () => {
 })
 
 describe('publishable', () => {
+  it('W3C-42: sends Amazon T-shirts and kurta whatever the catalog’s publishable says (it reads no catalog)', () => {
+    // The backend reads publishable=false for both (api_validated) while its guard is off.
+    const rows = [
+      { ...row('tee'), category: 'tshirts', publishable: false },
+      { ...row('kurta'), category: 'ethnic_wear_kurta_sets', publishable: false },
+    ]
+    const out = publishable(rows, () => ({ ok: true, reason: '' }))
+    expect(out.eligible.map((r) => r.id)).toEqual(['tee', 'kurta'])
+    expect(out.skipped).toEqual([])
+  })
+
   it('keeps V1’s rule and skips a marketplace whose publishing is not open', () => {
     const rows = [row('a'), row('b', { marketplace: 'flipkart' }), row('c', { status: 'validated', approved_version_id: null })]
     const out = publishable(rows, (m) => (m === 'amazon' ? { ok: false, reason: 'Publishing to Amazon is paused' } : { ok: true, reason: '' }))

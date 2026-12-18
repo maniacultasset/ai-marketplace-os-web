@@ -8,6 +8,7 @@
  *   first run  GET /tenants/me, GET /marketplaces/accounts, GET /products?limit=1 (./first-run)
  */
 import { Link, type LinkProps } from '@tanstack/react-router'
+import { Wallet } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { LaCard, CardHead, DashedCard, MetricTile, TaskRow } from '@/components/la/cards'
@@ -21,6 +22,7 @@ import { ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useAiSpendEnabled } from '@/features/ai-spend/api'
 import { useBrandName } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { comingSoon, comingSoonReason } from '@/features/marketplaces/meta'
@@ -32,7 +34,7 @@ import { useHomeSummary } from './api'
 import { BrandScopeSelect, BrandsOverview } from './brands-overview'
 import { showBrandScope, type BrandScope } from './brands-model'
 import { FirstRun } from './first-run'
-import { API_MARKETPLACES, greeting } from './model'
+import { ADAPTER_MARKETPLACES, greeting } from './model'
 import { Ago } from './parts'
 import {
   feedRows,
@@ -110,6 +112,8 @@ export function DashboardBody({
   picker?: ReactNode
 }) {
   const can = useCan()
+  // V2 Week 3: the AI spend page is linked from here only (Q32), while its switch is on.
+  const spendOn = useAiSpendEnabled()
   const live = liveTile(summary)
   const working = progressTile(summary)
   const needs = needsYouTile(summary)
@@ -132,6 +136,14 @@ export function DashboardBody({
                 <Link to="/analytics">
                   <IconGlyph icon={CONCEPT_ICON.reports} size={16} />
                   Listing reports
+                </Link>
+              </Button>
+            ) : null}
+            {spendOn && can('analytics:read') ? (
+              <Button asChild variant="ghost" className="max-sm:flex-1" data-testid="home-ai-spend">
+                <Link to="/ai-spend">
+                  <IconGlyph icon={Wallet} size={16} />
+                  AI spend
                 </Link>
               </Button>
             ) : null}
@@ -257,8 +269,8 @@ function Tile({ chip, view, testId }: { chip: ReactNode; view: SummaryTile; test
 }
 
 const MARKETPLACE_CARDS: readonly MarketplaceId[] = ['amazon', 'flipkart', 'myntra', 'ajio']
-const SUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id): id is (typeof API_MARKETPLACES)[number] => (API_MARKETPLACES as readonly string[]).includes(id))
-const UNSUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id) => !(API_MARKETPLACES as readonly string[]).includes(id))
+const SUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id): id is (typeof ADAPTER_MARKETPLACES)[number] => (ADAPTER_MARKETPLACES as readonly string[]).includes(id))
+const UNSUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id) => !(ADAPTER_MARKETPLACES as readonly string[]).includes(id))
 const MARKETPLACE_ROW = 'mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3'
 
 const LINK_ATTENTION =

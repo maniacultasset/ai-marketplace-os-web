@@ -65,7 +65,8 @@ import { ATTRIBUTE_KEY_SUGGESTIONS, ATTRIBUTE_TEXT_MAX, SKU_PATTERN, TITLE_MAX }
 import { categoryLabel } from '@/features/products/categories'
 import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/flags'
 import { CategorySelect } from '@/features/products/category-select'
-import { mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
+import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
+import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
 import { invalidateListingWork } from '@/features/listings/api'
 import { tenantName, useMe, useSession } from '@/lib/auth'
 import { AudienceSelect, BrandField } from '@/features/products/audience-fields'
@@ -103,6 +104,7 @@ import {
 } from './guided-model'
 import { serializeListOn } from './list-on'
 import { CategorySuggest } from './category-suggest'
+import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'
 import { SkuField } from './sku-field'
 import { takenMessage, type SkuAvailability } from './sku-check'
@@ -359,6 +361,7 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
 
   const hasMain = images.some((i) => i.slot === 'main' && i.stage.kind !== 'invalid')
   const listable = useMemo(() => (catalogItems ? catalogItems.filter((c) => c.enabled).map((c) => c.category) : null), [catalogItems])
+  const hiddenSlugs = useMemo(() => hiddenCategories(catalogItems), [catalogItems])
   const ctx: GuidedContext = {
     brandManufacturer: brand.data ? brandParty !== null : null,
     hasMain,
@@ -412,6 +415,9 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
   const catalogItem = values.category.trim() ? catalogItems?.find((c) => c.category === values.category.trim()) : undefined
   const categoryMapping = catalogItem ? mappingText(catalogItem, listOn) : null
   const categoryUnmapped = catalogItem ? unmappedText(catalogItem, listOn) : null
+  // W3C-42: the backend's publishable for the ticked marketplaces, as a calm label only.
+  const publishOpen = usePublishOpen()
+  const categoryPublish = Object.values(publishNotes(catalogItems, values.category, listOn, publishOpen))
 
   // SI12: what the ticked marketplaces need for this category, while it is empty. Item 4: with
   // "Let Kuinn suggest" on, the needs known without a category, so nothing surprises after save.
@@ -801,9 +807,16 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
                     : undefined
                 }
               />
+              {/* W3C-43: the seller's own words for a missing category; the product saves without it. */}
+              {values.notListed && !values.category.trim() ? <CategoryRequestInput id="g-category-request" /> : null}
               {categoryMapping ? (
                 <p className="text-caption text-ink-2" data-testid="g-category-mapping">
                   {categoryMapping}
+                </p>
+              ) : null}
+              {categoryPublish.length ? (
+                <p className="text-caption text-ink-2" data-testid="g-category-publish">
+                  {categoryPublish.join(' · ')}
                 </p>
               ) : null}
               {categoryUnmapped ? (
@@ -815,6 +828,7 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
                 <CategorySuggest
                   draft={draftBody(values.title, values.ownBrand ? values.brandName : storeName, values.attrs, extraDescription(values.extra))}
                   value={values.category}
+                  hidden={hiddenSlugs}
                   onPick={(category) => {
                     set({ category, kuinnSuggests: false, notListed: false })
                     touch('category')

@@ -54,6 +54,10 @@ describe('nav registry', () => {
     expect(tenantFlagOn(listings, { monitoring_enabled: true })).toBe(false)
     expect(tenantFlagOn(listings, { catalog_import_enabled: false })).toBe(false)
     expect(tenantFlagOn(listings, { catalog_import_enabled: true })).toBe(true)
+    // The spend switch is a TenantFlag (Home's entry link waits for it) but no sidebar item uses it (Q32).
+    expect(NAV_ITEMS.some((i) => i.tenantFlag === 'ai_spend_view_enabled')).toBe(false)
+    expect(tenantFlagOn({ tenantFlag: 'ai_spend_view_enabled' }, { ai_spend_view_enabled: false })).toBe(false)
+    expect(tenantFlagOn({ tenantFlag: 'ai_spend_view_enabled' }, { ai_spend_view_enabled: true })).toBe(true)
     // Items without a switch are never held back by it.
     expect(tenantFlagOn(NAV_ITEMS.find((i) => i.id === 'home')!, undefined)).toBe(true)
   })
@@ -64,6 +68,8 @@ describe('nav registry', () => {
     expect(isNavActive(settings, '/settingsx')).toBe(false)
     const products = NAV_ITEMS.find((i) => i.id === 'products')!
     expect(isNavActive(products, '/listings/abc/review')).toBe(true)
+    // V2 Week 3: AI spend is reached from Home, so Home stays highlighted on it.
+    expect(activeNavId(NAV_ITEMS, '/ai-spend')).toBe('home')
   })
   it('highlights the most specific item', () => {
     expect(activeNavId(NAV_ITEMS, '/add/guided')).toBe('add')

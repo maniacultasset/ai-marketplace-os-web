@@ -13,6 +13,8 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 vi.mock('@/lib/query-keys', () => ({ useKeys: () => ({}) }))
+// W3C-42's publish note reads the catalog; publish-note.test.ts covers it.
+vi.mock('@/features/listing-flow/publish-note', () => ({ usePublishNotes: () => ({}) }))
 const s = vi.hoisted(() => ({ flipkart: null as null | { status: string } }))
 vi.mock('@/features/marketplaces/api', () => ({
   useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: { status: 'active' }, flipkart: s.flipkart } }, error: null }),
