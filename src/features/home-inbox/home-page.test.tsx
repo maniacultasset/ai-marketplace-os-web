@@ -21,6 +21,8 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 const can = vi.hoisted(() => ({ all: true }))
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => can.all }))
+const spend = vi.hoisted(() => ({ on: false }))
+vi.mock('@/features/ai-spend/api', () => ({ useAiSpendEnabled: () => spend.on }))
 // The Monitoring row has its own read and its own tests (features/monitoring/home-tile.test.tsx).
 vi.mock('@/features/monitoring/home-tile', () => ({ MonitoringHomeTile: () => <div data-testid="home-monitoring-slot" /> }))
 
@@ -29,6 +31,7 @@ const { DashboardBody } = await import('./home-page')
 afterEach(() => {
   cleanup()
   can.all = true
+  spend.on = false
 })
 
 const view = (s: HomeSummary = summary()) =>
@@ -41,6 +44,20 @@ const view = (s: HomeSummary = summary()) =>
 const href = (el: HTMLElement) => el.getAttribute('href')
 
 describe('Home from the summary', () => {
+  it('links to AI spend only while its switch is on and the role may read analytics (Q32)', () => {
+    view()
+    expect(screen.queryByTestId('home-ai-spend')).toBeNull()
+    cleanup()
+    spend.on = true
+    view()
+    expect(href(screen.getByTestId('home-ai-spend'))).toBe('/ai-spend')
+    expect(screen.getByTestId('home-ai-spend').textContent).toBe('AI spend')
+    cleanup()
+    can.all = false
+    view()
+    expect(screen.queryByTestId('home-ai-spend')).toBeNull()
+  })
+
   it('places the Monitoring row right after the tiles', () => {
     view()
     const slot = screen.getByTestId('home-monitoring-slot')

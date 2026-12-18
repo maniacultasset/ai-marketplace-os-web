@@ -22,6 +22,7 @@ import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppSettingsRouteImport } from './routes/_app/_settings'
 import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
+import { Route as AppAiSpendRouteImport } from './routes/_app/ai-spend'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
@@ -128,6 +129,11 @@ const AppAboutRoute = AppAboutRouteImport.update({
 const AppActivityRoute = AppActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAiSpendRoute = AppAiSpendRouteImport.update({
+  id: '/ai-spend',
+  path: '/ai-spend',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
@@ -373,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/about': typeof AppAboutRoute
   '/activity': typeof AppActivityRoute
+  '/ai-spend': typeof AppAiSpendRoute
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
@@ -429,6 +436,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppSplatRoute
   '/about': typeof AppAboutRoute
   '/activity': typeof AppActivityRoute
+  '/ai-spend': typeof AppAiSpendRoute
   '/analytics': typeof AppAnalyticsRoute
   '/home': typeof AppHomeRoute
   '/inbox': typeof AppInboxRoute
@@ -489,6 +497,7 @@ export interface FileRoutesById {
   '/_app/_settings': typeof AppSettingsRouteWithChildren
   '/_app/about': typeof AppAboutRoute
   '/_app/activity': typeof AppActivityRoute
+  '/_app/ai-spend': typeof AppAiSpendRoute
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/inbox': typeof AppInboxRoute
@@ -548,6 +557,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/about'
     | '/activity'
+    | '/ai-spend'
     | '/analytics'
     | '/home'
     | '/inbox'
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/about'
     | '/activity'
+    | '/ai-spend'
     | '/analytics'
     | '/home'
     | '/inbox'
@@ -663,6 +674,7 @@ export interface FileRouteTypes {
     | '/_app/_settings'
     | '/_app/about'
     | '/_app/activity'
+    | '/_app/ai-spend'
     | '/_app/analytics'
     | '/_app/home'
     | '/_app/inbox'
@@ -813,6 +825,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/activity'
       preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ai-spend': {
+      id: '/_app/ai-spend'
+      path: '/ai-spend'
+      fullPath: '/ai-spend'
+      preLoaderRoute: typeof AppAiSpendRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/analytics': {
@@ -1159,6 +1178,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppAboutRoute: typeof AppAboutRoute
   AppActivityRoute: typeof AppActivityRoute
+  AppAiSpendRoute: typeof AppAiSpendRoute
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppHomeRoute: typeof AppHomeRoute
   AppInboxRoute: typeof AppInboxRoute
@@ -1198,6 +1218,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppAboutRoute: AppAboutRoute,
   AppActivityRoute: AppActivityRoute,
+  AppAiSpendRoute: AppAiSpendRoute,
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppHomeRoute: AppHomeRoute,
   AppInboxRoute: AppInboxRoute,

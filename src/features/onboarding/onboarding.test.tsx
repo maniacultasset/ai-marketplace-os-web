@@ -58,6 +58,10 @@ describe('activeAccounts', () => {
     expect(activeAccounts([account('amazon', 'active'), account('flipkart', 'needs_reconnect'), null])).toHaveLength(1)
     expect(activeAccounts([account('flipkart', 'revoked')])).toHaveLength(0)
   })
+  it('never counts an account on a staged marketplace (no adapter), so it cannot finish setup', () => {
+    expect(activeAccounts([account('myntra', 'active'), account('meesho', 'active'), account('nykaa', 'active')])).toHaveLength(0)
+    expect(activeAccounts([account('myntra', 'active'), account('amazon', 'active')]).map((a) => a.marketplace)).toEqual(['amazon'])
+  })
 })
 
 describe('brand step patch (TenantPatch)', () => {

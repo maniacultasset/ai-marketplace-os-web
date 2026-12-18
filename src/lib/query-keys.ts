@@ -223,6 +223,9 @@ export function keysFor(tid: string) {
       all: () => [...T, 'analytics'] as const,
       summary: (range: AnalyticsRange = {}) =>
         [...T, 'analytics', 'summary', { from: range.from ?? null, to: range.to ?? null }] as const,
+      /** V2 Week 3: GET /analytics/ai-spend (the brand's own AI spend; null range = backend default). */
+      aiSpend: (range: AnalyticsRange = {}) =>
+        [...T, 'analytics', 'ai-spend', { from: range.from ?? null, to: range.to ?? null }] as const,
     },
     brand: {
       all: () => [...T, 'brand'] as const,

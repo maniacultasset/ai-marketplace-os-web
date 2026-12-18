@@ -11,16 +11,16 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { draftClosedReason, draftOpen } from '@/features/marketplaces/meta'
 import { cn } from '@/lib/utils'
-import { API_MARKETPLACES, type Marketplace } from './catalog-model'
+import { ADAPTER_MARKETPLACES, type Marketplace } from './catalog-model'
 
 export function parseListOn(raw: string | undefined | null): Marketplace[] {
   if (!raw) return []
   const want = raw.split(',').map((s) => s.trim())
-  return API_MARKETPLACES.filter((m) => want.includes(m))
+  return ADAPTER_MARKETPLACES.filter((m) => want.includes(m))
 }
 
 export function serializeListOn(ms: readonly Marketplace[]): string | undefined {
-  const kept = API_MARKETPLACES.filter((m) => ms.includes(m))
+  const kept = ADAPTER_MARKETPLACES.filter((m) => ms.includes(m))
   return kept.length ? kept.join(',') : undefined
 }
 
@@ -28,18 +28,21 @@ export function serializeListOn(ms: readonly Marketplace[]): string | undefined 
 export function useConnectedMarketplaces(): { connected: Marketplace[] | null; error: unknown } {
   const q = useCurrentMarketplaceAccounts()
   if (!q.data) return { connected: q.error ? [] : null, error: q.error }
-  return { connected: API_MARKETPLACES.filter((m) => q.data.live[m]?.status === 'active'), error: null }
+  return { connected: ADAPTER_MARKETPLACES.filter((m) => q.data.live[m]?.status === 'active'), error: null }
 }
 
 export function ListOnPicker({
   value,
   onChange,
   connected,
+  notes,
   className,
 }: {
   value: readonly Marketplace[]
   onChange: (v: Marketplace[]) => void
   connected: readonly Marketplace[] | null
+  /** W3C-42: a calm label per marketplace (listing-flow/publish-note); it never disables a choice. */
+  notes?: Partial<Record<string, string>>
   className?: string
 }) {
   return (
@@ -100,6 +103,15 @@ export function ListOnPicker({
           )
         })}
       </div>
+      {notes && Object.keys(notes).length ? (
+        <ul className="mt-2 flex flex-col gap-0.5" data-testid="list-on-notes">
+          {ADAPTER_MARKETPLACES.filter((m) => notes[m]).map((m) => (
+            <li key={m} className="text-caption text-ink-2" data-testid={`list-on-note-${m}`}>
+              {notes[m]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="mt-2 text-caption text-ink-3">
         Pre-selected from your connected marketplaces. A draft can be prepared before you connect; sending it needs a connection.
         Meesho is coming soon. Myntra, AJIO and Nykaa are not available yet.

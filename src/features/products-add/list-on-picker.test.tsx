@@ -33,6 +33,25 @@ describe('draftOpen', () => {
 })
 
 describe('ListOnPicker', () => {
+  it('W3C-42: shows a publish note as a calm line and keeps the choice open', () => {
+    render(
+      <TooltipProvider>
+        <ListOnPicker value={['amazon']} onChange={vi.fn()} connected={['amazon']} notes={{ amazon: 'Draft and score only on Amazon for now' }} />
+      </TooltipProvider>,
+    )
+    expect(screen.getByTestId('list-on-note-amazon').textContent).toBe('Draft and score only on Amazon for now')
+    expect(screen.getByRole('checkbox', { name: 'Amazon' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('W3C-42: shows no note list when there is nothing to say', () => {
+    render(
+      <TooltipProvider>
+        <ListOnPicker value={['amazon']} onChange={vi.fn()} connected={['amazon']} notes={{}} />
+      </TooltipProvider>,
+    )
+    expect(screen.queryByTestId('list-on-notes')).toBeNull()
+  })
+
   it('shows Flipkart as Coming soon, not choosable, while it is not connected', () => {
     picker(['amazon'])
     expect(screen.getByRole('checkbox', { name: 'Amazon' })).toBeTruthy()

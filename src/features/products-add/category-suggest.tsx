@@ -23,6 +23,7 @@ export function CategorySuggest({
   value,
   onPick,
   onNotListed,
+  hidden,
   disabled,
   className,
 }: {
@@ -33,6 +34,8 @@ export function CategorySuggest({
   onPick: (slug: string) => void
   /** "My category isn’t here", offered when Kuinn finds no category that fits. */
   onNotListed?: () => void
+  /** Categories the catalog lists but does not offer (`enabled: false`): never shown as a chip. */
+  hidden?: ReadonlySet<string>
   disabled?: boolean
   className?: string
 }) {
@@ -59,7 +62,7 @@ export function CategorySuggest({
     ? ({ kind: 'failed', message: 'Kuinn couldn’t load the suggestion. Choose the category, or try again.' } as const)
     : timedOut && answer?.status === 'queued'
       ? ({ kind: 'failed', message: 'This is taking longer than usual. Choose the category, or try again.' } as const)
-      : draftView(answer, asking)
+      : draftView(answer, asking, hidden)
 
   useEffect(() => {
     if (!id || readFailed || answer?.status !== 'queued') return

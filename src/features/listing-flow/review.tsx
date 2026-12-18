@@ -101,6 +101,7 @@ import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
 import { hasResolution, resolutionView } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
+import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
 import { approveAllTargets, approveBlockers, reviewApproveState } from './review-model'
 import { STAGE_SUB } from './run-steps'
@@ -457,6 +458,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : actions.publish.show
                 ? 'Publishing sends this marketplace only.'
                 : 'An operator or owner publishes it.'}
+            {/* W3C-42: a calm label only; it never changes what Publish offers. */}
+            <PublishNote category={listing.category} marketplace={listing.marketplace} className="mt-1" />
           </Banner>
         ) : null}
         {listing.status === 'published' ? (

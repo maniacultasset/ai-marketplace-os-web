@@ -11,6 +11,7 @@ import { Banner } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { usePublishNotes } from '@/features/listing-flow/publish-note'
 import { invalidateListingWork } from '@/features/listings/api'
 import { openForDrafts } from '@/features/marketplaces/meta'
 import { useKeys } from '@/lib/query-keys'
@@ -40,7 +41,7 @@ export function AddMarketplaceDialog({
   open: boolean
   onOpenChange: (v: boolean) => void
   /** Feedback 7: a product read with `photo_views` adds what approval will still need. */
-  products: readonly (Pick<Product, 'id' | 'sku' | 'title' | 'parent_product_id'> & Partial<Pick<Product, 'photo_views' | 'size_chart_check'>>)[]
+  products: readonly (Pick<Product, 'id' | 'sku' | 'title' | 'parent_product_id'> & Partial<Pick<Product, 'photo_views' | 'size_chart_check' | 'category'>>)[]
   listingsOf: (productId: string) => Partial<Record<Marketplace, Listing>>
   /** Marketplaces ticked when the dialog opens. */
   initial?: readonly Marketplace[]
@@ -60,6 +61,8 @@ export function AddMarketplaceDialog({
   // Feedback 7 and 8: said before the draft starts; it never stops the draft.
   const only = products.length === 1 ? products[0] : undefined
   const photosNeeded = only ? neededForApproval(viewGaps(only.photo_views, only.size_chart_check, draftable)) : []
+  // W3C-42: for one product, the backend's publishable per marketplace as a calm label.
+  const publishNotes = usePublishNotes(only?.category, draftable)
 
   const run = async (items: readonly GenerateItem[]) => {
     setSending({ done: 0, total: items.length })
@@ -164,7 +167,7 @@ export function AddMarketplaceDialog({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <ListOnPicker value={draftable} onChange={setChosen} connected={connected} />
+            <ListOnPicker value={draftable} onChange={setChosen} connected={connected} notes={publishNotes} />
             <div className="rounded-banner border border-line bg-subtle px-4 py-3 text-small text-ink-2" aria-live="polite">
               {draftable.length === 0 ? (
                 'Choose at least one marketplace.'

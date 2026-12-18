@@ -9,9 +9,10 @@
  *   table); the full status is the tooltip and the accessible name.
  * - VariantCell: 34px matrix cell; unavailable combinations are dashed and stay in the data.
  *
- * MARKETPLACES lists every marketplace the design shows. Only `supported` ones exist in the API
- * as V1 marketplaces (amazon | flipkart); the rest render honest "Join waitlist"/"Not available"
- * states and never a live control.
+ * MARKETPLACES lists every marketplace the design shows. `supported` means "Kuinn has an adapter
+ * for it" (amazon | flipkart), never "the contract names it": myntra, meesho and nykaa are in the
+ * contract enum but staged, with no adapter. Every marketplace without one renders the honest
+ * roadmap state ("On the roadmap", a disabled "Join waitlist") and never a live control.
  */
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -29,7 +30,8 @@ export type MarketplaceId = ApiMarketplace | 'ajio'
 
 /**
  * Every marketplace the contract names (3.0.0 added myntra, meesho and nykaa to the enum so the
- * V2 engine can describe them). Only the V1 ones below can be connected, drafted or published.
+ * V2 engine can describe them). Being named here is not support: only the adapter marketplaces
+ * below can be connected, drafted or published.
  */
 export const CONTRACT_MARKETPLACES = ['amazon', 'flipkart', 'myntra', 'meesho', 'nykaa'] as const satisfies readonly ApiMarketplace[]
 
@@ -38,6 +40,15 @@ export type V1Marketplace = Extract<ApiMarketplace, 'amazon' | 'flipkart'>
 export const V1_MARKETPLACES = ['amazon', 'flipkart'] as const satisfies readonly V1Marketplace[]
 export const isV1Marketplace = (m: string | null | undefined): m is V1Marketplace =>
   (V1_MARKETPLACES as readonly string[]).includes(m ?? '')
+
+/**
+ * "Supported" in Kuinn means "has an adapter": the one definition every screen uses. The backend
+ * refuses the rest with 501 NOT_IMPLEMENTED "<Name> is not supported in Kuinn yet" (MKT-02).
+ */
+export const hasAdapter = isV1Marketplace
+
+/** In the contract but with no adapter yet (myntra, meesho, nykaa): shown as on the roadmap. */
+export const STAGED_MARKETPLACES = CONTRACT_MARKETPLACES.filter((m) => !hasAdapter(m))
 
 export interface MarketplaceInfo {
   id: MarketplaceId
@@ -48,18 +59,20 @@ export interface MarketplaceInfo {
   color: string
   /** The marketplace's square icon (bundled asset URL). */
   logo: string
-  /** In the API contract (connect, listings, rules). */
+  /** Kuinn has an adapter for it (connect, drafts, publish): `hasAdapter`, never the contract enum. */
   supported: boolean
 }
 
-export const MARKETPLACES: readonly MarketplaceInfo[] = [
-  { id: 'amazon', name: 'Amazon', short: 'Amazon', initial: 'A', color: 'var(--mp-amazon)', logo: amazonLogo, supported: true },
-  { id: 'flipkart', name: 'Flipkart', short: 'Flipkart', initial: 'F', color: 'var(--mp-flipkart)', logo: flipkartLogo, supported: true },
-  { id: 'myntra', name: 'Myntra', short: 'Myntra', initial: 'M', color: 'var(--mp-myntra)', logo: myntraLogo, supported: false },
-  { id: 'ajio', name: 'AJIO', short: 'AJIO', initial: 'A', color: 'var(--mp-ajio)', logo: ajioLogo, supported: false },
-  { id: 'meesho', name: 'Meesho', short: 'Meesho', initial: 'M', color: 'var(--mp-meesho)', logo: meeshoLogo, supported: false },
-  { id: 'nykaa', name: 'Nykaa Fashion', short: 'Nykaa', initial: 'N', color: 'var(--mp-nykaa)', logo: nykaaLogo, supported: false },
-]
+export const MARKETPLACES: readonly MarketplaceInfo[] = (
+  [
+    { id: 'amazon', name: 'Amazon', short: 'Amazon', initial: 'A', color: 'var(--mp-amazon)', logo: amazonLogo },
+    { id: 'flipkart', name: 'Flipkart', short: 'Flipkart', initial: 'F', color: 'var(--mp-flipkart)', logo: flipkartLogo },
+    { id: 'myntra', name: 'Myntra', short: 'Myntra', initial: 'M', color: 'var(--mp-myntra)', logo: myntraLogo },
+    { id: 'ajio', name: 'AJIO', short: 'AJIO', initial: 'A', color: 'var(--mp-ajio)', logo: ajioLogo },
+    { id: 'meesho', name: 'Meesho', short: 'Meesho', initial: 'M', color: 'var(--mp-meesho)', logo: meeshoLogo },
+    { id: 'nykaa', name: 'Nykaa Fashion', short: 'Nykaa', initial: 'N', color: 'var(--mp-nykaa)', logo: nykaaLogo },
+  ] satisfies Omit<MarketplaceInfo, 'supported'>[]
+).map((m) => ({ ...m, supported: hasAdapter(m.id) }))
 
 export const SUPPORTED_MARKETPLACES = MARKETPLACES.filter((m) => m.supported)
 

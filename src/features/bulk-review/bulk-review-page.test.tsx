@@ -15,6 +15,7 @@ const s = vi.hoisted(() => ({
   profileError: false,
   actions: new Set<string>(['listing:approve', 'listing:publish', 'tenant:read']),
   rows: [] as unknown[],
+  catalog: undefined as unknown,
   review: vi.fn(),
   publish: vi.fn(),
 }))
@@ -35,6 +36,10 @@ vi.mock('@/features/brand/api', async (orig) => ({
 }))
 vi.mock('@/features/products-add/catalog', () => ({
   useAllProducts: () => ({ data: { rows: [{ id: 'p1', title: 'Kurta set', sku: 'KS-1' }] } }),
+}))
+vi.mock('@/features/products/catalog-categories', async (orig) => ({
+  ...(await orig<object>()),
+  useCatalogCategories: () => ({ data: s.catalog, isPending: false }),
 }))
 vi.mock('@/features/listings/api', () => ({
   fetchListingsPage: () => Promise.resolve({ data: s.rows, page: { has_more: false, next_cursor: null, limit: 200 } }),
@@ -76,6 +81,7 @@ beforeEach(() => {
   s.on = true
   s.paused = false
   s.profileError = false
+  s.catalog = undefined
   s.actions = new Set(['listing:approve', 'listing:publish', 'tenant:read'])
   s.review.mockReset()
   s.publish.mockReset()
@@ -210,5 +216,47 @@ describe('BulkReviewPage', () => {
     renderPage()
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
     expect(within(table()).queryByRole('checkbox')).toBeNull()
+  })
+
+  describe('W3C-42: publishable as a calm label', () => {
+    const mp = (support_level: string, publishable: boolean) => [{ marketplace: 'amazon', product_type: 'X', product_type_name: 'X', template_version: 3, support_level, publishable }]
+    const catalog = {
+      suggest_enabled: false,
+      items: [
+        { category: 'tshirts', label: 'T-shirts', enabled: true, group: 'topwear', availability: 'draft', marketplaces: mp('api_validated', false) },
+        { category: 'ethnic_wear_kurta_sets', label: 'Kurta sets', enabled: true, group: 'ethnic', availability: 'draft', marketplaces: mp('api_validated', false) },
+      ],
+    }
+    const approved = () => [
+      listing('a', { status: 'approved', approved_version_id: 'v-a', category: 'tshirts' }),
+      listing('b', { status: 'approved', approved_version_id: 'v-b', category: 'ethnic_wear_kurta_sets' }),
+    ]
+
+    it('still offers and sends Publish for Amazon T-shirts and kurta, with no label', async () => {
+      s.catalog = catalog
+      s.rows = approved()
+      s.publish.mockResolvedValue({ batch_id: 'b1', items: [{ listing_id: 'a', http_status: 202 }, { listing_id: 'b', http_status: 202 }] })
+      renderPage('approved')
+      await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+      expect(screen.queryByTestId('publish-note-amazon')).toBeNull()
+      await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+      const publish = screen.getByTestId('bulk-publish')
+      expect(publish.textContent).toContain('2')
+      expect((publish as HTMLButtonElement).disabled).toBe(false)
+      await userEvent.click(publish)
+      await userEvent.click(await screen.findByTestId('bulk-publish-confirm'))
+      await waitFor(() => expect(s.publish).toHaveBeenCalledTimes(1))
+      expect(s.publish.mock.calls[0]![0].items).toHaveLength(2)
+    })
+
+    it('leaves the pause to the pause banner: no category label while publishing to Amazon is paused', async () => {
+      s.catalog = catalog
+      s.paused = true
+      s.rows = approved()
+      renderPage('approved')
+      await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+      expect(screen.getByText('Publishing to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
+      expect(within(table()).queryAllByTestId('publish-note-amazon')).toEqual([])
+    })
   })
 })

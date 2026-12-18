@@ -29,7 +29,7 @@ import { OWNER_APPROVAL_HASH, useApproverState } from '@/features/team-account/a
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { useHasProducts } from './api'
-import { API_MARKETPLACES, brandProfileDone, setupProgress, setupSteps, type SetupStep } from './model'
+import { ADAPTER_MARKETPLACES, brandProfileDone, setupProgress, setupSteps, type SetupStep } from './model'
 
 type StepLink = '/setup/brand' | '/setup/manufacturer' | '/marketplaces' | '/team' | '/add'
 const STEP_LINK: Record<SetupStep['id'], StepLink> = {
@@ -72,7 +72,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
   const failed = profile.isError || manufacturer.isError || accounts.isError || products.isError
   // GET /members failing leaves only the teammate step unknown.
   const approverUnknown = approver === 'unknown'
-  const connected = accounts.data ? API_MARKETPLACES.filter((m) => accounts.data.live[m]?.status === 'active') : []
+  const connected = accounts.data ? ADAPTER_MARKETPLACES.filter((m) => accounts.data.live[m]?.status === 'active') : []
   const selfApproval = profile.data?.data.owner_self_approval === true
   // An owner alone (setting off) or a brand with the setting on: the setting is the way forward,
   // so the step never asks only for a teammate invite.

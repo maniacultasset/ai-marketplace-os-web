@@ -2,15 +2,19 @@
  * Pure logic for the Marketplaces (p04 layout), Settings and Activity screens. No React here, so
  * every rule is unit tested (model.test.ts).
  */
-import type { MarketplaceId, V1Marketplace } from '@/components/la/marketplace'
+import { hasAdapter, MARKETPLACES, V1_MARKETPLACES, type MarketplaceId, type V1Marketplace } from '@/components/la/marketplace'
 import { ROADMAP } from '@/components/la/roadmap'
 import { NOT_YET } from '@/components/la/unavailable'
 import type { CurrentAccounts, Marketplace, MarketplaceAccount } from '@/features/marketplaces/api'
 
-export const SUPPORTED: readonly V1Marketplace[] = ['amazon', 'flipkart']
+/**
+ * The marketplaces with a connect row: those Kuinn has an adapter for (`hasAdapter`). Myntra,
+ * Meesho and Nykaa are in the contract enum but staged, so they are not here.
+ */
+export const SUPPORTED: readonly V1Marketplace[] = V1_MARKETPLACES
 
 export function isSupported(id: string): id is V1Marketplace {
-  return (SUPPORTED as readonly string[]).includes(id)
+  return hasAdapter(id)
 }
 
 /** What one supported marketplace row shows (left list) and what its detail card offers. */
@@ -82,9 +86,11 @@ export function isTokenExpired(account: MarketplaceAccount | null, now: number):
 }
 
 /**
- * Unsupported marketplaces in the order p04 lists them. Myntra and Meesho show "Connect" in the
- * design; in v1 none of the four is in the API, so every one reads "On the roadmap" with one
- * disabled "Join waitlist" (la/unavailable `ROADMAP`, the landing page's wording; prod QA 9 Nov).
+ * Every marketplace with no adapter, in the order p04 lists them: the staged contract members
+ * (Myntra, Meesho, Nykaa) and AJIO. Myntra and Meesho show "Connect" in the design; with no adapter
+ * there is nothing to connect, so each reads "On the roadmap" with one disabled "Join waitlist"
+ * (la/unavailable `ROADMAP`, the landing page's wording; prod QA 9 Nov). A roadmap tile never
+ * shows Connect, even when an account for it comes back from the API.
  */
 export interface WaitlistRow {
   id: Exclude<MarketplaceId, V1Marketplace>
@@ -93,8 +99,8 @@ export interface WaitlistRow {
   reason: string
 }
 
-export const WAITLIST: readonly WaitlistRow[] = (['myntra', 'ajio', 'meesho', 'nykaa'] as const).map((id) => ({
-  id,
+export const WAITLIST: readonly WaitlistRow[] = MARKETPLACES.filter((m) => !m.supported).map((m) => ({
+  id: m.id as WaitlistRow['id'],
   note: ROADMAP.label,
   reason: ROADMAP.reason,
 }))

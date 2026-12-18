@@ -19,7 +19,8 @@ export const isMappedCategory = (slug: string) => LISTABLE.includes(slug.trim())
 
 export const UNMAPPED_CATEGORY_HINT = 'The agent can’t list this category yet. Choose one from the list.'
 
-export type CategoryOption = CategoryChoice & { mapped: boolean; group: CategoryGroup }
+/** `note`: a calm word on the category's availability from the backend (W3C-41); absent on the built-in list. */
+export type CategoryOption = CategoryChoice & { mapped: boolean; group: CategoryGroup; note?: string }
 
 /**
  * The choices for a new product: apparel, plus lamps while the lamps switch is on. The current

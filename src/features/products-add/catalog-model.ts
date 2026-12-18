@@ -19,14 +19,14 @@ export type Listing = Schema<'ListingOut'>
 export type Issue = Schema<'IssueOut'>
 export type Marketplace = Schema<'Marketplace'>
 
-export const API_MARKETPLACES: readonly Marketplace[] = ['amazon', 'flipkart']
+export const ADAPTER_MARKETPLACES: readonly Marketplace[] = ['amazon', 'flipkart']
 
 /**
  * The first marketplace this product has no listing on that a draft can start for now (Flipkart
  * only once it is connected, marketplaces/meta `draftOpen`), or null.
  */
 export function firstListable(listings: Partial<Record<Marketplace, unknown>>, connected: readonly Marketplace[] | null): Marketplace | null {
-  return API_MARKETPLACES.find((m) => !listings[m] && draftOpen(m, connected)) ?? null
+  return ADAPTER_MARKETPLACES.find((m) => !listings[m] && draftOpen(m, connected)) ?? null
 }
 
 /** Overall status of a product, from its listings (one word per row, p07 "Overall"). */

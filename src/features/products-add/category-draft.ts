@@ -28,6 +28,7 @@ const KEY = /^[a-z][a-z0-9_]{0,63}$/
 const TEXT_MAX = 200
 const ATTR_MAX = 60
 const DESCRIPTION_MAX = 5000
+const NONE: ReadonlySet<string> = new Set()
 
 /** The draft the form sends (pure): the name, the brand, the filled attribute values and the description. */
 export function draftBody(title: string, brand: string, attrs: Readonly<Record<string, string>>, description = ''): DraftIn {
@@ -59,13 +60,18 @@ export type DraftView =
   | { kind: 'unavailable' }
   | { kind: 'failed'; message: string }
 
-/** The view for the latest answer (pure). Highest confidence first, as the backend sends them. */
-export function draftView(answer: DraftSuggestion | null | undefined, asking: boolean): DraftView {
+/**
+ * The view for the latest answer (pure). Highest confidence first, as the backend sends them.
+ * W3C-41: a candidate in `hidden` (the catalog lists it with `enabled: false`, e.g. behind the
+ * NEW_CATEGORIES_ENABLED switch) is never offered as a chip. The backend already leaves such a
+ * category out; this keeps a stale answer from offering one.
+ */
+export function draftView(answer: DraftSuggestion | null | undefined, asking: boolean, hidden: ReadonlySet<string> = NONE): DraftView {
   if (asking || answer?.status === 'queued') return { kind: 'asking' }
   if (!answer) return { kind: 'idle' }
   if (answer.status === 'unavailable') return { kind: 'unavailable' }
   if (answer.status === 'failed') return { kind: 'failed', message: 'Kuinn couldn’t suggest a category this time. Choose one, or try again.' }
-  const sorted = [...(answer.candidates ?? [])].sort((a, b) => b.confidence - a.confidence)
+  const sorted = [...(answer.candidates ?? [])].filter((c) => !hidden.has(c.category)).sort((a, b) => b.confidence - a.confidence)
   const d = answerDoubt(answer.not_listed, answer.looks_like, sorted[0]?.category)
   const { notListed, looksLike } = d
   const candidates = sorted.map((c) => (isForcedPick(c.category, d) && !c.unsure ? { ...c, unsure: true } : c))

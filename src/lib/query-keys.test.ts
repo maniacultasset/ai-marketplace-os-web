@@ -29,6 +29,11 @@ describe('query keys', () => {
     expect(k.issues.list()).toEqual(k.issues.list({ status: 'open' }))
     expect(k.tasks.list()).toEqual(k.tasks.list('open'))
     expect(k.analytics.summary()).toEqual(k.analytics.summary({ from: null, to: null }))
+    expect(k.analytics.aiSpend()).toEqual(k.analytics.aiSpend({ from: null, to: null }))
+  })
+  it('V2 Week 3: AI spend sits under analytics, apart from the summary', () => {
+    expect(isPrefix(k.analytics.all(), k.analytics.aiSpend({ from: '2026-12-01', to: '2026-12-07' }))).toBe(true)
+    expect(k.analytics.aiSpend({ from: '2026-12-01', to: '2026-12-07' })).not.toEqual(k.analytics.summary({ from: '2026-12-01', to: '2026-12-07' }))
   })
   it('brand profile and documents share the brand prefix', () => {
     expect(isPrefix(k.brand.all(), k.brand.profile())).toBe(true)

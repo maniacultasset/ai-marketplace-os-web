@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MARKETPLACES } from '@/components/la/marketplace'
+import { CONTRACT_MARKETPLACES, hasAdapter, MARKETPLACES, marketplaceInfo, STAGED_MARKETPLACES } from '@/components/la/marketplace'
+import { comingSoon, draftOpen, openForDrafts } from '@/features/marketplaces/meta'
 import { NOT_YET } from '@/components/la/unavailable'
 import type { CurrentAccounts, MarketplaceAccount } from '@/features/marketplaces/api'
 import {
@@ -74,7 +75,7 @@ describe('isTokenExpired', () => {
 })
 
 describe('marketplace lists', () => {
-  it('supported = the API Marketplace enum, and the waitlist covers every other designed marketplace', () => {
+  it('supported = has an adapter, and the waitlist covers every other designed marketplace', () => {
     expect(SUPPORTED).toEqual(['amazon', 'flipkart'])
     expect(isSupported('amazon')).toBe(true)
     expect(isSupported('myntra')).toBe(false)
@@ -83,6 +84,43 @@ describe('marketplace lists', () => {
   })
   it('every waitlist row carries the honest reason, never an action', () => {
     for (const w of WAITLIST) expect([w.note, w.reason]).toEqual(['On the roadmap', NOT_YET.waitlist])
+  })
+})
+
+describe('MKT-11: "supported" means "has an adapter"', () => {
+  it('the contract enum is not support: staged myntra, meesho and nykaa have no adapter', () => {
+    expect(STAGED_MARKETPLACES).toEqual(['myntra', 'meesho', 'nykaa'])
+    for (const m of CONTRACT_MARKETPLACES) {
+      expect(hasAdapter(m)).toBe(m === 'amazon' || m === 'flipkart')
+      expect(isSupported(m)).toBe(hasAdapter(m))
+      expect(marketplaceInfo(m).supported).toBe(hasAdapter(m))
+      expect((STAGED_MARKETPLACES as readonly string[]).includes(m)).toBe(!hasAdapter(m))
+    }
+    expect(hasAdapter('ajio')).toBe(false)
+    expect(hasAdapter(undefined)).toBe(false)
+  })
+  it('the roadmap rows are every marketplace with no adapter, in the design order', () => {
+    expect(WAITLIST.map((w) => w.id)).toEqual(['myntra', 'ajio', 'meesho', 'nykaa'])
+    for (const m of STAGED_MARKETPLACES) expect(WAITLIST.map((w) => w.id)).toContain(m)
+  })
+  it('a roadmap row never words Connect', () => {
+    for (const w of WAITLIST) expect(`${w.note} ${w.reason}`).not.toMatch(/connect/i)
+  })
+  it('a staged marketplace never opens drafts or reads Coming soon, even with an account for it', () => {
+    for (const m of STAGED_MARKETPLACES) {
+      expect(draftOpen(m, [m])).toBe(false)
+      expect(draftOpen(m, [])).toBe(false)
+      expect(comingSoon(m, [])).toBe(false)
+    }
+    expect(openForDrafts(['amazon', 'myntra', 'nykaa'], ['amazon', 'myntra', 'nykaa'])).toEqual(['amazon'])
+  })
+  it('keeps the adapter marketplaces as they were', () => {
+    expect(draftOpen('amazon', [])).toBe(true)
+    expect(draftOpen('flipkart', [])).toBe(false)
+    expect(draftOpen('flipkart', ['flipkart'])).toBe(true)
+    expect(comingSoon('flipkart', [])).toBe(true)
+    expect(comingSoon('flipkart', ['flipkart'])).toBe(false)
+    expect(comingSoon('amazon', [])).toBe(false)
   })
 })
 

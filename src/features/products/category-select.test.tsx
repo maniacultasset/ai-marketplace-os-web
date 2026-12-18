@@ -79,7 +79,7 @@ describe('CategorySelect', () => {
       // An older backend sends no `group` (the contract now defaults it to `other`).
       { category: 'tshirts', label: 'T-shirts', enabled: true } as CatalogCategory,
       { category: 'jeans', label: 'Jeans', enabled: true } as CatalogCategory,
-      { category: 'sarees', label: 'Sarees', enabled: true, group: 'ethnic' },
+      { category: 'sarees', label: 'Sarees', enabled: true, group: 'ethnic', availability: 'draft' },
     ]
     render(<Harness catalog={catalog} />)
     await userEvent.click(screen.getByTestId('c-trigger'))
@@ -109,6 +109,43 @@ describe('CategorySelect', () => {
     render(<CategorySelect id="c" value="" onChange={vi.fn()} lampsEnabled={false} />)
     await userEvent.click(screen.getByTestId('c-trigger'))
     expect(screen.queryByTestId('category-not-listed')).toBeNull()
+  })
+})
+
+describe('W3C-41: availability in the picker', () => {
+  const mp = (support_level: 'unsupported' | 'api_validated' | 'live_tested', publishable: boolean) => [
+    { marketplace: 'amazon' as const, product_type: 'X', product_type_name: 'X', template_version: 3, support_level, publishable },
+  ]
+  const catalog: CatalogCategory[] = [
+    { category: 'tshirts', label: 'T-shirts', enabled: true, group: 'topwear', availability: 'draft', marketplaces: mp('api_validated', false) },
+    { category: 'shirts', label: 'Shirts', enabled: false, group: 'topwear', availability: 'not_available', marketplaces: mp('unsupported', false) },
+    { category: 'jeans', label: 'Jeans', enabled: true, group: 'bottomwear', availability: 'available', marketplaces: mp('live_tested', true) },
+    { category: 'home_decor_lamps', label: 'Lamps', enabled: true, group: 'home', availability: 'not_available', marketplaces: mp('unsupported', false) },
+  ]
+
+  it('never offers a switch-gated category, and keeps lamps and T-shirts whatever their availability says', async () => {
+    const onChange = vi.fn()
+    render(<Harness catalog={catalog} onChange={onChange} />)
+    await userEvent.click(screen.getByTestId('c-trigger'))
+    const names = screen.getAllByRole('option').map((o) => o.querySelector('span')?.textContent ?? o.textContent)
+    expect(names).toEqual(['T-shirts', 'Jeans', 'Lamps', 'My category isn’t here'])
+    expect(screen.queryByRole('option', { name: /Shirts$/ })).toBeNull()
+    await userEvent.type(screen.getByPlaceholderText('Search categories'), 'shirts')
+    expect(screen.getAllByRole('option').map((o) => o.querySelector('span')?.textContent ?? o.textContent)).toEqual(['T-shirts', 'My category isn’t here'])
+    await userEvent.click(screen.getByRole('option', { name: 'T-shirts' }))
+    expect(onChange).toHaveBeenCalledWith('tshirts')
+  })
+
+  it('shows availability as a quiet word, not as a block', async () => {
+    const onChange = vi.fn()
+    render(<Harness catalog={catalog} onChange={onChange} />)
+    await userEvent.click(screen.getByTestId('c-trigger'))
+    const notes = screen.getAllByTestId('category-option-note')
+    expect(notes.map((n) => n.textContent)).toEqual(['Detailed checks'])
+    expect(screen.getByRole('option', { name: /Jeans/ }).getAttribute('aria-disabled')).not.toBe('true')
+    expect(screen.getByRole('option', { name: 'Lamps' }).getAttribute('aria-disabled')).not.toBe('true')
+    await userEvent.click(screen.getByRole('option', { name: 'Lamps' }))
+    expect(onChange).toHaveBeenCalledWith('home_decor_lamps')
   })
 })
 

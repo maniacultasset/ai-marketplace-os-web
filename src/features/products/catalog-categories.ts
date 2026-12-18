@@ -4,6 +4,12 @@
  * (lamps only while the backend's lamps switch is on) and, per marketplace, the product type the
  * listing sends. While the read is pending or failed the pickers fall back to the built-in list
  * (./category-options.ts), so the form never blocks on it.
+ *
+ * W3C-41: `enabled` alone decides what can be picked. A category behind the backend's
+ * NEW_CATEGORIES_ENABLED switch arrives with `enabled: false` for a tenant without it, so it is
+ * never offered. `availability` and, per marketplace, `support_level` and `publishable` only
+ * inform: they never hide or block a category (lamps read `not_available` and still list; Amazon
+ * T-shirts and kurta read `publishable: false` and still publish while the backend's guard is off).
  */
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
@@ -16,6 +22,8 @@ export type CatalogCategory = Schema<'CategoryOut'>
 export type CatalogMapping = Schema<'MarketplaceCategoryOut'>
 export type CategoryCatalog = Schema<'CategoryCatalogOut'>
 type Marketplace = CatalogMapping['marketplace']
+export type Availability = CatalogCategory['availability']
+export type SupportLevel = CatalogMapping['support_level']
 
 const NAME: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 const ORDER: readonly Marketplace[] = ['amazon', 'flipkart']
@@ -31,6 +39,50 @@ export function useCatalogCategories() {
 }
 
 /**
+ * The calm word a picker shows beside a category for its availability (W3C-41). `draft` (drafted
+ * and scored from the standard template) is every offered category today, so it says nothing.
+ * `not_available` says nothing either: `enabled` decides what is offered, and lamps read
+ * `not_available` while they still list.
+ */
+export const AVAILABILITY_NOTE: Record<Availability, string | null> = {
+  available: 'Detailed checks',
+  draft: null,
+  not_available: null,
+}
+
+/** The availability word for one category, or null (an older backend sends no `availability`). */
+export function availabilityNote(item: Pick<CatalogCategory, 'availability'> | null | undefined): string | null {
+  const a = item?.availability
+  return a && a in AVAILABILITY_NOTE ? AVAILABILITY_NOTE[a] : null
+}
+
+/** The slugs the catalog lists but does not offer to this tenant (switched off or switch-gated), pure. */
+export function hiddenCategories(items: readonly CatalogCategory[] | null | undefined): ReadonlySet<string> {
+  return new Set((items ?? []).filter((c) => !c.enabled).map((c) => c.category))
+}
+
+export interface CategorySupport {
+  availability: Availability
+  supportLevel: SupportLevel
+  /** The backend's word (true only at `live_tested`). Read, never computed; it stops no publish. */
+  publishable: boolean
+}
+
+/**
+ * What the backend says about listing `category` on `marketplace` (pure): null when the catalog
+ * has no such category or mapping, or comes from an older backend without the W3C-16 fields, so a
+ * screen shows nothing rather than a guess.
+ */
+export function supportFor(items: readonly CatalogCategory[] | null | undefined, category: string | null | undefined, marketplace: string): CategorySupport | null {
+  const slug = (category ?? '').trim()
+  if (!slug || !items) return null
+  const item = items.find((c) => c.category === slug)
+  const m = item?.marketplaces?.find((x) => x.marketplace === marketplace)
+  if (!item || !m || item.availability === undefined || m.support_level === undefined || typeof m.publishable !== 'boolean') return null
+  return { availability: item.availability, supportLevel: m.support_level, publishable: m.publishable }
+}
+
+/**
  * The picker's choices from the catalog (pure): the categories that can be picked, plus the
  * current value when it is another one (an old draft or a switched-off category still shows).
  */
@@ -38,7 +90,10 @@ export function catalogChoices(items: readonly CatalogCategory[], current = ''):
   const cur = current.trim()
   const out: CategoryOption[] = items
     .filter((c) => c.enabled)
-    .map((c) => ({ value: c.category, label: c.label, mapped: true, group: categoryGroup(c.category, c.group) }))
+    .map((c) => {
+      const note = availabilityNote(c)
+      return { value: c.category, label: c.label, mapped: true, group: categoryGroup(c.category, c.group), ...(note ? { note } : {}) }
+    })
   if (cur && !out.some((c) => c.value === cur)) {
     const known = items.find((c) => c.category === cur)
     out.push({ value: cur, label: known?.label ?? cur, mapped: !!known, group: categoryGroup(cur, known?.group) })

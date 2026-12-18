@@ -11,6 +11,7 @@
  */
 import { z } from 'zod'
 import type { ChipStatus } from '@/components/la/status-chip'
+import { V1_MARKETPLACES } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
 import { humanizeCode, isAutoFix, TASK_KIND_LABEL, type Issue, type Task } from '@/features/inbox/model'
 import { NO_TRAIL_TEXT, onVersion, versionRef } from '@/features/listing-flow/auto-fix-model'
@@ -28,7 +29,8 @@ type Account = Schema<'MarketplaceAccountOut'>
 type Tenant = Schema<'TenantOut'>
 type Submission = Schema<'SubmissionOut'>
 
-export const API_MARKETPLACES = ['amazon', 'flipkart'] as const satisfies readonly Marketplace[]
+/** The marketplaces Kuinn has an adapter for (`hasAdapter`); the staged contract members are not here. */
+export const ADAPTER_MARKETPLACES = V1_MARKETPLACES
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Counting helpers                                                                                */
@@ -400,7 +402,7 @@ export function setupSteps(input: {
       id: 'marketplace',
       label: 'Connect a marketplace',
       state: input.activeAccounts > 0 ? 'done' : 'todo',
-      chip: `${input.activeAccounts} of ${API_MARKETPLACES.length}`,
+      chip: `${input.activeAccounts} of ${ADAPTER_MARKETPLACES.length}`,
     },
     { id: 'approver', label: 'Add a teammate who approves', ...yesNo(input.approverDone) },
     { id: 'product', label: 'Add your first product', ...yesNo(input.hasProducts) },

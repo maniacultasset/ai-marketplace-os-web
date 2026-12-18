@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
@@ -34,6 +35,16 @@ vi.mock('@/features/assist/flags', async (orig) => ({
   ...(await orig<object>()),
   useCategorySuggestEnabled: () => suggestOn,
   useLampsEnabled: () => ({ enabled: lampsOn, pending: false }),
+}))
+let requestsOn = false
+vi.mock('@/features/category-requests/api', async (orig) => ({
+  ...(await orig<object>()),
+  useCategoryRequestsEnabled: () => requestsOn,
+}))
+let amazonPaused = false
+vi.mock('@/features/brand/api', async (orig) => ({
+  ...(await orig<object>()),
+  useAmazonPublishing: () => ({ paused: amazonPaused, known: true }),
 }))
 const get = vi.fn((_path: string, _init?: unknown): Promise<unknown> => new Promise(() => {}))
 vi.mock('@/api/client', async (orig) => ({
@@ -70,6 +81,9 @@ beforeEach(() => {
   localStorage.clear()
   suggestOn = false
   lampsOn = false
+  requestsOn = false
+  amazonPaused = false
+  BUILT['listings.publish'] = true
   get.mockReset()
   get.mockImplementation(() => new Promise(() => {}))
   Element.prototype.hasPointerCapture ??= () => false
@@ -116,5 +130,80 @@ describe('Guided form category (SI14)', () => {
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     await userEvent.click(screen.getByRole('option', { name: 'T-shirts' }))
     expect(requirementsAsked()).toEqual(['uncategorized', 'tshirts'])
+  })
+})
+
+describe('W3C-43: "My category isn’t here" request input', () => {
+  const pickNotListed = async () => {
+    await userEvent.click(await screen.findByTestId('g-category-trigger'))
+    await userEvent.click(await screen.findByTestId('category-not-listed'))
+  }
+
+  it('offers the request input once the seller says the category isn’t here, while requests are on', async () => {
+    requestsOn = true
+    setup()
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+    await pickNotListed()
+    expect(await screen.findByLabelText(/Tell us your category/)).toBeTruthy()
+    expect(screen.getByTestId('g-category-not-listed-note')).toBeTruthy()
+  })
+
+  it('puts the input away once a category is picked', async () => {
+    requestsOn = true
+    setup()
+    await pickNotListed()
+    expect(await screen.findByTestId('g-category-request')).toBeTruthy()
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.click(await screen.findByRole('option', { name: 'T-shirts' }))
+    expect(screen.queryByTestId('g-category-request')).toBeNull()
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+  })
+
+  it('shows no input while requests are off', async () => {
+    setup()
+    await pickNotListed()
+    expect(screen.getByTestId('g-category-not-listed-note')).toBeTruthy()
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+  })
+})
+
+describe('W3C-42: the category\'s publish label in the guided form', () => {
+  const amazon = (support_level: string, publishable: boolean) => [{ marketplace: 'amazon', product_type: 'X', product_type_name: 'X', template_version: 3, support_level, publishable }]
+  const CATALOG = {
+    suggest_enabled: false,
+    items: [
+      { category: 'tshirts', label: 'T-shirts', enabled: true, group: 'topwear', availability: 'draft', marketplaces: amazon('api_validated', false) },
+      { category: 'ethnic_wear_kurta_sets', label: 'Kurta sets', enabled: true, group: 'ethnic', availability: 'draft', marketplaces: amazon('api_validated', false) },
+      { category: 'jeans', label: 'Jeans', enabled: true, group: 'bottomwear', availability: 'available', marketplaces: amazon('live_tested', true) },
+    ],
+  }
+  const pick = async (name: string) => {
+    await userEvent.click(await screen.findByTestId('g-category-trigger'))
+    // An available category reads its quiet word too ("Jeans Detailed checks").
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name}`) }))
+  }
+  beforeEach(() => {
+    get.mockImplementation((path: string) => (path === '/catalog/categories' ? ok(CATALOG) : new Promise(() => {})))
+  })
+
+  it.each([
+    ['open', false],
+    ['paused', true],
+  ])('shows no label for Amazon T-shirts or kurta while Amazon publishing is %s', async (_, paused) => {
+    amazonPaused = paused
+    setup(['amazon'])
+    for (const name of ['T-shirts', 'Kurta sets', 'Jeans']) {
+      await pick(name)
+      expect(screen.queryByTestId('g-category-publish')).toBeNull()
+    }
+  })
+
+  it('shows "Draft and score only" for a not-publishable category only where publishing is not built', async () => {
+    BUILT['listings.publish'] = false
+    setup(['amazon'])
+    await pick('T-shirts')
+    expect((await screen.findByTestId('g-category-publish')).textContent).toBe('Draft and score only on Amazon for now')
+    await pick('Jeans')
+    expect(screen.queryByTestId('g-category-publish')).toBeNull()
   })
 })

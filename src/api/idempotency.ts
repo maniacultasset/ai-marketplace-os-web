@@ -54,6 +54,8 @@ export const IDEMPOTENT_OPS = [
   // V2 Week 2: catalog import and bulk "Fix selected".
   'POST /listing-health/catalog-imports',
   'POST /listing-health/fixes',
+  // V2 Week 3: "My category isn’t here" (capabilities.category_requests_enabled).
+  'POST /catalog/category-requests',
 ] as const
 
 export type IdempotentOp = (typeof IDEMPOTENT_OPS)[number]
