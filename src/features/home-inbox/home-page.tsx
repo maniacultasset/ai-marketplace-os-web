@@ -3,7 +3,8 @@
  * item 6): exact counts with a definition each, every tile linked to its filtered list, the
  * things that wait on the caller (product, issue, action), the agent's recent work with its
  * failures and pending jobs, and each marketplace's next step. Everything lands together, after
- * skeletons shaped like the page.
+ * skeletons shaped like the page. One more read sits apart: the Monitoring row (V2 Week 2), only
+ * while `capabilities.monitoring_enabled` is on, with its own loading line.
  *   first run  GET /tenants/me, GET /marketplaces/accounts, GET /products?limit=1 (./first-run)
  */
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -23,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBrandName } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { comingSoon, comingSoonReason } from '@/features/marketplaces/meta'
+import { MonitoringHomeTile } from '@/features/monitoring/home-tile'
 import { useMe } from '@/lib/auth'
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -184,6 +186,8 @@ export function DashboardBody({
           }
         />
       </div>
+
+      <MonitoringHomeTile />
 
       <MarketplaceRow summary={summary} />
 

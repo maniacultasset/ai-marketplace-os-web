@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertSeverity, canAcknowledge, EVENT_LABEL, eventDetail, eventLabel, lifecycleMeta, lifecycleSteps } from './model'
+import { alertSeverity, canAcknowledge, EVENT_LABEL, eventDetail, eventLabel, lifecycleMeta, lifecycleSteps, openAlertsView } from './model'
 
 describe('monitoring model', () => {
   it('words every lifecycle with a glyph, and an unknown one plainly', () => {
@@ -46,5 +46,21 @@ describe('monitoring model', () => {
     expect(eventDetail({ kind: 'suppressed', detail: { first: true } })).toContain('first time')
     expect(eventDetail({ kind: 'price_change', detail: {} })).toBeNull()
     expect(eventDetail({ kind: 'mystery', detail: { a: 1 } })).toBeNull()
+  })
+})
+
+describe('openAlertsView (Home row)', () => {
+  it('zero reads as no open alerts, with no number', () => {
+    expect(openAlertsView({ n: 0, more: false })).toEqual({ value: null, caption: 'No open alerts', attention: false })
+  })
+  it('one and many', () => {
+    expect(openAlertsView({ n: 1, more: false }).value).toBe('1')
+    expect(openAlertsView({ n: 1, more: false }).caption).toMatch(/^open alert on/)
+    expect(openAlertsView({ n: 3, more: false }).caption).toMatch(/^open alerts on/)
+  })
+  it('formats in en-IN and marks a lower bound', () => {
+    expect(openAlertsView({ n: 1234, more: false }).value).toBe('1,234')
+    expect(openAlertsView({ n: 123456, more: false }).value).toBe('1,23,456')
+    expect(openAlertsView({ n: 50, more: true }).value).toBe('50+')
   })
 })

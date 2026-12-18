@@ -149,3 +149,14 @@ export const monitoringSearchSchema = z.object({
   alert: z.uuid().optional().catch(undefined),
 })
 export type MonitoringSearch = z.infer<typeof monitoringSearchSchema>
+
+/**
+ * The Home row's words for the open alert count. `more`: the list has more pages, so `n` is a
+ * lower bound (the API has no total). Open includes acknowledged alerts, as on /monitoring.
+ */
+export function openAlertsView(c: { n: number; more: boolean }): { value: string | null; caption: string; attention: boolean } {
+  if (c.n === 0 && !c.more) return { value: null, caption: 'No open alerts', attention: false }
+  const value = `${c.n.toLocaleString('en-IN')}${c.more ? '+' : ''}`
+  const words = c.n === 1 && !c.more ? 'open alert' : 'open alerts'
+  return { value, caption: `${words} on your live listings, acknowledged ones included`, attention: true }
+}

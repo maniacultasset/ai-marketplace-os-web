@@ -21,6 +21,8 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 const can = vi.hoisted(() => ({ all: true }))
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => can.all }))
+// The Monitoring row has its own read and its own tests (features/monitoring/home-tile.test.tsx).
+vi.mock('@/features/monitoring/home-tile', () => ({ MonitoringHomeTile: () => null }))
 
 const { DashboardBody } = await import('./home-page')
 
