@@ -69,12 +69,15 @@ test.describe('V2 category request', V2, () => {
     await expect(box.getByTestId('g-category-request-status')).toHaveText(`Thanks. We saved “${words}”.`)
     await expect(box.getByTestId('g-category-request-send')).toHaveText('Sent')
 
-    // The same words again send nothing new.
+    // The same words again send nothing new: the button reads Sent and is aria-disabled, and a
+    // forced click on it still sends no request.
+    const send = box.getByTestId('g-category-request-send')
+    await expect(send).toHaveAttribute('aria-disabled', 'true')
     let again = 0
     page.on('request', (r) => {
       if (r.method() === 'POST' && r.url().endsWith('/api/v1/catalog/category-requests')) again += 1
     })
-    await box.getByTestId('g-category-request-send').click()
+    await send.click({ force: true })
     await page.waitForTimeout(500)
     expect(again).toBe(0)
     await expectNoAlert(page)
