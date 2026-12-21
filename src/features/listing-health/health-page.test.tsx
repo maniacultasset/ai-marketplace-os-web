@@ -130,6 +130,21 @@ describe('HealthPage', () => {
     expect(calls.some((c) => c.path.startsWith('/monitoring') || c.path.startsWith('/keywords'))).toBe(false)
   })
 
+  it('V2 Week 4: links to competitors while competitors are on, and reads no competitors route', async () => {
+    const { calls } = setup({
+      'GET /tenants/me': () => json(200, { ...tenant(true), capabilities: { listing_health_enabled: true, competitors_enabled: true } }, { ETag: 'W/"1"' }),
+    })
+    expect(await screen.findByTestId('open-competitors')).toBeTruthy()
+    expect(calls.some((c) => c.path.startsWith('/competitors'))).toBe(false)
+  })
+
+  it('V2 Week 4: no competitors link (and no competitors read) while competitors are off', async () => {
+    const { calls } = setup()
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    expect(screen.queryByTestId('open-competitors')).toBeNull()
+    expect(calls.some((c) => c.path.startsWith('/competitors'))).toBe(false)
+  })
+
   it('shows the report: score with coverage and confidence, compliance apart, dimensions and the fixes in the server order', async () => {
     setup()
     expect(await screen.findByRole('img', { name: /Content Quality 73 out of 100\. Needs work/ })).toBeTruthy()

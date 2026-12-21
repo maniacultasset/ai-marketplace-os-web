@@ -203,6 +203,12 @@ export const OP_ACTION = {
   // V2 Week 3: category requests (capabilities.category_requests_enabled) and the brand's AI spend.
   'POST /catalog/category-requests': 'product:import',
   'GET /analytics/ai-spend': 'analytics:read',
+  // V2 Week 4: competitors (capabilities.competitors_enabled) and profit (capabilities.profit_enabled).
+  'GET /competitors/listings/{listing_id}': 'tenant:read',
+  'POST /competitors/listings/{listing_id}/refresh': 'product:import',
+  'POST /profit/calculate': 'tenant:read',
+  'GET /profit/fee-tables': 'tenant:read',
+  'PATCH /profit/fee-tables/{fee_table_id}': 'settings:manage',
   'GET /admin/quality': PLATFORM_ADMIN,
   'GET /admin/signup-requests': PLATFORM_ADMIN,
   'POST /admin/signup-requests/{request_id}/approve': PLATFORM_ADMIN,

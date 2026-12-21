@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:v2": "playwright test --grep @v2",
     "gen:api": "curl -fsS \"${OPENAPI_URL:?set OPENAPI_URL to the backend /openapi.json}\" -o src/api/openapi.json && openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
     "typecheck": "tsc -b",
     "gen:headers": "node scripts/refresh-backend-headers.ts"

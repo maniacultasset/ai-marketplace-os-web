@@ -142,6 +142,8 @@ describe('W3C-41: availability in the picker', () => {
     await userEvent.click(screen.getByTestId('c-trigger'))
     const notes = screen.getAllByTestId('category-option-note')
     expect(notes.map((n) => n.textContent)).toEqual(['Detailed checks'])
+    // Polish: a long name wraps beside its note at 320px; it is never cut off with an ellipsis.
+    for (const o of screen.getAllByRole('option')) expect(o.querySelector('span')?.className ?? '').not.toContain('truncate')
     expect(screen.getByRole('option', { name: /Jeans/ }).getAttribute('aria-disabled')).not.toBe('true')
     expect(screen.getByRole('option', { name: 'Lamps' }).getAttribute('aria-disabled')).not.toBe('true')
     await userEvent.click(screen.getByRole('option', { name: 'Lamps' }))

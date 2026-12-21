@@ -10,6 +10,9 @@
  *
  * V2 Week 2 adds "Fix selected" (./fix-selected.tsx, draft pending the team's flow review): only
  * while fixes are on for the brand and the role may fix, with each item's answer shown.
+ *
+ * W4-U-CARRY-3 adds "Scan selected" (./scan-selected.tsx): one scan request for up to 200 selected
+ * listings, then each scan's summary as it ends. Shown only to a role that may ask for scans.
  */
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -55,6 +58,9 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { useFixSelected, useFixSelectedShown } from './fix-api'
 import { FixResult, FixRunning, FixUnavailable } from './fix-selected'
+import { useScanSelected, useScanSelectedShown } from './scan-api'
+import { scanCapLine, scanStartRefusal } from './scan-model'
+import { ScanResult, ScanStartError, ScanStarting, ScanUnavailable } from './scan-selected'
 import { BATCH_MAX, bulkApproveEligibility, chunks, foldResult, publishable, resultHeadline, REVIEW_FILTERS, summarizeBatch, type ActionResult, type ReviewFilter } from './model'
 
 export type BulkMarketplace = 'amazon' | 'flipkart'
@@ -253,12 +259,26 @@ export function BulkReviewPage({
   const [confirmPublish, setConfirmPublish] = useState(false)
   const fixShown = useFixSelectedShown()
   const fix = useFixSelected<ReviewRow>()
+  const scanShownBase = useScanSelectedShown()
+  const scan = useScanSelected()
+  const scanShown = scanShownBase && !scan.hidden
   const resultRef = useRef<HTMLDivElement | null>(null)
   const publishRef = useRef<HTMLButtonElement>(null)
   // After a run the bulk bar (and its button) unmounts: move focus to the result.
   useEffect(() => {
-    if (result || fix.result || fix.unavailable) resultRef.current?.focus()
-  }, [result, fix.result, fix.unavailable])
+    if (result || fix.result || fix.unavailable || scan.error || scan.unavailable) resultRef.current?.focus()
+  }, [result, fix.result, fix.unavailable, scan.error, scan.unavailable])
+  // The scan result's first render (not every update while it runs) takes the focus.
+  const scanShownResult = !!scan.items
+  useEffect(() => {
+    if (scanShownResult) resultRef.current?.focus()
+  }, [scanShownResult])
+  // A 404 on the scan request: a selected listing is gone, so read the list again.
+  const reread = !!scanStartRefusal(scan.error)?.reread
+  const refetchList = list.refetch
+  useEffect(() => {
+    if (reread) void refetchList()
+  }, [reread, refetchList])
 
   const byId = useMemo(() => new Map((products.data?.rows ?? []).map((p) => [p.id, p])), [products.data])
   const rows: ReviewRow[] = useMemo(() => list.rows.map((l) => ({ ...l, product: byId.get(l.product_id) })), [list.rows, byId])
@@ -284,6 +304,7 @@ export function BulkReviewPage({
     let done = 0
     setResult(null)
     fix.clear()
+    scan.clear()
     setRunning({ action, done, total: e.eligible.length })
     for (const part of chunks(e.eligible)) {
       try {
@@ -326,11 +347,21 @@ export function BulkReviewPage({
       </Page>
     )
 
-  const busy = !!running || !!fix.running
-  // A role that can neither approve nor publish (nor fix) only browses: no selection, no empty bulk bar.
-  const mayAct = mayApprove || mayPublish || fixShown
+  const busy = !!running || !!fix.running || scan.starting !== null
+  // A role that can neither approve nor publish (nor fix, nor scan) only browses: no selection, no empty bulk bar.
+  const mayAct = mayApprove || mayPublish || fixShown || scanShown
+  const scanCap = scanCapLine(selected.length)
+  const runScan = () => {
+    if (scanCap) return
+    setResult(null)
+    fix.clear()
+    const ids = selected.map((r) => r.id)
+    setSelection({})
+    void scan.run(ids)
+  }
   const runFix = () => {
     setResult(null)
+    scan.clear()
     const rows = selected
     setSelection({})
     void fix.run(rows)
@@ -382,6 +413,18 @@ export function BulkReviewPage({
           </LaCard>
         ) : null}
         {fix.running ? <FixRunning running={fix.running} /> : null}
+        {scan.starting !== null ? <ScanStarting count={scan.starting} /> : null}
+        {scan.items ? <ScanResult items={scan.items} names={names} focusRef={resultRef} onClose={scan.clear} /> : null}
+        {scan.error ? (
+          <div ref={resultRef} tabIndex={-1} className="outline-none">
+            <ScanStartError error={scan.error} onClose={scan.clear} />
+          </div>
+        ) : null}
+        {scan.unavailable ? (
+          <div ref={resultRef} tabIndex={-1} className="outline-none">
+            <ScanUnavailable onClose={scan.clear} />
+          </div>
+        ) : null}
         {result ? <ResultCard result={result} names={names} focusRef={resultRef} onClose={() => setResult(null)} /> : null}
         {fix.result ? <FixResult result={fix.result} names={names} focusRef={resultRef} onClose={fix.clear} /> : null}
         {fix.unavailable ? (
@@ -437,6 +480,11 @@ export function BulkReviewPage({
                   Publish {publishE.eligible.length}
                 </Button>
               ) : null}
+              {scanShown ? (
+                <Button size="sm" variant="secondary" disabled={busy || !!scanCap} onClick={runScan} data-testid="bulk-scan">
+                  Scan {sel.length.toLocaleString('en-IN')}
+                </Button>
+              ) : null}
               {fixShown ? (
                 <Button size="sm" variant="secondary" disabled={busy} onClick={runFix} data-testid="bulk-fix">
                   Fix {sel.length.toLocaleString('en-IN')}
@@ -445,7 +493,8 @@ export function BulkReviewPage({
               <p className="w-full text-caption text-ink-2" data-testid="bulk-skips">
                 {mayApprove && approveE.skipped.length ? `Approve skips ${skippedSummary(approveE.skipped)}. ` : ''}
                 {mayPublish && publishOpen && publishE.skipped.length ? `Publish skips ${skippedSummary(publishE.skipped)}. ` : ''}
-                {fixShown ? 'Fix selected uses each listing’s latest health check; listings without one are skipped.' : ''}
+                {fixShown ? 'Fix selected uses each listing’s latest health check; listings without one are skipped. ' : ''}
+                {scanShown && scanCap ? <span data-testid="bulk-scan-cap">{scanCap}</span> : null}
               </p>
             </BulkBar>
           )}

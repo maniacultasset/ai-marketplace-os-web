@@ -3,6 +3,9 @@
  * status, open issues and last activity. Data: ./catalog.ts (GET /products, /listings, /issues).
  * Search and the filters run over the loaded catalog (the API has no product search or facets);
  * the counts in the segmented filter are computed from the same rows, so they sum to All.
+ * V2 (FE-06): while Listing Health is on, a Health column, a band filter and a health sort, all
+ * read from each listing's `latest_health` (catalog-model `rowHealth`). Off: none of them, and a
+ * `?health=` or `?sort=` in the URL is ignored.
  */
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import type { V1Marketplace } from '@/components/la/marketplace'
@@ -12,6 +15,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import {
+  BandChip,
   Banner,
   BulkBar,
   Glyph,
@@ -20,12 +24,14 @@ import {
   MarketplaceCell,
   MarketplaceName,
   NOT_YET,
+  ProvisionalTag,
   Segmented,
   StatusChip,
   UnavailableButton,
   type ChipStatus,
   type MarketplaceId,
 } from '@/components/la'
+import { confidenceWord, isProvisional, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -55,14 +61,22 @@ import {
   categoriesOf,
   cellChip,
   buildCatalog,
+  filterByHealth,
   filterCatalog,
+  HEALTH_FILTERS,
+  HEALTH_SORTS,
+  isGradedHealth,
   LISTING_FILTERS,
   mergeById,
+  rowHealth,
   serverMatches,
+  sortByHealth,
   productCategoryLabel,
   OVERALL_CHIP,
   type Bucket,
   type CatalogRow,
+  type HealthFilter,
+  type HealthSort,
   type Marketplace,
 } from './catalog-model'
 
@@ -172,6 +186,38 @@ function MarketCell({ row, id, className }: { row: CatalogRow; id: MarketplaceId
   )
 }
 
+/**
+ * The row's listing health (V2): the band chip with the score beside it, Provisional on low
+ * confidence. No number under an ungraded band ("Not enough data"), and "Not scanned" when no
+ * listing has a scan, never 0. With two scanned listings it names the marketplace it shows.
+ */
+function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
+  const { listings } = useContext(LoadCtx)
+  if (listings === 'error') return <Unknown what="Health" />
+  const shown = rowHealth(row)
+  if (!shown) return <span className="text-caption text-ink-3" data-testid="health-not-scanned">Not scanned</span>
+  const { health, marketplace, scanned } = shown
+  const score = isGradedHealth(health) ? scoreText(health.score) : null
+  const name = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? marketplace
+  const confidence = health.confidence ? `${confidenceWord(health.confidence)} confidence` : null
+  return (
+    <span
+      className={cn(ABOVE, 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1', card ? '' : 'max-w-full')}
+      data-testid="health-cell"
+      title={[scanned > 1 ? `Worst of ${scanned} listings: ${name}` : name, confidence].filter(Boolean).join(' · ')}
+    >
+      {score !== null ? (
+        <b className="text-small font-semibold text-ink tabular-nums" data-testid="health-score">
+          {score}
+        </b>
+      ) : null}
+      <BandChip band={(health.band ?? 'unknown') as Band} />
+      {isProvisional(health.confidence) ? <ProvisionalTag /> : null}
+      {scanned > 1 ? <small className="text-caption text-ink-3">{name}</small> : null}
+    </span>
+  )
+}
+
 /** Marketplaces the API can list on today get a column; the rest share one caption line. */
 const LISTABLE = MARKETPLACES.filter((m) => m.supported)
 const NOT_YET_NAMES = MARKETPLACES.filter((m) => !m.supported)
@@ -179,6 +225,16 @@ const NOT_YET_NAMES = MARKETPLACES.filter((m) => !m.supported)
   .join(', ')
 
 const SK_PILL = <Skeleton className="h-[22px] w-20 rounded-full" />
+
+const HEALTH_COLUMN = col.display({
+  id: 'health',
+  header: 'Health',
+  meta: { className: 'w-[150px]', skeleton: SK_PILL },
+  cell: ({ row }) => <HealthCell row={row.original} />,
+})
+
+/** The table's columns; the Health column only while Listing Health is on (after Overall). */
+const columnsFor = (health: boolean) => (health ? [...columns.slice(0, -2), HEALTH_COLUMN, ...columns.slice(-2)] : columns)
 
 const columns = col.columns([
   selectionColumn<CatalogRow>(),
@@ -257,7 +313,20 @@ const columns = col.columns([
   }),
 ])
 
-function ProductCard({ row, selected, toggle, canSelect }: { row: CatalogRow; selected: boolean; toggle: (v: boolean) => void; canSelect: boolean }) {
+function ProductCard({
+  row,
+  selected,
+  toggle,
+  canSelect,
+  health,
+}: {
+  row: CatalogRow
+  selected: boolean
+  toggle: (v: boolean) => void
+  canSelect: boolean
+  /** V2: show the Health line (Listing Health on). */
+  health?: boolean
+}) {
   return (
     <div className={cn('relative rounded-card border p-4', selected ? 'border-brand bg-brand-bg shadow-[var(--selected-ring),var(--shadow-raised-md)]' : 'border-line bg-surface shadow-raised-md')}>
       <div className="flex items-start gap-3">
@@ -296,12 +365,18 @@ function ProductCard({ row, selected, toggle, canSelect }: { row: CatalogRow; se
         </span>
         <RelativeTime iso={row.activityAt} className={cn(ABOVE, 'shrink-0')} />
       </div>
+      {health ? (
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
+          <span className="shrink-0">Health</span>
+          <HealthCell row={row} card />
+        </div>
+      ) : null}
     </div>
   )
 }
 
 /** Loading phone card: the same frame as ProductCard, so the list does not move when it lands. */
-function ProductCardSkeleton() {
+function ProductCardSkeleton({ health }: { health?: boolean }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-raised-md" aria-hidden>
       <div className="flex items-start gap-3">
@@ -323,6 +398,7 @@ function ProductCardSkeleton() {
         {SK_PILL}
         <Skeleton className="h-3 w-14" />
       </div>
+      {health ? <Skeleton className="mt-2 h-[22px] w-32 rounded-full" /> : null}
     </div>
   )
 }
@@ -384,20 +460,36 @@ function FilterSelect({
   value,
   onChange,
   options,
+  ariaLabel,
+  anyLabel,
+  testId,
+  filterIcon = true,
 }: {
   label: string
   value: string | null
   onChange: (v: string | null) => void
   options: readonly { value: string; label: string }[]
+  /** Default "Filter by <label>". */
+  ariaLabel?: string
+  /** The first item, which clears the choice. Default "Any <label>". */
+  anyLabel?: string
+  testId?: string
+  /** The funnel before the label (off for the sort, which filters nothing). */
+  filterIcon?: boolean
 }) {
   return (
     <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? null : v)}>
-      <SelectTrigger size="sm" aria-label={`Filter by ${label.toLowerCase()}`} className="h-[34px] w-auto min-w-[120px] gap-2 font-semibold">
-        <Icon name="filter" size={14} className="text-ink-2" />
+      <SelectTrigger
+        size="sm"
+        aria-label={ariaLabel ?? `Filter by ${label.toLowerCase()}`}
+        className="h-[34px] w-auto min-w-[120px] gap-2 font-semibold"
+        data-testid={testId}
+      >
+        {filterIcon ? <Icon name="filter" size={14} className="text-ink-2" /> : null}
         <SelectValue placeholder={label}>{value ? options.find((o) => o.value === value)?.label : label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL}>Any {label.toLowerCase()}</SelectItem>
+        <SelectItem value={ALL}>{anyLabel ?? `Any ${label.toLowerCase()}`}</SelectItem>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}
@@ -458,6 +550,11 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const listing = filters.listing ?? null
   const { amazonPublishingPaused } = useChipContext()
   const bulkReview = useListingHealthEnabled()
+  // V2 health column, filter and sort: only while Listing Health is on; off, the URL's values are ignored.
+  const healthOn = bulkReview
+  const healthFilter: HealthFilter | null = healthOn ? (filters.health ?? null) : null
+  const healthSort: HealthSort | null = healthOn ? (filters.sort ?? null) : null
+  const tableColumns = useMemo(() => columnsFor(healthOn), [healthOn])
   const setQ = (v: string) => setFilters({ q: v })
   const setBucket = (v: Bucket | 'all' | 'archived') => setFilters({ status: v === 'all' ? undefined : v })
   const setCategory = (v: string | null) => setFilters({ category: v ?? undefined })
@@ -493,23 +590,24 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   }, [listing, marketplace, server.state, server.listings, server.products, catalog.products.data, catalog.listings.data, catalog.issues.data, amazonPublishingPaused])
   const filterPending = (!!listing || !!marketplace) && server.state === 'pending'
   // Status and marketplace filters read listings; until they are loaded they would filter on a guess.
-  const rows = useMemo(
-    () =>
-      filterCatalog(scoped ? scoped.rows : listing || filterPending ? [] : catalog.rows, {
-        q,
-        bucket: listingsReady ? bucket : 'all',
-        category,
-        marketplace: listingsReady ? marketplace : null,
-        listing: null,
-        ctx: { amazonPublishingPaused },
-      }),
-    [scoped, filterPending, catalog.rows, q, bucket, category, marketplace, listing, listingsReady, amazonPublishingPaused],
-  )
+  const rows = useMemo(() => {
+    const base = filterCatalog(scoped ? scoped.rows : listing || filterPending ? [] : catalog.rows, {
+      q,
+      bucket: listingsReady ? bucket : 'all',
+      category,
+      marketplace: listingsReady ? marketplace : null,
+      listing: null,
+      ctx: { amazonPublishingPaused },
+    })
+    // Health is read from the listings too: no health filter or sort on a guess.
+    if (!listingsReady) return base
+    return sortByHealth(filterByHealth(base, healthFilter), healthSort)
+  }, [scoped, filterPending, catalog.rows, q, bucket, category, marketplace, listing, listingsReady, amazonPublishingPaused, healthFilter, healthSort])
   const byId = useMemo(() => new Map(catalog.rows.map((r) => [r.product.id, r])), [catalog.rows])
   const listingsOf = useCallback((id: string) => byId.get(id)?.listings ?? {}, [byId])
 
-  const filtered = q.trim() !== '' || status !== 'all' || !!category || !!marketplace || !!listing
-  const clear = () => setFilters({ q: undefined, status: undefined, category: undefined, marketplace: undefined, listing: undefined })
+  const filtered = q.trim() !== '' || status !== 'all' || !!category || !!marketplace || !!listing || !!healthFilter
+  const clear = () => setFilters({ q: undefined, status: undefined, category: undefined, marketplace: undefined, listing: undefined, health: undefined })
   const n = catalog.rows.length
 
   const sub = catalog.isPending
@@ -619,15 +717,15 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         isLoading={catalog.isPending || filterPending}
         error={catalog.error}
         onRetry={catalog.refetch}
-        columns={columns}
+        columns={tableColumns}
         getRowId={(r) => r.product.id}
         density="tall"
         skeletonRows={6}
         enableRowSelection
         rowSelection={selection}
         onRowSelectionChange={setSelection}
-        renderCard={(row, s) => <ProductCard row={row} {...s} />}
-        renderCardSkeleton={() => <ProductCardSkeleton />}
+        renderCard={(row, s) => <ProductCard row={row} {...s} health={healthOn} />}
+        renderCardSkeleton={() => <ProductCardSkeleton health={healthOn} />}
         toolbar={
           n > 0 || catalog.isPending || !!archivedTotal ? (
             <div className="flex flex-col gap-2">
@@ -651,6 +749,27 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                     ]}
                   />
                 )}
+                {healthOn && catalog.listingsState !== 'error' ? (
+                  <>
+                    <FilterSelect
+                      label="Health"
+                      value={healthFilter}
+                      onChange={(v) => setFilters({ health: (v as HealthFilter | null) ?? undefined })}
+                      options={HEALTH_FILTERS}
+                      testId="products-health-filter"
+                    />
+                    <FilterSelect
+                      label="Sort"
+                      value={healthSort}
+                      onChange={(v) => setFilters({ sort: (v as HealthSort | null) ?? undefined })}
+                      options={HEALTH_SORTS}
+                      ariaLabel="Sort products"
+                      anyLabel="Newest first"
+                      testId="products-health-sort"
+                      filterIcon={false}
+                    />
+                  </>
+                ) : null}
                 <GlyphKey />
               </div>
               {listing && server.state === 'error' ? (

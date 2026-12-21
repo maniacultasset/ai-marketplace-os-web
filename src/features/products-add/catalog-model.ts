@@ -10,6 +10,7 @@
  */
 import type { Schema, V1Paths } from '@/api/types'
 import type { ChipStatus } from '@/components/la/status-chip'
+import { isUngraded, toNumber } from '@/components/la/health-model'
 import { categoryLabel } from '@/features/products/categories'
 import { isApprovedPaused, listingChip, needsYourInfo, type ChipContext, type ChipView } from '@/lib/listing-chip'
 import { draftOpen } from '@/features/marketplaces/meta'
@@ -436,4 +437,90 @@ export function variantMatrix(variants: readonly Product[]): VariantMatrix {
   // that does not exist in the family.
   if (colours.length > 1 && colours.includes(null)) return none
   return { colours, sizes, cells, loose: [] }
+}
+
+/**
+ * V2 Listing Health on the Products list (FE-06). `GET /listings` carries each listing's newest
+ * finished scan as `latest_health` (null: no scan, a scan with no score, or the switch off). A row
+ * is a product with up to one listing per marketplace, so it shows one of them, and the cell, the
+ * band filter and the health sort all read that same one: the worst band (Critical, At risk,
+ * Needs work, then an ungraded scan, then Healthy), then the lower score. A score from one listing
+ * never sits beside the band of another.
+ */
+export type ListingHealth = Schema<'ListingHealthOut'>
+
+/** Worst first. An ungraded band (low coverage, or one this build does not know) sits above Healthy. */
+const BAND_RANK: Record<string, number> = { critical: 0, at_risk: 1, needs_work: 2, healthy: 4 }
+const bandRank = (band: string | null | undefined) => (band != null && Object.hasOwn(BAND_RANK, band) ? BAND_RANK[band]! : 3)
+
+/** The score arrives as a Decimal string ("72.50"): read as a number, never compared as text. */
+const scoreOf = (h: Pick<ListingHealth, 'score'>): number | null => toNumber(h.score)
+
+/** A graded scan: a known score band and a readable score. Only these show and sort by a number. */
+export const isGradedHealth = (h: Pick<ListingHealth, 'score' | 'band'>) => !isUngraded(h.band) && scoreOf(h) !== null
+
+export interface RowHealth {
+  health: ListingHealth
+  marketplace: Marketplace
+  /** How many of the row's listings have a scan (the cell names the marketplace when more than one). */
+  scanned: number
+}
+
+/** The row's shown health, or null when none of its listings has a scan ("Not scanned"). */
+export function rowHealth(row: Pick<CatalogRow, 'listings'>): RowHealth | null {
+  let pick: RowHealth | null = null
+  let scanned = 0
+  for (const m of ADAPTER_MARKETPLACES) {
+    const h = row.listings[m]?.latest_health
+    if (!h) continue
+    scanned++
+    if (!pick) {
+      pick = { health: h, marketplace: m, scanned: 0 }
+      continue
+    }
+    const a = bandRank(h.band)
+    const b = bandRank(pick.health.band)
+    const lower = (scoreOf(h) ?? Infinity) < (scoreOf(pick.health) ?? Infinity)
+    if (a < b || (a === b && lower)) pick = { health: h, marketplace: m, scanned: 0 }
+  }
+  return pick ? { ...pick, scanned } : null
+}
+
+/** The band filter: the score bands, "Not enough data" (low coverage) and "Not scanned" (no scan). */
+export type HealthFilter = 'healthy' | 'needs_work' | 'at_risk' | 'critical' | 'insufficient_data' | 'not_scanned'
+export const HEALTH_FILTERS: readonly { value: HealthFilter; label: string }[] = [
+  { value: 'healthy', label: 'Healthy' },
+  { value: 'needs_work', label: 'Needs work' },
+  { value: 'at_risk', label: 'At risk' },
+  { value: 'critical', label: 'Critical' },
+  { value: 'insufficient_data', label: 'Not enough data' },
+  { value: 'not_scanned', label: 'Not scanned' },
+]
+
+export function filterByHealth<R extends Pick<CatalogRow, 'listings'>>(rows: readonly R[], f: HealthFilter | null | undefined): R[] {
+  if (!f) return [...rows]
+  return rows.filter((r) => {
+    const h = rowHealth(r)
+    if (f === 'not_scanned') return h === null
+    return h !== null && h.health.band === f
+  })
+}
+
+/** Health order: lowest score first or highest first. Ungraded scans follow the scored rows, and rows with no scan come last, either way. */
+export type HealthSort = 'health_asc' | 'health_desc'
+export const HEALTH_SORTS: readonly { value: HealthSort; label: string }[] = [
+  { value: 'health_asc', label: 'Health: lowest first' },
+  { value: 'health_desc', label: 'Health: highest first' },
+]
+
+/** Stable: rows that tie keep their list order (newest first). No sort keeps the list as it came. */
+export function sortByHealth<R extends Pick<CatalogRow, 'listings'>>(rows: readonly R[], s: HealthSort | null | undefined): R[] {
+  if (!s) return [...rows]
+  const keyed = rows.map((r, i) => {
+    const h = rowHealth(r)
+    const tier = h === null ? 2 : isGradedHealth(h.health) ? 0 : 1
+    return { r, i, tier, score: h && tier === 0 ? scoreOf(h.health)! : 0 }
+  })
+  keyed.sort((a, b) => a.tier - b.tier || (s === 'health_asc' ? a.score - b.score : b.score - a.score) || a.i - b.i)
+  return keyed.map((k) => k.r)
 }

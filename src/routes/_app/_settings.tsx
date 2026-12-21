@@ -1,10 +1,10 @@
 import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
-import { CONCEPT_ICON } from '@/components/la/concept-icons'
-import { IconGlyph, type IconSource } from '@/components/la/icons'
-import { NOT_YET } from '@/components/la/unavailable'
+import { IconGlyph } from '@/components/la/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useCan, type Policy } from '@/lib/permissions'
+import { useProfitEnabled } from '@/features/profit/api'
+import { visibleSettingsItems } from '@/components/app/settings-items'
+import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { ScrollPane, SplitLayout } from '@/components/app/split-layout'
 
@@ -18,48 +18,6 @@ export const Route = createFileRoute('/_app/_settings')({
   component: SettingsLayout,
 })
 
-type SubPath =
-  | '/brand'
-  | '/settings/compliance'
-  | '/settings'
-  | '/team'
-  | '/rules'
-  | '/settings/imports'
-  | '/account'
-  | '/settings/security'
-
-interface SubItem {
-  label: string
-  icon: IconSource
-  to?: SubPath
-  action?: Policy
-  /** Not available yet: shown disabled with this reason. */
-  reason?: string
-  /**
-   * The group heading this item sits under (sentence case, as the sidebar's section labels). The
-   * heading renders before the first visible item of each group, so a group keeps its heading
-   * when a role hides one of its items.
-   */
-  group?: string
-}
-
-/**
- * Hi-fi items, grouped: what the brand sells by, how the agent works, the workspace, and you.
- * Within each group the hi-fi order is kept. Every item and its route stay; Soon items stay.
- */
-const SETTINGS_ITEMS: readonly SubItem[] = [
-  { label: 'Brand profile', icon: CONCEPT_ICON.brandProfile, to: '/brand', group: 'Brand' },
-  { label: 'Compliance', icon: 'shield', to: '/settings/compliance', group: 'Brand' },
-  { label: 'Marketplace rules', icon: CONCEPT_ICON.rules, to: '/rules', group: 'Brand' },
-  { label: 'Autonomy', icon: 'sliders', to: '/settings', group: 'Agent' },
-  { label: 'Notifications', icon: 'bell', reason: NOT_YET.notifications, group: 'Agent' },
-  { label: 'Team and brands', icon: 'users', to: '/team', action: 'team:manage', group: 'Workspace' },
-  { label: 'Imports history', icon: 'table', to: '/settings/imports', group: 'Workspace' },
-  { label: 'Audit log', icon: CONCEPT_ICON.auditLog, reason: NOT_YET.auditLog, group: 'Workspace' },
-  { label: 'Account', icon: 'user', to: '/account', group: 'You' },
-  { label: 'Security', icon: 'lock', to: '/settings/security', group: 'You' },
-]
-
 /** Shared by links and the disabled "Soon" rows, so both sit on the same box and line up. */
 const ROW = 'flex shrink-0 items-center gap-2.5 rounded-tile border border-transparent px-3 py-2 whitespace-nowrap max-lg:min-h-11'
 
@@ -67,7 +25,8 @@ const LINK = `tactile ${ROW} text-ink-2 hover:bg-hover hover:text-ink active:sha
 
 function SettingsLayout() {
   const can = useCan()
-  const items = SETTINGS_ITEMS.filter((i) => !i.action || can(i.action))
+  const profit = useProfitEnabled()
+  const items = visibleSettingsItems(can, { profit })
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const navRef = useRef<HTMLElement>(null)
   // Below 1024px the nav scrolls sideways: keep the active item in view after each navigation.

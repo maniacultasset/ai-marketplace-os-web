@@ -158,10 +158,14 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
       current: 4,
       done: [true, true, true, true, false],
       stoppedAt: 4,
+      // Only `not_live` opens an Inbox warning (HealthFixOut.verify_failed_reason); a missing or
+      // new reason claims none.
       stopped:
         fix.verify_failed_reason === 'superseded'
           ? 'A newer change replaced this fix before it could be checked live.'
-          : 'The marketplace did not show the fix in time. An Inbox warning is open for it.',
+          : fix.verify_failed_reason === 'not_live'
+            ? 'The marketplace did not show the fix in time. An Inbox warning is open for it.'
+            : 'Kuinn could not confirm the fix live on the marketplace.',
       next: null,
     }
   }

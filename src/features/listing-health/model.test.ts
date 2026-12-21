@@ -72,6 +72,12 @@ describe('fixStepView', () => {
     expect(fixStepView({ state: 'rejected' }, passedOnly).stopped).toContain('a reviewer turned it down, the listing changed')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'not_live' }).stopped).toContain('Inbox warning')
     expect(fixStepView({ state: 'verify_failed', verify_failed_reason: 'superseded' }).stopped).toContain('newer change')
+    // A missing or new reason names no Inbox warning it can't vouch for.
+    for (const reason of [null, 'brand_new_reason' as never]) {
+      const v = fixStepView({ state: 'verify_failed', verify_failed_reason: reason })
+      expect(v.stopped).toBe('Kuinn could not confirm the fix live on the marketplace.')
+      expect(v.stoppedAt).toBe(4)
+    }
   })
 })
 

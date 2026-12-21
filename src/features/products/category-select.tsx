@@ -102,7 +102,7 @@ export function CategoryCombobox({
                       close()
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate">{c.mapped ? c.label : `${c.label} (no template)`}</span>
+                    <span className="min-w-0 flex-1 break-words">{c.mapped ? c.label : `${c.label} (no template)`}</span>
                     {c.note ? (
                       <span className="shrink-0 text-caption text-ink-3" data-testid="category-option-note">
                         {c.note}

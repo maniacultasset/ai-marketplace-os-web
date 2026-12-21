@@ -113,11 +113,13 @@ function RequestForm({ id, productId, className }: { id: string; productId: stri
           </Button>
         </div>
       </LaField>
+      {/* Always there, so a calm wait or resend is read out without interrupting; only a failure is an alert. */}
       <p className="text-caption text-ink-2" role="status" aria-live="polite" data-testid={`${id}-status`}>
         {saved !== null ? `Thanks. We saved “${saved}”.` : null}
+        {refusal && refusal.kind !== 'failed' ? <span data-testid={`${id}-refusal`}>{refusal.message}</span> : null}
       </p>
-      {refusal ? (
-        <p className={cn('text-caption', refusal.kind === 'failed' ? 'text-danger' : 'text-ink-2')} role="alert" data-testid={`${id}-refusal`}>
+      {refusal?.kind === 'failed' ? (
+        <p className="text-caption text-danger" role="alert" data-testid={`${id}-refusal`}>
           {refusal.message}
         </p>
       ) : null}
