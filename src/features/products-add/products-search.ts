@@ -5,11 +5,13 @@
  */
 import { z } from 'zod'
 import { V1_MARKETPLACES } from '@/components/la/marketplace'
-import { BUCKETS, LISTING_FILTERS, type Bucket, type ListingFilter } from './catalog-model'
+import { BUCKETS, HEALTH_FILTERS, HEALTH_SORTS, LISTING_FILTERS, type Bucket, type HealthFilter, type HealthSort, type ListingFilter } from './catalog-model'
 
 /** `archived` is the Archived view (`GET /products?archived=true`), not a listing bucket. */
 const STATUS_VALUES = [...BUCKETS.map((b) => b.value), 'archived'] as unknown as [Bucket | 'archived', ...(Bucket | 'archived')[]]
 const LISTING_VALUES = Object.keys(LISTING_FILTERS) as [ListingFilter, ...ListingFilter[]]
+const HEALTH_VALUES = HEALTH_FILTERS.map((f) => f.value) as unknown as [HealthFilter, ...HealthFilter[]]
+const SORT_VALUES = HEALTH_SORTS.map((s) => s.value) as unknown as [HealthSort, ...HealthSort[]]
 
 export const productsSearchSchema = z.object({
   /** The overall status bucket, or `archived` (the archived products); absent is All. */
@@ -26,6 +28,10 @@ export const productsSearchSchema = z.object({
     .catch(undefined),
   /** Name or SKU search over the loaded products. */
   q: z.string().max(200).optional().catch(undefined),
+  /** V2: rows whose shown listing health is in this band, or `not_scanned`. Read only while Listing Health is on. */
+  health: z.enum(HEALTH_VALUES).optional().catch(undefined),
+  /** V2: order by listing health (absent: the list's own order, newest first). Read only while Listing Health is on. */
+  sort: z.enum(SORT_VALUES).optional().catch(undefined),
 })
 export type ProductsSearch = z.infer<typeof productsSearchSchema>
 
@@ -37,5 +43,7 @@ export function cleanProductsSearch(s: ProductsSearch): ProductsSearch {
   if (s.marketplace) out.marketplace = s.marketplace
   if (s.category) out.category = s.category
   if (s.q && s.q.trim() !== '') out.q = s.q
+  if (s.health) out.health = s.health
+  if (s.sort) out.sort = s.sort
   return out
 }

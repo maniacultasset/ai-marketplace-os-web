@@ -60,6 +60,7 @@ refresh token as theft.
 | `pnpm lint` | oxlint |
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm e2e` | End-to-end tests (Playwright), see below |
+| `pnpm e2e:v2` | Only the V2 end-to-end specs (tag `@v2`), see below |
 | `pnpm gen:api` | Refresh `src/api/openapi.json` and `src/api/schema.d.ts` from `OPENAPI_URL` (or copy the backend's committed `packages/schemas/jsonschema/openapi.json` and run `openapi-typescript`) |
 
 ## Deploying
@@ -180,6 +181,19 @@ because the seed users have no authenticator. Run it twice, once per mode:
 pnpm e2e tests/e2e/mfa.spec.ts   # backend started with MFA_ENFORCEMENT=all, MFA_GRACE_UNTIL=<future, with offset>
 pnpm e2e tests/e2e/mfa.spec.ts   # backend restarted with MFA_ENFORCEMENT=off
 ```
+
+The V2 specs (`tests/e2e/v2-*.spec.ts`) carry the `@v2` tag, so they run alone with
+`pnpm e2e:v2` (same as `pnpm e2e --grep @v2`). Each one reads the brand's switches from
+`GET /tenants/me` first: while a switch is off it checks the calm "not on" state and the 501;
+while it is on it checks the feature against the same API read the page makes. To cover the on
+paths, start the backend with these on for the seed brands: `LISTING_HEALTH_ENABLED`,
+`LISTING_HEALTH_FIXES_ENABLED`, `MONITORING_ENABLED`, `CATALOG_IMPORT_ENABLED`,
+`AI_SPEND_VIEW_ENABLED` and `CATEGORY_REQUESTS_ENABLED`, with the stub AI engine and the job
+worker running. The import test also needs `E2E_FAKE_MARKETPLACE_URL` and a live Amazon account
+(`marketplaces.spec.ts` connects Bharat Home's). Keep `KEYWORDS_ENABLED`, `COMPETITORS_ENABLED`
+and `PROFIT_ENABLED` off (as in prod) in the same run to cover their off states; turn one on only
+to check its on path. Health scans need the seeded kurta sets evaluation definitions, as the
+backend's `scripts/e2e/listing_health.sh` does.
 
 Sign in with Google has unit tests for every state (`src/features/google/*.test.ts*`). A Playwright
 spec needs the backend's fake Google provider (served next to the fake marketplace) and is not

@@ -101,6 +101,7 @@ describe('CategoryRequestInput', () => {
     await userEvent.type(input(), 'Nehru jackets')
     await userEvent.click(screen.getByTestId('req-send'))
     expect((await screen.findByTestId('req-refusal')).textContent).toBe('That didn’t go through. Send it again.')
+    expect(screen.queryByRole('alert')).toBeNull()
     await userEvent.click(screen.getByTestId('req-send'))
     await waitFor(() => expect(s.calls).toHaveLength(2))
     expect(keyOf(1)).not.toBe(keyOf(0))
@@ -122,6 +123,7 @@ describe('CategoryRequestInput', () => {
     await userEvent.type(input(), 'Nehru jackets')
     await userEvent.click(screen.getByTestId('req-send'))
     expect((await screen.findByTestId('req-refusal')).textContent).toBe('That product isn’t in your catalog any more, so this wasn’t saved.')
+    expect(screen.getByTestId('req-refusal').getAttribute('role')).toBe('alert')
     expect(screen.queryByTestId('req-closed')).toBeNull()
     expect(input()).toBeTruthy()
   })
@@ -145,6 +147,9 @@ describe('CategoryRequestInput', () => {
     await userEvent.type(input(), 'Nehru jackets')
     await userEvent.click(screen.getByTestId('req-send'))
     expect((await screen.findByTestId('req-refusal')).textContent).toBe('You’ve sent the most requests for today. Try again in about 4 hours.')
+    // A wait is calm: read out from the status line that is always there, never an alert.
+    expect(screen.getByTestId('req-status').contains(screen.getByTestId('req-refusal'))).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('sends nothing for blank or over-long words, and Enter never submits a surrounding form', async () => {

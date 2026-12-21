@@ -25,6 +25,13 @@ describe('query keys', () => {
     expect(isPrefix(k.monitoring.all(), k.monitoring.alert('A'))).toBe(true)
     expect(k.monitoring.alerts()).toEqual(k.monitoring.alerts({ state: 'open' }))
   })
+  it('V2 Week 4: competitors sit under the listing detail', () => {
+    expect(isPrefix(k.listings.detail('L'), k.listings.competitors('L'))).toBe(true)
+  })
+  it('V2 Week 4: fee tables sit under the profit prefix, apart from listings', () => {
+    expect(isPrefix(k.profit.all(), k.profit.feeTables())).toBe(true)
+    expect(isPrefix(k.listings.all(), k.profit.feeTables())).toBe(false)
+  })
   it('normalizes filter defaults so equal filters share one cache entry', () => {
     expect(k.issues.list()).toEqual(k.issues.list({ status: 'open' }))
     expect(k.tasks.list()).toEqual(k.tasks.list('open'))

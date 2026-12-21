@@ -28,6 +28,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
+import { CompetitorsLink } from '@/features/competitors/competitors-link'
 import { KeywordsLink } from '@/features/keywords/keywords-link'
 import { useListing } from '@/features/listings/api'
 import { TimelineCard } from '@/features/monitoring/timeline-card'
@@ -345,6 +346,7 @@ export function HealthPage({ listingId }: { listingId: string }) {
               </Link>
             </Button>
             <KeywordsLink listingId={listingId} />
+            <CompetitorsLink listingId={listingId} />
             {slot === 'header' ? scanButton : null}
           </>
         }

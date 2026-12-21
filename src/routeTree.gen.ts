@@ -60,12 +60,15 @@ import { Route as AppSettingsRulesIndexRouteImport } from './routes/_app/_settin
 import { Route as AppSettingsRulesCheckRouteImport } from './routes/_app/_settings/rules/check'
 import { Route as AppSettingsSettingsIndexRouteImport } from './routes/_app/_settings/settings/index'
 import { Route as AppSettingsSettingsComplianceRouteImport } from './routes/_app/_settings/settings/compliance'
+import { Route as AppSettingsSettingsFeesRouteImport } from './routes/_app/_settings/settings/fees'
 import { Route as AppSettingsSettingsImportsRouteImport } from './routes/_app/_settings/settings/imports'
 import { Route as AppSettingsSettingsSecurityRouteImport } from './routes/_app/_settings/settings/security'
+import { Route as AppListingsListingIdCompetitorsRouteImport } from './routes/_app/listings/$listingId/competitors'
 import { Route as AppListingsListingIdHealthRouteImport } from './routes/_app/listings/$listingId/health'
 import { Route as AppListingsListingIdKeywordsRouteImport } from './routes/_app/listings/$listingId/keywords'
 import { Route as AppListingsListingIdLiveRouteImport } from './routes/_app/listings/$listingId/live'
 import { Route as AppListingsListingIdMappingRouteImport } from './routes/_app/listings/$listingId/mapping'
+import { Route as AppListingsListingIdProfitRouteImport } from './routes/_app/listings/$listingId/profit'
 import { Route as AppListingsListingIdReviewRouteImport } from './routes/_app/listings/$listingId/review'
 
 const IndexRoute = IndexRouteImport.update({
@@ -324,6 +327,11 @@ const AppSettingsSettingsComplianceRoute =
     path: '/settings/compliance',
     getParentRoute: () => AppSettingsRoute,
   } as any)
+const AppSettingsSettingsFeesRoute = AppSettingsSettingsFeesRouteImport.update({
+  id: '/settings/fees',
+  path: '/settings/fees',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsSettingsImportsRoute =
   AppSettingsSettingsImportsRouteImport.update({
     id: '/settings/imports',
@@ -335,6 +343,12 @@ const AppSettingsSettingsSecurityRoute =
     id: '/settings/security',
     path: '/settings/security',
     getParentRoute: () => AppSettingsRoute,
+  } as any)
+const AppListingsListingIdCompetitorsRoute =
+  AppListingsListingIdCompetitorsRouteImport.update({
+    id: '/listings/$listingId/competitors',
+    path: '/listings/$listingId/competitors',
+    getParentRoute: () => AppRoute,
   } as any)
 const AppListingsListingIdHealthRoute =
   AppListingsListingIdHealthRouteImport.update({
@@ -358,6 +372,12 @@ const AppListingsListingIdMappingRoute =
   AppListingsListingIdMappingRouteImport.update({
     id: '/listings/$listingId/mapping',
     path: '/listings/$listingId/mapping',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppListingsListingIdProfitRoute =
+  AppListingsListingIdProfitRouteImport.update({
+    id: '/listings/$listingId/profit',
+    path: '/listings/$listingId/profit',
     getParentRoute: () => AppRoute,
   } as any)
 const AppListingsListingIdReviewRoute =
@@ -415,12 +435,15 @@ export interface FileRoutesByFullPath {
   '/products/': typeof AppProductsIndexRoute
   '/rules/check': typeof AppSettingsRulesCheckRoute
   '/settings/compliance': typeof AppSettingsSettingsComplianceRoute
+  '/settings/fees': typeof AppSettingsSettingsFeesRoute
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/listings/$listingId/competitors': typeof AppListingsListingIdCompetitorsRoute
   '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
+  '/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
   '/rules/': typeof AppSettingsRulesIndexRoute
   '/settings/': typeof AppSettingsSettingsIndexRoute
@@ -472,12 +495,15 @@ export interface FileRoutesByTo {
   '/products': typeof AppProductsIndexRoute
   '/rules/check': typeof AppSettingsRulesCheckRoute
   '/settings/compliance': typeof AppSettingsSettingsComplianceRoute
+  '/settings/fees': typeof AppSettingsSettingsFeesRoute
   '/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/listings/$listingId/competitors': typeof AppListingsListingIdCompetitorsRoute
   '/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
+  '/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
   '/rules': typeof AppSettingsRulesIndexRoute
   '/settings': typeof AppSettingsSettingsIndexRoute
@@ -533,12 +559,15 @@ export interface FileRoutesById {
   '/_app/products/': typeof AppProductsIndexRoute
   '/_app/_settings/rules/check': typeof AppSettingsRulesCheckRoute
   '/_app/_settings/settings/compliance': typeof AppSettingsSettingsComplianceRoute
+  '/_app/_settings/settings/fees': typeof AppSettingsSettingsFeesRoute
   '/_app/_settings/settings/imports': typeof AppSettingsSettingsImportsRoute
   '/_app/_settings/settings/security': typeof AppSettingsSettingsSecurityRoute
+  '/_app/listings/$listingId/competitors': typeof AppListingsListingIdCompetitorsRoute
   '/_app/listings/$listingId/health': typeof AppListingsListingIdHealthRoute
   '/_app/listings/$listingId/keywords': typeof AppListingsListingIdKeywordsRoute
   '/_app/listings/$listingId/live': typeof AppListingsListingIdLiveRoute
   '/_app/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
+  '/_app/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/_app/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
   '/_app/_settings/rules/': typeof AppSettingsRulesIndexRoute
   '/_app/_settings/settings/': typeof AppSettingsSettingsIndexRoute
@@ -593,12 +622,15 @@ export interface FileRouteTypes {
     | '/products/'
     | '/rules/check'
     | '/settings/compliance'
+    | '/settings/fees'
     | '/settings/imports'
     | '/settings/security'
+    | '/listings/$listingId/competitors'
     | '/listings/$listingId/health'
     | '/listings/$listingId/keywords'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
+    | '/listings/$listingId/profit'
     | '/listings/$listingId/review'
     | '/rules/'
     | '/settings/'
@@ -650,12 +682,15 @@ export interface FileRouteTypes {
     | '/products'
     | '/rules/check'
     | '/settings/compliance'
+    | '/settings/fees'
     | '/settings/imports'
     | '/settings/security'
+    | '/listings/$listingId/competitors'
     | '/listings/$listingId/health'
     | '/listings/$listingId/keywords'
     | '/listings/$listingId/live'
     | '/listings/$listingId/mapping'
+    | '/listings/$listingId/profit'
     | '/listings/$listingId/review'
     | '/rules'
     | '/settings'
@@ -710,12 +745,15 @@ export interface FileRouteTypes {
     | '/_app/products/'
     | '/_app/_settings/rules/check'
     | '/_app/_settings/settings/compliance'
+    | '/_app/_settings/settings/fees'
     | '/_app/_settings/settings/imports'
     | '/_app/_settings/settings/security'
+    | '/_app/listings/$listingId/competitors'
     | '/_app/listings/$listingId/health'
     | '/_app/listings/$listingId/keywords'
     | '/_app/listings/$listingId/live'
     | '/_app/listings/$listingId/mapping'
+    | '/_app/listings/$listingId/profit'
     | '/_app/listings/$listingId/review'
     | '/_app/_settings/rules/'
     | '/_app/_settings/settings/'
@@ -1093,6 +1131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsSettingsComplianceRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/_settings/settings/fees': {
+      id: '/_app/_settings/settings/fees'
+      path: '/settings/fees'
+      fullPath: '/settings/fees'
+      preLoaderRoute: typeof AppSettingsSettingsFeesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/_settings/settings/imports': {
       id: '/_app/_settings/settings/imports'
       path: '/settings/imports'
@@ -1106,6 +1151,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/security'
       preLoaderRoute: typeof AppSettingsSettingsSecurityRouteImport
       parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/listings/$listingId/competitors': {
+      id: '/_app/listings/$listingId/competitors'
+      path: '/listings/$listingId/competitors'
+      fullPath: '/listings/$listingId/competitors'
+      preLoaderRoute: typeof AppListingsListingIdCompetitorsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/listings/$listingId/health': {
       id: '/_app/listings/$listingId/health'
@@ -1135,6 +1187,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppListingsListingIdMappingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/listings/$listingId/profit': {
+      id: '/_app/listings/$listingId/profit'
+      path: '/listings/$listingId/profit'
+      fullPath: '/listings/$listingId/profit'
+      preLoaderRoute: typeof AppListingsListingIdProfitRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/listings/$listingId/review': {
       id: '/_app/listings/$listingId/review'
       path: '/listings/$listingId/review'
@@ -1151,6 +1210,7 @@ interface AppSettingsRouteChildren {
   AppSettingsTeamRoute: typeof AppSettingsTeamRoute
   AppSettingsRulesCheckRoute: typeof AppSettingsRulesCheckRoute
   AppSettingsSettingsComplianceRoute: typeof AppSettingsSettingsComplianceRoute
+  AppSettingsSettingsFeesRoute: typeof AppSettingsSettingsFeesRoute
   AppSettingsSettingsImportsRoute: typeof AppSettingsSettingsImportsRoute
   AppSettingsSettingsSecurityRoute: typeof AppSettingsSettingsSecurityRoute
   AppSettingsRulesIndexRoute: typeof AppSettingsRulesIndexRoute
@@ -1163,6 +1223,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsTeamRoute: AppSettingsTeamRoute,
   AppSettingsRulesCheckRoute: AppSettingsRulesCheckRoute,
   AppSettingsSettingsComplianceRoute: AppSettingsSettingsComplianceRoute,
+  AppSettingsSettingsFeesRoute: AppSettingsSettingsFeesRoute,
   AppSettingsSettingsImportsRoute: AppSettingsSettingsImportsRoute,
   AppSettingsSettingsSecurityRoute: AppSettingsSettingsSecurityRoute,
   AppSettingsRulesIndexRoute: AppSettingsRulesIndexRoute,
@@ -1206,10 +1267,12 @@ interface AppRouteChildren {
   AppImportsIndexRoute: typeof AppImportsIndexRoute
   AppMarketplacesIndexRoute: typeof AppMarketplacesIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
+  AppListingsListingIdCompetitorsRoute: typeof AppListingsListingIdCompetitorsRoute
   AppListingsListingIdHealthRoute: typeof AppListingsListingIdHealthRoute
   AppListingsListingIdKeywordsRoute: typeof AppListingsListingIdKeywordsRoute
   AppListingsListingIdLiveRoute: typeof AppListingsListingIdLiveRoute
   AppListingsListingIdMappingRoute: typeof AppListingsListingIdMappingRoute
+  AppListingsListingIdProfitRoute: typeof AppListingsListingIdProfitRoute
   AppListingsListingIdReviewRoute: typeof AppListingsListingIdReviewRoute
 }
 
@@ -1246,10 +1309,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppImportsIndexRoute: AppImportsIndexRoute,
   AppMarketplacesIndexRoute: AppMarketplacesIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
+  AppListingsListingIdCompetitorsRoute: AppListingsListingIdCompetitorsRoute,
   AppListingsListingIdHealthRoute: AppListingsListingIdHealthRoute,
   AppListingsListingIdKeywordsRoute: AppListingsListingIdKeywordsRoute,
   AppListingsListingIdLiveRoute: AppListingsListingIdLiveRoute,
   AppListingsListingIdMappingRoute: AppListingsListingIdMappingRoute,
+  AppListingsListingIdProfitRoute: AppListingsListingIdProfitRoute,
   AppListingsListingIdReviewRoute: AppListingsListingIdReviewRoute,
 }
 

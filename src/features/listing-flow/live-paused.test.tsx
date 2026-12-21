@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const PAUSED = 'Publishing to Amazon is paused for now. Approving keeps the listing ready.'
 const s = vi.hoisted(() => ({
   tenant: undefined as undefined | { capabilities?: { amazon_publishing_enabled: boolean } },
+  profit: false,
 }))
 
 const listing = {
@@ -43,6 +44,8 @@ vi.mock('@/features/listings/api', () => ({
 vi.mock('@/features/team-account/approver', async (orig) => ({ ...(await orig<object>()), useOwnerMayApproveOwn: () => false }))
 vi.mock('./list-on', () => ({ ListOnButton: () => null }))
 vi.mock('@/features/listing-health/health-link', () => ({ HealthLink: () => null }))
+// The real ProfitLink on a mocked switch (V2 Week 4).
+vi.mock('@/features/profit/api', () => ({ useProfitEnabled: () => s.profit }))
 vi.mock('@/features/listings/job-memory', () => ({ recallJob: () => 'job-1' }))
 vi.mock('@/features/products/api', () => ({ useProduct: () => ({ isPending: false, data: { title: 'Kurta set', sku: 'K1' } }) }))
 vi.mock('./api', () => ({
@@ -57,6 +60,7 @@ const { LiveScreen } = await import('./live')
 afterEach(() => {
   cleanup()
   s.tenant = undefined
+  s.profit = false
 })
 
 const hero = () => screen.getByTestId('live-hero').textContent ?? ''
@@ -78,5 +82,15 @@ describe('Live screen (tenant capabilities)', () => {
     render(<LiveScreen listingId="l1" />)
     expect(hero()).toContain('It goes out after a person approves it and it is published.')
     expect(screen.getByText('Watch the publish run')).toBeTruthy()
+  })
+
+  it('V2 Week 4: the profit check link shows only while profit is on', () => {
+    s.tenant = { capabilities: { amazon_publishing_enabled: true } }
+    const { unmount } = render(<LiveScreen listingId="l1" />)
+    expect(screen.queryByTestId('open-profit')).toBeNull()
+    unmount()
+    s.profit = true
+    render(<LiveScreen listingId="l1" />)
+    expect(screen.getByTestId('open-profit').textContent).toContain('Profit check')
   })
 })
