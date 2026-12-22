@@ -14,6 +14,7 @@
  */
 import { gtinValid } from '@/features/products/barcode'
 import { codePoints } from '@/features/products/schema'
+import { sizeProfileFor } from '@/features/products/size-profile'
 import { CONTROL_MSG, hasControlChars, money, parseMoney } from '@/lib/validation'
 import { skuProblem } from './guided-model'
 
@@ -282,6 +283,18 @@ export function sizesFromChart(chart: { rows: readonly { size: string }[] } | nu
   let sizes: string[] = []
   for (const r of chart?.rows ?? []) sizes = addTag(sizes, r.size)
   return sizes
+}
+
+/**
+ * The size system a matrix opens with. One the seller saved (numeric, UK, free size) stays. Else
+ * waist categories (jeans, trousers, shorts) with number sizes, or none yet, are numeric. Letter
+ * sizes stay alpha, whatever the category. A saved `alpha` is re-read, because this step used to
+ * save it for every category.
+ */
+export function startingSizeSystem(category: string | null | undefined, sizes: readonly string[], saved?: unknown): string {
+  if (typeof saved === 'string' && saved !== 'alpha' && SIZE_SYSTEMS.some((o) => o.value === saved)) return saved
+  const numbers = sizes.every((z) => /^[0-9]+$/.test(z.trim()))
+  return sizeProfileFor(category).sizeSystem === 'waist' && numbers ? 'numeric' : 'alpha'
 }
 
 /** What a saved variant row carries that the matrix needs. */

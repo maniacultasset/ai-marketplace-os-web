@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv } from './csv-header'
-import { buildFamilyCsv, buildVariants, cellKey, colourCode, colourProblem, emptyVariants, gtinProblem, gtinValid, sizeProblem, validateVariants, variantSku, seedFromVariants, sizesFromChart } from './variants-model'
+import { startingSizeSystem, buildFamilyCsv, buildVariants, cellKey, colourCode, colourProblem, emptyVariants, gtinProblem, gtinValid, sizeProblem, validateVariants, variantSku, seedFromVariants, sizesFromChart } from './variants-model'
 
 describe('variant SKUs', () => {
   it('builds codes like the design', () => {
@@ -151,5 +151,24 @@ describe('sizesFromChart: the sizes a new matrix starts with', () => {
     expect(sizesFromChart(null)).toEqual([])
     expect(sizesFromChart(undefined)).toEqual([])
     expect(sizesFromChart(chart())).toEqual([])
+  })
+})
+
+describe('startingSizeSystem: the size system a matrix opens with', () => {
+  it('is numeric for waist categories with number sizes, or none yet', () => {
+    for (const c of ['jeans', 'trousers', 'shorts']) expect(startingSizeSystem(c, ['32', '34'])).toBe('numeric')
+    expect(startingSizeSystem('jeans', [])).toBe('numeric')
+  })
+  it('stays alpha for letter sizes and for the other categories', () => {
+    expect(startingSizeSystem('jeans', ['S', 'M'])).toBe('alpha')
+    expect(startingSizeSystem('tshirts', ['S'])).toBe('alpha')
+    expect(startingSizeSystem('ethnic_wear_kurta_sets', ['38'])).toBe('alpha')
+    expect(startingSizeSystem(null, [])).toBe('alpha')
+  })
+  it('keeps a saved system, but re-reads alpha, which this step used to save for all', () => {
+    expect(startingSizeSystem('tshirts', ['8'], 'uk')).toBe('uk')
+    expect(startingSizeSystem('jeans', ['32'], 'alpha')).toBe('numeric')
+    expect(startingSizeSystem('jeans', ['S'], 'alpha')).toBe('alpha')
+    expect(startingSizeSystem('jeans', ['32'], 'nonsense')).toBe('numeric')
   })
 })

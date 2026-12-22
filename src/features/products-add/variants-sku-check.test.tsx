@@ -50,6 +50,8 @@ const bulk = () => post.mock.calls.filter((c) => c[0] === '/products/bulk')
 
 beforeEach(() => {
   STYLE['size_chart'] = chart('S', 'M', 'L', 'XL')
+  STYLE['category'] = 'ethnic_wear_kurta_sets'
+  delete STYLE['identifier_exemption']
   get.mockReset()
   post.mockReset()
   get.mockImplementation(() => new Promise(() => {}))
@@ -109,5 +111,26 @@ describe('Variants grid starting sizes (KTEST-E2E-01: chart S, M, L showed S, M,
     open()
     expect(sizeTags()[0]).toContain('0 variants will be created')
     expect(screen.getByText('Add colours or sizes above to build the matrix.')).toBeTruthy()
+  })
+})
+
+describe('What a new matrix starts with', () => {
+  const sent = async () => {
+    post.mockImplementation((path: string) =>
+      path === '/skus/availability-check' ? ok({ checked: 1, taken: [] }) : ok({ import_id: 'i1', job_id: 'j1', status: 'queued' }, 202),
+    )
+    open()
+    await userEvent.click(screen.getByTestId('variants-save'))
+    await waitFor(() => expect(bulk()).toHaveLength(1))
+    const text = await ((bulk()[0]![1].body as FormData).get('file') as File).text()
+    const [head, style] = text.split(/\r?\n/).map((l) => l.split(','))
+    return Object.fromEntries(head!.map((h, i) => [h.replace(/^\uFEFF/, ''), style![i]]))
+  }
+  it('saves jeans as numeric and keeps the exemption confirmed on the product', async () => {
+    Object.assign(STYLE, { category: 'jeans', size_chart: chart('32'), identifier_exemption: true })
+    expect(await sent()).toMatchObject({ size_system: 'numeric', identifier_exemption: 'yes' })
+  })
+  it('saves a kurta set as alpha with no exemption', async () => {
+    expect(await sent()).toMatchObject({ size_system: 'alpha', identifier_exemption: '' })
   })
 })
