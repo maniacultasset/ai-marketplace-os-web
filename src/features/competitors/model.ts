@@ -92,8 +92,8 @@ export function refreshRefusal(err: unknown): Refusal | null {
     }
   if (e.type === 'AUTH_EXPIRED')
     return {
-      title: 'Reconnect Amazon first',
-      line: 'Kuinn needs an active Amazon account to read competitors.',
+      title: 'Connect Amazon first',
+      line: 'Kuinn needs a working Amazon connection to read competitors.',
       testId: 'refresh-reconnect',
       link: { to: '/marketplaces', label: 'Go to marketplaces' },
     }

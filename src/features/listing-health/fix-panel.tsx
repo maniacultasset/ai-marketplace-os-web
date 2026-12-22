@@ -38,6 +38,7 @@ import {
   fixStepView,
   fixUnavailable,
   noChangeView,
+  earlierStops,
   latestRound,
   OUTCOME_LINE,
   outcomeMeta,
@@ -59,6 +60,7 @@ const OUTCOME_TONE = {
 export function ValidationResults({ listingId, fix }: { listingId: string; fix: HealthFix }) {
   const events = useFixEvents(listingId, fix)
   const round = latestRound(events.data?.events)
+  const earlier = earlierStops(events.data?.events)
   if (events.isPending) return <Skeleton className="h-24 w-full rounded-tile" />
   if (events.error)
     return <p className="text-small text-ink-2">{isNotImplemented(events.error) ? 'The safety check results are not available yet.' : 'Couldn’t load the safety checks.'}</p>
@@ -94,6 +96,26 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
           )
         })}
       </ol>
+      {earlier.length ? (
+        <div className="mt-3" data-testid="earlier-rounds">
+          <p className="text-small font-semibold text-ink">Why the earlier tries stopped</p>
+          <ul className="mt-1 flex flex-col gap-2" aria-label="Earlier tries">
+            {earlier.map((e, i) => (
+              <li key={e.round ?? i} className="text-caption text-ink-2">
+                {e.round ? `Round ${e.round}, ` : ''}
+                {checkName(e.check)}
+                <ul className="mt-1 list-disc pl-4">
+                  {e.reasons.map((r) => (
+                    <li key={r} className="break-words">
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {round.passed === false ? (
         <p className="mt-2 text-small text-ink" role="status">
           Kuinn couldn’t fix this safely, so the change never reached approval. The reasons are above.
