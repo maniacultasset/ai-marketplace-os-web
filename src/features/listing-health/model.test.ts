@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
+import type { ListingStatus } from '@/features/listings/model'
 import { pollDelay } from './api'
 import {
   calmRefusal,
@@ -11,7 +12,7 @@ import {
   latestRound,
   noChangeView,
   outcomeMeta,
-  scanForVersion,
+  scanForListing,
   scanReason,
   skipReason,
   SNAPSHOT_ORIGIN,
@@ -31,17 +32,25 @@ const ev = (over: Partial<HealthFixEvent>): HealthFixEvent => ({
   ...over,
 }) as HealthFixEvent
 
-describe('scanForVersion', () => {
+describe('scanForListing', () => {
   const scans = [
-    { id: 's3', status: 'failed' as const, listing_version_id: 'v2' },
+    { id: 's4', status: 'failed' as const, listing_version_id: 'v2' },
+    { id: 's3', status: 'succeeded' as const, listing_version_id: null, snapshot_id: 'n1' },
     { id: 's2', status: 'succeeded' as const, listing_version_id: 'v1' },
     { id: 's1', status: 'succeeded' as const, listing_version_id: 'v2' },
   ]
-  it('picks the newest finished scan of the version, keeping the server order', () => {
-    expect(scanForVersion(scans, 'v2')?.id).toBe('s1')
-    expect(scanForVersion(scans, 'v9')?.id).toBe('s2')
-    expect(scanForVersion(scans, null)?.id).toBe('s2')
-    expect(scanForVersion([], 'v1')).toBeNull()
+  const at = (current_version_id: string | null, status: ListingStatus = 'validated') => scanForListing(scans, { current_version_id, status })?.id
+  it('picks the newest finished scan of a draft, keeping the server order', () => {
+    expect(at('v2')).toBe('s1')
+    expect(at('v9')).toBe('s3')
+    expect(at(null)).toBe('s3')
+    expect(scanForListing(scans, undefined)?.id).toBe('s3')
+    expect(scanForListing([], { current_version_id: 'v1', status: 'validated' })).toBeNull()
+  })
+  it('once published, a newer scan of the marketplace listing wins over the older scan of its draft', () => {
+    expect(at('v2', 'published')).toBe('s3')
+    expect(at('v2', 'needs_review')).toBe('s1') // edited after publishing: the draft is what is reviewed
+    expect(scanForListing([...scans].reverse(), { current_version_id: 'v2', status: 'published' })?.id).toBe('s1')
   })
 })
 

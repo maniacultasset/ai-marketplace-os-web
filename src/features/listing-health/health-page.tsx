@@ -35,7 +35,7 @@ import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { eventText, isScanDone, noChangeView, scanForVersion, scanReason, type HealthScan, type HealthScanSummary } from './model'
+import { eventText, isScanDone, noChangeView, scanForListing, scanReason, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -271,8 +271,8 @@ export function HealthPage({ listingId }: { listingId: string }) {
   const canScan = can(OP_ACTION['POST /listing-health/scans'])
 
   const list = scans.data?.data ?? []
-  // The scan to show waits for the listing, so it is picked once (the current version's scan).
-  const latest = listing.isPending ? null : scanForVersion(list, listing.data?.data.current_version_id)
+  // The scan to show waits for the listing, so it is picked once (the scan of the listing as it is now).
+  const latest = listing.isPending ? null : scanForListing(list, listing.data?.data)
   const activeScan = active.data
   const activeDone = isScanDone(activeScan?.status)
   // The finished scan just asked for wins; until then the newest finished one.
