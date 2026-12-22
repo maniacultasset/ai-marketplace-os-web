@@ -21,16 +21,26 @@ export type ScanStatus = HealthScan['status']
 export const TERMINAL_SCAN: readonly ScanStatus[] = ['succeeded', 'unavailable', 'failed']
 export const isScanDone = (s: ScanStatus | null | undefined) => !!s && TERMINAL_SCAN.includes(s)
 
+type PickableScan = Pick<HealthScanSummary, 'status' | 'listing_version_id' | 'snapshot_id'>
+type ScannedListing = Pick<Schema<'ListingDetail'>, 'current_version_id' | 'status'>
+
 /**
- * The scan to show for a listing version: the newest finished scan of that version, else the
- * newest finished scan (the list is newest first, the server's order).
+ * Whether a scan is of the listing as it is now: of its current version, or, once published, of what
+ * the marketplace shows (a snapshot scan carries no version).
  */
-export function scanForVersion<T extends Pick<HealthScanSummary, 'status' | 'listing_version_id'>>(
-  scans: readonly T[],
-  versionId: string | null | undefined,
-): T | null {
+export const isCurrentScan = (scan: Omit<PickableScan, 'status'>, listing: ScannedListing | null | undefined) =>
+  !!listing &&
+  ((!!listing.current_version_id && scan.listing_version_id === listing.current_version_id) ||
+    (listing.status === 'published' && !!scan.snapshot_id))
+
+/**
+ * The scan to show for a listing: the newest finished scan of it as it is now (`isCurrentScan`), else
+ * the newest finished scan (the list is newest first, the server's order). So a new scan of a
+ * published listing is never hidden behind the older scan of its draft.
+ */
+export function scanForListing<T extends PickableScan>(scans: readonly T[], listing: ScannedListing | null | undefined): T | null {
   const done = scans.filter((s) => s.status === 'succeeded')
-  return (versionId ? done.find((s) => s.listing_version_id === versionId) : undefined) ?? done[0] ?? null
+  return done.find((s) => isCurrentScan(s, listing)) ?? done[0] ?? null
 }
 
 export const SCAN_REASON: Record<HealthScan['reason'], string> = {

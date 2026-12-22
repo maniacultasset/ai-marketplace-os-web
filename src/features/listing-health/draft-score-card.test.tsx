@@ -10,6 +10,7 @@ import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
 import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import report from '@/test/fixtures/health-report.json'
+import type { ListingStatus } from '@/features/listings/model'
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
@@ -37,12 +38,12 @@ const summary = (id: string, version: string) => ({
 })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 5, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]>, on = true) {
+function setup(routes: Record<string, Handler | Handler[]>, on = true, status: ListingStatus = 'validated') {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({ 'GET /tenants/me': () => json(200, tenant(on), { ETag: 'W/"1"' }), ...routes })
   render(
     <QueryClientProvider client={queryClient}>
-      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2' }} />
+      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2', status }} />
     </QueryClientProvider>,
   )
   return api
@@ -100,6 +101,19 @@ describe('DraftScoreCard', () => {
     expect(card.textContent).not.toContain('could check too little')
     expect(screen.getByTestId('compliance-ungraded-line')).toBeTruthy()
     expect(screen.getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
+  })
+
+  it('shows a published listing’s newer marketplace scan, and never calls it an earlier version', async () => {
+    const live = { ...summary('s3', ''), listing_version_id: null, snapshot_id: 'n1' }
+    setup(
+      {
+        'GET /listing-health/scans': () => json(200, page([live, summary('s2', 'v2')])),
+        'GET /listing-health/scans/s3': () => json(200, { ...live, report }),
+      },
+      true,
+      'published',
+    )
+    expect((await screen.findByTestId('draft-score-card')).textContent).not.toContain('earlier version')
   })
 
   it('says when the score is from an earlier version', async () => {

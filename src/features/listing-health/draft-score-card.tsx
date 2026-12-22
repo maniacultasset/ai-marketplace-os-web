@@ -1,6 +1,6 @@
 /**
  * Draft score summary on the V1 Review screen, above Quality gates (V2 Week 1, FE-W1-06): the
- * scan of the current version (else the newest finished scan) as a compact score with its band,
+ * scan of the listing as it is now (else the newest finished scan) as a compact score with its band,
  * coverage and confidence, and a link to the health page.
  *
  * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, and while
@@ -13,12 +13,12 @@ import { isCritical } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
 import type { ListingDetail } from '@/features/listings/model'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
-import { scanForVersion } from './model'
+import { isCurrentScan, scanForListing } from './model'
 
-export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id'> }) {
+export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'status'> }) {
   const enabled = useListingHealthEnabled()
   const scans = useHealthScans(listing.id, { limit: 5 })
-  const pick = scanForVersion(scans.data?.data ?? [], listing.current_version_id)
+  const pick = scanForListing(scans.data?.data ?? [], listing)
   const scan = useHealthScan(listing.id, pick?.id)
   // 404 and 501 hide it (the backend may not serve scans yet); so does any other failed read: the
   // card is extra, and Quality gates below still decide approval. Nothing shows while it loads,
@@ -37,7 +37,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   if (scan.isPending) return null
   const report = scan.data?.report
   if (!report) return null
-  const earlier = !!pick && pick.listing_version_id !== listing.current_version_id
+  const earlier = !isCurrentScan(pick, listing)
   return (
     <LaCard data-testid="draft-score-card">
       <ScoreSummary
