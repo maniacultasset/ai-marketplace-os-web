@@ -243,6 +243,23 @@ export function latestRound(events: readonly HealthFixEvent[] | null | undefined
   }
 }
 
+export interface StoppedRound {
+  round: number | null
+  /** The check that stopped the round. */
+  check: HealthFixCheck['check']
+  reasons: string[]
+}
+
+/** Why each round before the newest one stopped, oldest first. The newest round can say only that the
+ * same changes came back, so the real reasons are in these. A round with no reasons is left out. */
+export function earlierStops(events: readonly HealthFixEvent[] | null | undefined): StoppedRound[] {
+  const rounds = (events ?? []).filter((e) => e.kind === 'validation').sort((a, b) => a.seq - b.seq)
+  return rounds.slice(0, -1).flatMap((e) => {
+    const stop = (e.checks ?? []).find((c) => (c.outcome === 'failed' || c.outcome === 'unavailable') && c.reasons?.length)
+    return e.passed === false && stop ? [{ round: e.round ?? null, check: stop.check, reasons: stop.reasons ?? [] }] : []
+  })
+}
+
 const STATE_WORD: Record<FixState, string> = {
   proposed: 'Proposed',
   validated: 'Passed its checks',

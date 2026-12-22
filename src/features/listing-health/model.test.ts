@@ -7,6 +7,7 @@ import {
   eventText,
   fixStepView,
   fixUnavailable,
+  earlierStops,
   latestRound,
   noChangeView,
   outcomeMeta,
@@ -110,6 +111,39 @@ describe('latestRound', () => {
   it('is null without a validation event', () => {
     expect(latestRound([ev({ kind: 'request' })])).toBeNull()
     expect(latestRound(undefined)).toBeNull()
+  })
+})
+
+describe('earlierStops', () => {
+  const failedRound = (seq: number, round: number, check: 'deterministic' | 'rescore' | 'regression', reasons: string[]) =>
+    ev({
+      seq,
+      kind: 'validation',
+      round,
+      passed: false,
+      checks: [
+        { check: 'marketplace', outcome: 'passed', reasons: [] },
+        { check, outcome: 'failed', reasons },
+      ],
+    })
+  it('gives the reasons of the rounds before the newest one, oldest first', () => {
+    const repeated = 'Kuinn proposed the same changes as a round that already failed.'
+    expect(
+      earlierStops([
+        failedRound(4, 3, 'deterministic', [repeated]),
+        failedRound(3, 2, 'rescore', ['S01: the fix did not resolve or improve the issue.']),
+        failedRound(2, 1, 'regression', ['T01 dropped by 12 points.']),
+        ev({ seq: 1, kind: 'request' }),
+      ]),
+    ).toEqual([
+      { round: 1, check: 'regression', reasons: ['T01 dropped by 12 points.'] },
+      { round: 2, check: 'rescore', reasons: ['S01: the fix did not resolve or improve the issue.'] },
+    ])
+  })
+  it('is empty for one round, no rounds, or a round with no reasons', () => {
+    expect(earlierStops([failedRound(1, 1, 'rescore', ['x'])])).toEqual([])
+    expect(earlierStops(undefined)).toEqual([])
+    expect(earlierStops([failedRound(1, 1, 'rescore', []), failedRound(2, 2, 'rescore', ['x'])])).toEqual([])
   })
 })
 
