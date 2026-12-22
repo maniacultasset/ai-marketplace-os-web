@@ -59,6 +59,7 @@ import {
   seedFromVariants,
   sizesFromChart,
   SIZE_SYSTEMS,
+  startingSizeSystem,
   sizeProblem,
   validateVariants,
   type Commercial,
@@ -579,9 +580,17 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
   const p = q.data
   const existingVariants = useMemo(() => (all.data?.rows ?? []).filter((x) => x.parent_product_id === productId), [all.data, productId])
   // Reopened for a style that has variants: start from what was saved, until the first edit.
-  const saved = useMemo(() => (p && all.data ? seedFromVariants(p, existingVariants) : null), [p, all.data, existingVariants])
-  // A new matrix starts from the size chart's sizes (or none), never a stock run.
-  const fresh = useMemo<VariantsState>(() => ({ ...emptyVariants(), sizes: sizesFromChart(p?.size_chart) }), [p?.size_chart])
+  const saved = useMemo(() => {
+    const seed = p && all.data ? seedFromVariants(p, existingVariants) : null
+    return seed && { ...seed, sizeSystem: startingSizeSystem(p?.category, seed.sizes, p?.attributes?.['size_system']) }
+  }, [p, all.data, existingVariants])
+  // A new matrix starts from the size chart's sizes (or none), never a stock run, in the category's
+  // size system, with the exemption the seller already confirmed on the product.
+  const fresh = useMemo<VariantsState>(() => {
+    const sizes = sizesFromChart(p?.size_chart)
+    const exempt = p?.identifier_exemption === true
+    return { ...emptyVariants(), sizes, sizeSystem: startingSizeSystem(p?.category, sizes, p?.attributes?.['size_system']), exempt, noBarcodes: exempt }
+  }, [p])
   const s = own ?? saved ?? fresh
   const edited = own !== null
   const rows = useMemo(() => (p ? buildVariants(p.sku, s) : []), [p, s])
