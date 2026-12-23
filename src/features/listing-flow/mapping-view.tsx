@@ -1,5 +1,5 @@
 /**
- * 18 Mapping and validation (/listings/$listingId/mapping), drawn on the listing's real
+ * 18 "What {marketplace} receives" (/listings/$listingId/mapping), drawn on the listing's real
  * marketplace (Amazon or Flipkart; Myntra is not in the API, C-5). Reads (use-listing-checks.ts):
  * the listing, its latest validation, the adapter preview and the rules. The mapping table is
  * mapping.ts; the gates are gates.ts. "Needs you" opens the Inbox
@@ -20,7 +20,7 @@ import { useChipContext } from './publishing'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { categoryLabel, clock, fieldLabel, findingText, isProductField, mpName } from './format'
-import { plural, type ErrorItem } from './gates'
+import { CHECKS_TITLE, plural, type ErrorItem } from './gates'
 import { attrLabel, mappingRows, otherFindings, type MappingRow, type RowState } from './mapping'
 import { CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, HeadSkeleton, ScreenHead } from './ui'
 import { useListingChecks } from './use-listing-checks'
@@ -30,7 +30,7 @@ export function MappingScreen({ listingId }: { listingId: string }) {
   if (c.listingQ.isPending)
     return (
       <Page>
-        <div aria-busy="true" aria-label="Loading the mapping">
+        <div aria-busy="true" aria-label="Loading what the marketplace receives">
           <HeadSkeleton />
           <Skeleton className="mb-4 h-[50px] w-full rounded-banner" />
           <div className="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
@@ -78,12 +78,19 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
   const chip = listingChip(listing, useChipContext())
   const busy = listing.status === 'generating' || listing.status === 'publishing'
   const runJob = busy ? recallJob(listing.id) : null
+  const rulesLine = [
+    stage?.rules_version != null ? `Rules version ${stage.rules_version}.` : '',
+    checks.rules ? `${plural(checks.rules.length, 'rule')} ${checks.rules.length === 1 ? 'applies' : 'apply'}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const tableLoading = !checks.rules && checks.rulesQ.isPending
 
   return (
     <Page>
       <ScreenHead
         title={checks.product.data ? `${checks.product.data.title} on ${mp}` : checks.product.isPending ? null : `Product on ${mp}`}
-        sub={`Category: ${categoryLabel(category)}`}
+        sub={`What ${mp} receives · Category: ${categoryLabel(category)}`}
         right={
           // The listing's one headline, with the server's count. This page's own findings are never counted beside it.
           needs.length && !needsYourInfo(listing) ? (
@@ -133,10 +140,14 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
         Rules used:{' '}
         <b>
           {mp} · {categoryLabel(category)}
-          {stage?.rules_version != null ? ` · rules v${stage.rules_version}` : ''}
         </b>
         {stage ? ` · checked ${clock(stage.created_at)}` : ' · this version has not been checked yet'}
-        {checks.rules ? ` · ${plural(checks.rules.length, 'rule')} apply` : ''}
+        {rulesLine ? (
+          <details data-testid="rules-details">
+            <summary className="focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold">Details</summary>
+            <p>{rulesLine}</p>
+          </details>
+        ) : null}
       </Banner>
 
       <div
@@ -144,15 +155,18 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
         className={cn('grid items-start gap-4 transition-opacity duration-200 lg:grid-cols-[1.7fr_1fr]', busy && 'opacity-60')}
       >
         <div className="flex min-w-0 flex-col gap-4">
-          <MappingTable rows={rows} mp={mp} loading={!checks.rules && checks.rulesQ.isPending} />
+          {/* Said once, above the table: the rows themselves only say "Not matched". */}
+          {!tableLoading && rows.some((r) => !r.marketplaceField) ? (
+            <p className="text-small text-ink-2" data-testid="not-matched-note">
+              Kuinn could not match the rows marked “Not matched” to a field name on {mp}.
+            </p>
+          ) : null}
+          <MappingTable rows={rows} mp={mp} loading={tableLoading} />
           {others.length ? <OtherFindings items={others} productId={listing.product_id ?? null} /> : null}
-          <p className="text-caption text-ink-3">
-            {mp} field names come from the preview of what would be sent. A field the preview does not name the same way shows as not matched; nothing is guessed.
-          </p>
         </div>
         <div className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE)}>
           <LaCard data-testid="gates-card">
-            <h3 className="text-h3 text-ink">Quality gates</h3>
+            <h3 className="text-h3 text-ink">{CHECKS_TITLE}</h3>
             {checks.gatesReady ? (
               <>
                 <GateList gates={checks.gates} layout="list" />
@@ -188,7 +202,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
               ) : null}
               {previewNeeds.length ? (
                 <p className="mt-2 text-small text-attention-ink" data-testid="preview-needs">
-                  The preview of what would be sent also flags {previewNeeds.slice(0, 3).map(fieldName).join(', ')}
+                  {mp} would also refuse {previewNeeds.slice(0, 3).map(fieldName).join(', ')}
                   {previewNeeds.length > 3 ? ` and ${previewNeeds.length - 3} more` : ''}. These are not in the Inbox: fix them in the product or the listing.
                 </p>
               ) : null}
@@ -221,7 +235,7 @@ function FieldCell({ row }: { row: MappingRow }) {
           {row.marketplaceField.name}: {row.marketplaceField.value || <span className="text-ink-3">empty</span>}
         </span>
       ) : (
-        <span className="text-ink-3">Not matched in the preview</span>
+        <span className="text-ink-3">Not matched</span>
       )}
       {f ? <small className="block text-caption text-ink-3">{findingText(f).suggestion ?? findingText(f).message}</small> : null}
     </span>
@@ -257,13 +271,13 @@ function MappingTable({ rows, mp, loading }: { rows: readonly MappingRow[]; mp: 
   if (!rows.length)
     return (
       <LaCard data-testid="mapping-empty">
-        <CardHead title="No attributes to map" sub="This listing has no attributes, and no rule for this category asks for one." />
+        <CardHead title="No product details to show" sub="This listing has no product details, and no rule for this category asks for one." />
       </LaCard>
     )
   // Tables become cards below 1024px (build notes).
   return (
     <LaCard pad="none" className="overflow-hidden" data-testid="mapping-table">
-      <div className="hidden lg:block" role="table" aria-label={`Your product mapped to ${mp}`}>
+      <div className="hidden lg:block" role="table" aria-label={`What ${mp} receives`}>
         <div role="row" className={cn(COLS, 'border-b border-line bg-sunken px-4 py-2.5 text-caption font-bold text-ink-2')}>
           <span role="columnheader">Your product</span>
           <span role="columnheader">{mp} field</span>
@@ -297,7 +311,7 @@ function MappingTable({ rows, mp, loading }: { rows: readonly MappingRow[]; mp: 
           </div>
         ))}
       </div>
-      <ul className="m-0 list-none p-0 lg:hidden" aria-label={`Your product mapped to ${mp}`}>
+      <ul className="m-0 list-none p-0 lg:hidden" aria-label={`What ${mp} receives`}>
         {rows.map((r) => (
           <li key={r.path} className={cn('flex flex-col gap-2 border-b border-line p-4 last:border-b-0', (r.state === 'blocked' || r.state === 'warning') && 'bg-attention-tint')}>
             <div className="flex items-center justify-between gap-3">
@@ -319,7 +333,7 @@ function MappingTable({ rows, mp, loading }: { rows: readonly MappingRow[]; mp: 
 function OtherFindings({ items, productId }: { items: readonly ErrorItem[]; productId: string | null }) {
   return (
     <LaCard data-testid="other-findings">
-      <CardHead title="Other findings" sub="Not about one attribute: text, images or the listing as a whole." />
+      <CardHead title="Other findings" sub="Not about one product detail: the text, the photos or the whole listing." />
       <ul className="m-0 mt-3 flex list-none flex-col p-0">
         {items.map((f, i) => {
           const text = findingText(f)

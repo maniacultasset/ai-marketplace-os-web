@@ -539,7 +539,7 @@ function LaneAction({ l, quiet = false }: { l: Listing; quiet?: boolean }) {
     return (
       <Button size="sm" variant="warn" asChild>
         <Link to="/listings/$listingId/mapping" params={params}>
-          See field mapping
+          See the checks
         </Link>
       </Button>
     )

@@ -237,7 +237,7 @@ describe('run steps', () => {
     expect(s.map((x) => x.label)).toEqual([
       'Understood the product',
       'Write titles and bullets',
-      'Check against the rules',
+      'Check before sending',
       'Your approval',
       'Send to the marketplace',
       'Confirm live',
@@ -268,7 +268,7 @@ describe('run steps', () => {
       runSteps({ job: { kind: 'listing_publish', status: 'succeeded', stage: null }, listing: { ...baseListing, status: 'published', marketplace_state: ms } as Listing, liveConfirmed })
     expect(pub('processing').find((x) => x.id === 'live')!.state).toBe('now')
     expect(pub('live', true).every((x) => x.state === 'done')).toBe(true)
-    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote titles and bullets', 'Checked against the rules', 'Approved', 'Sent', 'Confirmed live'])
+    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote titles and bullets', 'Checked', 'Approved', 'Sent', 'Confirmed live'])
     expect(pub('live').find((x) => x.id === 'live')).toMatchObject({ state: 'now', sub: 'Amazon reports it live. We can’t confirm it yet' })
     expect(pub('rejected').find((x) => x.id === 'submit')!.state).toBe('failed')
   })

@@ -103,7 +103,7 @@ const TAB_LABEL: Record<DetailTab, string> = {
   media: 'Media',
   content: 'Content',
   marketplaces: 'Marketplaces',
-  validation: 'Validation',
+  validation: 'Checks',
   activity: 'Activity',
 }
 
@@ -940,7 +940,7 @@ function MarketplaceCard({
           <>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/listings/$listingId/mapping" params={{ listingId: l.id }}>
-                Field mapping
+                What {m.name} receives
               </Link>
             </Button>
             {live ? (
@@ -1362,22 +1362,21 @@ function ValidationCard({
       )}
       {!pending && rulesPassed && mapping > 0 ? (
         <p className="mt-2 text-small text-pretty text-ink-2" data-testid="validation-mapping-note">
-          The rules passed, but {mapping === 1 ? '1 mapping problem blocks' : `${mapping} mapping problems block`} this version. See
-          every check for what to fix.
+          {marketplaceName(listing.marketplace)} would refuse this version. See what to fix.
         </p>
       ) : !pending && rulesPassed && mappingErrors == null ? (
         <p className="mt-2 text-small text-pretty text-ink-2" data-testid="validation-mapping-unknown">
-          The rules passed, but the marketplace mapping could not be loaded. See every check for the details.
+          The rule checks passed, but Kuinn could not read what {marketplaceName(listing.marketplace)} would receive. Open the listing to check.
         </p>
       ) : !pending && marketplace ? (
         <p className="mt-2 text-small text-ink-2" data-testid="validation-marketplace-note">
-          The rules passed, but the marketplace check blocks this version. See every check for what to fix.
+          This version can’t go to {marketplaceName(listing.marketplace)} yet. See what to fix.
         </p>
       ) : !pending && held ? (
         <p className="mt-3 text-small text-pretty text-ink-2" data-testid="validation-held">
           {openIssues > 0
-            ? `The rules passed. ${openIssues} open ${openIssues === 1 ? 'issue still needs' : 'issues still need'} you.`
-            : `The rules passed, but the listing is ${listing.status === 'blocked' ? 'blocked' : 'failed'}. Open it to see why.`}
+            ? `The rule checks passed. ${openIssues} open ${openIssues === 1 ? 'issue still needs' : 'issues still need'} you.`
+            : `The rule checks passed, but the listing is ${listing.status === 'blocked' ? 'blocked' : 'failed'}. Open it to see why.`}
         </p>
       ) : null}
       <div className={CARD_ACTIONS}>
@@ -1402,7 +1401,7 @@ function ValidationTab({ data }: { data: DetailData }) {
     <div className="flex flex-col gap-4">
       <Can action="listing:edit">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile border border-line bg-surface px-4 py-3">
-          <p className="text-small text-ink-2">Run this product against the current marketplace rules without drafting anything.</p>
+          <p className="text-small text-ink-2">Check this product against today’s marketplace rules. Nothing is written or sent.</p>
           <Button variant="secondary" size="sm" asChild>
             <Link to="/rules/check" search={{ product: data.product.id }} data-testid="check-rules">
               Check against rules

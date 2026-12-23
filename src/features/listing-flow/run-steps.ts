@@ -27,7 +27,7 @@ export interface RunStep {
 export const STEP_LABEL: Record<StepId, { todo: string; done: string }> = {
   understand: { todo: 'Understand the product', done: 'Understood the product' },
   write: { todo: 'Write titles and bullets', done: 'Wrote titles and bullets' },
-  check: { todo: 'Check against the rules', done: 'Checked against the rules' },
+  check: { todo: 'Check before sending', done: 'Checked' },
   approve: { todo: 'Your approval', done: 'Approved' },
   submit: { todo: 'Send to the marketplace', done: 'Sent' },
   live: { todo: 'Confirm live', done: 'Confirmed live' },
@@ -66,7 +66,7 @@ export const STAGE_SUB: Record<Stage, string> = {
   validate_rules: 'Running the marketplace rules…',
   validate_vision: 'Checking images…',
   correct: 'Fixing what the checks found…',
-  quality_check: 'Final quality check…',
+  quality_check: 'Final check…',
 }
 
 export interface RunInput {

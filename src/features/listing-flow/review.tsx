@@ -4,7 +4,7 @@
  *   - tabs: the product's listings (GET /listings?product_id=), one per marketplace;
  *   - "How it will read": the current version (GET /listings/{id}) + the adapter preview
  *     (GET /listings/{id}/preview) for what is sent and its mapping problems;
- *   - quality gates: gates.ts over the latest validation, the rules and the preview; "Run checks"
+ *   - "Checks before sending": gates.ts over the latest validation, the rules and the preview; "Run checks"
  *     is POST /listings/validate;
  *   - claim card: only when the checks return UNSUPPORTED_CLAIM;
  *   - "Read from your photos": the product's photo values nobody has confirmed, with Confirm /
@@ -91,7 +91,7 @@ import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, type ErrorItem, type GateResult } from './gates'
+import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
 import { openRecommended } from './recommended'
@@ -210,6 +210,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
   const mp = mpName(listing.marketplace)
+  const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
@@ -291,7 +292,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       const blocking = approveBlockers(res, listing.id)
       setBlockers(blocking ? { version: listing.current_version_id, items: blocking } : null)
       if (blocking && rows.length === 1) {
-        toast.error(`Couldn’t approve ${mp}`, { description: 'The marketplace check found blocking issues. They are listed on this page.' })
+        toast.error(`Couldn’t approve ${mp}`, { description: refusedText })
       } else if (out.failed.length && !out.ok.length) {
         const f = out.failed[0]!
         toast.error(rows.length > 1 ? 'Nothing was approved' : `Couldn’t approve ${mp}`, {
@@ -327,7 +328,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         const blocking = out.result ? approveBlockers(out.result, listing.id) : null
         setBlockers(blocking ? { version: listing.current_version_id, items: blocking } : null)
         toast.error(`Couldn’t approve ${mp}`, {
-          description: blocking ? 'The marketplace check found blocking issues. They are listed on this page.' : `${out.message}${ref(out.requestId)} Nothing was sent.`,
+          description: blocking ? refusedText : `${out.message}${ref(out.requestId)} Nothing was sent.`,
         })
       } else {
         // The approval stands; the page now offers Publish to try the send again.
@@ -538,7 +539,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             className={cn('grid items-start gap-4 transition-opacity duration-200 lg:grid-cols-[1.6fr_1fr]', busy && 'pointer-events-none opacity-60')}
           >
             <div className="flex min-w-0 flex-col gap-4">
-              {shownBlockers ? <ApproveBlockersCard items={shownBlockers} onClose={() => setBlockers(null)} /> : null}
+              {shownBlockers ? <ApproveBlockersCard mp={mp} items={shownBlockers} onClose={() => setBlockers(null)} /> : null}
               <ReadsAs
                 checks={checks}
                 listing={listing}
@@ -838,7 +839,7 @@ function ReadsAs({
   const items = preview.data?.items ?? []
   const children = items.filter((i) => i.item_role === 'child').length
   const parents = items.filter((i) => i.item_role === 'parent').length
-  const mappingErrors = preview.data?.report.errors ?? []
+  const problems = previewProblems(preview.data?.report.errors ?? [], mp)
   const imageCount = canonical.images?.length ?? 0
   // The listing's lead photo, shown from the product read's signed views (refreshed before expiry).
   const product = checks.product.data
@@ -956,17 +957,17 @@ function ReadsAs({
           </div>
         </div>
       </div>
-      {mappingErrors.length ? (
+      {problems ? (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-attention-bg px-3 py-2 text-small text-attention-ink" data-testid="mapping-problems">
           <span className="flex min-w-0 flex-1 items-start gap-2">
             <Icon name="alert" size={16} className="mt-0.5 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">
-              <b>{plural(mappingErrors.length, 'mapping problem')}:</b> {sentenceCase(plainMessage(mappingErrors[0]!.message))}
+              <b>{problems.count}:</b> {sentenceCase(plainMessage(problems.first.message))}
             </span>
           </span>
           <Button size="sm" variant="ghost" asChild>
             <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
-              See field mapping
+              See what {mp} receives
             </Link>
           </Button>
         </div>
@@ -1056,7 +1057,7 @@ function GatesCard({
   return (
     <LaCard data-testid="gates-card">
       <CardHead
-        title="Quality gates"
+        title={CHECKS_TITLE}
         action={
           validateState.show ? (
             <ActionButton state={validateState} size="sm" variant={onCurrent ? 'ghost' : 'secondary'} disabled={validating} onClick={onValidate} data-testid="run-checks">
@@ -1067,7 +1068,7 @@ function GatesCard({
         }
       />
       {!ready ? (
-        <div aria-busy="true" aria-label="Loading the quality gates">
+        <div aria-busy="true" aria-label="Loading the checks">
           {open ? <GateListSkeleton /> : <Skeleton className="mt-3 h-4 w-56" />}
           <Skeleton className="mt-3 h-3 w-64 max-w-full" />
         </div>
@@ -1185,7 +1186,7 @@ function GatesCard({
         <GateLegend className="mt-2" />
         <Button variant="ghost" size="sm" className="mt-2 -ml-2" asChild>
           <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
-            See field mapping
+            See what {mpName(listing.marketplace)} receives
           </Link>
         </Button>
       </div>
@@ -1224,14 +1225,14 @@ function GateRowDetails({ gate, findings }: { gate: string; findings: readonly E
 }
 
 /** SI9: why approve was refused: the marketplace check's blocking items, and what to do about each. */
-function ApproveBlockersCard({ items, onClose }: { items: readonly ErrorItem[]; onClose: () => void }) {
+function ApproveBlockersCard({ mp, items, onClose }: { mp: string; items: readonly ErrorItem[]; onClose: () => void }) {
   return (
     <LaCard emphasis="attention" data-testid="approve-blockers" role="alert">
       <CardHead
         icon="alert"
         iconTone="warn"
         title="Approve was stopped"
-        sub="The marketplace check found what it would refuse. Fix these, then approve."
+        sub={`${mp} would refuse this version. Fix these, then approve.`}
         action={
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Hide these issues">
             <Icon name="x" size={16} />
