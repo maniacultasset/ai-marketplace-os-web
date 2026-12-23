@@ -29,26 +29,27 @@ import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useInboxGroups } from '@/features/inbox-groups/api'
 import { GroupCard } from '@/features/inbox-groups/group-card'
-import { groupItemKey, groupStake, memberIndex, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
+import { groupItemKey, groupKind, memberIndex, orderGroups, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
 import { useHomeSummary, useListingProductIds, useProductsById } from './api'
 import { InboxDetail } from './inbox-detail'
 import {
+  blockingComeFirst,
   fieldBesideTitle,
   fmtCount,
   inboxStatuses,
   issueChip,
   issueTitle,
   itemKey,
+  itemKind,
   itemLead,
-  itemStake,
   mergeInbox,
-  stakeHeadings,
+  rowHeadings,
   visibleItems,
   withAiRewrites,
   type InboxItem,
   type InboxSearch,
   type InboxView,
-  type Stake,
+  type RowKind,
 } from './model'
 import { ItemTile } from './parts'
 
@@ -131,10 +132,11 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
     !!openIssues.hasNextPage,
     exact,
   )
-  const caption = inboxCaption(counts, openShown)
   const covered = view === 'issues' && openShown ? coveredLine(counts) : null
   // What blocks and what is optional, between the rows as they come. Only the open list says so.
-  const headings = openShown ? stakeHeadings(grouped ? grouped.rows.map((r) => r.stake) : items.map((i) => itemStake(i, openIssues.rows))) : []
+  const kinds = !openShown ? [] : grouped ? grouped.rows.map((r) => r.is) : items.map((i) => itemKind(i, openIssues.rows))
+  const headings = rowHeadings(kinds)
+  const caption = inboxCaption(counts, blockingComeFirst(kinds))
   // An issue names its product too: its listing says which (IssueOut has listing_id only).
   // Grouped, an issue names its product itself (sample_issue.product_id): no listing reads.
   const issueProducts = useListingProductIds(grouped ? [] : items.map((i) => (i.kind === 'issue' ? i.issue.listing_id : null)))
@@ -424,8 +426,8 @@ function ItemCard({
 }
 
 
-/** `stake`: what the row holds back, from the group itself; `done` once it has left the read. */
-type GroupedRow = { stake: Stake | 'done' } & (
+/** `is`: what the row is to the seller, from the group itself; `done` once it has left the read. */
+type GroupedRow = { is: RowKind | 'done' } & (
   | { kind: 'group'; key: string; group: InboxGroup; done?: string }
   | { kind: 'item'; key: string; item: InboxItem; product?: { sku: string; title: string } }
 )
@@ -436,10 +438,11 @@ type GroupedRow = { stake: Stake | 'done' } & (
  * list keeps an answered question). `items` are the singles the detail pane can open directly.
  */
 function groupedRows(
-  groups: readonly InboxGroup[],
+  read: readonly InboxGroup[],
   outcomes: Readonly<Record<string, AnswerOutcome>>,
   done: Readonly<Record<string, { group: InboxGroup; line: string }>>,
 ) {
+  const groups = orderGroups(read)
   const rows: GroupedRow[] = []
   const items: InboxItem[] = []
   const listed = new Set<string>()
@@ -448,12 +451,12 @@ function groupedRows(
     if (single) {
       const key = itemKey(single)
       const m: GroupMember | undefined = g.members[0]
-      rows.push({ stake: groupStake(g), kind: 'item', key, item: single, product: m?.sku ? { sku: m.sku, title: m.title ?? '' } : undefined })
+      rows.push({ is: groupKind(g), kind: 'item', key, item: single, product: m?.sku ? { sku: m.sku, title: m.title ?? '' } : undefined })
       items.push(single)
       listed.add(key)
     } else {
       const key = groupItemKey(g.key)
-      rows.push({ stake: groupStake(g), kind: 'group', key, group: g, done: done[g.key]?.line })
+      rows.push({ is: groupKind(g), kind: 'group', key, group: g, done: done[g.key]?.line })
       listed.add(key)
     }
   }
@@ -462,7 +465,7 @@ function groupedRows(
     const key = itemKey({ kind: 'task', id: o.task.id })
     if (listed.has(key) || members.has(key)) continue
     const item: InboxItem = { kind: 'task', id: o.task.id, at: o.task.created_at, task: o.task }
-    rows.push({ stake: 'done', kind: 'item', key, item })
+    rows.push({ is: 'done', kind: 'item', key, item })
     items.push(item)
     listed.add(key)
   }
@@ -470,7 +473,7 @@ function groupedRows(
   for (const d of Object.values(done)) {
     const key = groupItemKey(d.group.key)
     if (listed.has(key)) continue
-    rows.push({ stake: 'done', kind: 'group', key, group: d.group, done: d.line })
+    rows.push({ is: 'done', kind: 'group', key, group: d.group, done: d.line })
     kept.push(d.group)
   }
   // A member answered or opened on its own keeps its group findable for the way back.

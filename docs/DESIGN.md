@@ -190,7 +190,7 @@ line; screens that still use an older word change when they are next worked on.
 | Send to {marketplace} | Putting an approved listing on a marketplace | publish, submit, push |
 | Needs you · N to fix | A listing that waits for the seller, with its one headline number. Any other number on the listing carries its own noun ("2 checks", "8 open issues") | needs your info, action required, open issues |
 | Has warnings | A listing that passed its checks with warnings to read before approving | needs review |
-| Blocks a listing, Improves a listing | What an open Inbox item holds back; first on its card | error, warning |
+| Blocks a listing, Improves a listing | What an open Inbox item holds back; first on its card. What Kuinn has says so instead ("Kuinn is fixing"), and a listing buyers cannot find or buy says "Needs you", never "optional" | error, warning |
 | Missing: {field} | The title of a missing fact. Other issues: the kind of problem, then the field ("Photo problem: Image 1") | the error code in words |
 | Checks | What Kuinn looks at before a listing is sent | quality gates, validation, rules engine |
 | Health score | The 0 to 100 score of a listing | quality score, draft score, readiness |

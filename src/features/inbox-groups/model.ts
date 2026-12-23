@@ -16,7 +16,7 @@ import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { fieldLabel } from '@/features/listing-flow/format'
 import { factLabel } from '@/features/photo-facts/model'
 import type { InboxItem, InboxView } from '@/features/home-inbox/model'
-import { fieldBesideTitle, issueStake, issueTitle, type Stake } from '@/features/home-inbox/model'
+import { fieldBesideTitle, issueStake, issueTitle, kuinnLane, ROW_RANK, type RowKind, type Stake } from '@/features/home-inbox/model'
 
 type RawGroups = Schema<'InboxGroupsOut'>
 type RawGroup = Schema<'InboxGroupOut'>
@@ -168,12 +168,28 @@ export function groupStake(g: Pick<InboxGroup, 'blocking'> & Partial<Pick<InboxG
   return g.sample_issue && issueStake(g.sample_issue) === 'live' ? 'live' : 'improves'
 }
 
+/**
+ * Who has the group, when that is Kuinn or our team. The read carries the lane of the newest issue
+ * only, so a group speaks for its newest issue.
+ */
+const groupLane = (g: Partial<Pick<InboxGroup, 'sample_issue'>>) => (g.sample_issue ? kuinnLane(g.sample_issue) : null)
+
+/** What the group is to the seller, as `itemKind` says for one item. */
+export const groupKind = (g: Parameters<typeof groupStake>[0]): RowKind => (groupLane(g) ? 'kuinn' : groupStake(g))
+
+/** The groups in the open list's order. The server sorts only blocking first; its order stays inside each kind. */
+export const orderGroups = (groups: readonly InboxGroup[]): InboxGroup[] => [...groups].sort((a, b) => ROW_RANK[groupKind(a)] - ROW_RANK[groupKind(b)])
+
 const STAKE_VERB: Record<Stake, string> = { blocks: 'Blocks', live: 'Affects', improves: 'Improves' }
 
-/** The card meta: "Blocks 68 listings" or "Improves 12 listings", and the marketplace for issues. */
+/**
+ * The card meta: "Blocks 68 listings" or "Improves 12 listings", and the marketplace for issues. A
+ * group Kuinn has starts with that: "Kuinn is fixing · 2 listings".
+ */
 export function groupMeta(g: Pick<InboxGroup, 'blocking' | 'listings' | 'marketplace' | 'item_kind' | 'field'> & Partial<Pick<InboxGroup, 'sample_issue' | 'error_code'>>): string {
   const listings = `${n(g.listings)} ${g.listings === 1 ? 'listing' : 'listings'}`
-  const parts = [g.listings > 0 ? `${STAKE_VERB[groupStake(g)]} ${listings}` : null]
+  const lane = groupLane(g)
+  const parts = lane ? [lane.chip.label, g.listings > 0 ? listings : null] : [g.listings > 0 ? `${STAKE_VERB[groupStake(g)]} ${listings}` : null]
   if (g.item_kind === 'issue') {
     if (g.marketplace) parts.push(MARKETPLACE_LABEL[g.marketplace])
     if (g.error_code) parts.push(fieldBesideTitle(issueFields(g, g.error_code)))

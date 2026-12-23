@@ -9,7 +9,9 @@ import {
   defaultAnswerMode,
   distinctListings,
   distinctProducts,
+  groupKind,
   groupMeta,
+  orderGroups,
   groupTitle,
   groupsTotal,
   memberIndex,
@@ -100,6 +102,20 @@ describe('card copy', () => {
     // A listing Amazon hides is not "improved": the line only says how many it touches.
     const hidden = { source: 'monitor', severity: 'error', error_code: 'LISTING_SUPPRESSED' } as InboxGroup['sample_issue']
     expect(groupMeta(group({ item_kind: 'issue', blocking: false, listings: 2, marketplace: 'amazon', field: 'listing', error_code: 'LISTING_SUPPRESSED', sample_issue: hidden }))).toBe('Affects 2 listings · Amazon')
+  })
+  it('a group Kuinn has says so, and the list reads: the seller’s blocking ones, Kuinn’s, serious, optional', () => {
+    const issue = (key: string, blocking: boolean, over: object) =>
+      group({ key, item_kind: 'issue', scope: 'per_item', blocking, listings: 2, marketplace: 'amazon', field: 'listing', error_code: 'FIELD_TOO_LONG', sample_issue: { status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', ...over } as InboxGroup['sample_issue'] })
+    const kuinn = issue('kuinn', true, { lane: 'auto_repair' })
+    expect(groupMeta(kuinn)).toBe('Kuinn is fixing · 2 listings · Amazon')
+    const read = [kuinn, issue('staff', true, { lane: 'staff' }), issue('seller', true, { lane: 'seller' }), issue('weak', false, { source: 'health', severity: 'warning' }), issue('hidden', false, { source: 'monitor' })]
+    expect(orderGroups(read).map((g) => [g.key, groupKind(g)])).toEqual([
+      ['seller', 'blocks'],
+      ['kuinn', 'kuinn'],
+      ['staff', 'kuinn'],
+      ['hidden', 'live'],
+      ['weak', 'improves'],
+    ])
   })
 })
 

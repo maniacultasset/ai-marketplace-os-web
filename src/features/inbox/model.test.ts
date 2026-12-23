@@ -170,18 +170,18 @@ describe('Inbox counts (client pass 2, B16)', () => {
     expect(c?.open).toEqual({ n: 21, more: false })
     expect(c?.questions).toEqual({ n: 19, more: false })
     expect(c?.issues).toEqual({ n: 24, more: false })
-    expect(inboxCaption(c)).toBe('19 questions to answer, 2 other things to fix. The ones that block a listing come first.')
+    expect(inboxCaption(c, true)).toBe('19 questions to answer, 2 other things to fix. The ones that block a listing come first.')
     // 24 issues, 2 of them on their own: the tab's line says why it is more.
     expect(coveredLine(c)).toBe('Includes 22 that a question covers')
     expect(badgeFromCounts(c)).toBe('21')
   })
   it('the caption names each part in the singular and hides at zero', () => {
-    expect(inboxCaption(inboxCounts([{ id: 'a' }], false, [{ human_task_id: 'a' }], false))).toBe('1 question to answer.')
-    expect(inboxCaption(inboxCounts([], false, [{ human_task_id: null }], false))).toBe('1 thing to fix.')
-    expect(inboxCaption(inboxCounts([], false, [], false))).toBeNull()
-    expect(inboxCaption(null)).toBeNull()
+    expect(inboxCaption(inboxCounts([{ id: 'a' }], false, [{ human_task_id: 'a' }], false), false)).toBe('1 question to answer.')
+    expect(inboxCaption(inboxCounts([], false, [{ human_task_id: null }], false), false)).toBe('1 thing to fix.')
+    expect(inboxCaption(inboxCounts([], false, [], false), true)).toBeNull()
+    expect(inboxCaption(null, true)).toBeNull()
     expect(coveredLine(inboxCounts([], false, [{ human_task_id: null }], false))).toBeNull()
-    // A closed list is not in that order, so the line does not say it is.
+    // With nothing that blocks, or on a closed list, the line does not speak of an order.
     expect(inboxCaption(inboxCounts([{ id: 'a' }, { id: 'b' }], false, [], false), false)).toBe('2 questions to answer.')
   })
 })
@@ -196,7 +196,7 @@ describe('Inbox counts above one page (B28)', () => {
   it('the backend counts are the numbers, whatever the loaded pages hold', () => {
     const c = inboxCounts(tasks, true, issues, true, exact)
     expect(c).toEqual({ open: { n: 312, more: false }, questions: { n: 130, more: false }, issues: { n: 230, more: false }, alone: { n: 182, more: false } })
-    expect(inboxCaption(c)).toBe('130 questions to answer, 182 other things to fix. The ones that block a listing come first.')
+    expect(inboxCaption(c, true)).toBe('130 questions to answer, 182 other things to fix. The ones that block a listing come first.')
     // complete lists that lag the summary still show the summary's numbers
     expect(inboxCounts(tasks.slice(0, 3), false, [], false, exact)?.open.n).toBe(312)
   })

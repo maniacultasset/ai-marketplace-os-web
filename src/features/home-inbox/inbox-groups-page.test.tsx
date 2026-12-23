@@ -151,11 +151,18 @@ describe('Inbox groups (G1)', () => {
     app()
     await screen.findByTestId('inbox-group')
     expect(screen.getAllByTestId('inbox-heading').map((h) => h.textContent)).toEqual(['Do these first: they block a listing', 'Optional: these improve a listing'])
+    await waitFor(() => expect(screen.getByTestId('inbox-counts-caption').textContent).toBe('35 questions to answer. The ones that block a listing come first.'))
     expect(screen.getByTestId('inbox-item').textContent).toContain('Improves a listing · KTEST-99 · Missing fact')
     await waitFor(() => expect(screen.getByRole('radio', { name: /All issues/ }).textContent).toBe('All issues2'))
     cleanup()
     app({ view: 'issues' })
     expect((await screen.findByTestId('inbox-covered')).textContent).toBe('Includes 2 that a question covers')
+  })
+
+  it('does not speak of an order when every item is of one kind', async () => {
+    app()
+    await screen.findByTestId('inbox-group')
+    await waitFor(() => expect(screen.getByTestId('inbox-counts-caption').textContent).toBe('35 questions to answer.'))
   })
 
   it('switch off: the Inbox lists every item as before', async () => {

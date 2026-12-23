@@ -45,12 +45,14 @@ import {
   rawMarketplaceText,
   sentenceCase,
   summarizeListings,
+  itemKind,
   itemLead,
   itemStake,
   fieldBesideTitle,
   issueStake,
   issueTitle,
-  stakeHeadings,
+  rowHeadings,
+  blockingComeFirst,
   visibleItems,
 } from './model'
 
@@ -275,10 +277,31 @@ describe('photo questions on Home (never blocking)', () => {
 
   it('a heading opens each run of rows, in the order they came, and "optional" is said only when it is true', () => {
     const first = 'Do these first: they block a listing'
-    expect(stakeHeadings(['blocks', 'blocks', 'improves', 'improves'])).toEqual([first, null, 'Optional: these improve a listing', null])
-    expect(stakeHeadings(['blocks', 'live', 'improves', 'done'])).toEqual([first, 'Then these: they improve a listing', null, 'Done just now'])
-    expect(stakeHeadings(['live', 'improves'])).toEqual(['These improve a listing', null])
-    expect(stakeHeadings([])).toEqual([])
+    const optional = 'Optional: these improve a listing'
+    expect(rowHeadings(['blocks', 'blocks', 'improves', 'improves'])).toEqual([first, null, optional, null])
+    // What Kuinn has is not the seller's to do, and a hidden listing is not optional.
+    expect(rowHeadings(['blocks', 'kuinn', 'live', 'improves', 'done'])).toEqual([
+      first,
+      'Kuinn is working on these: nothing to do yet',
+      'Look at these next: a listing has a serious problem',
+      optional,
+      'Done just now',
+    ])
+    expect(rowHeadings(['live', 'improves'])).toEqual(['Look at these first: a listing has a serious problem', optional])
+    expect(rowHeadings([])).toEqual([])
+  })
+
+  it('says the blocking ones come first only over a list with both kinds', () => {
+    expect(blockingComeFirst(['blocks', 'improves'])).toBe(true)
+    expect(blockingComeFirst(['improves', 'improves'])).toBe(false)
+    expect(blockingComeFirst(['blocks', 'kuinn'])).toBe(false)
+    expect(blockingComeFirst(['blocks', 'done'])).toBe(false)
+  })
+
+  it('an error Kuinn or our team has comes after the ones the seller can act on', () => {
+    const issue = (n: number, over: Partial<Issue>) => ({ id: U(n), status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', last_seen_at: `2026-10-0${n}T09:30:00Z`, ...over }) as Issue
+    const rows = mergeInbox([], [issue(5, { severity: 'warning' }), issue(4, { source: 'monitor' }), issue(3, { lane: 'ai_field' }), issue(2, { lane: 'staff' }), issue(1, { lane: 'seller' })])
+    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'kuinn', 'kuinn', 'live', 'improves'])
   })
 
   it('the Inbox lists photo questions after errors and before warnings', () => {

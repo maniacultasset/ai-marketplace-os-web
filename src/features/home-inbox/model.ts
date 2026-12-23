@@ -291,6 +291,25 @@ export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []):
   return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
 }
 
+/** An open issue's lane when Kuinn or our team has it, so nothing is asked of the seller yet; else null. */
+export function kuinnLane(i: Pick<Issue, 'status'> & LaneFields): LaneView | null {
+  const lane = i.status === 'open' ? issueLane(i) : null
+  return lane && lane.group !== 'seller' && lane.group !== 'marketplace' ? lane : null
+}
+
+/**
+ * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn or our team
+ * has. That one still holds a listing back, but it is not the seller's to do.
+ */
+export type RowKind = Stake | 'kuinn'
+
+/** The order of the open list. Every blocking row, `kuinn` included, comes before the others. */
+export const ROW_RANK: Record<RowKind, number> = { blocks: 0, kuinn: 1, live: 2, improves: 3 }
+
+export function itemKind(item: InboxItem, linked: readonly LinkedIssue[] = []): RowKind {
+  return item.kind === 'issue' && kuinnLane(item.issue) ? 'kuinn' : itemStake(item, linked)
+}
+
 const STAKE_LEAD: Record<Stake, string> = { blocks: 'Blocks a listing', live: 'Needs you', improves: 'Improves a listing' }
 
 /**
@@ -298,21 +317,28 @@ const STAKE_LEAD: Record<Stake, string> = { blocks: 'Blocks a listing', live: 'N
  * holds back, or who has it when that is Kuinn ("Kuinn is fixing").
  */
 export function itemLead(item: InboxItem, linked: readonly LinkedIssue[] = []): string {
-  const lane = item.kind === 'issue' ? issueLane(item.issue) : null
-  if (lane && lane.lane !== 'seller' && lane.lane !== 'marketplace') return lane.chip.label
-  return STAKE_LEAD[itemStake(item, linked)]
+  const lane = item.kind === 'issue' ? kuinnLane(item.issue) : null
+  return lane ? lane.chip.label : STAKE_LEAD[itemStake(item, linked)]
 }
 
 /**
  * The heading above each row of the open list, or null: one where the kind of row changes. The rows
  * keep the order they came in. `done` is a row settled on this screen that has left the open list.
  */
-export function stakeHeadings(rows: readonly (Stake | 'done')[]): (string | null)[] {
-  // A serious row is never called optional, and "then" needs something before it.
-  const rest = !rows.includes('live') ? 'Optional: these improve a listing' : rows.includes('blocks') ? 'Then these: they improve a listing' : 'These improve a listing'
-  const text = rows.map((r) => (r === 'blocks' ? 'Do these first: they block a listing' : r === 'done' ? 'Done just now' : rest))
-  return text.map((t, i) => (t === text[i - 1] ? null : t))
+export function rowHeadings(rows: readonly (RowKind | 'done')[]): (string | null)[] {
+  const text: Record<RowKind | 'done', string> = {
+    blocks: 'Do these first: they block a listing',
+    kuinn: 'Kuinn is working on these: nothing to do yet',
+    // "Next" needs something of the seller's before it.
+    live: `Look at these ${rows.includes('blocks') ? 'next' : 'first'}: a listing has a serious problem`,
+    improves: 'Optional: these improve a listing',
+    done: 'Done just now',
+  }
+  return rows.map((r, i) => (r === rows[i - 1] ? null : text[r]))
 }
+
+/** The list holds rows that block a listing and rows that do not, so its order is worth saying. */
+export const blockingComeFirst = (rows: readonly (RowKind | 'done')[]) => rows.includes('blocks') && (rows.includes('live') || rows.includes('improves'))
 
 /**
  * Issues that are their own thing to do. An issue whose `human_task_id` is an open question is
@@ -484,19 +510,15 @@ export function parseItemKey(key: string | undefined): { kind: 'task' | 'issue' 
 }
 
 /**
- * Questions that block a listing first, then errors that do, then serious advisory rows (`live`),
- * then photo questions (they only improve a listing), then warnings; newest first inside each
- * group. Stable for equal times.
+ * Questions that block a listing first, then errors that do, then errors Kuinn has, then serious
+ * advisory rows (`live`), then photo questions (they only improve a listing), then warnings; newest
+ * first inside each group. Stable for equal times.
  */
 export function mergeInbox(tasks: readonly Task[], issues: readonly Issue[], linked: readonly LinkedIssue[] = issues): InboxItem[] {
   const t: InboxItem[] = tasks.map((task) => ({ kind: 'task', id: task.id, at: task.created_at, task }))
   // An issue linked to a listed question shows once, as that question.
   const i: InboxItem[] = standaloneIssues(issues, tasks).map((issue) => ({ kind: 'issue', id: issue.id, at: issue.last_seen_at, issue }))
-  const rank = (x: InboxItem) => {
-    const stake = itemStake(x, linked)
-    if (stake === 'live') return 2
-    return x.kind === 'task' ? (stake === 'blocks' ? 0 : 3) : stake === 'blocks' ? 1 : 4
-  }
+  const rank = (x: InboxItem) => ROW_RANK[itemKind(x, linked)] * 2 + (x.kind === 'task' ? 0 : 1)
   return [...t, ...i]
     .map((x, idx) => ({ x, idx }))
     .sort((a, b) => rank(a.x) - rank(b.x) || b.x.at.localeCompare(a.x.at) || a.idx - b.idx)
