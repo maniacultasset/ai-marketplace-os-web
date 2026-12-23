@@ -29,7 +29,7 @@ test.describe('marketplaces: p04 list and detail', () => {
       await expect(join).toHaveAttribute('aria-disabled', 'true')
       // The reason is the accessible description, and a click calls nothing.
       await expect(join).toHaveAccessibleDescription(/On the roadmap, with no date yet/)
-      await join.click()
+      await join.click({ force: true }) // it is aria-disabled: Playwright would wait for it to be enabled
       await expect(page).toHaveURL(/\/marketplaces/)
     }
     await expect(page.getByRole('button', { name: /^Connect (Myntra|AJIO|Meesho|Nykaa)/ })).toHaveCount(0)
