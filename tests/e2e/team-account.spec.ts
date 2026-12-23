@@ -71,7 +71,7 @@ test.describe('team and account', () => {
     await owner.ctx.dispose()
   })
 
-  test('owner sees every member oldest first with "You" on their own row', async ({ page }) => {
+  test('owner sees every member in the API order (oldest first) with "You" on their own row', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/team')
     await expect(page.getByRole('heading', { name: 'Team' })).toBeVisible()
     const table = page.getByRole('table', { name: 'Team members' })
@@ -79,7 +79,7 @@ test.describe('team and account', () => {
     await expect(emails).toHaveCount(4)
     const api = await listMembers()
     await expect(emails).toHaveText(api.map((m) => m.email))
-    expect(api[0]!.email).toBe(USERS.acme.owner)
+    // The seed adds all four at the same moment, so which one comes first is not fixed.
     expect(new Set(api.map((m) => m.email))).toEqual(new Set(Object.keys(SEED_ROLES)))
 
     await expect(row(page, USERS.acme.owner).getByTestId('you-badge')).toBeVisible()
