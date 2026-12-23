@@ -166,7 +166,13 @@ describe('HealthPage', () => {
     })
     const banner = await screen.findByTestId('critical-banner')
     expect(banner.textContent).toContain('Critical')
-    expect(banner.textContent).toContain('T06')
+    // The gate is named, never a bare code.
+    expect(banner.textContent).toContain('Blocking checks: Title claims')
+    expect(banner.textContent).not.toContain('T06')
+    // The report's own evidence is behind the first fix's closed "See why".
+    const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
+    expect((within(first).getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    expect(within(first).getByText("'Organic' is not backed by a certification fact")).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!.getAttribute('data-severity')).toBe('critical')
   })
 
