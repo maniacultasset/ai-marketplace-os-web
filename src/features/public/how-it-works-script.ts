@@ -51,7 +51,7 @@ export interface RailStep {
 /** The rail: the six steps every listing takes, each one played by the demo listing. */
 export const RAIL: readonly RailStep[] = [
   { id: 'import', icon: 'upload', title: 'Import', body: 'Upload a CSV or add one product. Each row becomes a product with its sizes and colours.' },
-  { id: 'draft', icon: 'spark', title: 'Draft', body: 'The agent writes the title, bullets and description in your brand’s voice.' },
+  { id: 'draft', icon: 'spark', title: 'Draft', body: 'Kuinn writes the title, bullets and description in your brand’s voice.' },
   { id: 'check', icon: CONCEPT_ICON.rules, title: 'Check', body: 'Every field is tested against the marketplace’s rules. No model decides pass or fail.' },
   { id: 'fix', icon: CONCEPT_ICON.edit, title: 'Fix', body: 'Safe errors are fixed and marked. Anything else reaches your team with the fix shown beside it.' },
   { id: 'approve', icon: CONCEPT_ICON.approval, title: 'Approve', body: 'A second person reviews the listing and its checks, then approves it.' },

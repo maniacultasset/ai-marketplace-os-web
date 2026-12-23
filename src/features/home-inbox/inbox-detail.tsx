@@ -362,7 +362,7 @@ function TaskDetail({
       </div>
 
       <LaCard emphasis="tint" pad="sm">
-        <h3 className="text-[15px] font-bold text-ink">Why we are asking</h3>
+        <h3 className="text-[15px] font-bold text-ink">Why Kuinn asks</h3>
         {imageId ? (
           <div className="mt-1 flex items-start gap-3">
             <TaskPhoto productId={task.product_id} src={product?.views?.get(imageId)} />

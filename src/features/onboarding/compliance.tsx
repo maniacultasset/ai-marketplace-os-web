@@ -70,7 +70,7 @@ export function ComplianceAside() {
       </LaCard>
       <div className="flex items-start gap-3 rounded-card border border-line bg-canvas px-4 py-3">
         <IconTile icon="shield" size="sm" />
-        <p className="text-small text-ink">We store what you tell us and never guess these facts. We don’t certify legal compliance, so check with your advisor.</p>
+        <p className="text-small text-ink">Kuinn stores what you enter and never guesses these facts. It doesn’t certify legal compliance, so check with your advisor.</p>
       </div>
     </>
   )

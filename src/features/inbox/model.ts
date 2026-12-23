@@ -78,7 +78,7 @@ export const TASK_KIND_LABEL: Record<TaskKind, string> = {
 
 export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   deterministic_fix: 'Fixed automatically',
-  ai_correction: 'Rewritten by the agent',
+  ai_correction: 'Rewritten by Kuinn',
   human_answer: 'Answered by a person',
   human_edit: 'Fixed by an edit',
   regenerated: 'Cleared by regeneration',

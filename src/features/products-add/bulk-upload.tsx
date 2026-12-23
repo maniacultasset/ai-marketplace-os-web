@@ -370,7 +370,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               <ul className="flex list-disc flex-col gap-1.5 pr-4 pl-9 text-small text-ink-2">
                 <li>By header name, exactly as in the template (any letter case).</li>
                 <li>A size or colour row names its style in the parent_style_id column.</li>
-                <li>A column we don’t recognise stops the whole file, so the upload step lists every column first.</li>
+                <li>A column Kuinn doesn’t recognise stops the whole file, so the upload step lists every column first.</li>
                 <li>A SKU that already exists updates that product.</li>
                 <li data-testid="photos-rule">
                   {sheetPhotos

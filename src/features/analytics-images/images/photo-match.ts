@@ -43,7 +43,7 @@ export function matchNote(m: PhotoMatch | null | undefined): MatchNote | null {
       const detail = [m.reason, seen].filter(Boolean).join(' ') || null
       return {
         tone: 'warn',
-        text: blocks ? 'This photo may be for another colour or product' : 'We could not tell if this photo is right',
+        text: blocks ? 'This photo may be for another colour or product' : 'Kuinn could not tell if this photo is right',
         ask: { question: m.question ?? `Is this photo ${what(m)}?`, detail, blocks },
       }
     }

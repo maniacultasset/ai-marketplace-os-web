@@ -94,7 +94,7 @@ export function agentLine(w: { pending: boolean; failed: boolean; count: number;
   return `Working on ${w.count}${w.more ? '+' : ''} listing${w.count === 1 && !w.more ? '' : 's'}`
 }
 
-/** 6px brand dot shown while the agent is working; pulses only when motion is allowed. */
+/** 6px brand dot shown while Kuinn is working; pulses only when motion is allowed. */
 function WorkingDot({ className }: { className?: string }) {
   return <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full bg-brand motion-safe:animate-pulse', className)} />
 }
@@ -108,7 +108,7 @@ export function AgentStatusCard({ collapsed, onNavigate }: { collapsed?: boolean
   const work = useAgentWork()
   const line = agentLine(work)
   const working = work.count > 0 && !work.pending && !work.failed
-  const label = `Agent: ${line}. Open products`
+  const label = `Kuinn: ${line}. Open products`
   const live = (
     <span className="sr-only" aria-live="polite">
       {work.pending ? '' : line}
@@ -151,7 +151,7 @@ export function AgentStatusCard({ collapsed, onNavigate }: { collapsed?: boolean
         {tile}
         <span className="min-w-0">
           <span className="flex items-center gap-1.5 text-caption font-bold text-ink">
-            Agent
+            Kuinn
             {working ? <WorkingDot /> : null}
           </span>
           <span className="block truncate text-caption text-ink-2 tabular-nums">{line}</span>

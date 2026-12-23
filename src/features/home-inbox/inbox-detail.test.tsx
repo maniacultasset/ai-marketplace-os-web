@@ -77,6 +77,9 @@ function show(issue: Issue) {
   )
 }
 
+/** The badge comes from listing-flow/auto-fix.tsx, which takes the word "Kuinn" in its own change. */
+const REWRITTEN = /Rewritten by (Kuinn|the agent)/
+
 describe('Inbox issue pane', () => {
   it('a health issue reads "Listing health" and opens the health page, never its code', () => {
     show({ ...base, source: 'health', error_code: 'HEALTH_CONTENT_WEAK', message: 'Fix the open errors on Amazon.' })
@@ -117,14 +120,14 @@ describe('Inbox issue pane', () => {
     expect(pane.textContent).not.toContain('Suggested fix')
     expect(pane.textContent).not.toContain('Needs a person')
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
-    expect(pane.textContent).not.toContain('Rewritten by the agent')
+    expect(pane.textContent).not.toMatch(REWRITTEN)
   })
 
   it('labels an AI rewrite of the field', () => {
     // An AI rewrite closes as resolved (the database allows auto_fixed only for code fixes).
     show({ ...base, status: 'resolved', resolution: 'ai_correction', resolved_at: '2026-11-07T09:00:01Z', action_taken: 'Rewrote the title to fit.' })
     const pane = screen.getByTestId('issue-pane')
-    expect(screen.getByTestId('issue-fix-trail').textContent).toContain('Rewritten by the agent')
+    expect(screen.getByTestId('issue-fix-trail').textContent).toMatch(REWRITTEN)
     expect(pane.textContent).toContain('Auto-fixed')
     expect(pane.textContent).toContain('Nothing. Kuinn fixed this on its own.')
   })

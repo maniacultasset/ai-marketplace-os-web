@@ -447,7 +447,7 @@ export function DryRunTool({
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Spinner />
-                      Running the rules engine…
+                      Checking against the rules…
                     </div>
                     <Skeleton className="h-4 w-3/4" />
                   </div>

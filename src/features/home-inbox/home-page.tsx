@@ -509,7 +509,7 @@ function WaitingCard({ summary, inboxLink }: { summary: HomeSummary; inboxLink: 
                   {summary.needs_you.publishing_paused === 1 ? 'listing waits' : 'listings wait'} while publishing is paused.
                 </p>
               ) : (
-                <p>Nothing needs you right now. New questions from the agent appear here.</p>
+                <p>Nothing needs you right now. New questions from Kuinn appear here.</p>
               )}
             </div>
           </div>
@@ -551,7 +551,7 @@ function AgentFeed({ summary }: { summary: HomeSummary }) {
   return (
     <LaCard className={FEED_PLACE} data-testid="agent-feed">
       <CardHead
-        title="What the agent did"
+        title="What Kuinn did"
         icon="activity"
         iconTone="neutral"
         sub={sub ? <span data-testid="agent-feed-sub">{sub}</span> : undefined}
@@ -563,10 +563,10 @@ function AgentFeed({ summary }: { summary: HomeSummary }) {
       />
       {rows.length === 0 ? (
         <p className="mt-3 max-w-[52ch] text-small text-ink-2" data-testid="agent-feed-empty">
-          Nothing yet. When you add a product, the agent writes its listing, checks its photos and fixes what it can. Each step shows here.
+          Nothing yet. When you add a product, Kuinn writes its listing, checks its photos and fixes what it can. Each step shows here.
         </p>
       ) : (
-        <ol className="mt-2" aria-label="Recent agent actions">
+        <ol className="mt-2" aria-label="What Kuinn did, newest first">
           {rows.map((r) => (
             <li key={r.key} className="flex items-start gap-3 border-b border-line py-2.5 last:border-b-0" data-testid="agent-feed-row" data-state={r.state}>
               <IconTile icon={r.icon.icon} tone={r.icon.tone} size="sm" className="mt-0.5" />

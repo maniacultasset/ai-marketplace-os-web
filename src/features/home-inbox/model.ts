@@ -222,7 +222,7 @@ export function inProgressTile(s: ListingsSnapshot, cap: number): TileView {
   const more = !s.complete
   return {
     value: fmtCount({ n: s.working, more }),
-    caption: s.working ? 'the agent or the marketplace is working. No action needed.' : 'Nothing is being prepared or sent right now.',
+    caption: s.working ? 'Kuinn or the marketplace is working. No action needed.' : 'Nothing is being prepared or sent right now.',
     note: more ? SNAPSHOT_NOTE(cap) : undefined,
   }
 }

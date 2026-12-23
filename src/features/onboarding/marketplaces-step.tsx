@@ -286,7 +286,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
 
       {needsReconnect ? (
         <Banner tone="attention" title="Reconnect to keep listing">
-          {info.name} stopped accepting our access. Reconnect with the same seller account ({account.seller_id}).
+          {info.name} stopped accepting Kuinn’s access. Reconnect with the same seller account ({account.seller_id}).
         </Banner>
       ) : null}
 
@@ -307,7 +307,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
         <div className="flex flex-col items-start gap-3">
           <p className="text-body text-ink-2">
             {canConnect
-              ? `You approve access on ${info.name}, then come back to Kuinn. We never see your password.`
+              ? `You approve access on ${info.name}, then come back to Kuinn. Kuinn never sees your password.`
               : `An owner or admin can connect ${info.name}.`}
           </p>
           {connectButton}

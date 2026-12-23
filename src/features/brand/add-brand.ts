@@ -47,6 +47,6 @@ export const createBrand = (body: { name: string; website?: string }, key: strin
 export function addBrandErrorMessage(e: unknown): string | null {
   if (!isApiError(e)) return null
   if (e.status === 403 && e.type === 'PERMISSION_DENIED') return e.message
-  if (e.status === 501) return 'Adding a brand is not open yet. Ask us to turn it on.'
+  if (e.status === 501) return 'Adding a brand is not open yet. Ask Kuinn support to turn it on.'
   return null
 }

@@ -214,7 +214,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
               <ErrorState compact error={submissions.error} title="Couldn't load the attempts" onRetry={() => void submissions.refetch()} />
             ) : submissions.rows.length === 0 ? (
               <p className="text-small text-ink-2" data-testid="attempts-empty">
-                Not sent to {marketplace} yet. This issue was found by our own checks before sending.
+                Not sent to {marketplace} yet. Kuinn found this issue in its checks before sending.
               </p>
             ) : (
               <>
@@ -235,13 +235,13 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
                   <b>
                     Retries stopped after {stopped.attempts} {plural(stopped.attempts, 'attempt')}.
                   </b>{' '}
-                  {stopped.attempts > 1 ? 'The same error came back without any new input, so we' : 'We'} will not resubmit
-                  until something changes.
+                  {stopped.attempts > 1 ? 'The same error came back without any new input, so Kuinn' : 'Kuinn'} will not send it
+                  again until something changes.
                 </>
               ) : (
                 <>
-                  <b>Not retried.</b> {marketplace} reported an error that sending the same listing again cannot fix, so we
-                  will not resubmit until something changes.
+                  <b>Not retried.</b> {marketplace} reported an error that sending the same listing again cannot fix, so Kuinn
+                  will not send it again until something changes.
                 </>
               )}{' '}
               Changing the listing and approving it again starts a new attempt.
@@ -362,7 +362,7 @@ function IssueNotFound() {
       <BackLink />
       <NotFound
         title="Issue not found"
-        description="It may belong to another brand, or it is older than the issues we can search. Open it from the Inbox or the product instead."
+        description="It may belong to another brand, or it is older than the issues this page can search. Open it from the Inbox or the product instead."
         backTo="/inbox"
         backLabel="Open Inbox"
       />

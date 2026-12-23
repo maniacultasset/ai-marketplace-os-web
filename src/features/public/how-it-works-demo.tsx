@@ -373,7 +373,7 @@ function Stage({ pos, playing }: { pos: Pos; playing: boolean }) {
               </p>
               <p className="flex items-center gap-2 text-small text-ink-2">
                 <Icon name="spark" size={14} className="text-brand" />
-                Next, the agent drafts the bullets and description
+                Next, Kuinn writes the bullets and description
               </p>
             </div>
           </Panel>

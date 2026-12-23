@@ -241,12 +241,12 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
           main={
             <div className="flex flex-col gap-4">
               <LaCard className="flex flex-col gap-4" data-setup-form>
-                <SetupHeading title="Tell us about your brand once" sub="Your brand name and how listings should sound. We reuse them on every product." />
+                <SetupHeading title="Tell us about your brand once" sub="Your brand name and how listings should sound. Kuinn uses them on every product." />
 
                 {stale ? (
                   <div id="setup-stale" tabIndex={-1} className="rounded-banner outline-none">
                     <Banner tone="attention" role="alert" title="Someone saved a newer version">
-                      We loaded it and kept your changes on top
+                      Kuinn loaded it and kept your changes on top
                       {stale.conflicts.length
                         ? `. You both changed ${stale.conflicts.map((f) => FIELD_LABEL[f].toLowerCase()).join(' and ')}: check it, then save again.`
                         : '. Save again to keep them.'}

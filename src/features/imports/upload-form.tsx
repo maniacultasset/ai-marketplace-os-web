@@ -308,7 +308,7 @@ export function UploadForm() {
           </section>
 
           <section className="space-y-2 border-t px-5 py-5" data-testid="template-categories">
-            <h3 className={GUIDE_HEADING}>Categories the agent can list</h3>
+            <h3 className={GUIDE_HEADING}>Categories Kuinn can list</h3>
             <CategoryCodes lampsEnabled={lamps.pending ? null : lamps.enabled} />
             <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
               Put the code in the <code className={INLINE_CODE}>category</code> column. Rows with any other category fail with{' '}

@@ -466,7 +466,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
           <p className="max-w-md text-small text-ink-2">
             {checklist
               ? 'The photos this category needs. Each is checked against Amazon and Flipkart image rules.'
-              : 'The same four photos for every product, so the agent reads each one the same way. Each is checked against Amazon and Flipkart image rules.'}
+              : 'The same four photos for every product, so Kuinn reads each one the same way. Each is checked against Amazon and Flipkart image rules.'}
           </p>
           {byColour ? (
             <p className="text-caption text-ink-3" data-testid="colour-photos-note">

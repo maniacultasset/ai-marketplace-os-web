@@ -58,7 +58,7 @@ const afterSteps = (selfApproval: boolean) =>
     { label: 'You add it' },
     { label: 'Kuinn writes the listings' },
     { label: selfApproval ? 'A person approves, then it is sent' : 'A teammate approves, then it is sent' },
-    { label: 'We confirm it is live' },
+    { label: 'Kuinn confirms it is live' },
   ] as const
 
 /** The approver step's label when the owner can settle it with the owner approval setting. */
@@ -191,8 +191,8 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
         <Stepper steps={afterSteps(selfApproval)} current={saved ? 1 : 0} className="mt-4 max-md:flex-col" />
         <p className="mt-3 text-small text-ink-2" data-testid="after-steps-rule">
           {selfApproval
-            ? 'You hear from us only if a fact is missing. Every listing waits for a person’s approval before it is sent. Owner approval is on, so an owner can approve their own listings, and each one is recorded.'
-            : 'You hear from us only if a fact is missing. Every listing waits for a person’s approval before it is sent, and the person who starts a listing can’t approve it.'}
+            ? 'Kuinn asks you only if a fact is missing. Every listing waits for a person’s approval before it is sent. Owner approval is on, so an owner can approve their own listings, and each one is recorded.'
+            : 'Kuinn asks you only if a fact is missing. Every listing waits for a person’s approval before it is sent, and the person who starts a listing can’t approve it.'}
         </p>
       </LaCard>
     </Page>
