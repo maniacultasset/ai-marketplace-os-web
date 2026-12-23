@@ -536,11 +536,11 @@ function LoadedDetail({
             <ProductImagesCard product={p} />
           </div>
         </TabsContent>
-        <TabsContent value="content">
-          <ContentTab data={data} />
-        </TabsContent>
         <TabsContent value="marketplaces">
           <MarketplaceCards data={data} detailed />
+        </TabsContent>
+        <TabsContent value="content">
+          <ContentTab data={data} />
         </TabsContent>
         <TabsContent value="validation">
           <ValidationTab data={data} />

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 /** Product detail tabs (hi-fi p17), carried in `?tab=`. */
-export const DETAIL_TABS = ['overview', 'variants', 'media', 'content', 'marketplaces', 'validation', 'activity'] as const
+export const DETAIL_TABS = ['overview', 'variants', 'media', 'marketplaces', 'content', 'validation', 'activity'] as const
 export type DetailTab = (typeof DETAIL_TABS)[number]
 
 /** Fields a link can open the product editor at (`?edit=barcode`, from the review screen's Identity gate). */
