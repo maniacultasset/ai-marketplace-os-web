@@ -14,7 +14,7 @@ import { ErrorState } from '@/components/states/error-state'
 import { CategorySuggestionCard } from '@/features/assist/category-suggestion-card'
 import { DismissIssueButton } from '@/features/inbox/dismiss-issue'
 import { useProduct } from '@/features/products/api'
-import { priceEditLink, priceQuestion, type PriceQuestion } from '@/features/products/price-question'
+import { priceEditLink, priceGiven, priceQuestion, type PriceQuestion } from '@/features/products/price-question'
 import { RegenerateListings } from '@/features/listings/regenerate-action'
 import { useListing } from '@/features/listings/api'
 import { useListingResolution } from '@/features/listing-flow/api'
@@ -409,7 +409,7 @@ function TaskDetail({
                 : identifier
                 ? 'This holds your listing back. Regenerate the listing after you add it.'
                 : price
-                ? `${blocking ? 'This holds your listing back. ' : ''}Regenerate the listing after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
+                ? open ? <PriceResume task={task} price={price} blocking={blocking} /> : ''
                 : task.kind === 'reconnect_account'
                 ? ''
                 : fact && refusal
@@ -443,7 +443,7 @@ function TaskDetail({
       ) : open && identifier ? (
         <IdentifierTask task={task} remaining={remaining} />
       ) : open && price ? (
-        <PriceTask price={price} remaining={remaining} />
+        <PriceTask task={task} price={price} remaining={remaining} />
       ) : open && task.kind === 'image_replacement' && task.product_id ? (
         <ImageTask productId={task.product_id} photoFixes={product?.photoFixes === true} remaining={remaining} />
       ) : open ? (
@@ -575,39 +575,71 @@ function IdentifierTask({ task, remaining }: { task: Task; remaining: number }) 
 }
 
 /**
+ * Whether the price a question asks for is on the product by now. Saving it leaves the question open
+ * until the listing is generated again, so the pane reads the product (the page's cache entry).
+ */
+function usePriceGiven(task: Task) {
+  const product = useProduct(task.product_id)
+  return { pending: product.isPending, given: priceGiven(task, product.data) }
+}
+
+/** The line under a price question: what it holds back, and what is left to do. */
+function PriceResume({ task, price, blocking }: { task: Task; price: PriceQuestion; blocking: boolean }) {
+  const { pending, given } = usePriceGiven(task)
+  const canEdit = useCan()(OP_ACTION['PATCH /products/{product_id}'])
+  if (given) return blocking ? 'This holds your listing back until it is regenerated.' : null
+  const held = blocking ? 'This holds your listing back. ' : ''
+  // Someone who can't set the price has nothing to regenerate yet.
+  if (pending || !canEdit) return held
+  return `${held}Regenerate the listing after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
+}
+
+/**
  * A missing or refused MRP or selling price. The tasks API cannot take this answer: the seller sets
  * the price on the product, then regenerates, and the question closes once the listing is checked
- * again. One working button straight to the field, and no answer box.
+ * again. One working button for the step that is left, and no answer box: the price field first,
+ * then Regenerate once the price is saved. A role that can't edit products reads who sets the price.
  */
-function PriceTask({ price, remaining }: { price: PriceQuestion; remaining: number }) {
+function PriceTask({ task, price, remaining }: { task: Task; price: PriceQuestion; remaining: number }) {
   const can = useCan()
+  const canEdit = can(OP_ACTION['PATCH /products/{product_id}'])
+  const { pending, given } = usePriceGiven(task)
+  if (pending) return <Skeleton className="h-32 rounded-card" data-testid="price-task-loading" />
+  const big = 'max-sm:h-[52px] max-sm:w-full'
   return (
     <>
       <Banner tone="attention" icon="info">
         <span data-testid="price-how">
-          <b>{price.label} on the product.</b> This closes on its own once the listing is checked again.
+          {given ? (
+            <>
+              <b>{price.name.replace(/^the/, 'The')} is saved.</b>{' '}
+              {can('listing:regenerate')
+                ? 'Regenerate the listing to use it.'
+                : 'An owner, operator or reviewer regenerates the listing to use it.'}
+            </>
+          ) : (
+            <>
+              <b>{canEdit ? `${price.label} on the product.` : 'An operator or owner sets the price on the product.'}</b> This closes on
+              its own once the listing is checked again.
+            </>
+          )}
         </span>
       </Banner>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        {can(OP_ACTION['PATCH /products/{product_id}']) ? (
-          <Button asChild size="lg" className="max-sm:h-[52px] max-sm:w-full" data-testid="task-add-price">
-            <Link {...priceEditLink(price)}>
-              {price.label}
-              <Icon name="arrow" size={16} />
-            </Link>
-          </Button>
-        ) : (
-          <UnavailableButton
-            size="lg"
-            className="max-sm:h-[52px] max-sm:w-full"
-            reason="An operator or owner sets the price on the product."
-            data-testid="task-add-price"
-          >
-            {price.label}
-          </UnavailableButton>
-        )}
-        <RegenerateListings productId={price.productId} variant="secondary" />
-      </div>
+      {given || canEdit ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {given ? <RegenerateListings productId={price.productId} size="lg" className={big} /> : null}
+          {canEdit ? (
+            <Button asChild size="lg" variant={given ? 'secondary' : 'primary'} className={big} data-testid="task-add-price">
+              <Link {...priceEditLink(price)}>
+                {given ? `Change ${price.name}` : price.label}
+                <Icon name="arrow" size={16} />
+              </Link>
+            </Button>
+          ) : null}
+          {given ? null : <RegenerateListings productId={price.productId} variant="secondary" />}
+        </div>
+      ) : null}
+      {canEdit ? null : <TaskLinks task={task} photoFixes={false} />}
       {remaining > 0 ? <p className="text-center text-small text-ink-3 lg:hidden">{remaining} more after this</p> : null}
     </>
   )

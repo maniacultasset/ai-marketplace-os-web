@@ -13,8 +13,8 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 // Every right, so a hidden control is hidden by the issue's state, not by the role.
-const role = vi.hoisted(() => ({ can: true }))
-vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<object>()), useCan: () => () => role.can }))
+const role = vi.hoisted(() => ({ can: (_action: string): boolean => true }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<object>()), useCan: () => role.can }))
 vi.mock('@/features/inbox/dismiss-issue', () => ({ DismissIssueButton: () => <button type="button">Dismiss</button> }))
 // SI11: a closed fix reads its listing and the resolution read; these tests run with neither.
 vi.mock('@/features/listings/api', async (orig) => ({ ...(await orig<object>()), useListing: () => ({ data: undefined }) }))
@@ -22,13 +22,28 @@ vi.mock('@/features/listing-flow/api', async (orig) => ({ ...(await orig<object>
 // Item 17: owner approval off (the brand read needs a QueryClient these tests do not mount).
 vi.mock('@/features/team-account/approver', async (orig) => ({ ...(await orig<object>()), useOwnerMayApproveOwn: () => false }))
 
+// A price question reads the product: is the price there by now?
+const productRead = vi.hoisted(() => ({ value: { isPending: false } as { isPending: boolean; data?: unknown } }))
+vi.mock('@/features/products/api', async (orig) => ({ ...(await orig<object>()), useProduct: () => productRead.value }))
+vi.mock('@/features/listings/regenerate-action', () => ({
+  RegenerateListings: ({ variant = 'primary' }: { variant?: string }) => (
+    <button type="button" data-testid="answer-regenerate" data-variant={variant}>
+      Regenerate listing
+    </button>
+  ),
+}))
+
 // The health link reads the brand's switch.
 const health = vi.hoisted(() => ({ on: true }))
 vi.mock('@/features/listing-health/api', () => ({ useListingHealthEnabled: () => health.on }))
 
 const { InboxDetail } = await import('./inbox-detail')
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  role.can = () => true
+  productRead.value = { isPending: false }
+})
 
 const ID = '0b1c2d3e-0000-4000-8000-000000001001'
 const base: Issue = {
@@ -265,13 +280,75 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
   })
 
-  it('tells a person who can’t edit products who sets the price', () => {
-    role.can = false
-    showTask(mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.' }))
-    role.can = true
-    const button = screen.getByTestId('task-add-price')
-    expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText('An operator or owner sets the price on the product.')).toBeTruthy()
+  const mrpTask = () => mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.', blocking: true })
+  /** The words a person sees: without the screen-reader-only text. */
+  const visible = (el: HTMLElement) => {
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.sr-only').forEach((n) => n.remove())
+    return copy.textContent ?? ''
+  }
+
+  it('keeps Regenerate second while the price is missing', () => {
+    productRead.value = { isPending: false, data: { mrp: null } }
+    showTask(mrpTask())
+    expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
+  })
+
+  it('a price already saved: says so, and Regenerate is the main button', () => {
+    productRead.value = { isPending: false, data: { mrp: '1999.00' } }
+    showTask(mrpTask())
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. Regenerate the listing to use it.')
+    expect(screen.getByTestId('task-resume').textContent).toContain('This holds your listing back until it is regenerated.')
+    expect(screen.getByTestId('task-detail').textContent).not.toContain('after you add it')
+    const regenerate = screen.getByTestId('answer-regenerate')
+    expect(regenerate.dataset.variant).toBe('primary')
+    const link = screen.getByTestId('task-add-price')
+    expect(link.textContent).toBe('Change the MRP')
+    expect(JSON.parse(link.getAttribute('data-search')!)).toEqual({ edit: 'mrp' })
+    expect(regenerate.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('tells an admin, who cannot regenerate, who does it', () => {
+    role.can = () => false
+    productRead.value = { isPending: false, data: { mrp: '1999.00' } }
+    showTask(mrpTask())
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. An owner, operator or reviewer regenerates the listing to use it.')
+    expect(screen.getByTestId('task-open-product')).toBeTruthy()
+  })
+
+  it('a closed price question no longer says it holds the listing back', () => {
+    productRead.value = { isPending: false, data: { mrp: '1999.00' } }
+    showTask(mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.', blocking: true, status: 'cancelled' }))
+    expect(screen.getByTestId('task-resume').textContent).not.toContain('holds your listing back')
+    expect(screen.queryByTestId('price-how')).toBeNull()
+  })
+
+  it('asks for nothing until the product is read', () => {
+    productRead.value = { isPending: true }
+    showTask(mrpTask())
+    expect(screen.getByTestId('price-task-loading')).toBeTruthy()
+    expect(screen.queryByTestId('task-add-price')).toBeNull()
+    expect(screen.getByTestId('task-resume').textContent).not.toContain('Regenerate')
+  })
+
+  it('tells a reviewer in plain sight who sets the price, with no grey button and no Regenerate yet', () => {
+    role.can = (action) => action === 'listing:regenerate'
+    productRead.value = { isPending: false, data: { mrp: null } }
+    showTask(mrpTask())
+    expect(visible(screen.getByTestId('task-detail'))).toContain('An operator or owner sets the price on the product.')
+    expect(screen.queryByTestId('task-add-price')).toBeNull()
+    expect(screen.queryByTestId('answer-regenerate')).toBeNull()
+    expect(screen.getByTestId('task-open-product').getAttribute('href')).toBe('/products/$productId')
+    expect(screen.getByTestId('task-resume').textContent).not.toContain('after you add it')
+  })
+
+  it('a reviewer can regenerate once the price is saved', () => {
+    role.can = (action) => action === 'listing:regenerate'
+    productRead.value = { isPending: false, data: { mrp: '1999.00' } }
+    showTask(mrpTask())
+    expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('primary')
+    expect(screen.queryByTestId('task-add-price')).toBeNull()
+    expect(screen.getByTestId('task-open-product')).toBeTruthy()
   })
 
   it('other kinds of question keep today’s layout, and never say the draft goes on by itself', () => {
