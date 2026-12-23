@@ -12,7 +12,9 @@ export type FixBatchItemOut = Schema<'HealthFixBatchItemOut'>
 type ErrorCode = Schema<'ErrorCode'>
 
 /** One fix item the server refused, in words (backend health_fix_requests.py, `_FIX_BATCH`). */
-export function fixItemLine(code: ErrorCode | null | undefined): string {
+export function fixItemLine(code: ErrorCode | null | undefined, message?: string | null): string {
+  // The API words the one refusal its code does not tell apart: an edit that is not published yet.
+  if (code === 'INVALID_STATUS_TRANSITION' && message) return message
   switch (code) {
     case 'NOT_FOUND':
       return 'Its health check was not found. Check the listing again.'
@@ -58,7 +60,7 @@ export function foldFixes<T>(skipped: { listing: T; reason: string }[], calls: F
     }
     for (const item of c.data) {
       const listingId = c.scanToListing.get(item.scan_id) ?? item.scan_id
-      if (item.error_code) r.refused.push({ listingId, line: fixItemLine(item.error_code) })
+      if (item.error_code) r.refused.push({ listingId, line: fixItemLine(item.error_code, item.message) })
       else if (item.fix_id) r.fixing.push({ listingId, fixId: item.fix_id })
       else r.questions.push(listingId)
     }

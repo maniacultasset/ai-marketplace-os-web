@@ -41,4 +41,11 @@ describe('bulk fix model', () => {
       expect(fixItemLine(code)).not.toBe(fixItemLine(null))
     expect(fixItemLine('INTERNAL_ERROR')).toBe('Kuinn couldn’t ask for this fix.')
   })
+
+  it('uses the API message for a refused rewrite when it sends one (an edit that is not published)', () => {
+    const said = 'This listing has an edit that is not published yet. Publish the edit first, then scan and fix.'
+    expect(fixItemLine('INVALID_STATUS_TRANSITION', said)).toBe(said)
+    expect(fixItemLine('INVALID_STATUS_TRANSITION', null)).toContain('Try again once its draft is ready')
+    expect(fixItemLine('STALE_VERSION', said)).toContain('Check it again')
+  })
 })

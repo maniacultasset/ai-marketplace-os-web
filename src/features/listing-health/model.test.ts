@@ -298,6 +298,11 @@ describe('fix refusals are keyed on the error type, never the status alone', () 
     expect(calmRefusal(e(409, 'STALE_VERSION'))?.testId).toBe('fix-stale')
     expect(calmRefusal(e(409, 'LISTING_BUSY'))?.testId).toBe('fix-busy')
     expect(calmRefusal(e(409, 'IDEMPOTENCY_KEY_REUSED'))).toBeNull()
+    // An edit that is not published yet is its own state: waiting or scanning again does not help.
+    const edit = calmRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'm', [{ loc: ['listing', 'unpublished_edit'], msg: 'm', type: 'conflict' }]))
+    expect(edit?.testId).toBe('fix-unpublished-edit')
+    expect(edit?.line).toContain('Publish the edit first')
+    expect(calmRefusal(e(409, 'INVALID_STATUS_TRANSITION'))?.testId).toBe('fix-listing-state')
     expect(fixUnavailable(new Error('x'))).toBeNull()
   })
   it('the 422 is "nothing to fix" only at issue_keys', () => {

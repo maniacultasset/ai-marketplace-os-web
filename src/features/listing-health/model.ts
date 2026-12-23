@@ -425,6 +425,9 @@ export function fixUnavailable(err: unknown): 'off' | 'not-yet' | null {
   return null
 }
 
+/** The backend's refusal for a brought-in listing whose edit is not published yet (health_fix_requests.py). */
+export const UNPUBLISHED_EDIT_LINE = 'This listing has an edit that is not published yet. Publish the edit first, then scan and fix.'
+
 /** The 422 "Nothing in this report can be fixed.": VALIDATION_FAILED at body.issue_keys. */
 function nothingFixable(e: ApiError): boolean {
   if (e.status !== 422 || e.type !== 'VALIDATION_FAILED') return false
@@ -459,8 +462,12 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
       line: 'Kuinn doesn’t change a listing in this state. Nothing was changed.',
       testId: 'fix-listing-state',
     }
-  if (e.type === 'INVALID_STATUS_TRANSITION')
+  if (e.type === 'INVALID_STATUS_TRANSITION') {
+    // A brought-in listing with an edit that is not published: waiting or scanning again does not help.
+    if (e.details.some((d) => d.loc.includes('unpublished_edit')))
+      return { title: 'Publish your edit first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
     return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once its draft is ready.', testId: 'fix-listing-state' }
+  }
   if (e.type === 'BUDGET_EXCEEDED')
     return { title: 'Today’s AI allowance is used', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
   if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_REASON, testId: 'fix-ai-paused' }
