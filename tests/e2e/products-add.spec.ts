@@ -130,18 +130,33 @@ test.describe('products table (p07)', () => {
     const me = await page.request.get('/api/v1/tenants/me', { headers: { Authorization: `Bearer ${tokens.access_token}` } })
     const caps = ((await me.json()) as { capabilities?: Record<string, unknown> }).capabilities
     test.skip(caps?.listing_health_enabled !== true, 'listing_health_enabled is off for this brand')
+    // Two new products, so neither has an Amazon listing and the run always starts.
+    const skus = ['A', 'B'].map((x) => `KTEST-PW-2P-${Date.now().toString(36).toUpperCase()}-${x}`)
+    for (const sku of skus) {
+      const made = await page.request.post('/api/v1/products', {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+        data: {
+          sku,
+          title: `E2E two products ${sku}`,
+          category: 'ethnic_wear_kurta_sets',
+          mrp: '1499.00',
+          selling_price: '999.00',
+          gender: 'women',
+          identifier_exemption: true,
+          attributes: { color: 'blue', fabric_type: 'cotton', style: 'Straight' },
+        },
+      })
+      expect(made.status(), await made.text()).toBe(201)
+    }
     await loginAs(page, USERS.acme.operator, '/products')
     const table = page.getByRole('table', { name: 'Products' })
     await expect(table.getByRole('columnheader', { name: 'Health' })).toBeVisible()
-    const boxes = table.getByRole('checkbox', { name: 'Select row' })
-    test.skip((await boxes.count()) < 2, 'this brand has fewer than two products')
-    await boxes.nth(0).click()
-    await boxes.nth(1).click()
+    for (const sku of skus) await table.getByRole('row').filter({ hasText: sku }).getByRole('checkbox', { name: 'Select row' }).click()
     await page.getByTestId('bulk-add-marketplace').click()
     const dialog = page.getByRole('dialog', { name: 'Add marketplace' })
     await dialog.getByRole('checkbox', { name: /Amazon/ }).click()
     const start = dialog.getByTestId('start-generate')
-    if (await start.isDisabled()) return // both products already have an Amazon listing
+    await expect(start).toBeEnabled()
     const singles: string[] = []
     page.on('request', (r) => {
       if (r.method() === 'POST' && r.url().endsWith('/api/v1/listings/generate')) singles.push(r.url())
