@@ -92,6 +92,7 @@ import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from
 import { claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
+import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
 import { MarketplacePreviewDialog } from './marketplace-preview'
@@ -1141,7 +1142,7 @@ function GatesCard({
               {counts.recommended ? (
                 <>
                   {' '}
-                  <a href="#section-attributes" className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline" data-testid="gates-recommended">
+                  <a href="#section-attributes" onClick={openRecommended} className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline" data-testid="gates-recommended">
                     See {counts.recommended} recommended
                   </a>
                 </>
