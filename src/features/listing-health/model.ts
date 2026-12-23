@@ -182,7 +182,7 @@ export interface FixStepView {
   next: string | null
 }
 
-type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq' | 'reason_code'>
+type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq' | 'reason_code'> & Partial<Pick<HealthFixEvent, 'note'>>
 
 const lastRound = (events: readonly StepEvent[]) =>
   events.filter((e) => e.kind === 'validation').reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
@@ -210,7 +210,10 @@ function rejectedWhy(events: readonly StepEvent[] | null | undefined): string {
   if (feedback.some((e) => !kuinnStop(e.reason_code))) return 'A reviewer rejected this fix.'
   if (feedback.some((e) => e.reason_code === 'superseded')) return KUINN_STOP.superseded!
   if (lastRound(events)?.passed === false) return 'The fix did not pass its safety checks, so it never reached approval.'
-  if (feedback.length) return KUINN_STOP.job_failed!
+  if (feedback.length) {
+    // The job's own sentence (the AI allowance is used, the listing changed) says whether asking again helps.
+    return feedback.reduce<string | null>((n, e) => e.note?.trim() || n, null) ?? KUINN_STOP.job_failed!
+  }
   return 'This fix stopped before it went out: a reviewer turned it down, the listing changed, or Kuinn could not finish it.'
 }
 

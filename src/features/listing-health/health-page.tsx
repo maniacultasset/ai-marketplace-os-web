@@ -328,6 +328,8 @@ export function HealthPage({
   const intent = useIntentKey()
   const invalidate = useInvalidateHealth(listingId)
   const [activeId, setActiveId] = useState<string | null>(scanId)
+  // The scan asked for on this page, as opposed to an id that came in with the URL.
+  const [startedHere, setStartedHere] = useState<string | null>(null)
   // A past report opened from the history; null shows the listing's own report.
   const [openId, setOpenId] = useState<string | null>(null)
   const reportRef = useRef<HTMLDivElement>(null)
@@ -340,7 +342,11 @@ export function HealthPage({
   // The id can come from the URL: a scan of another listing is not this page's, and one that ended
   // before a newer scan did says nothing about the listing now.
   const read = active.data
-  const foreign = !!read?.listing_id && read.listing_id !== listingId
+  const otherListing = !!read?.listing_id && read.listing_id !== listingId
+  // A scan of the live listing carries no listing id, so an id from the URL proves nothing by itself:
+  // once it has ended it must be in this listing's own history, or its report and Fix are not shown.
+  const unknownHere = !!read && !read.listing_id && isScanDone(read.status) && read.id !== startedHere && !list.some((s) => s.id === read.id)
+  const foreign = otherListing || unknownHere
   const outdated = isScanDone(read?.status) && list.some((s) => s.status === 'succeeded' && s.id !== read!.id && Date.parse(s.created_at) > Date.parse(read!.created_at))
   const activeScan = foreign || outdated ? undefined : read
   const activeDone = isScanDone(activeScan?.status)
@@ -358,6 +364,7 @@ export function HealthPage({
           intent.reset()
           setOpenId(null)
           if (s) {
+            setStartedHere(s.id)
             setActiveId(s.id)
             onScanId?.(s.id)
           }
@@ -369,7 +376,8 @@ export function HealthPage({
     )
 
   // Once the scan in flight finishes, the list and the history read again (once per scan).
-  const doneId = activeScan && activeDone ? activeScan.id : null
+  // Read from the scan itself, not from what is shown: a live scan from the URL is only shown once the history has it.
+  const doneId = read && isScanDone(read.status) && !otherListing ? read.id : null
   useEffect(() => {
     if (doneId) void invalidate()
   }, [doneId, invalidate])

@@ -171,6 +171,8 @@ describe('a fix Kuinn stopped itself', () => {
   })
   it('says Kuinn could not finish it, unless its safety checks failed first (the better reason)', () => {
     expect(why(feedback('job_failed'))).toBe('Kuinn could not finish this fix. You can ask for it again.')
+    // With the job's own reason, the line never invites a retry that would be refused.
+    expect(why(feedback('job_failed', 'The daily AI budget is used up.'))).toBe('The daily AI budget is used up.')
     expect(why(round(false), feedback('job_failed'))).toContain('did not pass its safety checks')
   })
   it('keeps a reviewer’s reject, with any other code or none', () => {

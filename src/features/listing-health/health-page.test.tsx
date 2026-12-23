@@ -662,6 +662,7 @@ describe('HealthPage', () => {
     it.each([
       ['gone', () => envelope(404, 'NOT_FOUND')],
       ['another listing’s', () => json(200, scan('s9', critical, { listing_id: 'l2' }))],
+      ['a live scan that is not in this listing’s history', () => json(200, scan('s9', critical, { listing_id: null, snapshot_id: 'n9', created_at: '2026-12-20T10:00:00Z' }))],
       ['older than the newest report', () => json(200, scan('s9', critical, { created_at: '2026-12-01T10:00:00Z' }))],
     ])('an id in the URL that is %s changes nothing on the page and leaves the URL', async (_, handler) => {
       const { urlScan } = setup({ 'GET /listing-health/scans/s9': handler }, { scanId: 's9' })
