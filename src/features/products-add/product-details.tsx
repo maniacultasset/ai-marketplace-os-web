@@ -542,7 +542,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** Category: a select of the listable categories while the product has no listing, else fixed. */
 const LOCK_HINT: Record<CategoryLock, string> = {
-  open: 'Kurta sets and T-shirts can be listed for now.',
+  open: 'Pick the closest match. It is fixed once the product has a listing.',
   locked: 'Fixed once the product has a listing.',
   pending: 'Checking for listings…',
   unknown: 'Couldn’t check for listings, so it stays as it is.',
@@ -866,7 +866,7 @@ export function ProductDetailsEditor({
         </Group>
         {isVariant ? null : (
           <Group title="Size chart">
-            {need('size_chart') ? <SourceBadge source={{ kind: 'needed', detail: need('size_chart')! }} /> : null}
+            {need('size_chart') ? <SourceBadge source={{ kind: 'needed', detail: need('size_chart')! }} className="self-start" /> : null}
             <SizeChartReadButton product={product} onRead={session.loadSizeChart} loaded={!!d.sizeChartImageId} />
             <SizeChartEditor
               id="e-size"
