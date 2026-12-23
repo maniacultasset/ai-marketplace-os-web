@@ -29,7 +29,7 @@ import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
+import { AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { CompetitorsLink } from '@/features/competitors/competitors-link'
@@ -365,7 +365,7 @@ function StartError({ error }: { error: unknown }) {
   if (budget || isAiPausedError(error))
     return (
       <Banner tone="attention" role="status" title={budget ? 'No more scans today' : 'AI is paused'} data-testid="scan-start-calm">
-        <p>{budget ? error.message || 'Today’s scan allowance for this brand is used. It resets at 5:30 am IST.' : AI_PAUSED_REASON}</p>
+        <p>{budget ? error.message || 'Today’s scan allowance for this brand is used. It resets at 5:30 am IST.' : AI_PAUSED_NEXT}</p>
         {budget && error.retryAfter ? <p className="mt-1 text-small">{waitText(error.retryAfter)}</p> : null}
       </Banner>
     )

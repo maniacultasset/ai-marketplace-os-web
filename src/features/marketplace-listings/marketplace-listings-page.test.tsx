@@ -166,9 +166,9 @@ describe('MarketplaceListingsPage', () => {
     await user.click(screen.getByTestId('import-start'))
     const status = await screen.findByTestId('import-job')
     await waitFor(() => expect(status.textContent).toContain('Reading your Amazon listings'))
-    expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('40')
+    expect(screen.getByRole('progressbar', { name: 'Reading progress' }).getAttribute('aria-valuenow')).toBe('40')
     const before = calls.filter((c) => c.path === '/listing-health/snapshots').length
-    await waitFor(() => expect(screen.getByTestId('import-job').textContent).toContain('Import finished'), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByTestId('import-job').textContent).toContain('Finished reading'), { timeout: 4000 })
     await waitFor(() => expect(calls.filter((c) => c.path === '/listing-health/snapshots').length).toBeGreaterThan(before))
     const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/catalog-imports')
     expect(post?.body).toEqual({ marketplace_account_id: 'acc1' })
@@ -183,16 +183,16 @@ describe('MarketplaceListingsPage', () => {
     await user.click(screen.getByTestId('import-start'))
     const status = await screen.findByTestId('import-job')
     await waitFor(() => expect(status.textContent).toContain('Reading your Amazon listings'))
-    expect(screen.queryByRole('progressbar', { name: 'Import progress' })).toBeNull()
-    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('44'), { timeout: 4000 })
-    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Import progress' }).getAttribute('aria-valuenow')).toBe('88'), { timeout: 4000 })
+    expect(screen.queryByRole('progressbar', { name: 'Reading progress' })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Reading progress' }).getAttribute('aria-valuenow')).toBe('44'), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Reading progress' }).getAttribute('aria-valuenow')).toBe('88'), { timeout: 4000 })
   })
 
   it('the one-day cooldown reads as a wait with the server’s time, never as an error', async () => {
     const { user } = setup({ 'POST /listing-health/catalog-imports': () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '36000' }) })
     await rows()
     await user.click(screen.getByTestId('import-start'))
-    expect((await screen.findByTestId('import-cooldown')).textContent).toContain('import again in about 10 hours')
+    expect((await screen.findByTestId('import-cooldown')).textContent).toContain('read them again in about 10 hours')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -225,7 +225,7 @@ describe('MarketplaceListingsPage', () => {
   it('with no Amazon account and nothing read yet, asks to connect one', async () => {
     setup({ 'GET /listing-health/snapshots': () => json(200, page([])) }, { accounts: [] })
     expect((await screen.findAllByText('No listings read yet')).length).toBeGreaterThan(0)
-    expect(screen.getByTestId('import-card').textContent).toContain('Connect Amazon to import your listings')
+    expect(screen.getByTestId('import-card').textContent).toContain('Connect Amazon so Kuinn can read your listings')
   })
 
   it('says when each listing was last checked, with how it was read on focus', async () => {
@@ -233,9 +233,9 @@ describe('MarketplaceListingsPage', () => {
     await rows()
     expect(within(table()).getByRole('columnheader', { name: 'Last checked' })).toBeTruthy()
     const at = within(table()).getAllByTestId('checked-at')[0]!
-    expect(within(table()).queryByText(/Import from Amazon/)).toBeNull()
+    expect(within(table()).queryByText(/Read from Amazon/)).toBeNull()
     await user.hover(at)
-    expect((await screen.findByRole('tooltip')).textContent).toContain('Import from Amazon')
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Read from Amazon')
   })
 
   it('offers no Bring into Kuinn while adopt is off', async () => {
@@ -323,7 +323,7 @@ describe('MarketplaceListingsPage', () => {
   it('a failed accounts read never claims there is no Amazon account', async () => {
     setup({ 'GET /marketplaces/accounts': () => envelope(500, 'INTERNAL_ERROR') })
     await rows()
-    expect(screen.queryByText('Connect Amazon to import your listings')).toBeNull()
+    expect(screen.queryByText('Connect Amazon so Kuinn can read your listings')).toBeNull()
     expect(screen.queryByText('Reconnect Amazon to refresh this list')).toBeNull()
   })
 

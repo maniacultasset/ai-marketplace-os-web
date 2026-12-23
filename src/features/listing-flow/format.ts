@@ -150,7 +150,7 @@ export function sellerFinding(f: {
 }
 
 /** The day's writing budget is spent (429 BUDGET_EXCEEDED), wherever a listing is asked for. */
-export const WRITING_BUDGET_TEXT = 'Today’s budget for writing is spent. Writing can start again after 5:30 am IST.'
+export { WRITING_BUDGET_TEXT } from '@/features/listings/model'
 
 /** Every plain door to a listing says the same thing. "See progress" and "See why" keep their own words. */
 export const openListingLabel = (marketplaceName: string) => `Open ${marketplaceName} listing`

@@ -33,7 +33,7 @@ export type JobPolling = ReturnType<typeof useJobPolling>
 function statusLine(status: JobEnvelope['status'], kind: string, timedOut: boolean, forSlot = false): string {
   switch (status) {
     case 'queued':
-      return forSlot ? 'Waiting for a free slot. It starts on its own as earlier drafts finish.' : 'Queued. It starts when a worker is free.'
+      return forSlot ? 'Waiting for a free slot. It starts on its own as earlier work finishes.' : 'Queued. It starts when a worker is free.'
     case 'running':
       return kind === 'bulk_import' ? 'Reading your rows…' : 'Working on it…'
     case 'succeeded':

@@ -165,7 +165,7 @@ export function applyRefusal(err: unknown): { title: string; line: string; testI
       testId: 'apply-stale',
     }
   if (e.type === 'LISTING_BUSY')
-    return { title: 'Already working on this listing', line: 'A draft or a fix is running for it. Try again once it is done.', testId: 'apply-busy' }
+    return { title: 'Already working on this listing', line: 'Kuinn is writing or fixing it. Try again once it is done.', testId: 'apply-busy' }
   if (e.type === 'LISTING_PAUSED' || e.type === 'LISTING_ARCHIVED')
     return {
       title: e.type === 'LISTING_PAUSED' ? 'The listing is paused' : 'The listing is archived',
@@ -173,7 +173,7 @@ export function applyRefusal(err: unknown): { title: string; line: string; testI
       testId: 'apply-listing-state',
     }
   if (e.type === 'INVALID_STATUS_TRANSITION')
-    return { title: 'Not now', line: 'The listing has no draft to add terms to yet. Try again once its draft is ready.', testId: 'apply-listing-state' }
+    return { title: 'Not now', line: 'The listing has no text to add terms to yet. Try again once Kuinn has written it.', testId: 'apply-listing-state' }
   if (searchTermsRefused(e))
     return {
       title: 'These terms were refused',

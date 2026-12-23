@@ -30,7 +30,7 @@ describe('listings on Amazon model', () => {
   })
 
   it('reads each import refusal in plain words, and a 501 as off', () => {
-    expect(importRefusal(err(429, 'RATE_LIMITED', { retryAfter: 7200 }))?.line).toContain('import again in about 2 hours')
+    expect(importRefusal(err(429, 'RATE_LIMITED', { retryAfter: 7200 }))?.line).toContain('read them again in about 2 hours')
     expect(importRefusal(err(409, 'AUTH_EXPIRED'))).toMatchObject({ testId: 'import-reconnect', link: { to: '/marketplaces' } })
     expect(importRefusal(err(404, 'NOT_FOUND'))?.testId).toBe('import-no-account')
     expect(importRefusal(err(422, 'VALIDATION_FAILED'))?.testId).toBe('import-amazon-only')
@@ -43,7 +43,7 @@ describe('listings on Amazon model', () => {
     expect(importJobView({ status: 'queued' })?.working).toBe(true)
     expect(importJobView({ status: 'running' })?.working).toBe(true)
     expect(importJobView({ status: 'succeeded' })?.line).not.toMatch(/all/i)
-    expect(importJobView({ status: 'partial' })?.title).toBe('Import finished with gaps')
+    expect(importJobView({ status: 'partial' })?.title).toBe('Finished reading, with gaps')
     expect(importJobView({ status: 'failed', error: { error_code: 'AUTH_EXPIRED' } as never })?.line).toContain('sign in again')
     expect(importJobView(null)).toBeNull()
   })

@@ -12,7 +12,7 @@
  * score, coverage and confidence, shown as they are. Nothing is computed here.
  */
 import { isApiError, isNotImplemented, type ApiError } from '@/api/errors'
-import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
+import { AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 import { isScanDone, scanFailure, snapshotScanFailure, type HealthScan, type HealthScanSummary } from '@/features/listing-health/model'
 
 /** The server's cap (backend listing_health/scans.py MAX_SCAN_TARGETS). The schema has no maxItems. */
@@ -169,7 +169,7 @@ export function scanStartRefusal(err: unknown, kind: ScanKind = 'listing'): Scan
     }
   if (err.type === 'IDEMPOTENCY_KEY_REUSED')
     return { title: 'Try again', line: 'This scan request was already used for another selection. Nothing new was scanned.', wait: null, testId: 'scan-key-reused' }
-  if (isAiPausedError(err)) return { title: 'AI is paused', line: AI_PAUSED_REASON, wait: null, testId: 'scan-ai-paused' }
+  if (isAiPausedError(err)) return { title: 'AI is paused', line: AI_PAUSED_NEXT, wait: null, testId: 'scan-ai-paused' }
   return null
 }
 
@@ -193,7 +193,7 @@ function snapshotStartRefusal(err: ApiError): ScanRefusal | null {
     }
   if (err.type === 'IDEMPOTENCY_KEY_REUSED')
     return { title: 'Try again', line: 'This request was already used for other listings. Nothing new was checked.', wait: null, testId: 'scan-key-reused' }
-  if (isAiPausedError(err)) return { title: 'AI is paused', line: AI_PAUSED_REASON, wait: null, testId: 'scan-ai-paused' }
+  if (isAiPausedError(err)) return { title: 'AI is paused', line: AI_PAUSED_NEXT, wait: null, testId: 'scan-ai-paused' }
   return null
 }
 

@@ -106,7 +106,7 @@ function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null |
   if (!account)
     return (
       <LaCard data-testid="import-card">
-        <p className="font-semibold text-ink">{hasRows ? REFRESH_TITLE : 'Connect Amazon to import your listings'}</p>
+        <p className="font-semibold text-ink">{hasRows ? REFRESH_TITLE : 'Connect Amazon so Kuinn can read your listings'}</p>
         <p className="mt-1 text-small text-ink-2">
           {hasRows
             ? 'No Amazon account is connected now. The listings below are as Kuinn last read them.'
@@ -165,7 +165,7 @@ function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null |
           </p>
           <p className="mt-1 text-small text-ink-2">{view.line}</p>
           {/* Only the server's own progress_pct (0 while Amazon prepares the report, then the share of SKUs read); no bar at 0. */}
-          {view.working && pct > 0 ? <ProgressBar value={pct / 100} label="Import progress" className="mt-2" /> : null}
+          {view.working && pct > 0 ? <ProgressBar value={pct / 100} label="Reading progress" className="mt-2" /> : null}
           {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">Waiting for a worker…</p> : null}
           {job.rateLimitedFor !== null ? <p className="mt-1 text-caption text-ink-3">Checking again in {job.rateLimitedFor} s.</p> : null}
         </div>
@@ -573,7 +573,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                   icon="download"
                   title={kuinn === 'all' && !search.suppressed ? 'No listings read yet' : 'Nothing matches'}
                   description={
-                    kuinn === 'all' && !search.suppressed ? 'Import your listings from Amazon and they show here.' : 'No listing matches these filters. Try another one.'
+                    kuinn === 'all' && !search.suppressed ? 'Read your Amazon listings and they show here.' : 'No listing matches these filters. Try another one.'
                   }
                 />
               }

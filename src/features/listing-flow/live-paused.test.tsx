@@ -125,5 +125,7 @@ describe('How this listing was written: only what the history proves', () => {
   it('a history not fully read names no first writer', () => {
     expect(did(['listing.edited'], true)).toContain('Your team made the last change to this text')
     expect(screen.getByTestId('agent-did').textContent).not.toMatch(/Kuinn wrote|came from/)
+    cleanup()
+    expect(did(['listing.regenerate_requested'], true)).not.toMatch(/Kuinn wrote|came from/)
   })
 })

@@ -28,7 +28,7 @@ interface RouteDef {
 const ROUTES: readonly RouteDef[] = [
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. Kuinn asks only for what a listing needs.' },
   { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from the photos, and you confirm.' },
+  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from photos of clothes, and you confirm.' },
 ]
 
 /** Beside every step that only writes: what the seller fears does not happen here. */

@@ -413,7 +413,7 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   const items: { text: string; tone: DotTone }[] = []
   let writer = firstText
   if (author === 'team') writer = firstText ? `${firstText}. ${byTeam}` : byTeam
-  else if (author === 'agent' && c && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
+  else if (author === 'agent' && c && firstText && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
   if (c && writer) items.push({ tone: 'ok', text: writer })
   if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `${adopted ? 'Has' : 'Chose'} ${plural(c.keywords.search_terms.length, 'search term')}` })
   if (v && v.listing_version_id === listing.current_version_id)

@@ -7,7 +7,7 @@ import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
 import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { clock } from '@/features/listing-flow/format'
-import { AI_PAUSED_CODES, AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
+import { AI_PAUSED_CODES, AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
 export type HealthScanSummary = Schema<'HealthScanSummaryOut'>
@@ -522,6 +522,6 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
   }
   if (e.type === 'BUDGET_EXCEEDED')
     return { title: 'No more fixes today', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
-  if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_REASON, testId: 'fix-ai-paused' }
+  if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_NEXT, testId: 'fix-ai-paused' }
   return null
 }

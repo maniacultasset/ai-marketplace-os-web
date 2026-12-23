@@ -60,7 +60,7 @@ test.describe('V2 listings on Amazon', V2, () => {
       expect(await visibleNavIds(page)).toContain('marketplace-listings')
       const card = page.getByTestId('import-card')
       if (!amazon) {
-        await expect(card).toContainText(rows.length ? 'Reconnect Amazon to refresh this list' : 'Connect Amazon to import your listings')
+        await expect(card).toContainText(rows.length ? 'Reconnect Amazon to refresh this list' : 'Connect Amazon so Kuinn can read your listings')
         await expect(card.getByRole('link', { name: 'Go to marketplaces' })).toHaveAttribute('href', '/marketplaces')
         await expect(page.getByTestId('import-start')).toHaveCount(0)
       } else if (amazon.status === 'needs_reconnect') {

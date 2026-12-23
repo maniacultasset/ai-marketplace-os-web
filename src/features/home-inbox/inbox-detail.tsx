@@ -404,7 +404,7 @@ function TaskDetail({
               : account
               ? ''
               : task.kind === 'category_review'
-                ? 'Drafts can start once the category is chosen.'
+                ? 'Kuinn can write the listing once the category is chosen.'
                 : identifier
                 ? 'This holds your listing back. Write the listing again after you add it.'
                 : price

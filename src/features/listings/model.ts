@@ -165,6 +165,9 @@ export function makerHint(eventsNewestFirst: readonly AuditEvent[], meId: string
   return null
 }
 
+/** The day's writing budget is spent: one sentence for every refused write. The budget's day ends at midnight UTC. */
+export const WRITING_BUDGET_TEXT = 'Today’s budget for writing is spent. Writing can start again after 5:30 am IST.'
+
 /**
  * Who wrote the text of the current version. The backend copies `confidence_score` and
  * `generated_by_agent_run_id` into an edited version (listing_edit.py), so the version cannot say;
@@ -419,7 +422,7 @@ export const ITEM_ERROR_COPY: Partial<Record<ErrorCode, string>> = {
   SUBMISSION_IN_FLIGHT: 'This listing was sent and the marketplace has not answered yet.',
   NOT_IMPLEMENTED: 'Sending to this marketplace is not available yet.',
   NOT_FOUND: 'Not found. It may have been removed.',
-  BUDGET_EXCEEDED: 'Today’s budget for writing is spent. Writing can start again after 5:30 am IST.',
+  BUDGET_EXCEEDED: WRITING_BUDGET_TEXT,
   PERMISSION_DENIED: 'Your role can’t do this.',
   VALIDATION_FAILED: 'The marketplace check found blocking issues. Fix them, then approve.',
   AI_CREDIT_EXHAUSTED: 'AI is paused. Your work is saved.',
