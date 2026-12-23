@@ -241,16 +241,16 @@ test.describe('add products (p08-p11)', () => {
     await page.getByTestId('g-category-trigger').click()
     await page.getByRole('option', { name: 'Kurta sets' }).click()
     await page.getByRole('button', { name: /^Variants/ }).click()
-    let created = 0
-    page.on('response', (r) => {
-      if (r.url().endsWith('/api/v1/products') && r.request().method() === 'POST' && r.ok()) created += 1
+    let creates = 0
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/v1/products') && r.method() === 'POST') creates += 1
     })
     await page.getByTestId('guided-next').click()
-    // Back on the SKU itself, with the product that has it.
+    // Caught before anything is sent: back on the SKU itself, with the product that has it.
     await expect(skuField(page)).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByRole('alert').filter({ hasText: 'KURTA-001 is already used by' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open the product that uses it' })).toBeVisible()
-    expect(created).toBe(0)
+    expect(creates).toBe(0)
   })
 
   test('variants are saved as a family CSV through POST /products/bulk', async ({ page }) => {
@@ -298,6 +298,7 @@ test.describe('add products (p08-p11)', () => {
     page.on('request', (r) => {
       if (r.url().endsWith('/api/v1/products/bulk')) posted += 1
     })
+    const matched = page.waitForResponse((r) => r.url().endsWith('/api/v1/imports/column-maps') && r.request().method() === 'POST' && r.status() !== 401)
     await bulkFile(page, caps).setInputFiles({
       name: 'bad.csv',
       mimeType: 'text/csv',
@@ -305,10 +306,15 @@ test.describe('add products (p08-p11)', () => {
     })
     const table = page.getByRole('table', { name: 'Column matching' })
     for (const name of ['seller_sku', 'product_name', 'category', 'Wash']) await expect(table.getByRole('cell', { name, exact: true }).first()).toBeVisible()
-    // The column review ("No match", to be answered) when Kuinn matches leftover columns, else the
-    // read-only table ("Unknown"). Either way the file waits, and the button says why.
-    await expect(table.getByRole('row', { name: /Wash/ })).toContainText(/No field matched|Unknown/)
-    await expect(page.getByTestId('bulk-upload')).toHaveText(/^(Check|Fix) the columns first$/)
+    // The backend matches the headers. When it looks further than exact names the seller answers for
+    // each unmatched column; else the read-only table calls it Unknown. The file waits either way.
+    const res = await matched
+    const map = (res.ok() ? await res.json() : null) as { status: string; mappings: { method: string }[] } | null
+    const review = !!map && (map.status === 'mapping' || map.mappings.some((m) => ['ai', 'alias', 'fuzzy'].includes(m.method)))
+    const wash = table.getByRole('row', { name: /Wash/ })
+    if (review) await expect(wash).toHaveAttribute('data-review', 'true')
+    else await expect(wash).toContainText('Unknown')
+    await expect(page.getByTestId('bulk-upload')).toHaveText(review ? 'Check the columns first' : 'Fix the columns first')
     await expect(page.getByTestId('bulk-upload')).toBeDisabled()
     expect(posted).toBe(0)
   })
