@@ -111,7 +111,7 @@ export function ScanResult({
             return (
               <li key={`${i}-${it.listingId}`} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1" data-testid="scan-item">
                 <span className="min-w-0 flex-1 break-words">
-                  <Link to="/listings/$listingId/health" params={{ listingId: it.listingId }} className="font-semibold hover:underline">
+                  <Link to="/listings/$listingId/health" params={{ listingId: it.listingId }} search={isScanPending(it) ? { scan: it.scan!.id } : {}} className="font-semibold hover:underline">
                     {name(it.listingId)}
                   </Link>
                   <span className={cn('block', TONE[v.tone])}>

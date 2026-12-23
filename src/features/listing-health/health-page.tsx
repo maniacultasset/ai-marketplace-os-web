@@ -9,9 +9,13 @@
  *
  * Scan now: POST /listing-health/scans, then GET /listing-health/scans/{id} polled with the job
  * backoff until it is succeeded, unavailable or failed. The page never computes a score or an order.
+ * The scan in flight sits in the URL (?scan=), because the scans list has only finished ones: a reload
+ * or a link from Scan selected keeps following it. It leaves the URL once the scan ends.
+ *
+ * A finished scan in the history opens its own report, marked as a past one and without Fix with Kuinn.
  */
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -33,7 +37,7 @@ import { KeywordsLink } from '@/features/keywords/keywords-link'
 import { useListing } from '@/features/listings/api'
 import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
+import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
 import { eventText, isScanDone, noChangeView, scanFailure, scanForListing, scanReason, type HealthScan, type HealthScanSummary } from './model'
 
@@ -100,24 +104,41 @@ function ScanState({ scan, action, hasReport }: { scan: HealthScan; action: Reac
   return null
 }
 
-function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: readonly HealthScanSummary[]; shownId: string | null }) {
+/** The scans in the history, and how to read more of them or open one. */
+interface ScanHistory {
+  rows: readonly HealthScanSummary[]
+  open: (scanId: string) => void
+  /** Null when every scan is shown. */
+  older: { load: () => void; loading: boolean; failed: boolean } | null
+}
+
+function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: ScanHistory; shownId: string | null }) {
   const fixes = useListingFixHistory(listingId)
   const events = fixes.data?.events ?? []
   return (
     <LaCard data-testid="health-history">
-      <CardHead title="History" sub="Every scan and fix is kept; nothing is overwritten." />
+      <CardHead title="History" sub="A new scan never replaces an older one. Open a scan to see its report." />
       <h4 className="mt-4 text-small font-bold text-ink">Scans</h4>
-      {scans.length ? (
+      {scans.rows.length ? (
         <ol className="mt-2 flex flex-col" aria-label="Scans, newest first">
-          {scans.map((s) => (
+          {scans.rows.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0" aria-current={s.id === shownId ? 'true' : undefined}>
-              <span className="min-w-0">
-                <span className="block text-small text-ink">{scanReason(s.reason)}</span>
-                <span className="block text-caption text-ink-3">
-                  {clock(s.finished_at ?? s.created_at)}
-                  {s.id === shownId ? ' · shown above' : ''}
+              {s.status === 'succeeded' && s.id !== shownId ? (
+                <button type="button" className="group min-w-0 text-left" onClick={() => scans.open(s.id)} data-testid="open-report">
+                  <span className="block text-small text-ink">{scanReason(s.reason)}</span>
+                  <span className="block text-caption text-ink-3">
+                    {clock(s.finished_at ?? s.created_at)} · <span className="font-semibold text-brand group-hover:underline">Open report</span>
+                  </span>
+                </button>
+              ) : (
+                <span className="min-w-0">
+                  <span className="block text-small text-ink">{scanReason(s.reason)}</span>
+                  <span className="block text-caption text-ink-3">
+                    {clock(s.finished_at ?? s.created_at)}
+                    {s.id === shownId ? ' · shown above' : ''}
+                  </span>
                 </span>
-              </span>
+              )}
               {s.status === 'succeeded' && s.band ? (
                 <ScanScoreLine summary={{ band: s.band, score: s.score, coverage: s.coverage, confidence: s.confidence }} />
               ) : (
@@ -129,6 +150,16 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
       ) : (
         <p className="mt-2 text-small text-ink-2">No scans yet.</p>
       )}
+      {scans.older?.failed ? (
+        <p role="alert" className="mt-2 text-small text-ink-2">
+          Couldn’t load older scans. Try again.
+        </p>
+      ) : null}
+      {scans.older ? (
+        <Button variant="ghost" size="sm" className="mt-2" onClick={scans.older.load} disabled={scans.older.loading} data-testid="older-scans">
+          {scans.older.loading ? 'Loading…' : 'Show older scans'}
+        </Button>
+      ) : null}
       <h4 className="mt-5 text-small font-bold text-ink">Fixes</h4>
       {fixes.isPending ? (
         <Skeleton className="mt-2 h-10 w-full" />
@@ -157,11 +188,14 @@ function HealthReportView({
   scan,
   listing,
   scans,
+  past,
 }: {
   listingId: string
   scan: HealthScan
   listing: ReturnType<typeof useListing>['data']
-  scans: readonly HealthScanSummary[]
+  scans: ScanHistory
+  /** An earlier report opened from the history: nothing here is about the listing as it is now. */
+  past: boolean
 }) {
   const report = scan.report!
   const critical = isCritical(report)
@@ -183,7 +217,7 @@ function HealthReportView({
   return (
     <div className="flex flex-col gap-4">
       {critical ? (
-        <Banner tone="danger" role="status" title="Critical: a verified problem blocks this listing" data-testid="critical-banner">
+        <Banner tone="danger" role="status" title={past ? 'Critical: a verified problem blocked this listing at this scan' : 'Critical: a verified problem blocks this listing'} data-testid="critical-banner">
           <p>{firstCritical?.recommendation ?? 'Fix the first issue below before anything else.'}</p>
           {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
@@ -213,7 +247,10 @@ function HealthReportView({
               <p className="mt-3 text-caption text-ink-3">{SEVERITY_META.low.label} issues stay here as ideas; they never go to the Inbox.</p>
             ) : null}
           </LaCard>
-          <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+          {/* A fix is for the listing as it is now, never for a past report. */}
+          {past ? null : (
+            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <CompliancePanel
@@ -265,26 +302,46 @@ function waitText(seconds: number): string {
   return `You can scan again in about ${Math.round(seconds / 3600)} hours.`
 }
 
-export function HealthPage({ listingId }: { listingId: string }) {
+export function HealthPage({
+  listingId,
+  scanId = null,
+  onScanId,
+}: {
+  listingId: string
+  /** The scan in flight, from the URL (read once, on open). */
+  scanId?: string | null
+  /** Puts the scan in flight in the URL; null once it has ended. */
+  onScanId?: (id: string | null) => void
+}) {
   const profile = useBrandProfile()
   const enabled = useListingHealthEnabled()
   const can = useCan()
   const listing = useListing(listingId, { enabled })
-  const scans = useHealthScans(listingId)
+  const scans = useHealthScanHistory(listingId)
   const start = useStartScan(listingId)
   const intent = useIntentKey()
   const invalidate = useInvalidateHealth(listingId)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(scanId)
+  // A past report opened from the history; null shows the listing's own report.
+  const [openId, setOpenId] = useState<string | null>(null)
+  const reportRef = useRef<HTMLDivElement>(null)
   const active = useHealthScan(listingId, activeId)
   const canScan = can(OP_ACTION['POST /listing-health/scans'])
 
-  const list = scans.data?.data ?? []
+  const list = scans.rows
   // The scan to show waits for the listing, so it is picked once (the scan of the listing as it is now).
   const latest = listing.isPending ? null : scanForListing(list, listing.data?.data)
-  const activeScan = active.data
+  // The id can come from the URL: a scan of another listing is not this page's, and one that ended
+  // before a newer scan did says nothing about the listing now.
+  const read = active.data
+  const foreign = !!read?.listing_id && read.listing_id !== listingId
+  const outdated = isScanDone(read?.status) && list.some((s) => s.status === 'succeeded' && s.id !== read!.id && Date.parse(s.created_at) > Date.parse(read!.created_at))
+  const activeScan = foreign || outdated ? undefined : read
   const activeDone = isScanDone(activeScan?.status)
   // The finished scan just asked for wins; until then the newest finished one.
-  const shownId = activeScan?.status === 'succeeded' ? activeScan.id : (latest?.id ?? null)
+  const currentId = activeScan?.status === 'succeeded' ? activeScan.id : (latest?.id ?? null)
+  const past = openId !== null && openId !== currentId
+  const shownId = past ? openId : currentId
   const shown = useHealthScan(listingId, shownId)
 
   const scan = () =>
@@ -293,7 +350,11 @@ export function HealthPage({ listingId }: { listingId: string }) {
       {
         onSuccess: (s) => {
           intent.reset()
-          if (s) setActiveId(s.id)
+          setOpenId(null)
+          if (s) {
+            setActiveId(s.id)
+            onScanId?.(s.id)
+          }
         },
         onError: (e) => {
           if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
@@ -306,6 +367,20 @@ export function HealthPage({ listingId }: { listingId: string }) {
   useEffect(() => {
     if (doneId) void invalidate()
   }, [doneId, invalidate])
+
+  // Nothing left to follow (it ended, is gone, or is not this listing's): the URL lets go of it.
+  const gone = isApiError(active.error) && (active.error.status === 404 || active.error.status === 403)
+  const unfollow = !!activeId && (isScanDone(read?.status) || foreign || gone)
+  useEffect(() => {
+    if (unfollow) onScanId?.(null)
+  }, [unfollow, activeId, onScanId])
+
+  /** Another report in place: move to its start, since the history sits below it. */
+  const show = (id: string | null) => {
+    setOpenId(id)
+    reportRef.current?.focus({ preventScroll: true })
+    reportRef.current?.scrollIntoView?.({ block: 'start' })
+  }
 
   if (profile.isPending) return <Page><HealthSkeleton /></Page>
   // A failed brand read is not "off": say so and offer a retry (a background refetch keeps the data).
@@ -328,9 +403,13 @@ export function HealthPage({ listingId }: { listingId: string }) {
   const detail = listing.data?.data
   const title = detail?.content?.content?.title
   const scanning = !!activeScan && !activeDone
-  const loading = scans.isPending || listing.isPending
-  const unusable = !!activeScan && (activeScan.status === 'unavailable' || activeScan.status === 'failed')
-  const empty = !loading && !scans.error && !shownId && !scanning
+  // Until the scan in the URL is read, "Not scanned yet" could be wrong.
+  const loading = scans.isPending || listing.isPending || (!!activeId && active.isPending)
+  // Its banner speaks of the listing's own report, so it waits while a past one is open.
+  const unusable = !past && !!activeScan && (activeScan.status === 'unavailable' || activeScan.status === 'failed')
+  // A failed "Show older scans" or background read keeps the page.
+  const loadError = scans.data ? null : scans.error
+  const empty = !loading && !loadError && !shownId && !scanning
   // One scan action per state: on the unusable-scan banner, else in the empty state, else the header.
   const slot: 'banner' | 'empty' | 'header' = unusable ? 'banner' : empty ? 'empty' : 'header'
   const scanButton = canScan ? (
@@ -361,46 +440,73 @@ export function HealthPage({ listingId }: { listingId: string }) {
       />
       <div className="flex flex-col gap-4">
         {start.error ? <StartError error={start.error} /> : null}
-        {activeScan && activeScan.status !== 'succeeded' ? (
-          <ScanState scan={activeScan} action={slot === 'banner' ? scanButton : null} hasReport={!!shownId} />
+        {activeScan && (scanning || unusable) ? (
+          <ScanState scan={activeScan} action={slot === 'banner' ? scanButton : null} hasReport={!!currentId} />
         ) : null}
 
-        {loading ? (
-          <HealthSkeleton />
-        ) : scans.error ? (
-          isNotImplemented(scans.error) ? (
+        <div ref={reportRef} tabIndex={-1} role="group" aria-label="Health report" className="flex scroll-mt-20 flex-col gap-4 outline-none">
+          {past ? (
+            <Banner
+              tone="neutral"
+              role="status"
+              title="You are looking at a past report"
+              data-testid="past-report"
+              action={
+                <Button variant="secondary" size="sm" onClick={() => show(null)} data-testid="back-to-latest">
+                  Back to the latest
+                </Button>
+              }
+            >
+              The listing may have changed since this scan.
+            </Banner>
+          ) : null}
+          {loading ? (
+            <HealthSkeleton />
+          ) : loadError ? (
+            isNotImplemented(loadError) ? (
+              <LaCard pad="none">
+                <NotAvailableYet title="Listing health is not available yet" description="Your listings are still checked before approval, as before." />
+              </LaCard>
+            ) : (
+              <LaCard pad="none">
+                <ErrorState error={loadError} title="Couldn’t load the health report" onRetry={() => void scans.refetch()} />
+              </LaCard>
+            )
+          ) : !shownId ? (
+            scanning || unusable ? null : (
+              <LaCard pad="none" data-testid="not-scanned">
+                <EmptyState
+                  icon="activity"
+                  title="Not scanned yet"
+                  description="A scan scores the content, checks compliance and status, and lists what to fix first."
+                  actions={slot === 'empty' ? scanButton : undefined}
+                />
+              </LaCard>
+            )
+          ) : shown.isPending ? (
+            <HealthSkeleton />
+          ) : shown.error ? (
             <LaCard pad="none">
-              <NotAvailableYet title="Listing health is not available yet" description="Your listings are still checked before approval, as before." />
+              <ErrorState error={shown.error} title="Couldn’t load this scan" onRetry={() => void shown.refetch()} />
             </LaCard>
+          ) : shown.data?.report ? (
+            <HealthReportView
+              listingId={listingId}
+              scan={shown.data}
+              listing={listing.data}
+              past={past}
+              scans={{
+                rows: list,
+                open: show,
+                older: scans.hasNextPage ? { load: () => void scans.fetchNextPage(), loading: scans.isFetchingNextPage, failed: scans.isFetchNextPageError } : null,
+              }}
+            />
           ) : (
             <LaCard pad="none">
-              <ErrorState error={scans.error} title="Couldn’t load the health report" onRetry={() => void scans.refetch()} />
+              <EmptyState icon="clock" title="This report is not ready" description="Scan again to get a fresh report." />
             </LaCard>
-          )
-        ) : !shownId ? (
-          scanning || unusable ? null : (
-            <LaCard pad="none" data-testid="not-scanned">
-              <EmptyState
-                icon="activity"
-                title="Not scanned yet"
-                description="A scan scores the content, checks compliance and status, and lists what to fix first."
-                actions={slot === 'empty' ? scanButton : undefined}
-              />
-            </LaCard>
-          )
-        ) : shown.isPending ? (
-          <HealthSkeleton />
-        ) : shown.error ? (
-          <LaCard pad="none">
-            <ErrorState error={shown.error} title="Couldn’t load this scan" onRetry={() => void shown.refetch()} />
-          </LaCard>
-        ) : shown.data?.report ? (
-          <HealthReportView listingId={listingId} scan={shown.data} listing={listing.data} scans={list} />
-        ) : (
-          <LaCard pad="none">
-            <EmptyState icon="clock" title="This report is not ready" description="Scan again to get a fresh report." />
-          </LaCard>
-        )}
+          )}
+        </div>
         {/* V2 Week 2: the change timeline, only while monitoring is on (draft pending the team's flow review). */}
         <TimelineCard listingId={listingId} notSent={listing.data?.data.marketplace_state === 'not_submitted'} />
       </div>

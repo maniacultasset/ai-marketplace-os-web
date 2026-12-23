@@ -42,6 +42,10 @@ Scan now: `POST /listing-health/scans` (Idempotency-Key) answers one queued scan
 ("Kuinn could not read this listing now"), not an error. A `failed` scan says why in words when its
 `error_code` has them (`scanFailure`, also used by Scan selected), else it shows the code.
 
+The scan in flight sits in the URL (`?scan=`), because `GET /listing-health/scans` lists only finished
+ones: a reload, or a link from Scan selected to a scan still running, keeps following it. It leaves the
+URL once the scan ends, is gone or is another listing's.
+
 Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 
 - 202 with a fix: the change-state stepper (Proposed, Checked, Approved, Published, Live) follows
@@ -68,7 +72,9 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
   for a role that can approve). It never shows Approve or Publish itself (maker-checker stays on
   the Review screen).
 
-History: each scan row shows the overall band in its own slot, then the Content Quality score
+History: 20 scans at a time ("Show older scans" follows the cursor). A finished scan opens its own
+report in place, marked "You are looking at a past report", with "Back to the latest" and without Fix
+with Kuinn. Each scan row shows the overall band in its own slot, then the Content Quality score
 with its coverage and confidence (Provisional on Low); without coverage or confidence the number
 is left out. Compliance & Status shows its state and coverage, never a bare number, because the
 contract gives it no confidence of its own.

@@ -26,7 +26,7 @@ const s = vi.hoisted(() => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({ children, search }: { children: ReactNode; search?: { scan?: string } }) => <a data-scan={search?.scan}>{children}</a>,
   useNavigate: () => vi.fn(),
 }))
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1', userId: 'u1' }) }))
@@ -181,6 +181,21 @@ describe('Scan selected', () => {
     for (const id of ['S1', 'S2', 'S3', 'S4']) expect(reads(id)).toBe(1)
     expect(calls.some((c) => c.method === 'POST' && c.path !== '/listing-health/scans')).toBe(false)
   }, 10000)
+
+  it('a link to a scan still running carries its id, so the health page follows it; a finished one does not', async () => {
+    s.rows = [listing('a'), listing('b')]
+    const { user } = setup({
+      'POST /listing-health/scans': () => json(202, { data: [queued('S1', 'a'), queued('S2', 'b')] }),
+      'GET /listing-health/scans/S1': () => json(200, done('S1', 'a')),
+      'GET /listing-health/scans/S2': () => json(200, { ...queued('S2', 'b'), status: 'running' }),
+    })
+    await selectAll(user)
+    await user.click(await screen.findByTestId('bulk-scan'))
+    const result = await screen.findByTestId('scan-result')
+    await waitFor(() => expect(result.textContent).toContain('1 scanned · 1 running'), { timeout: 4000 })
+    const links = within(result).getAllByTestId('scan-item').map((i) => i.querySelector('a')!.getAttribute('data-scan'))
+    expect(links).toEqual([null, 'S2'])
+  })
 
   it('matches answers by position: two targets that share one scan both show it', async () => {
     const { user } = setup({

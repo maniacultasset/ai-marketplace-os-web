@@ -75,7 +75,7 @@ const summary = (id: string, over: Record<string, unknown> = {}) => ({
 const scan = (id: string, body: unknown, over: Record<string, unknown> = {}) => ({ ...summary(id, over), report: body })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 20, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; fixes?: boolean } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; fixes?: boolean; scanId?: string } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
     'GET /auth/me': () => json(200, me),
@@ -88,12 +88,14 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: bo
     ...routes,
   })
   const user = userEvent.setup()
+  // What the page asks the URL to hold (?scan=), oldest first.
+  const urlScan = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
-      <HealthPage listingId="l1" />
+      <HealthPage listingId="l1" scanId={opts.scanId ?? null} onScanId={urlScan} />
     </QueryClientProvider>,
   )
-  return { ...api, user }
+  return { ...api, user, urlScan }
 }
 
 afterEach(() => {
@@ -615,5 +617,100 @@ describe('HealthPage', () => {
     expect(steps[1]!.textContent).toContain('(done)')
     expect(steps[2]!.textContent).toContain('(stopped)')
     expect(within(status).queryByRole('listitem', { current: 'step' })).toBeNull()
+  })
+
+  describe('a scan in flight, kept in the URL', () => {
+    it('is put there when it starts and taken out when it ends', async () => {
+      const { user, urlScan } = setup({
+        'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+        'GET /listing-health/scans/s9': [() => json(200, summary('s9', { status: 'running', score: null, band: null })), () => json(200, scan('s9', report))],
+      })
+      await screen.findByRole('img', { name: /Content Quality 73/ })
+      expect(urlScan).not.toHaveBeenCalled()
+      await user.click(screen.getByTestId('scan-now'))
+      await waitFor(() => expect(urlScan.mock.calls).toEqual([['s9']]))
+      await waitFor(() => expect(urlScan.mock.calls).toEqual([['s9'], [null]]), { timeout: 4000 })
+    })
+
+    it('a reload in the middle of a first scan shows it running, never "Not scanned yet", then its report', async () => {
+      const { calls } = setup(
+        {
+          'GET /listing-health/scans': [() => json(200, page([])), () => json(200, page([summary('s9')]))],
+          'GET /listing-health/scans/s9': [() => json(200, summary('s9', { status: 'running', score: null, band: null })), () => json(200, scan('s9', report))],
+        },
+        { scanId: 's9' },
+      )
+      expect(await screen.findByTestId('scan-running')).toBeTruthy()
+      expect(screen.queryByTestId('not-scanned')).toBeNull()
+      await waitFor(() => expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy(), { timeout: 4000 })
+      expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    })
+
+    it.each([
+      ['gone', () => envelope(404, 'NOT_FOUND')],
+      ['another listing’s', () => json(200, scan('s9', critical, { listing_id: 'l2' }))],
+      ['older than the newest report', () => json(200, scan('s9', critical, { created_at: '2026-12-01T10:00:00Z' }))],
+    ])('an id in the URL that is %s changes nothing on the page and leaves the URL', async (_, handler) => {
+      const { urlScan } = setup({ 'GET /listing-health/scans/s9': handler }, { scanId: 's9' })
+      expect(await screen.findByRole('img', { name: /Content Quality 73/ })).toBeTruthy()
+      await waitFor(() => expect(urlScan).toHaveBeenLastCalledWith(null))
+      expect(screen.queryByTestId('critical-banner')).toBeNull()
+      expect(screen.queryByTestId('scan-running')).toBeNull()
+      expect(screen.getByTestId('fix-panel')).toBeTruthy()
+    })
+  })
+
+  describe('past reports', () => {
+    const old = (id: string, over: Record<string, unknown> = {}) => summary(id, { listing_version_id: 'v0', created_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T10:00:05Z', score: '40', ...over })
+
+    it('opens from the history, marked as past and with no Fix with Kuinn, and goes back to the latest', async () => {
+      const { user } = setup({
+        'GET /listing-health/scans': () => json(200, page([summary('s1'), old('s0'), old('sx', { status: 'failed', score: null, band: null })])),
+        'GET /listing-health/scans/s0': () => json(200, scan('s0', critical, { listing_version_id: 'v0' })),
+      })
+      const history = await screen.findByTestId('health-history')
+      expect(screen.getByTestId('fix-panel')).toBeTruthy()
+      expect(screen.queryByTestId('past-report')).toBeNull()
+      // Only a finished report that is not on the screen already opens.
+      const open = within(history).getAllByRole('button', { name: /Open report/ })
+      expect(open).toHaveLength(1)
+      await user.click(open[0]!)
+      expect((await screen.findByTestId('past-report')).textContent).toContain('The listing may have changed since this scan.')
+      expect((await screen.findByTestId('critical-banner')).textContent).toContain('blocked this listing at this scan')
+      expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Health report' }))
+      expect(screen.queryByTestId('fix-panel')).toBeNull()
+      expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
+      await user.click(screen.getByTestId('back-to-latest'))
+      expect(await screen.findByTestId('fix-panel')).toBeTruthy()
+      expect(screen.queryByTestId('past-report')).toBeNull()
+      expect(screen.queryByTestId('critical-banner')).toBeNull()
+    })
+
+    it('a past report that is gone says so and still leads back', async () => {
+      const { user } = setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1'), old('s0')])) })
+      await user.click(await screen.findByTestId('open-report'))
+      expect(await screen.findByText('Couldn’t load this scan')).toBeTruthy()
+      await user.click(screen.getByTestId('back-to-latest'))
+      expect(await screen.findByTestId('fix-panel')).toBeTruthy()
+    })
+
+    it('reads older scans with the server’s cursor, and a failed read keeps the page', async () => {
+      const { user, calls } = setup({
+        'GET /listing-health/scans': [
+          () => json(200, { data: [summary('s1')], page: { has_more: true, limit: 20, next_cursor: 'c2' } }),
+          () => envelope(403, 'PERMISSION_DENIED'),
+          () => json(200, page([old('s0')])),
+        ],
+      })
+      const button = await screen.findByTestId('older-scans')
+      expect(screen.queryByTestId('open-report')).toBeNull()
+      await user.click(button)
+      expect((await screen.findByText(/Couldn’t load older scans/)).getAttribute('role')).toBe('alert')
+      expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy()
+      await user.click(screen.getByTestId('older-scans'))
+      expect(await screen.findByTestId('open-report')).toBeTruthy()
+      expect(screen.queryByTestId('older-scans')).toBeNull()
+      expect(calls.filter((c) => c.path === '/listing-health/scans').at(-1)!.query).toContain('cursor=c2')
+    })
   })
 })
