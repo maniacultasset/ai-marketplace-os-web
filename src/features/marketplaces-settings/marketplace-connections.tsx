@@ -3,7 +3,7 @@
  * and the selected marketplace's detail card on the right. Amazon and Flipkart are real
  * (GET /marketplaces/accounts, POST /marketplaces/connect, POST /marketplaces/accounts/{id}/revoke);
  * Flipkart reads "Coming soon" with no Connect while publishing there is not open; the other four
- * read "On the roadmap" with one disabled "Join waitlist". Reused by /setup/marketplaces.
+ * sit in one closed row and read "On the roadmap" with one disabled "Join waitlist" each.
  */
 import { isV1Marketplace, type V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
@@ -13,6 +13,7 @@ import { LaCard } from '@/components/la/cards'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { Icon, IconGlyph } from '@/components/la/icons'
 import { MarketplaceTile, marketplaceInfo } from '@/components/la/marketplace'
+import { RoadmapFoldItem } from '@/components/la/roadmap-fold'
 import { ComingSoon, NOT_YET, UnavailableButton, UnavailableHint, WaitlistButton } from '@/components/la/unavailable'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
@@ -104,22 +105,24 @@ export function MarketplaceConnections({
               <RowSkeleton key={m} />
             ),
           )}
-          {WAITLIST.map((w) => (
-            <li
-              key={w.id}
-              data-testid={`marketplace-row-${w.id}`}
-              className="flex min-h-[68px] items-center justify-between gap-3 rounded-card border border-dashed border-line-strong px-4 py-3"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <MarketplaceTile id={w.id} />
-                <span className="min-w-0">
-                  <span className="block truncate font-bold text-ink">{marketplaceInfo(w.id).name}</span>
-                  <span className="block text-caption text-ink-3">{w.note}</span>
+          <RoadmapFoldItem>
+            {WAITLIST.map((w) => (
+              <li
+                key={w.id}
+                data-testid={`marketplace-row-${w.id}`}
+                className="flex min-h-[68px] items-center justify-between gap-3 rounded-card border border-dashed border-line-strong px-4 py-3"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <MarketplaceTile id={w.id} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold text-ink">{marketplaceInfo(w.id).name}</span>
+                    <span className="block text-caption text-ink-3">{w.note}</span>
+                  </span>
                 </span>
-              </span>
-              <WaitlistButton variant="secondary" size="sm" name={marketplaceInfo(w.id).name} />
-            </li>
-          ))}
+                <WaitlistButton variant="secondary" size="sm" name={marketplaceInfo(w.id).name} />
+              </li>
+            ))}
+          </RoadmapFoldItem>
         </ul>
         {canConnect ? (
           <p className="px-0.5 text-caption text-ink-3">

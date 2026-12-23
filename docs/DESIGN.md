@@ -388,8 +388,10 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15; a missing barcode or price instead gets one working button to
   the field on the product, never a disabled answer box),
   "Choose category" on issues (p16), and the Notifications and Audit log settings.
-- **"Join waitlist" disabled, plus a Not available chip:** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
-  waitlist API does not exist, so the waitlist cannot capture interest yet.
+- **"Join waitlist" disabled, reading "On the roadmap":** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
+  waitlist API does not exist, so the waitlist cannot capture interest yet. On Marketplaces, set-up step 3 and
+  `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
+  rows. It opens by itself when one of them is the selected row.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the
   only mode with a one-line explanation), "Change in Settings" on p13, Kuinn's confidence when the API returns none,
   and "Live" without `marketplace_state: live`.
