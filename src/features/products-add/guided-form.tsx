@@ -1274,10 +1274,10 @@ export function GuidedForm({
             ? phaseLabel
             : created
               ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
-              : savedAt
-                ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
-                : listOnPending
-                  ? 'Loading marketplaces…'
+              : listOnPending
+                ? 'Loading marketplaces…'
+                : savedAt
+                  ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
                   : 'Nothing is saved yet.'
         }
       >
