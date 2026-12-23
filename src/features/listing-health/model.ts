@@ -6,6 +6,7 @@
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
 import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
+import { clock } from '@/features/listing-flow/format'
 import { AI_PAUSED_CODES, AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
@@ -56,6 +57,33 @@ export const SCAN_REASON: Record<HealthScan['reason'], string> = {
 
 /** Why a scan ran, in words; a reason this build does not know reads plainly. */
 export const scanReason = (reason: string | null | undefined) => lookup<string>(SCAN_REASON, reason, 'Scan')
+
+/** "Scanned 9 Dec, 10:00", or "Scanned today, 10:00". Null for a time that can't be read. */
+export function scannedText(scan: Pick<HealthScanSummary, 'finished_at' | 'created_at'>, now = new Date()): string | null {
+  const at = clock(scan.finished_at ?? scan.created_at, now)
+  return at ? `Scanned ${at.includes(',') ? at : `today, ${at}`}` : null
+}
+
+/** Content older than this gets its date shown (tech lead plan, line 127). */
+const OLD_DATA_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * The date of the marketplace data a report read, once it is over 7 days old: the server's
+ * `data_as_of` (old when it was scanned), else its `fetched_at` when it has grown old since. Null for
+ * fresh data and for a draft (it has no `fetched_at`).
+ */
+export function dataAsOf(report: Pick<NonNullable<HealthScan['report']>, 'data_as_of' | 'listing_ref'>, now = new Date()): string | null {
+  if (report.data_as_of) return report.data_as_of
+  const at = report.listing_ref?.fetched_at
+  return at && now.getTime() - Date.parse(at) > OLD_DATA_MS ? at : null
+}
+
+/** The server's `score_change` in words; null when it sends none (nothing to compare). */
+export function scoreChangeText(change: number | null | undefined): string | null {
+  if (change == null) return null
+  if (change === 0) return 'Same score as the last scan'
+  return `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the last scan`
+}
 
 /**
  * Why a scan failed and what to do next, by its `error_code` (backend workers/health_jobs.py). Null

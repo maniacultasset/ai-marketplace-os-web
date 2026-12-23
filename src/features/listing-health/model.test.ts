@@ -5,6 +5,7 @@ import { pollDelay } from './api'
 import {
   calmRefusal,
   checkName,
+  dataAsOf,
   eventText,
   fixStepView,
   fixUnavailable,
@@ -15,7 +16,9 @@ import {
   outcomeMeta,
   scanFailure,
   scanForListing,
+  scannedText,
   scanReason,
+  scoreChangeText,
   skipReason,
   SNAPSHOT_ORIGIN,
   snapshotOrigin,
@@ -127,6 +130,33 @@ describe('latestRound', () => {
   it('is null without a validation event', () => {
     expect(latestRound([ev({ kind: 'request' })])).toBeNull()
     expect(latestRound(undefined)).toBeNull()
+  })
+})
+
+describe('how old a report is', () => {
+  const now = new Date('2026-12-20T12:00:00')
+  it('names the day it was scanned, and today as today', () => {
+    expect(scannedText({ created_at: '2026-12-09T09:00:00', finished_at: '2026-12-09T10:00:00' }, now)).toBe('Scanned 9 Dec, 10:00')
+    expect(scannedText({ created_at: '2026-12-20T10:00:00', finished_at: null }, now)).toBe('Scanned today, 10:00')
+    expect(scannedText({ created_at: 'x' }, now)).toBeNull()
+  })
+  it('dates the data once it is over 7 days old when read, not only when scanned', () => {
+    const report = (fetched_at: string | null, data_as_of: string | null = null) =>
+      ({ data_as_of, listing_ref: { source: 'live_snapshot', marketplace: 'amazon', fetched_at } }) as Parameters<typeof dataAsOf>[0]
+    expect(dataAsOf(report('2026-12-13T12:00:00'), now)).toBeNull()
+    expect(dataAsOf(report('2026-12-13T11:59:00'), now)).toBe('2026-12-13T11:59:00')
+    expect(dataAsOf(report('2026-12-13T11:59:00', '2026-12-01T00:00:00'), now)).toBe('2026-12-01T00:00:00')
+    expect(dataAsOf(report(null), now)).toBeNull()
+  })
+})
+
+describe('scoreChangeText', () => {
+  it('words the server’s number, and says nothing without one', () => {
+    expect(scoreChangeText(8)).toBe('Up 8 since the last scan')
+    expect(scoreChangeText(-3)).toBe('Down 3 since the last scan')
+    expect(scoreChangeText(0)).toBe('Same score as the last scan')
+    expect(scoreChangeText(null)).toBeNull()
+    expect(scoreChangeText(undefined)).toBeNull()
   })
 })
 

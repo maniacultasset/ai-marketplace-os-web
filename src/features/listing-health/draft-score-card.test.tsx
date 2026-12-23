@@ -69,6 +69,7 @@ describe('DraftScoreCard', () => {
     expect(card.textContent).toContain('High confidence')
     expect(screen.getByTestId('open-health')).toBeTruthy()
     expect(card.textContent).not.toContain('earlier version')
+    expect(screen.getByTestId('scanned-at').textContent).toMatch(/^Scanned [^·]+$/)
     expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
   })
 

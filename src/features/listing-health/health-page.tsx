@@ -39,7 +39,7 @@ import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { eventText, isScanDone, noChangeView, scanFailure, scanForListing, scanReason, type HealthScan, type HealthScanSummary } from './model'
+import { dataAsOf, eventText, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -213,6 +213,9 @@ function HealthReportView({
       ? { title: quiet.title, sub: quiet.head }
       : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
   const invalidate = useInvalidateHealth(listingId)
+  const asOf = dataAsOf(report)
+  // The change is of the latest score only, and never beside a score this page does not show.
+  const change = past || reason ? null : scoreChangeText(scans.rows.find((s) => s.id === scan.id)?.score_change ?? scan.score_change)
   const firstCritical = issues.find((i) => i.severity === 'critical')
   return (
     <div className="flex flex-col gap-4">
@@ -222,11 +225,14 @@ function HealthReportView({
           {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
       ) : null}
-      {report.data_as_of ? <p className="text-small text-ink-2">Data as of {clock(report.data_as_of)}.</p> : null}
+      {asOf ? <p className="text-small text-ink-2">Data as of {clock(asOf)}.</p> : null}
       <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <LaCard>
             <ScoreSummary quality={report.content_quality} overall={report.overall} compliance={report.compliance_status.state} />
+            <p className="mt-3 text-caption text-ink-3" data-testid="scanned-at">
+              {[scannedText(scan), change].filter(Boolean).join(' · ')}
+            </p>
           </LaCard>
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance, each with how much of it could be checked." />
@@ -444,7 +450,7 @@ export function HealthPage({
           <ScanState scan={activeScan} action={slot === 'banner' ? scanButton : null} hasReport={!!currentId} />
         ) : null}
 
-        <div ref={reportRef} tabIndex={-1} role="group" aria-label="Health report" className="flex scroll-mt-20 flex-col gap-4 outline-none">
+        <div ref={reportRef} tabIndex={-1} role="group" aria-label="Health report" className="flex scroll-mt-20 flex-col gap-4 outline-none md:scroll-mt-4">
           {past ? (
             <Banner
               tone="neutral"

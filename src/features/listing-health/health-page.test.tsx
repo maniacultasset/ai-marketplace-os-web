@@ -161,6 +161,19 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('button', { name: /approve|publish/i })).toBeNull()
   })
 
+  it('says when it was scanned and how the score moved, beside the score', async () => {
+    setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1', { score_change: 8 }), summary('s0', { score_change: -40 })])) })
+    const line = await screen.findByTestId('scanned-at')
+    expect(line.textContent).toMatch(/^Scanned .+ · Up 8 since the last scan$/)
+  })
+
+  it('says nothing about a change the backend does not send, and dates old marketplace data', async () => {
+    const aged = { ...report, listing_ref: { ...report.listing_ref, source: 'live_snapshot', fetched_at: '2026-01-05T10:00:00Z' } }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', aged)) })
+    expect((await screen.findByTestId('scanned-at')).textContent).toMatch(/^Scanned [^·]+$/)
+    expect(screen.getByText(/^Data as of 5 Jan/)).toBeTruthy()
+  })
+
   it('leads with the Critical banner on a hard gate', async () => {
     setup({
       'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'critical', hard_gates: ['T06'] })])),
@@ -665,7 +678,7 @@ describe('HealthPage', () => {
 
     it('opens from the history, marked as past and with no Fix with Kuinn, and goes back to the latest', async () => {
       const { user } = setup({
-        'GET /listing-health/scans': () => json(200, page([summary('s1'), old('s0'), old('sx', { status: 'failed', score: null, band: null })])),
+        'GET /listing-health/scans': () => json(200, page([summary('s1', { score_change: 8 }), old('s0', { score_change: 5 }), old('sx', { status: 'failed', score: null, band: null })])),
         'GET /listing-health/scans/s0': () => json(200, scan('s0', critical, { listing_version_id: 'v0' })),
       })
       const history = await screen.findByTestId('health-history')
@@ -677,6 +690,7 @@ describe('HealthPage', () => {
       await user.click(open[0]!)
       expect((await screen.findByTestId('past-report')).textContent).toContain('The listing may have changed since this scan.')
       expect((await screen.findByTestId('critical-banner')).textContent).toContain('blocked this listing at this scan')
+      expect(screen.getByTestId('scanned-at').textContent).not.toContain('since the last scan')
       expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Health report' }))
       expect(screen.queryByTestId('fix-panel')).toBeNull()
       expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()

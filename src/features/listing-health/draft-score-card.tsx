@@ -11,9 +11,10 @@ import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
 import { isCritical } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
+import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
-import { isCurrentScan, scanForListing } from './model'
+import { dataAsOf, isCurrentScan, scanForListing, scannedText } from './model'
 
 export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'status'> }) {
   const enabled = useListingHealthEnabled()
@@ -37,6 +38,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   if (scan.isPending) return null
   const report = scan.data?.report
   if (!report) return null
+  const asOf = dataAsOf(report)
   const earlier = !isCurrentScan(pick, listing)
   return (
     <LaCard data-testid="draft-score-card">
@@ -57,7 +59,9 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
       {isCritical(report) ? (
         <p className="mt-3 text-small font-semibold text-danger-ink">A verified problem blocks this listing. Open health to see it first.</p>
       ) : null}
-      {earlier ? <p className="mt-2 text-caption text-ink-3">Scored on an earlier version of this listing.</p> : null}
+      <p className="mt-2 text-caption text-ink-3" data-testid="scanned-at">
+        {[scannedText(scan.data!), asOf ? `Data as of ${clock(asOf)}` : null, earlier ? 'Scored on an earlier version of this listing' : null].filter(Boolean).join(' · ')}
+      </p>
     </LaCard>
   )
 }
