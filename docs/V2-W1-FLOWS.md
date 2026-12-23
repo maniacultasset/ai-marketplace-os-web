@@ -99,6 +99,12 @@ template ─► upload (CSV, or XLSX when on) ─► check rows ─► Send N to
 ```
 
 A stopped run (`budget`, `ai_paused`) says why and that the rest waits; it never reads as failed.
+Nothing continues it by itself, so it offers "Draft the remaining N" (the same retry-failed call,
+which also puts the failed rows back to waiting; the page says so and points to the CSV first).
+After a `budget` stop it asks to start again after 5:30 am IST: started sooner, the call is usually
+accepted (202), drafts nothing and stops again.
+A finished run splits its drafts with `items.drafted_blocked`: "167 ready for review, 33 need
+attention". "Review the drafts" opens the bulk list on All, "See blocked listings" on Blocked.
 A run saved with the import (URL or history) is used only while the switch is on: switched off,
 the import drafts the V1 way and no `/batches` read is made. Refusals that are states (nothing
 left to draft, another run going, today's allowance, AI paused) read calm.
@@ -120,6 +126,7 @@ filter (status, marketplace) ─► multi-select (page of up to 200) ─► Appr
                                      hides a refusal
 ```
 
+Each row shows its newest health scan as Products does (score, band, Provisional, "Not scanned").
 Approve shows only for a role with `listing:approve`; the server still refuses an item the same
 person made (`MAKER_CHECKER_VIOLATION`) and the result says so. Publish shows only for a role with
 `listing:publish` and only for marketplaces whose publishing is open (`publishGate`: Amazon

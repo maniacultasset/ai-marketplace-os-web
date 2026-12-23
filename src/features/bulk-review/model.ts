@@ -16,11 +16,12 @@ export function chunks<T>(rows: readonly T[], size = BATCH_MAX): T[][] {
   return out
 }
 
-export type ReviewFilter = 'validated' | 'needs_review' | 'approved' | 'all'
+export type ReviewFilter = 'validated' | 'needs_review' | 'blocked' | 'approved' | 'all'
 
 export const REVIEW_FILTERS: readonly { value: ReviewFilter; label: string }[] = [
   { value: 'validated', label: 'Ready to approve' },
   { value: 'needs_review', label: 'Needs review' },
+  { value: 'blocked', label: 'Blocked' },
   { value: 'approved', label: 'Approved, not sent' },
   { value: 'all', label: 'All' },
 ]

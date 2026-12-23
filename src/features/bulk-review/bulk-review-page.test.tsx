@@ -18,6 +18,8 @@ const s = vi.hoisted(() => ({
   catalog: undefined as unknown,
   review: vi.fn(),
   publish: vi.fn(),
+  fetched: vi.fn(),
+  onFilter: vi.fn(),
 }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -42,7 +44,10 @@ vi.mock('@/features/products/catalog-categories', async (orig) => ({
   useCatalogCategories: () => ({ data: s.catalog, isPending: false }),
 }))
 vi.mock('@/features/listings/api', () => ({
-  fetchListingsPage: () => Promise.resolve({ data: s.rows, page: { has_more: false, next_cursor: null, limit: 200 } }),
+  fetchListingsPage: (filters: unknown) => {
+    s.fetched(filters)
+    return Promise.resolve({ data: s.rows, page: { has_more: false, next_cursor: null, limit: 200 } })
+  },
   useReviewListings: () => ({ mutateAsync: s.review, isPending: false }),
   usePublishListings: () => ({ mutateAsync: s.publish, isPending: false }),
 }))
@@ -64,12 +69,12 @@ const listing = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-function renderPage(filter: 'validated' | 'approved' | 'all' = 'all') {
+function renderPage(filter: 'validated' | 'blocked' | 'approved' | 'all' = 'all') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <BulkReviewPage filter={filter} marketplace={null} onFilter={() => undefined} />
+        <BulkReviewPage filter={filter} marketplace={null} onFilter={s.onFilter} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -85,6 +90,8 @@ beforeEach(() => {
   s.actions = new Set(['listing:approve', 'listing:publish', 'tenant:read'])
   s.review.mockReset()
   s.publish.mockReset()
+  s.fetched.mockReset()
+  s.onFilter.mockReset()
   Element.prototype.hasPointerCapture ??= () => false
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
@@ -216,6 +223,38 @@ describe('BulkReviewPage', () => {
     renderPage()
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
     expect(within(table()).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('has a Blocked filter that lists the blocked listings', async () => {
+    s.rows = [listing('a', { status: 'blocked' })]
+    renderPage('all')
+    await userEvent.click(screen.getByRole('radio', { name: 'Blocked' }))
+    expect(s.onFilter).toHaveBeenCalledWith({ filter: 'blocked', marketplace: null })
+    cleanup()
+    renderPage('blocked')
+    expect(screen.getByRole('radio', { name: 'Blocked' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(s.fetched).toHaveBeenLastCalledWith({ status: 'blocked', marketplace: undefined }))
+    expect((await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Blocked')).length).toBe(1)
+  })
+
+  it('shows each listing’s health in the table and on the phone card, as Products does', async () => {
+    const health = (score: string, band: string, confidence = 'high') => ({ scan_id: `s-${score}`, score, band, confidence, finished_at: '2026-12-09T09:00:00Z' })
+    s.rows = [
+      listing('a', { latest_health: health('55.40', 'at_risk', 'low') }),
+      listing('b', { latest_health: health('30.00', 'insufficient_data') }),
+      listing('c', { latest_health: null }),
+    ]
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    expect(within(table()).getByRole('columnheader', { name: 'Health' })).toBeTruthy()
+    const [risk, thin] = within(table()).getAllByTestId('health-cell')
+    expect(risk!.textContent).toMatch(/^55.*At risk.*Provisional$/)
+    // No number under an ungraded band, and never 0 for a listing with no scan.
+    expect(thin!.textContent).toContain('Not enough data')
+    expect(thin!.textContent).not.toContain('30')
+    expect(within(table()).getAllByText('Not scanned')).toHaveLength(1)
+    const cards = screen.getAllByTestId('card-health')
+    expect(cards.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Health55.*At risk/), expect.stringContaining('Not enough data'), 'HealthNot scanned'])
   })
 
   describe('W3C-42: publishable as a calm label', () => {

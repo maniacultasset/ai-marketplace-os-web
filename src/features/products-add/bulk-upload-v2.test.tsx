@@ -13,8 +13,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
-    <a href={to} {...rest}>
+  Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
+    <a href={search ? `${to}?${new URLSearchParams(search)}` : to} {...rest}>
       {children}
     </a>
   ),
@@ -247,6 +247,110 @@ describe('Bulk upload, V2 on', () => {
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     expect((await screen.findByTestId('batch-progress')).textContent).toContain('199 drafted, 1 needs attention')
     await waitFor(() => expect(screen.getByText(/Drafting finished\. Review the drafts, or fix the failed rows/)).toBeTruthy())
+  })
+
+  it('a run stopped with no failed row offers to draft the rest, and never reads as finished', async () => {
+    serve((path) => (path === '/batches/{batch_id}' ? ok({ ...batch('stopped', { drafted: 90, queued: 110 }), driver: { job_id: 'j', status: 'succeeded', sent: 90, skipped: {}, not_sent: 110, stopped_reason: 'budget' } }) : undefined))
+    post.mockImplementation((path: string) =>
+      path === '/batches/{batch_id}/retry-failed' ? ok({ batch_id: BATCH, job_id: 'j11', item_count: 110, poll_url: 'p', batch_url: 'b' }, 202) : new Promise(() => {}),
+    )
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const progress = await screen.findByTestId('batch-progress')
+    expect(progress.textContent).toContain('Stopped after 90 drafts')
+    expect(progress.textContent).toContain('110waiting')
+    expect(screen.queryByTestId('failed-rows')).toBeNull()
+    expect(screen.queryByText(/This also moves/)).toBeNull()
+    expect(screen.getByRole('progressbar', { name: 'Drafting progress' }).firstElementChild!.className).not.toContain('bg-success')
+    expect(screen.getByText('Drafting stopped before the end. The rest waits until someone starts it again.')).toBeTruthy()
+    expect(screen.queryByText(/Drafting finished/)).toBeNull()
+
+    const reads = () => get.mock.calls.filter((c) => c[0] === '/batches/{batch_id}').length
+    const before = reads()
+    const rest = screen.getByTestId('draft-remaining')
+    expect(rest.textContent).toBe('Draft the remaining 110')
+    await userEvent.click(rest)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    const [path, init] = post.mock.calls[0] as [string, { params: { path: { batch_id: string }; header: Record<string, string> } }]
+    expect(path).toBe('/batches/{batch_id}/retry-failed')
+    expect(init.params.path.batch_id).toBe(BATCH)
+    expect(init.params.header['Idempotency-Key']).toMatch(/\S/)
+    // The same run is read again, so its progress comes back.
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
+  it('a stopped run with failed rows has one button, and says the failed rows go again too', async () => {
+    serve((path) => {
+      if (path === '/batches/{batch_id}') return ok(batch('stopped', { drafted: 90, failed: 2, queued: 108 }))
+      if (path === '/batches/{batch_id}/failed-items') return ok(page(failed))
+      return undefined
+    })
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    expect((await screen.findByTestId('draft-remaining')).textContent).toBe('Draft the remaining 108')
+    expect(screen.getByText('This also moves the 2 failed rows below back to waiting, so they leave this list. Fix them first if you can, and download the CSV to keep the reasons.')).toBeTruthy()
+    expect(await screen.findAllByTestId('failed-row')).toHaveLength(2)
+    expect(screen.queryByTestId('retry-failed')).toBeNull()
+  })
+
+  it('started again before the allowance resets: accepted, stopped again with the failed rows gone, and the page had said both', async () => {
+    // The run stops a little under the cap, so the server accepts the call, queues the failed rows and then sends nothing.
+    const stopped = (counts: Record<string, number>, sent: number) => ({
+      ...batch('stopped', counts),
+      driver: { job_id: 'j', status: 'succeeded', sent, skipped: {}, not_sent: counts.queued, stopped_reason: 'budget' },
+    })
+    let again = false
+    serve((path) => {
+      if (path === '/batches/{batch_id}') return ok(again ? stopped({ drafted: 90, queued: 110 }, 0) : stopped({ drafted: 90, failed: 2, queued: 108 }, 92))
+      if (path === '/batches/{batch_id}/failed-items') return ok(page(again ? [] : failed))
+      return undefined
+    })
+    post.mockImplementation(() => {
+      again = true
+      return ok({ batch_id: BATCH, job_id: 'j12', item_count: 110, poll_url: 'p', batch_url: 'b' }, 202)
+    })
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const rest = await screen.findByTestId('draft-remaining')
+    const why = /Do that after 5:30 am IST, when the allowance resets\. If you start sooner, it will probably stop again\./
+    expect(screen.getByTestId('batch-progress').textContent).toMatch(why)
+    expect(screen.getByText(/so they leave this list\..*download the CSV to keep the reasons/)).toBeTruthy()
+    expect(screen.getByTestId('failed-csv')).toBeTruthy()
+
+    await userEvent.click(rest)
+    await waitFor(() => expect(screen.getByTestId('draft-remaining').textContent).toBe('Draft the remaining 110'))
+    expect(screen.queryByTestId('failed-rows')).toBeNull()
+    expect(screen.queryByText(/This also moves/)).toBeNull()
+    // The reason stays on the page: the click did nothing because the allowance has not reset.
+    expect(screen.getByTestId('batch-progress').textContent).toMatch(why)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('today’s allowance still used: the refusal reads calm and the button stays', async () => {
+    serve((path) => (path === '/batches/{batch_id}' ? ok(batch('stopped', { drafted: 90, queued: 110 })) : undefined))
+    const body = { error: { type: 'BUDGET_EXCEEDED', message: '', status: 429, correlation_id: 'r', details: null, error_report: null } }
+    post.mockImplementation(() => Promise.resolve({ data: undefined, error: body, response: new Response(JSON.stringify(body), { status: 429 }) }))
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    await userEvent.click(await screen.findByTestId('draft-remaining'))
+    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('The remaining rows were not sent')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTestId('draft-remaining')).toBeTruthy()
+  })
+
+  it('a good run with blocked drafts says so, and its links open lists that hold them', async () => {
+    const run = batch('succeeded', { drafted: 200 })
+    serve((path) => (path === '/batches/{batch_id}' ? ok({ ...run, items: { ...run.items, drafted_blocked: 33 } }) : undefined))
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const progress = await screen.findByTestId('batch-progress')
+    expect(progress.textContent).toContain('167 ready for review, 33 need attention')
+    expect(screen.getByTestId('batch-review-drafts').getAttribute('href')).toBe('/listings/bulk?status=all')
+    expect(screen.getByTestId('batch-blocked-drafts').getAttribute('href')).toBe('/listings/bulk?status=blocked')
+    expect(screen.queryByTestId('draft-remaining')).toBeNull()
+  })
+
+  it('without the blocked count (an older backend) the drafts link still opens All', async () => {
+    serve((path) => (path === '/batches/{batch_id}' ? ok(batch('succeeded', { drafted: 200 })) : undefined))
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('200 drafts ready for review')
+    expect(screen.getByTestId('batch-review-drafts').getAttribute('href')).toBe('/listings/bulk?status=all')
+    expect(screen.queryByTestId('batch-blocked-drafts')).toBeNull()
   })
 
   it('"nothing left to draft" (409 INVALID_STATUS_TRANSITION) reads calm, never as an alert', async () => {

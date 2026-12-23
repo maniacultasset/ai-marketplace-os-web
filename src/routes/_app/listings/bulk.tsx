@@ -5,7 +5,7 @@ import { BulkReviewPage } from '@/features/bulk-review/bulk-review-page'
 
 // V2 Week 1 bulk review, approve and publish (FE-W1-02), behind capabilities.listing_health_enabled.
 const searchSchema = z.object({
-  status: z.enum(['validated', 'needs_review', 'approved', 'all']).optional().catch(undefined),
+  status: z.enum(['validated', 'needs_review', 'blocked', 'approved', 'all']).optional().catch(undefined),
   mp: z.enum(['amazon', 'flipkart']).optional().catch(undefined),
 })
 

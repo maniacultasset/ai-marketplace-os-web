@@ -4522,6 +4522,12 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+            /**
+             * Drafted Blocked
+             * @description Drafted rows whose listing is blocked right now (they still count in `counts.drafted`).
+             * @default 0
+             */
+            drafted_blocked: number;
             /** Failed Items Csv Url */
             failed_items_csv_url: string;
             /** Failed Items Url */

@@ -1003,9 +1003,11 @@ function CheckAndSend({
         status={
           runBatch
             ? runView?.done
-              ? runView.failed > 0
-                ? 'Drafting finished. Review the drafts, or fix the failed rows and retry them.'
-                : 'Drafting finished. Review the drafts.'
+              ? runView.outcome === 'stopped'
+                ? 'Drafting stopped before the end. The rest waits until someone starts it again.'
+                : runView.failed > 0
+                  ? 'Drafting finished. Review the drafts, or fix the failed rows and retry them.'
+                  : 'Drafting finished. Review the drafts.'
               : 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
             : done
             ? `${planProducts} ${planProducts === 1 ? 'product goes' : 'products go'} to the agent${

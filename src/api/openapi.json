@@ -2065,6 +2065,13 @@
             "title": "Counts",
             "type": "object"
           },
+          "drafted_blocked": {
+            "default": 0,
+            "description": "Drafted rows whose listing is blocked right now (they still count in `counts.drafted`).",
+            "minimum": 0.0,
+            "title": "Drafted Blocked",
+            "type": "integer"
+          },
           "failed_items_csv_url": {
             "minLength": 1,
             "title": "Failed Items Csv Url",
