@@ -128,13 +128,14 @@ export function MetricTile({
   className?: string
 }) {
   return (
-    <LaCard emphasis={emphasis} className={cn('flex h-full min-h-[168px] flex-col items-start', className)}>
+    // Two tiles share a phone's width: 16 padding there, and the action wraps inside it.
+    <LaCard emphasis={emphasis} className={cn('flex h-full min-h-[168px] flex-col items-start max-sm:p-4', className)}>
       {chip}
       <p className="mt-3 font-display text-[clamp(2.5rem,4vw,3.25rem)] leading-none font-semibold tracking-[-0.035em] text-ink tabular-nums [font-variant-numeric:tabular-nums_lining-nums]">
         {value}
       </p>
       <p className={cn('mt-1.5 max-w-[34ch] text-small', emphasis === 'attention' ? 'text-attention-ink' : 'text-ink-2')}>{caption}</p>
-      {action ? <div className="mt-auto pt-4">{action}</div> : null}
+      {action ? <div className="mt-auto max-w-full pt-4">{action}</div> : null}
     </LaCard>
   )
 }

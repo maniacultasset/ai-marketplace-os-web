@@ -230,14 +230,14 @@ function useNow(everyMs: number) {
 /** The tile's chip with an info mark: what the number counts, in plain words. */
 function TileChip({ chip, definition, testId }: { chip: ReactNode; definition: string; testId: string }) {
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex max-w-full flex-wrap items-center gap-1.5 max-sm:gap-x-0.5">
       {chip}
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
             aria-label={`What this counts: ${definition}`}
-            className="inline-flex size-6 items-center justify-center rounded-full text-ink-3 hover:text-ink-2 focus-visible:text-ink-2"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-3 hover:text-ink-2 focus-visible:text-ink-2 max-sm:-mr-[5px]"
             data-testid={`${testId}-definition`}
           >
             <Icon name="info" size={14} aria-hidden />
@@ -260,7 +260,8 @@ function Tile({ chip, view, testId }: { chip: ReactNode; view: SummaryTile; test
       }
       caption={<span data-testid={`${testId}-caption`}>{view.caption}</span>}
       action={
-        <Button asChild size="sm" variant="secondary" data-testid={`${testId}-link`}>
+        // Half a phone is narrower than some labels: the label takes a second line, never the card's edge.
+        <Button asChild size="sm" variant="secondary" className="h-auto min-h-[30px] max-w-full py-1 text-center whitespace-normal max-sm:px-2.5" data-testid={`${testId}-link`}>
           <Link {...linkTo(view.link.target)}>{view.link.label}</Link>
         </Button>
       }
@@ -298,7 +299,8 @@ function MarketplaceRow({ summary }: { summary: HomeSummary }) {
             emphasis={view.chip.status === 'not-listed' && !view.action && !next && !view.stats.length && !view.paused ? 'dashed' : 'default'}
             data-testid={`home-mp-${m}`}
           >
-            <div className="flex items-center gap-3 font-semibold text-ink">
+            {/* Half a phone cannot hold the name and Connected on one line: it wraps, never past the card. */}
+            <div className="flex flex-wrap items-center gap-x-3 font-semibold text-ink">
               <MarketplaceTile id={m} />
               {MARKETPLACE_LABEL[m]}
               {view.connected ? (

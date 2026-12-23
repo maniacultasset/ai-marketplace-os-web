@@ -64,6 +64,19 @@ describe('Home from the summary', () => {
     expect(slot.previousElementSibling).toBe(screen.getByTestId('home-tiles'))
   })
 
+  it('on half a phone a tile’s button wraps inside the card, and Connected wraps under the name', () => {
+    // jsdom has no layout: the classes that let the label wrap. The real widths are in home-inbox.spec.ts.
+    view()
+    for (const id of ['tile-live-link', 'tile-working-link']) {
+      const button = screen.getByTestId(id)
+      expect(button.classList).toContain('whitespace-normal')
+      expect(button.classList).not.toContain('whitespace-nowrap')
+      expect(button.classList).toContain('max-w-full')
+      expect(button.parentElement!.classList).toContain('max-w-full')
+    }
+    expect(screen.getAllByTestId('mp-connected')[0]!.parentElement!.classList).toContain('flex-wrap')
+  })
+
   it('every tile shows its exact number, says what it counts and links to its filtered list', () => {
     view()
     expect(screen.getByTestId('tile-live-value').textContent).toBe('4')
