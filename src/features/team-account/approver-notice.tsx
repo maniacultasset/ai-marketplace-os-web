@@ -93,8 +93,8 @@ export function ApprovalRule({ className }: { className?: string }) {
         <>Owner approval is on: an owner can approve their own listings, and each one is recorded.</>
       ) : (
         <>
-          Two-person approval is on: the person who makes or edits a listing can’t approve it. An owner who works alone can
-          turn on owner approval in {settings}.
+          {/* The setting only lets an owner approve their own, so nobody else is told it would change this for them. */}
+          You can’t approve listings you made or edited. {me.data?.role === 'owner' ? <>You can change this in {settings}.</> : <>An owner can change this for owners in {settings}.</>}
         </>
       )}
     </p>

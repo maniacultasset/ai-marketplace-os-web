@@ -120,14 +120,14 @@ describe('ApprovalRule (setup)', () => {
   it('explains the rule in one line, with the setting linked for an owner', () => {
     state.members = team()
     render(<ApprovalRule />)
-    expect(screen.getByTestId('approval-rule').textContent).toMatch(/^Two-person approval is on: .* can turn on owner approval in Settings\.$/)
+    expect(screen.getByTestId('approval-rule').textContent).toBe('You can’t approve listings you made or edited. You can change this in Settings.')
     expect(screen.getByTestId('approval-rule-link').getAttribute('href')).toBe('/settings#owner-approval')
   })
 
   it('names Settings without a link for anyone but an owner', () => {
     state.role = 'operator'
     render(<ApprovalRule />)
-    expect(screen.getByTestId('approval-rule').textContent).toContain('turn on owner approval in Settings')
+    expect(screen.getByTestId('approval-rule').textContent).toBe('You can’t approve listings you made or edited. An owner can change this for owners in Settings.')
     expect(screen.queryByTestId('approval-rule-link')).toBeNull()
   })
 

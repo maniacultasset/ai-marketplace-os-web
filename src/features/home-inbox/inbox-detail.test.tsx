@@ -37,6 +37,9 @@ vi.mock('@/features/listings/regenerate-action', () => ({
 const health = vi.hoisted(() => ({ on: true }))
 vi.mock('@/features/listing-health/api', () => ({ useListingHealthEnabled: () => health.on }))
 
+const monitoring = vi.hoisted(() => ({ on: true }))
+vi.mock('@/features/monitoring/api', async (orig) => ({ ...(await orig<object>()), useMonitoringEnabled: () => monitoring.on }))
+
 const { InboxDetail } = await import('./inbox-detail')
 
 afterEach(() => {
@@ -89,6 +92,23 @@ describe('Inbox issue pane', () => {
     const link = screen.getByTestId('open-health')
     expect(link.textContent).toBe('Open health')
     expect(link.getAttribute('href')).toBe('/listings/$listingId/health')
+  })
+
+  it('an issue the monitor raised links to this listing’s alerts, only while Monitoring is on', () => {
+    const raised: Issue = { ...base, source: 'monitor', error_code: 'LISTING_SUPPRESSED' }
+    const { unmount } = show(raised)
+    const link = screen.getByTestId('open-monitoring')
+    expect(link.textContent).toBe('See what changed')
+    expect(link.getAttribute('href')).toBe('/monitoring')
+    expect(JSON.parse(link.getAttribute('data-search')!)).toEqual({ listing: raised.listing_id })
+    unmount()
+    monitoring.on = false
+    const off = show(raised)
+    monitoring.on = true
+    expect(screen.queryByTestId('open-monitoring')).toBeNull()
+    off.unmount()
+    show(base)
+    expect(screen.queryByTestId('open-monitoring')).toBeNull()
   })
 
   it('shows no health link for another issue, or while Listing Health is off', () => {

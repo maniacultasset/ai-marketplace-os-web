@@ -22,6 +22,7 @@ import { AnswerCard, AnswerResult, type AnswerOutcome } from '@/features/photo-f
 import { factKey, isBlockingTask, isPhotoQuestion, taskImageId } from '@/features/photo-facts/answer-spec'
 import { fieldLabel } from '@/features/listing-flow/format'
 import { HealthLink } from '@/features/listing-health/health-link'
+import { useMonitoringEnabled } from '@/features/monitoring/api'
 import { usePublishGate } from '@/features/listing-flow/publishing'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews } from '@/features/products/image-views'
@@ -832,6 +833,7 @@ function IssuePane({ issue, position, product }: { issue: Issue; position: strin
             </Link>
           </Button>
           {isHealthIssue(issue) ? <HealthLink listingId={issue.listing_id} label="Open health" variant="secondary" /> : null}
+          {issue.source === 'monitor' ? <MonitoringLink issue={issue} /> : null}
           {product ? (
             <Button asChild variant="secondary" data-testid="issue-open-product">
               <Link to="/products/$productId" params={{ productId: product.id }}>
@@ -855,5 +857,18 @@ function DetailSkeleton() {
       <Skeleton className="h-12 w-full rounded-tile" />
       <Skeleton className="h-12 w-full rounded-tile" />
     </div>
+  )
+}
+
+/** This listing's alerts, for an issue the monitor raised. A closed issue asks for the fixed alerts too. */
+function MonitoringLink({ issue }: { issue: Issue }) {
+  const on = useMonitoringEnabled()
+  if (!on) return null
+  return (
+    <Button asChild variant="ghost">
+      <Link to="/monitoring" search={{ listing: issue.listing_id, ...(issue.status === 'open' ? {} : { state: 'all' as const }) }} data-testid="open-monitoring">
+        See what changed
+      </Link>
+    </Button>
   )
 }
