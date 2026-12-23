@@ -39,7 +39,8 @@ open page ─► latest finished scan (GET /listing-health/scans?listing_id, new
 Scan now: `POST /listing-health/scans` (Idempotency-Key) answers one queued scan; the page polls
 `GET /listing-health/scans/{id}` with the job backoff (1 s, 2 s, then 5 s; paused in a hidden tab;
 429 waits Retry-After) until `succeeded`, `unavailable` or `failed`. `unavailable` is a calm state
-("Kuinn could not read this listing now"), not an error.
+("Kuinn could not read this listing now"), not an error. A `failed` scan says why in words when its
+`error_code` has them (`scanFailure`, also used by Scan selected), else it shows the code.
 
 Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 
@@ -58,7 +59,10 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
   a listing that is not Kuinn's, paused, archived or in a status that can't be rewritten (409),
   today's AI allowance (429) and AI paused (503).
 - A fix that stopped (rejected, not seen live) shows a stopped step on the stepper. Its events say
-  why: a reviewer rejected it, it failed its safety checks, or the listing moved on.
+  why: a reviewer rejected it, it failed its safety checks, the listing changed (`superseded`) or
+  Kuinn could not finish it (`job_failed`). With no event for it, the line names the causes it could be.
+- "Not marketplace-validated" says why: no dry run on this marketplace, or the check was skipped
+  because the listing already had a problem to solve first.
 - A `published` fix is re-read every 45 s (visible tab) until the live check settles it.
 - A validated fix goes into V1's approval: the page links to Review ("Open Review to approve" only
   for a role that can approve). It never shows Approve or Publish itself (maker-checker stays on

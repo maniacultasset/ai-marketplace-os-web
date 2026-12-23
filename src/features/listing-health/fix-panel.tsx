@@ -40,7 +40,7 @@ import {
   noChangeView,
   earlierStops,
   latestRound,
-  OUTCOME_LINE,
+  outcomeLine,
   outcomeMeta,
   skipReason,
   valueAt,
@@ -74,6 +74,7 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
       <ol className="mt-2 flex flex-col gap-2" aria-label="Safety checks">
         {round.checks.map((c) => {
           const meta = outcomeMeta(c.outcome)
+          const line = outcomeLine(c)
           return (
             <li key={c.check} className="rounded-tile border border-line bg-surface px-3 py-2" data-testid={`check-${c.check}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,7 +86,7 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
                   {meta.label}
                 </span>
               </div>
-              {OUTCOME_LINE[c.outcome] ? <p className="mt-1 text-caption text-ink-2">{OUTCOME_LINE[c.outcome]}</p> : null}
+              {line ? <p className="mt-1 text-caption text-ink-2">{line}</p> : null}
               {c.reasons?.length ? (
                 <ul className="mt-1 list-disc pl-4 text-caption text-ink-2">
                   {c.reasons.map((r) => (

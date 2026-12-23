@@ -35,7 +35,7 @@ import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useHealthScan, useHealthScans, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { eventText, isScanDone, noChangeView, scanForListing, scanReason, type HealthScan, type HealthScanSummary } from './model'
+import { eventText, isScanDone, noChangeView, scanFailure, scanForListing, scanReason, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -77,7 +77,8 @@ function ScanState({ scan, action, hasReport }: { scan: HealthScan; action: Reac
         {hasReport ? ' The last finished report stays below.' : ''}
       </Banner>
     )
-  if (scan.status === 'failed')
+  if (scan.status === 'failed') {
+    const why = scanFailure(scan.error_code)
     return (
       <Banner
         tone="attention"
@@ -86,10 +87,16 @@ function ScanState({ scan, action, hasReport }: { scan: HealthScan; action: Reac
         data-testid="scan-failed"
         action={action}
       >
-        <p>{hasReport ? 'Nothing changed on the listing. The last finished report stays below.' : 'Nothing changed on the listing. There is no report yet; scan again to get one.'}</p>
-        {scan.error_code ? <p className="mt-1 font-mono text-caption text-ink-3">Code: {scan.error_code}</p> : null}
+        {why ? <p>{why}</p> : null}
+        <p>
+          Nothing changed on the listing.{' '}
+          {hasReport ? 'The last finished report stays below.' : why ? 'There is no report yet.' : 'There is no report yet; scan again to get one.'}
+        </p>
+        {/* A code with no words here stays visible, so support can name it. */}
+        {scan.error_code && !why ? <p className="mt-1 font-mono text-caption text-ink-3">Code: {scan.error_code}</p> : null}
       </Banner>
     )
+  }
   return null
 }
 

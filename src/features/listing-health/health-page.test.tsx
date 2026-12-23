@@ -558,6 +558,22 @@ describe('HealthPage', () => {
     expect(screen.queryByTestId('not-scanned')).toBeNull()
   })
 
+  it.each([
+    ['BUDGET_EXCEEDED', 'resets at 5:30 am IST', false],
+    ['INTERNAL_ERROR', 'Code: INTERNAL_ERROR', true],
+  ])('a scan that fails with %s says why in words, or keeps the code when it has none', async (error_code, text, shown) => {
+    const { user } = setup({
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+      'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'failed', score: null, band: null, error_code })),
+    })
+    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await user.click(screen.getByTestId('scan-now'))
+    const banner = await screen.findByTestId('scan-failed')
+    expect(banner.textContent).toContain(text)
+    expect(banner.textContent!.includes('Code:')).toBe(shown)
+    expect(banner.textContent).toContain('The last finished report stays below.')
+  })
+
   it('today’s scan allowance reads calmly, in the server’s words, never as an alert', async () => {
     const { user } = setup({
       'POST /listing-health/scans': () =>

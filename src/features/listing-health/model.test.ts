@@ -11,7 +11,9 @@ import {
   earlierStops,
   latestRound,
   noChangeView,
+  outcomeLine,
   outcomeMeta,
+  scanFailure,
   scanForListing,
   scanReason,
   skipReason,
@@ -125,6 +127,62 @@ describe('latestRound', () => {
   it('is null without a validation event', () => {
     expect(latestRound([ev({ kind: 'request' })])).toBeNull()
     expect(latestRound(undefined)).toBeNull()
+  })
+})
+
+describe('a fix Kuinn stopped itself', () => {
+  const state = { state: 'rejected' as const, verify_failed_reason: null }
+  const feedback = (reason_code: string, note: string | null = null) => ev({ seq: 3, kind: 'feedback', reason_code, note })
+  const round = (passed: boolean) => ev({ seq: 2, kind: 'validation', round: 1, passed })
+  const why = (...events: HealthFixEvent[]) => fixStepView(state, events).stopped
+
+  it('says the listing changed, never that a reviewer rejected it', () => {
+    expect(why(round(true), feedback('superseded'))).toBe('The listing changed after Kuinn wrote this fix, so the fix was stopped.')
+  })
+  it('says Kuinn could not finish it, unless its safety checks failed first (the better reason)', () => {
+    expect(why(feedback('job_failed'))).toBe('Kuinn could not finish this fix. You can ask for it again.')
+    expect(why(round(false), feedback('job_failed'))).toContain('did not pass its safety checks')
+  })
+  it('keeps a reviewer’s reject, with any other code or none', () => {
+    expect(why(round(true), feedback('poor_quality', 'Too long'))).toBe('A reviewer rejected this fix.')
+    expect(why(round(true), ev({ seq: 3, kind: 'feedback' }))).toBe('A reviewer rejected this fix.')
+  })
+  it('never shows its note as a person’s feedback in the history', () => {
+    expect(eventText(feedback('job_failed', 'The daily AI budget is used up.'))).toBe('Stopped: The daily AI budget is used up.')
+    expect(eventText(feedback('superseded'))).toBe('The listing changed after Kuinn wrote this fix, so the fix was stopped.')
+  })
+})
+
+describe('outcomeLine: why a fix is not marketplace-validated', () => {
+  const line = (...reasons: string[]) => outcomeLine({ outcome: 'not_validated', reasons })
+  it('says the check was skipped when the listing already had a problem, never that there is no dry run', () => {
+    const text = line('Already on the listing, not changed by this fix: facts.identifier: A barcode is needed.')
+    expect(text).toContain('already has a problem to solve first')
+    expect(text).not.toContain('dry run')
+  })
+  it('says there is no dry run only with no reason or that reason', () => {
+    expect(line()).toContain('no dry run')
+    expect(line('This marketplace has no validation dry run; the version is not marketplace-validated.')).toContain('no dry run')
+  })
+  it('claims no cause for another reason, which is printed below it', () => {
+    expect(line('Connect the Amazon account to run this check.')).toBe('The marketplace did not check this fix.')
+  })
+  it('keeps the other outcomes as they are', () => {
+    expect(outcomeLine({ outcome: 'passed', reasons: [] })).toBeUndefined()
+    expect(outcomeLine({ outcome: 'not_run', reasons: [] })).toContain('an earlier check failed')
+  })
+})
+
+describe('scanFailure', () => {
+  it('gives the reason and the next step for each code a scan can fail with', () => {
+    expect(scanFailure('BUDGET_EXCEEDED')).toContain('resets at 5:30 am IST')
+    expect(scanFailure('CATEGORY_NOT_MAPPED')).toContain('Check the category')
+    expect(scanFailure('JOB_TIMEOUT')).toContain('Scan again')
+    expect(scanFailure('AI_CREDIT_EXHAUSTED')).toContain('AI is paused')
+    expect(scanFailure('AI_PROVIDER_KEY_INVALID')).toBe(scanFailure('AI_CREDIT_EXHAUSTED'))
+  })
+  it('claims nothing for a code it does not know', () => {
+    for (const code of ['INTERNAL_ERROR', 'BRAND_NEW', 'toString', null, undefined]) expect(scanFailure(code)).toBeNull()
   })
 })
 

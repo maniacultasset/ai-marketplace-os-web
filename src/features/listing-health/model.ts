@@ -6,7 +6,7 @@
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
 import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
-import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
+import { AI_PAUSED_CODES, AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
 export type HealthScanSummary = Schema<'HealthScanSummaryOut'>
@@ -56,6 +56,22 @@ export const SCAN_REASON: Record<HealthScan['reason'], string> = {
 
 /** Why a scan ran, in words; a reason this build does not know reads plainly. */
 export const scanReason = (reason: string | null | undefined) => lookup<string>(SCAN_REASON, reason, 'Scan')
+
+/**
+ * Why a scan failed and what to do next, by its `error_code` (backend workers/health_jobs.py). Null
+ * for a code with no line here: the screen then says only that the scan did not finish. The budget
+ * can be the brand's or Kuinn's own, and CATEGORY_NOT_MAPPED also means no category at all, so
+ * neither line says more than that.
+ */
+const SCAN_FAILURE: Record<string, string> = {
+  BUDGET_EXCEEDED: 'Today’s scan allowance is used. It resets at 5:30 am IST; scan again after that.',
+  CATEGORY_NOT_MAPPED: 'The category is missing, or Kuinn can’t score it yet. Check the category on the product.',
+  JOB_TIMEOUT: 'The scan took too long. Scan again.',
+  NOT_FOUND: 'Kuinn could not find this listing any more.',
+  ...Object.fromEntries(AI_PAUSED_CODES.map((c) => [c, 'AI is paused. Scan again once it is back.'])),
+}
+
+export const scanFailure = (code: string | null | undefined): string | null => lookup<string | null>(SCAN_FAILURE, code, null)
 
 /**
  * Why a marketplace snapshot was read (ListingSnapshotOut `origin`). `scan_refresh` is the fresh
@@ -138,21 +154,35 @@ export interface FixStepView {
   next: string | null
 }
 
-type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq'>
+type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq' | 'reason_code'>
 
 const lastRound = (events: readonly StepEvent[]) =>
   events.filter((e) => e.kind === 'validation').reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
 
 /**
+ * `feedback` codes Kuinn writes itself when it stops a fix: the listing changed under it, or its job
+ * ended early. Any other code is a reviewer's reason.
+ */
+const KUINN_STOP: Record<string, string> = {
+  superseded: 'The listing changed after Kuinn wrote this fix, so the fix was stopped.',
+  job_failed: 'Kuinn could not finish this fix. You can ask for it again.',
+}
+const kuinnStop = (code: string | null | undefined) => lookup<string | null>(KUINN_STOP, code, null)
+
+/**
  * Why a rejected fix stopped, from its events (backend listing_health/fixes.py): a reviewer's
- * reject with a reason writes a `feedback` event; a failed safety round has `passed: false`.
- * A reject without a reason, a superseded fix and an unfinished one leave no mark of their own,
- * so that case names all three. Unknown (events not read yet) reads neutrally, never as a guess.
+ * reject with a reason, and Kuinn's own stop (`KUINN_STOP`), write a `feedback` event; a failed
+ * safety round has `passed: false` and says more than the job that ended with it.
+ * A reject without a reason, and any stop on an older backend, leave no mark of their own, so that
+ * case names all three. Unknown (events not read yet) reads neutrally, never as a guess.
  */
 function rejectedWhy(events: readonly StepEvent[] | null | undefined): string {
   if (!events) return 'This fix was stopped and will not go out.'
-  if (events.some((e) => e.kind === 'feedback')) return 'A reviewer rejected this fix.'
+  const feedback = events.filter((e) => e.kind === 'feedback')
+  if (feedback.some((e) => !kuinnStop(e.reason_code))) return 'A reviewer rejected this fix.'
+  if (feedback.some((e) => e.reason_code === 'superseded')) return KUINN_STOP.superseded!
   if (lastRound(events)?.passed === false) return 'The fix did not pass its safety checks, so it never reached approval.'
+  if (feedback.length) return KUINN_STOP.job_failed!
   return 'This fix stopped before it went out: a reviewer turned it down, the listing changed, or Kuinn could not finish it.'
 }
 
@@ -228,10 +258,25 @@ export const outcomeMeta = (outcome: string | null | undefined) =>
   lookup<(typeof OUTCOME_META)[HealthFixCheck['outcome']]>(OUTCOME_META, outcome, { label: UNKNOWN_META.label, glyph: UNKNOWN_META.glyph, tone: 'neutral' })
 
 /** One line per outcome that is not a plain pass, so "not validated" is never read as a pass. */
-export const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
+const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
   not_validated: 'This marketplace has no dry run, so the fix is not marketplace-validated.',
   unavailable: 'The check could not run now; the fix waits for it.',
   not_run: 'Not run, because an earlier check failed.',
+}
+
+/**
+ * The line under a check. "Not validated" has more than one cause (backend workers/fix_market.py), so
+ * "no dry run" shows only when the backend gives no reason or that one; any other reason is printed
+ * under a line that claims no cause.
+ */
+export function outcomeLine(check: Pick<HealthFixCheck, 'outcome' | 'reasons'>): string | undefined {
+  const reasons = check.reasons ?? []
+  if (check.outcome === 'not_validated' && reasons.length) {
+    if (reasons.some((r) => r.startsWith('Already on the listing')))
+      return 'Kuinn skipped the marketplace check, because this listing already has a problem to solve first.'
+    if (!reasons.some((r) => r.startsWith('This marketplace has no'))) return 'The marketplace did not check this fix.'
+  }
+  return OUTCOME_LINE[check.outcome]
 }
 
 export interface ValidationRound {
@@ -295,6 +340,8 @@ export function eventText(e: Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed'
     case 'seller_edit':
       return e.changed_paths?.length ? `Edited by a person (${e.changed_paths.length} ${e.changed_paths.length === 1 ? 'field' : 'fields'})` : 'Edited by a person'
     case 'feedback':
+      // Kuinn's own stop is never shown as a person's feedback.
+      if (kuinnStop(e.reason_code)) return e.note ? `Stopped: ${e.note}` : kuinnStop(e.reason_code)!
       return e.note ? `Feedback: ${e.note}` : 'Feedback recorded'
     default:
       // An event kind this build does not know yet.
