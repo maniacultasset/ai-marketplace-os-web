@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptySizeRow } from '@/features/products/intake-model'
-import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, missingCritical, reviveGuided, sectionStates, toProductCreate, validateGuided } from './guided-model'
+import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, missingCritical, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
 
 const filled = () => ({ ...emptyGuided(), sku: 'FSH-TEE-001', title: 'Relaxed Cotton Tee', category: 'tshirts' })
 
@@ -92,6 +92,35 @@ describe('guided form', () => {
     expect(manufacturerGiven(emptyGuided(), false)).toBe(false)
     expect(manufacturerGiven(emptyGuided(), true)).toBe(true)
     expect(manufacturerGiven(emptyGuided(), null)).toBe(true)
+  })
+
+  it('lists what a listing still needs once, with who needs it, and counts the sections from the same list', () => {
+    const ctx = { brandManufacturer: true, hasMain: true, imageCount: 1, amazon: true }
+    const need = (id: string, label: string, by: ('amazon' | 'flipkart')[]) => ({ field: { id, label, keys: [] }, by, text: '' }) as never
+    const list = stillNeeded(emptyGuided(), ctx, [need('hsn_code', 'HSN code', ['flipkart']), need('mrp', 'MRP', ['amazon']), need('package_size', 'Package size', ['flipkart'])], ['amazon', 'flipkart'])
+    expect(list.map((m) => [m.label, m.by.join()])).toEqual([
+      ['Barcode', 'amazon'],
+      ['Fabric type', 'amazon,flipkart'],
+      ['Fabric composition', 'amazon,flipkart'],
+      ['MRP', 'amazon,flipkart'],
+      ['Package size', 'amazon,flipkart'],
+      ['Package weight', 'amazon'],
+      ['HSN code', 'flipkart'],
+      ['Wash care', 'amazon,flipkart'],
+      ['Iron care', 'amazon,flipkart'],
+    ])
+    const states = sectionStates(emptyGuided(), ctx, {}, list)
+    expect(states.shipping).toEqual({ kind: 'missing', count: 3 })
+    expect(states.identity).toEqual({ kind: 'missing', count: 1 })
+    // An approved exemption answers the barcode; with Flipkart alone nobody asks for it here.
+    expect(stillNeeded({ ...emptyGuided(), barcode: { ...emptyGuided().barcode, exempt: true } }, ctx, [], ['amazon'])[0]?.label).toBe('Fabric type')
+    expect(stillNeeded(emptyGuided(), { ...ctx, amazon: false }, [], ['flipkart']).map((m) => m.key)).not.toContain('identifier')
+  })
+
+  it('titles the list from the data', () => {
+    expect(stillNeededTitle(8, ['amazon'])).toBe('To list on Amazon, Kuinn will also need 8 things')
+    expect(stillNeededTitle(1, ['flipkart', 'amazon'])).toBe('To list on Amazon and Flipkart, Kuinn will also need 1 thing')
+    expect(stillNeededTitle(2, [])).toBe('To list this product, Kuinn will also need 2 things')
   })
 
   it('makes the packed box critical when Amazon is ticked (item 15)', () => {

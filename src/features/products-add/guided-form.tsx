@@ -7,8 +7,9 @@
  * chosen marketplace (./generate.ts). The unsent draft is kept in this browser only (localStorage,
  * per brand) so a reload does not lose typing; photos are not kept, and the form says so.
  *
- * The side panel ("Before you save") shows the critical facts still missing, the marketplaces
- * chosen and the category. Readiness is checked only once the agent drafts the listing. The
+ * The side panel ("Before you save") says what a listing will also need, never as a warning, then
+ * the marketplaces chosen and the category. Two marks only: "Needed to save" and "Needed for
+ * {marketplace}". The star stays for facts Kuinn never fills. Readiness is checked only once the agent drafts the listing. The
  * category is a dropdown of the categories the agent can list, read from the backend
  * (features/products/catalog-categories.ts), with what each marketplace is sent for it and a
  * "Suggest" button (./category-suggest.tsx). The SKU is checked while it is typed and once more
@@ -22,7 +23,6 @@ import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import {
-  AttentionCard,
   Banner,
   CONCEPT_ICON,
   FooterBar,
@@ -92,14 +92,17 @@ import {
   type GuidedContext,
   type ProductCreateBody,
   mapCreateErrors,
-  missingCritical,
+  NEEDED_TO_SAVE,
   SECTIONS,
   sectionOfError,
   sectionStates,
+  stillNeeded,
+  stillNeededTitle,
   toProductCreate,
   validateGuided,
   type GuidedErrors,
   type GuidedValues,
+  type NeededKey,
   type SectionId,
   type SectionState,
 } from './guided-model'
@@ -115,8 +118,9 @@ import { neededForApproval, newProductGaps } from '@/features/analytics-images/i
 import { newPendingImage, placePending, type PendingImage } from './new-images-model'
 import { CountryField, HsnField, PackageFields } from '@/features/products/seller-field-inputs'
 import { packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
+import { ONLY_YOU } from '@/features/products/field-sources'
 import { styleFilled, styleSuggestions } from '@/features/products/style'
-import { missingNeeds, missingSummary, needText, requirementsCategory, useRequirements, type Filled, type NeedFieldId } from '@/features/products/needs'
+import { marketplaceNames, missingNeeds, neededForText, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
 import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
 import { ID_HINT } from './identifiers'
@@ -162,7 +166,7 @@ function SectionMark({ state }: { state: SectionState }) {
     return (
       <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-attention-line bg-attention-bg px-1.5 text-caption font-bold text-attention">
         {state.count}
-        <span className="sr-only"> critical inputs missing</span>
+        <span className="sr-only"> still needed</span>
       </span>
     )
   if (state.kind === 'done')
@@ -409,8 +413,6 @@ export function GuidedForm({
     focusFirstInvalid(bodyRef.current)
   }, [focusTick, busy])
 
-  const states = sectionStates(values, ctx, errors)
-  const missing = missingCritical(values, ctx)
   // "Continue with it" only for this session's own product: a create here got no answer, and the
   // product with this SKU has the same name and category and was made since that try. Any other
   // product with the SKU is someone else's and gets "use a different SKU".
@@ -460,8 +462,10 @@ export function GuidedForm({
   const photosNeeded = neededForApproval(
     newProductGaps(photoViews, filledViews(images), { hasChart: hasSizeRows(values.sizeChart), sellOn: listOn }),
   )
-  const need = (id: NeedFieldId) => needText(needs, id)
-  const needSummary = missingSummary(needs)
+  const missing = stillNeeded(values, ctx, needs, listOn)
+  const states = sectionStates(values, ctx, errors, missing)
+  /** "Needed for Amazon", while the field is empty and a ticked marketplace needs it. */
+  const need = (key: NeededKey) => neededForText(missing.find((m) => m.key === key)?.by ?? [])
 
   /** Server errors for edited fields go away: keys equal to, or under, each prefix. */
   const clearServer = (...prefixes: string[]) =>
@@ -702,7 +706,8 @@ export function GuidedForm({
         error={errors[`attr.${f.key}`]}
         submitCount={submitCount}
         hint={f.hint}
-        needed={f.key === 'fabric_type' || f.key === 'color' ? need(f.key) : undefined}
+        needed={need(f.key as NeededKey)}
+        quiet
         otherPlaceholder={f.pick === 'fabric' ? 'For example Cotton Flex' : 'For example Rani Pink'}
       />
     ) : (
@@ -718,7 +723,8 @@ export function GuidedForm({
         submitCount={submitCount}
         maxLength={ATTRIBUTE_TEXT_MAX * 2}
         hint={f.hint}
-        needed={f.key === 'style' ? need('style') : undefined}
+        needed={need(f.key as NeededKey)}
+        quiet
         suggestions={f.key === 'style' ? styleSuggestions(values.category) : undefined}
       />
     )
@@ -738,7 +744,7 @@ export function GuidedForm({
             <TextField
               id="g-title"
               label="Product name"
-              required
+              required={NEEDED_TO_SAVE}
               value={values.title}
               onChange={(title) => set({ title })}
               onBlur={() => touch('title')}
@@ -779,6 +785,7 @@ export function GuidedForm({
               onChange={(sku) => set({ sku })}
               onBlur={() => touch('sku')}
               error={errors.sku}
+              required={NEEDED_TO_SAVE}
               submitCount={submitCount}
               category={values.category}
               brandName={values.ownBrand ? values.brandName : storeName}
@@ -786,6 +793,7 @@ export function GuidedForm({
             <BarcodeField
               id="g-barcode"
               needed={need('identifier')}
+              quiet
               amazon={listOn.includes('amazon')}
               value={values.barcode}
               onChange={(barcode) => set({ barcode })}
@@ -812,11 +820,11 @@ export function GuidedForm({
                 catalog={catalogItems}
                 error={errors.category}
                 submitCount={submitCount}
-                required={!values.kuinnSuggests}
+                required={values.kuinnSuggests ? false : NEEDED_TO_SAVE}
                 disabled={values.kuinnSuggests}
                 hint={
                   values.kuinnSuggests
-                    ? `Kuinn suggests a category after you save. You choose the one to use.${listOn.length ? ' The Needed marks show what every category asks for; the category can add a few.' : ''}`
+                    ? `Kuinn suggests a category after you save. You choose the one to use.${listOn.length ? ` The “Needed for ${marketplaceNames(listOn)}” marks show what every category asks for. Yours can add a few.` : ''}`
                     : undefined
                 }
               />
@@ -871,6 +879,7 @@ export function GuidedForm({
             <AudienceSelect
               id="g-gender"
               needed={need('gender')}
+              quiet
               value={values.gender}
               onChange={(gender) => set({ gender })}
               error={errors.gender}
@@ -886,6 +895,8 @@ export function GuidedForm({
               <div className="md:col-span-2">
                 <CompositionEditor
                   id="g-composition"
+                  needed={need('fiber_composition')}
+                  quiet
                   rows={values.composition}
                   onChange={(composition) => set({ composition })}
                   errors={compositionErrors}
@@ -910,9 +921,8 @@ export function GuidedForm({
           <div className="flex flex-col gap-4">
             <p className="text-body text-ink-2">The measurements for each size. Marketplaces show them as the size chart.</p>
             {need('size_chart') ? (
-              <p className="flex items-center gap-2 text-small" data-testid="size-chart-needed">
-                <SourceBadge source={{ kind: 'needed', detail: need('size_chart')! }} />
-                <span className="text-ink-2">Add at least one size before you send it.</span>
+              <p className="text-small text-ink-2" data-testid="size-chart-needed">
+                {need('size_chart')}. Add at least one size before it is sent.
               </p>
             ) : null}
             <SizeChartEditor
@@ -954,8 +964,9 @@ export function GuidedForm({
                 onChange={(mrp) => set({ mrp })}
                 onBlur={() => touch('mrp')}
                 error={errors.mrp}
-                hint="The printed maximum retail price. Needed to publish."
+                hint="The maximum retail price printed on the product."
                 needed={need('mrp')}
+                quiet
                 submitCount={submitCount}
               />
               <MoneyField
@@ -967,6 +978,7 @@ export function GuidedForm({
                 error={errors.selling_price}
                 hint={priceHint(values)}
                 needed={need('selling_price')}
+                quiet
                 submitCount={submitCount}
               />
             </div>
@@ -985,6 +997,7 @@ export function GuidedForm({
                 onBlur={() => touch('hsn_code')}
                 error={errors.hsn_code}
                 needed={need('hsn_code')}
+                quiet
                 submitCount={submitCount}
               />
               <CountryField
@@ -996,6 +1009,7 @@ export function GuidedForm({
                 }}
                 error={errors.country_of_origin}
                 needed={need('country_of_origin')}
+                quiet
                 submitCount={submitCount}
                 allowClear
               />
@@ -1008,6 +1022,7 @@ export function GuidedForm({
               errors={errors}
               neededSize={need('package_size')}
               neededWeight={need('package_weight')}
+              quiet
               category={values.category}
               submitCount={submitCount}
             />
@@ -1019,6 +1034,7 @@ export function GuidedForm({
               onBlur={touch}
               errors={errors}
               neededSize={need('product_size')}
+              quiet
               submitCount={submitCount}
             />
             <p className="text-caption text-ink-3">Amazon and Flipkart both ask for the package and the country of origin. Flipkart also asks for the HSN code.</p>
@@ -1173,22 +1189,20 @@ export function GuidedForm({
               Before you save
             </h2>
             {missing.length ? (
-              <AttentionCard pad="sm" className="flex items-start gap-3">
-                <IconTile icon="alert" tone="warn" size="sm" flat />
+              <LaCard pad="sm" className="flex items-start gap-3" data-testid="still-needed">
+                <IconTile icon="info" size="sm" flat />
                 <div className="min-w-0">
-                  <b className="text-ink">
-                    {missing.length} critical {missing.length === 1 ? 'input' : 'inputs'} missing
-                  </b>
-                  <p className="mt-0.5 text-small text-attention-ink">{missing.join(', ')}</p>
-                  <p className="mt-1 text-caption text-ink-2">You can save now and add them later.</p>
+                  <b className="text-ink">{stillNeededTitle(missing.length, listOn)}</b>
+                  <p className="mt-0.5 text-small text-ink-2">{missing.map((m) => m.label).join(', ')}</p>
+                  <p className="mt-1 text-caption text-ink-2">You can save without {missing.length === 1 ? 'it and add it' : 'them and add them'} later.</p>
                 </div>
-              </AttentionCard>
+              </LaCard>
             ) : (
               <LaCard pad="sm" emphasis="success" className="flex items-start gap-3">
                 <IconTile icon="check" tone="ok" size="sm" flat />
                 <div className="min-w-0">
-                  <b className="text-ink">Critical inputs filled</b>
-                  <p className="mt-0.5 text-small text-success-ink">The agent will not guess any of them.</p>
+                  <b className="text-ink">All the needed details are filled</b>
+                  <p className="mt-0.5 text-small text-success-ink">Kuinn never guesses any of them.</p>
                 </div>
               </LaCard>
             )}
@@ -1223,21 +1237,22 @@ export function GuidedForm({
                   </Link>
                 </p>
               ))}
-              {needSummary ? (
+              {/* With one marketplace the card above already says all of this. */}
+              {listOn.length > 1 && missing.length ? (
                 <div className="mt-3 border-t border-line pt-3" data-testid="needs-summary">
-                  <p className="text-small font-semibold text-attention-ink">{needSummary}</p>
+                  <p className="text-small font-semibold text-ink">Which marketplace asks for what</p>
                   <ul className="mt-1.5 flex flex-col gap-1">
-                    {needs.map((n) => (
-                      <li key={n.field.id} className="flex items-start justify-between gap-2 text-caption">
-                        <span className="text-ink">{n.field.label}</span>
-                        <span className="text-right text-ink-3">{n.text}</span>
+                    {missing.map((m) => (
+                      <li key={m.key} className="flex items-start justify-between gap-2 text-caption">
+                        <span className="text-ink">{m.label}</span>
+                        <span className="text-right text-ink-3">{marketplaceNames(m.by)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : null}
               {listOn.length && photosNeeded.length ? (
-                <p className="mt-3 border-t border-line pt-3 text-small text-attention-ink" data-testid="photos-needed-summary">
+                <p className="mt-3 border-t border-line pt-3 text-small text-ink-2" data-testid="photos-needed-summary">
                   Photos needed before approval: {photosNeeded.join(', ')}. The draft can still start.
                 </p>
               ) : null}
@@ -1336,7 +1351,7 @@ function CriticalNote() {
   return (
     <p className="flex items-start gap-1.5 text-caption text-ink-3">
       <IconGlyph icon={CONCEPT_ICON.critical} size={14} className="mt-[calc((1lh-14px)/2)] text-attention" />
-      Critical facts can block a listing. The agent never fills them.
+      Kuinn never fills these in. Only you can give them.
     </p>
   )
 }
@@ -1378,8 +1393,8 @@ function ManufacturerChoice({
         <h3 id="g-mfr" className="flex items-center gap-1.5 text-h3 text-ink">
           Manufacturer
           <IconGlyph icon={CONCEPT_ICON.critical} size={14} className="text-attention" />
-          <span className="sr-only">(critical fact)</span>
-          {needed ? <SourceBadge source={{ kind: 'needed', detail: needed }} /> : null}
+          <span className="sr-only">({ONLY_YOU})</span>
+          {needed ? <span className="ml-0.5 text-caption font-normal text-ink-3">{needed}</span> : null}
         </h3>
         {brandParty ? (
           <label className="flex items-center gap-2 text-small text-ink-2">
@@ -1411,7 +1426,7 @@ function ManufacturerChoice({
         </LaCard>
       ) : null}
       {!brandParty && brandState === 'ready' && !own ? (
-        <AttentionCard pad="sm" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <LaCard pad="sm" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-small text-ink">
             Your brand has no manufacturer yet. Set it once for every product{canManageBrand ? '' : ' (an owner or admin can)'}, or enter it for this one.
           </p>
@@ -1423,11 +1438,11 @@ function ManufacturerChoice({
                 </Link>
               </Button>
             ) : null}
-            <Button size="sm" variant="warn" onClick={() => onOwn(true)}>
+            <Button size="sm" variant="secondary" onClick={() => onOwn(true)}>
               Enter for this product
             </Button>
           </div>
-        </AttentionCard>
+        </LaCard>
       ) : null}
       {own ? (
         <div className="flex flex-col gap-3">

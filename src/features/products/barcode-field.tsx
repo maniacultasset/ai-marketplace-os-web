@@ -137,6 +137,7 @@ export function BarcodeField({
   className,
   source,
   needed,
+  quiet,
   amazon = false,
 }: ChipProps & {
   id: string
@@ -160,8 +161,9 @@ export function BarcodeField({
   const filled = value.exempt || (!amazon && isNone) || (!style && !isNone && normalizeBarcode(value.value) !== '')
   const hint = barcodeHint({ none: value.none, exempt: value.exempt, style, amazon })
   const labelFor = showDigits ? valueId : choiceId
-  // The mark already says who needs it: the "Amazon needs this" chip would say it twice.
-  const chip = chipFor(filled, { source, needed: amazon ? undefined : needed }, false, error)
+  // The mark already says who needs it: the "Amazon needs this" chip would say it twice. A quiet
+  // `needed` is that same mark, and may name Flipkart too.
+  const chip = chipFor(filled, { source, needed: amazon && !quiet ? undefined : needed, quiet }, false, error)
   return (
     <LaField
       label="Barcode"

@@ -39,6 +39,12 @@ export function requirementFor(rule: PhotoViewRule, sellOn?: readonly Marketplac
   return levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a))
 }
 
+/** The ticked marketplaces that need a view: by the checklist, else every one (the fixed tiles name no marketplace). */
+export function viewNeededBy(view: string, views: readonly PhotoViewRule[] | null | undefined, sellOn: readonly Marketplace[]): Marketplace[] {
+  const rule = views?.find((v) => v.view === view)
+  return sellOn.filter((m) => !rule || (isV1Marketplace(m) && rule[m] === 'required'))
+}
+
 /** The tiles: from the checklist when the backend sends one, else the four fixed tiles. */
 export function tilesFor(views: readonly PhotoViewRule[] | null | undefined, opts: { isVariant: boolean; sellOn?: readonly Marketplace[] }): readonly PhotoSlotDef[] {
   if (!views?.length) return photoSlotsFor(opts.isVariant)

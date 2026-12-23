@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,8 +123,9 @@ describe('Guided form category (SI14)', () => {
     expect(requirementsAsked()).toEqual([])
     await userEvent.click(screen.getByRole('switch'))
     expect(requirementsAsked()).toEqual(['uncategorized'])
-    expect(await screen.findByText(/missing for Amazon and Flipkart/)).toBeTruthy()
-    expect(document.body.textContent).toContain('The Needed marks show what every category asks for')
+    await waitFor(() => expect(screen.getByTestId('needs-summary').textContent).toContain('Country of originAmazon and Flipkart'))
+    expect(screen.getByTestId('still-needed').textContent).toContain('Country of origin')
+    expect(document.body.textContent).toContain('The “Needed for Amazon and Flipkart” marks show what every category asks for')
     // choosing a category asks again, for that category's own needs
     await userEvent.click(screen.getByRole('switch'))
     await userEvent.click(screen.getByTestId('g-category-trigger'))

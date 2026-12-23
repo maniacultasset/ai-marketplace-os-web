@@ -30,6 +30,7 @@ export function SkuField({
   submitCount,
   category,
   brandName,
+  required = true,
   className,
 }: {
   id: string
@@ -42,6 +43,8 @@ export function SkuField({
   category?: string
   /** The product's own brand name, when it has one (else the store's name is used). */
   brandName?: string
+  /** The mark beside the label; a string replaces "Required". */
+  required?: boolean | string
   className?: string
 }) {
   const keys = useKeys()
@@ -98,7 +101,7 @@ export function SkuField({
       <TextField
         id={id}
         label="SKU"
-        required
+        required={required}
         value={value}
         onChange={onChange}
         onBlur={onBlur}

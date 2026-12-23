@@ -58,14 +58,14 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Guided form identity: required marks and the barcode', () => {
-  it('marks the product name and SKU as required from the first visit, and the style number stays optional', () => {
+  it('marks the product name and SKU as needed to save from the first visit, and the style number stays optional', () => {
     setup([])
-    expect(labelOf('g-title').querySelector('[data-slot="field-required"]')?.textContent).toBe('Required')
-    expect(labelOf('g-sku').querySelector('[data-slot="field-required"]')?.textContent).toBe('Required')
+    expect(labelOf('g-title').querySelector('[data-slot="field-required"]')?.textContent).toBe('Needed to save')
+    expect(labelOf('g-sku').querySelector('[data-slot="field-required"]')?.textContent).toBe('Needed to save')
     expect(labelOf('g-style_number').querySelector('[data-slot="field-required"]')).toBeNull()
-    // The accessible name stays the label; "Required" is read in the description.
+    // The accessible name stays the label; the mark is read in the description.
     expect(screen.getByRole('textbox', { name: 'SKU' }).getAttribute('aria-describedby')).toBe('g-sku-hint')
-    expect(document.getElementById('g-sku-hint')!.textContent).toMatch(/^Required\./)
+    expect(document.getElementById('g-sku-hint')!.textContent).toMatch(/^Needed to save\./)
   })
 
   it('keeps the calm first visit: leaving the empty name never turns it red', async () => {
@@ -105,6 +105,51 @@ describe('Guided form identity: required marks and the barcode', () => {
     expect(screen.getByRole('radio', { name: 'Yes, it is approved' })).toHaveProperty('checked', false)
     expect(screen.getByText(/Amazon will not create the listing without a barcode or an approved exemption/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /How to get a GTIN exemption/ })).toBeTruthy()
+  })
+})
+
+describe('Guided form: no warning before the seller types', () => {
+  const card = () => screen.getByTestId('still-needed')
+  const open = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }))
+
+  it('says calmly what a listing will also need, counted from the list it shows', () => {
+    setup(['amazon'])
+    const listed = 'Barcode, Fabric type, Fabric composition, Front photo, MRP, Package size, Package weight, Wash care, Iron care'
+    expect(card().textContent).toBe(`To list on Amazon, Kuinn will also need 9 things${listed}You can save without them and add them later.`)
+    expect(card().outerHTML).not.toMatch(/attention|warn|danger/)
+    // The section counts add up to the same number.
+    const counts = [...document.querySelectorAll('nav li')].map((li) => Number(/(\d+) still needed/.exec(li.textContent!)?.[1] ?? 0))
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(9)
+  })
+
+  it('names both marketplaces, or none, from what is ticked', () => {
+    setup(['amazon', 'flipkart'])
+    expect(card().textContent).toMatch(/^To list on Amazon and Flipkart, Kuinn will also need \d+ things/)
+    expect(screen.getByTestId('needs-summary').textContent).toContain('Package sizeAmazon')
+    cleanup()
+    setup([])
+    expect(card().textContent).toMatch(/^To list this product, Kuinn will also need 6 things/)
+  })
+
+  it('uses two marks only, and draws no blank field as a problem', async () => {
+    setup(['amazon'])
+    for (const section of [/^Identity/, /^Category/, /^Fabric and colour/, /^Size chart/, /^Images/, /^Price/, /^Tax and shipping/, /^Care and legal/]) {
+      await open(section)
+      const form = screen.getByTestId('guided-fields')
+      const marks = [...form.querySelectorAll('[data-slot="field-required"], [data-testid="photo-slot-needed"]')].map((m) => m.textContent)
+      for (const m of marks) expect(['Needed to save', 'Needed for Amazon']).toContain(m)
+      expect(form.querySelector('[data-needs-input]')).toBeNull()
+      expect(form.textContent).not.toMatch(/\bRequired\b|critical|needs this/i)
+    }
+  })
+
+  it('keeps the star, and says to a screen reader who needs the field', async () => {
+    setup(['amazon'])
+    await open(/^Price/)
+    const mrp = screen.getByRole('textbox', { name: /^MRP\s*\(only you can give this\)$/ })
+    expect(document.getElementById(mrp.getAttribute('aria-describedby')!)!.textContent).toMatch(/^Needed for Amazon\./)
+    await userEvent.type(mrp, '999')
+    expect(labelOf('g-mrp').querySelector('[data-slot="field-required"]')).toBeNull()
   })
 })
 

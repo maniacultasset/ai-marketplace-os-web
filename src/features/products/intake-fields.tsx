@@ -55,6 +55,7 @@ export function TextField({
   className,
   source,
   needed,
+  quiet,
   required,
   suggestions,
 }: ChipProps & {
@@ -67,8 +68,8 @@ export function TextField({
   critical?: boolean
   /** Tap suggestions under the box: a tap fills it with that value; the seller can still type. */
   suggestions?: readonly string[]
-  /** A quiet "Required" mark beside the label (LaField `required`). */
-  required?: boolean
+  /** A quiet "Required" mark beside the label (LaField `required`); a string replaces the word. */
+  required?: boolean | string
   placeholder?: string
   list?: string
   autoFocus?: boolean
@@ -91,7 +92,7 @@ export function TextField({
       hint={hint}
       critical={critical}
       required={required}
-      {...chipFor(filled, { source, needed }, critical, error)}
+      {...chipFor(filled, { source, needed, quiet }, critical, error)}
       submitCount={submitCount}
       confirmFix
       className={className}
@@ -155,6 +156,7 @@ export function MoneyField({
   submitCount,
   source,
   needed,
+  quiet,
 }: ChipProps & {
   id: string
   label: ReactNode
@@ -174,7 +176,7 @@ export function MoneyField({
       error={error}
       hint={hint}
       critical={critical}
-      {...chipFor(filled, { source, needed }, critical, error)}
+      {...chipFor(filled, { source, needed, quiet }, critical, error)}
       submitCount={submitCount}
       confirmFix
     >
@@ -223,6 +225,7 @@ export function PickOrOtherField({
   otherPlaceholder,
   source,
   needed,
+  quiet,
 }: ChipProps & {
   id: string
   label: ReactNode
@@ -248,7 +251,7 @@ export function PickOrOtherField({
       error={error}
       hint={hint}
       critical={critical}
-      {...chipFor(filled, { source, needed }, critical, error)}
+      {...chipFor(filled, { source, needed, quiet }, critical, error)}
       submitCount={submitCount}
       confirmFix
     >
@@ -321,7 +324,9 @@ export function CompositionEditor({
   submitCount,
   critical = true,
   source,
-}: Pick<ChipProps, 'source'> & {
+  needed,
+  quiet,
+}: ChipProps & {
   id: string
   rows: readonly FibreRow[]
   onChange: (rows: FibreRow[]) => void
@@ -354,7 +359,7 @@ export function CompositionEditor({
       error={totalError}
       hint={filled ? undefined : 'Each fibre and its percent, as on the label. Never guessed.'}
       critical={critical}
-      {...chipFor(filled, { source }, critical, totalError)}
+      {...chipFor(filled, { source, needed, quiet }, critical, totalError)}
       submitCount={submitCount}
       confirmFix
     >

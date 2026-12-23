@@ -80,6 +80,7 @@ export function PhotoTile({
   large,
   onPreviewError,
   showLevel,
+  neededText,
   action,
 }: {
   /** Feedback 7: a control over the photo's top corner (the saved photo's "Change view" menu). */
@@ -98,6 +99,11 @@ export function PhotoTile({
    * (Recommended, Optional) instead of the row caption. Required shows either way.
    */
   showLevel?: boolean
+  /**
+   * The guided form: who needs a required photo ("Needed for Amazon"), in quiet words instead of the
+   * amber "Required" (saving works without it). null: nobody ticked needs it. Absent: "Required".
+   */
+  neededText?: string | null
 }) {
   const dz = useDropzone({
     onDrop: (files: File[], rejected: FileRejection[]) => {
@@ -111,6 +117,7 @@ export function PhotoTile({
   })
   const name = def.label.toLocaleLowerCase('en')
   const tone = state.tone ?? 'muted'
+  const wanted = def.required && !state.filled && !state.satisfied
   return (
     <div
       className={cn('relative min-w-0', large ? 'col-span-3' : 'col-span-1')}
@@ -171,7 +178,14 @@ export function PhotoTile({
         )}
         <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1">
           <span className="truncate rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">{def.label}</span>
-          {def.required && !state.filled && !state.satisfied ? (
+          {wanted && neededText !== undefined ? (
+            // A small tile has no room for the words: they sit under it instead.
+            neededText && large ? (
+              <span className="min-w-0 truncate rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption text-ink-2" data-testid="photo-slot-needed">
+                {neededText}
+              </span>
+            ) : null
+          ) : wanted ? (
             <span className="shrink-0 rounded-md border border-attention-line bg-attention-bg px-1.5 py-0.5 text-caption font-semibold text-attention" data-testid="photo-slot-required">
               Required
             </span>
@@ -196,6 +210,11 @@ export function PhotoTile({
         >
           <Icon name="x" size={16} />
         </Button>
+      ) : null}
+      {wanted && neededText && !large && !state.status ? (
+        <p className="mt-1.5 text-caption text-ink-2" data-testid="photo-slot-needed">
+          {neededText}
+        </p>
       ) : null}
       {state.status ? (
       <p
@@ -223,6 +242,7 @@ export function PhotoChecklistNote({
   needed,
   recommended,
   rows,
+  requiredWord = 'Required',
 }: {
   /** Labels approval still needs. */
   needed: readonly string[]
@@ -230,8 +250,10 @@ export function PhotoChecklistNote({
   recommended: readonly string[]
   /** Every view of the checklist with its level and why, for the disclosure. */
   rows: readonly { label: string; requirement: 'required' | 'recommended' | 'optional'; why: string }[]
+  /** The word for a required view in the list. */
+  requiredWord?: string
 }) {
-  const level = { required: 'Required', recommended: 'Recommended', optional: 'Optional' } as const
+  const level = { required: requiredWord, recommended: 'Recommended', optional: 'Optional' } as const
   return (
     <div className="flex flex-col gap-1.5" data-testid="photo-checklist">
       {needed.length ? (
