@@ -39,6 +39,7 @@ import {
   productTitleProblem,
   skuProblem,
 } from '@/features/products/schema'
+import { categoryLabel } from '@/features/products/categories'
 import { isMappedCategory } from '@/features/products/category-options'
 import {
   BARCODE_KEY,
@@ -54,7 +55,7 @@ import {
 import type { Schema } from '@/api/types'
 import { PHOTO_KEYS } from '@/features/photo-facts/model'
 import { attrNeededBy, marketplaceNames, recommendedBy, type Marketplace, type Need, type NeedFieldId, type Requirements } from '@/features/products/needs'
-import { levelsName, showsForCategory, type RequirementLevels } from '@/features/products/size-profile'
+import { categoryGroup, levelsName, showsForCategory, type RequirementLevels } from '@/features/products/size-profile'
 import { STYLE_CATEGORIES, STYLE_HINT } from '@/features/products/style'
 import { CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
 import { audienceServerMessage, brandNameProblem, GENDERS, type Gender } from '@/features/products/audience'
@@ -751,16 +752,25 @@ export function mapCreateErrors(
 /**
  * The "More details" line: how many are optional and why they can wait. It names a marketplace only
  * when that one's template recommends them, and photos only for the facts Kuinn reads from photos.
+ * Kuinn reads the photos of clothes only (backend `services/photo_facts.py`, APPAREL_SIGNAL), so a
+ * lamp's line says that lamps do not need these instead.
  */
-export function moreDetailsText(fields: readonly string[], req: Requirements | null | undefined, sellOn: readonly Marketplace[]): string {
+export function moreDetailsText(
+  fields: readonly string[],
+  req: Requirements | null | undefined,
+  sellOn: readonly Marketplace[],
+  category: string | null | undefined,
+): string {
   const needed = fields.filter((k) => attrNeededBy(k, req, sellOn).length)
   const optional = fields.filter((k) => !needed.includes(k))
   const by = sellOn.filter((m) => optional.some((k) => recommendedBy(k, req, [m]).length))
   const all = by.every((m) => optional.every((k) => recommendedBy(k, req, [m]).length))
-  const read = optional.filter((k) => (PHOTO_KEYS as readonly string[]).includes(k)).length
+  const home = categoryGroup(category) === 'home'
+  const read = home ? 0 : optional.filter((k) => (PHOTO_KEYS as readonly string[]).includes(k)).length
   const why = [
     by.length ? `${marketplaceNames(by)} ${by.length === 1 ? 'recommends' : 'recommend'} ${all ? 'them' : 'some'}` : '',
     read ? `Kuinn reads ${read * 2 > optional.length ? 'most' : 'some'} from your photos` : '',
+    home && !by.length && optional.length ? `Most ${categoryLabel(category!.trim()).toLowerCase()} do not need them` : '',
   ].filter(Boolean)
   const count = [
     needed.length ? `${needed.length} needed for ${marketplaceNames(sellOn.filter((m) => needed.some((k) => attrNeededBy(k, req, [m]).length)))}` : '',

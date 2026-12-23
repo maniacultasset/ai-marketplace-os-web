@@ -922,7 +922,7 @@ export function GuidedForm({
             </div>
             <OptionalGroup
               title="More details:"
-              text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn)}
+              text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn, values.category)}
               open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
               error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
               testId="more-details"

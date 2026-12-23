@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
-import { emptyGuided, moreDetailsText, type GuidedValues, type SectionId } from './guided-model'
+import { emptyGuided, formAttrFields, moreDetailsText, type GuidedValues, type SectionId } from './guided-model'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -96,6 +96,8 @@ describe('Guided form: optional groups', () => {
     await waitFor(() => expect(isOpen('product-size')).toBe(true))
     expect(line('product-size').textContent).toBe('Product size and weight: the size is needed for Amazon.')
     expect(document.querySelector('label[for="g-item-length"]')!.textContent).toContain('Needed for Amazon')
+    await userEvent.click(screen.getByRole('button', { name: /^Fabric and colour/ }))
+    expect(line('more-details').textContent).toBe('More details: 4 optional. Most lamps do not need them.')
   })
 
   it('a save with a wrong value inside opens the group first, then moves to the field', async () => {
@@ -124,12 +126,21 @@ describe('moreDetailsText', () => {
   it('claims only what is true for the category and the chosen marketplaces', () => {
     const rec = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 'recommended' as const]))
     const r = req({ levels: { amazon: rec(top), flipkart: rec(['fit']) } })
-    expect(moreDetailsText(top, r, ['amazon'])).toBe('4 optional. Amazon recommends them and Kuinn reads most from your photos.')
-    expect(moreDetailsText(top, r, ['flipkart'])).toBe('4 optional. Flipkart recommends some and Kuinn reads most from your photos.')
-    expect(moreDetailsText(top, r, [])).toBe('4 optional. Kuinn reads most from your photos.')
-    expect(moreDetailsText(['fit', 'rise', 'leg_style', 'closure', 'waist_style', 'pattern'], null, ['amazon'])).toBe('6 optional. Kuinn reads some from your photos.')
-    expect(moreDetailsText(top, req({ levels: { amazon: { fit: 'required' }, flipkart: {} } }), ['amazon', 'flipkart'])).toBe(
+    expect(moreDetailsText(top, r, ['amazon'], 'tshirts')).toBe('4 optional. Amazon recommends them and Kuinn reads most from your photos.')
+    expect(moreDetailsText(top, r, ['flipkart'], 'tshirts')).toBe('4 optional. Flipkart recommends some and Kuinn reads most from your photos.')
+    expect(moreDetailsText(top, r, [], 'tshirts')).toBe('4 optional. Kuinn reads most from your photos.')
+    expect(moreDetailsText(['fit', 'rise', 'leg_style', 'closure', 'waist_style', 'pattern'], null, ['amazon'], 'jeans')).toBe('6 optional. Kuinn reads some from your photos.')
+    expect(moreDetailsText(top, req({ levels: { amazon: { fit: 'required' }, flipkart: {} } }), ['amazon', 'flipkart'], 'tshirts')).toBe(
       '1 needed for Amazon, 3 optional. Kuinn reads most from your photos.',
     )
+  })
+
+  it('promises no photo reading for lamps, whose photos are not read', () => {
+    const keys = formAttrFields('home_decor_lamps', {}).filter((f) => f.section === 'fabric').map((f) => f.key)
+    const fields = keys.filter((k) => !['fabric_type', 'color', 'style'].includes(k))
+    expect(fields).toEqual(expect.arrayContaining(top))
+    const r = req({ category: 'home_decor_lamps', amazon: ['product_dimensions'], levels: { amazon: { color: 'required' }, flipkart: {} } })
+    // The same line before and after the marketplace needs load.
+    for (const known of [null, r]) expect(moreDetailsText(fields, known, ['amazon'], 'home_decor_lamps')).toBe('4 optional. Most lamps do not need them.')
   })
 })
