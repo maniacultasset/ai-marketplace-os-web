@@ -85,7 +85,9 @@ export interface Refusal {
   line: string
   testId: string
   /** Where to go to put it right (only when there is one place). */
-  link?: { to: '/marketplaces' | '/products'; label: string }
+  link?: { to: '/marketplaces' | '/products' | '/marketplace-listings'; label: string }
+  /** Asking again for the same read gives the same answer, so it is not offered again beside it. */
+  lasting?: boolean
 }
 
 /**
@@ -149,10 +151,20 @@ export function importJobView(job: Pick<JobEnvelope, 'status' | 'error'> | null 
  * `snapshot_id` covers three reasons the API does not tell apart (a variation, an inactive seller
  * account, a SKU Kuinn cannot use), so the line names all three; a VALIDATION_FAILED at another
  * field is the listing's own text (missing, or over a limit), named by its field.
+ *
+ * `on`: the list of listings, or the report page of one, which has no list to point at.
  */
-export function adoptRefusal(err: unknown): Refusal | null {
+export function adoptRefusal(err: unknown, on: 'list' | 'report' = 'list'): Refusal | null {
   if (!isApiError(err)) return null
   const e: ApiError = err
+  if (on === 'report' && adoptListStale(err))
+    return {
+      title: e.type === 'STALE_VERSION' ? 'The marketplace shows a newer version' : 'Listing read not found',
+      line: e.type === 'STALE_VERSION' ? 'Kuinn has a newer read of this listing.' : 'Kuinn no longer has this version of the listing.',
+      testId: e.type === 'STALE_VERSION' ? 'adopt-stale' : 'adopt-not-found',
+      link: { to: '/marketplace-listings', label: 'Find it in Marketplace listings' },
+      lasting: true,
+    }
   if (e.type === 'STALE_VERSION')
     return { title: 'Amazon shows a newer version', line: 'Kuinn has a newer read of this listing. The list now shows it; bring that one in.', testId: 'adopt-stale' }
   if (e.type === 'SKU_CONFLICT')
@@ -161,9 +173,10 @@ export function adoptRefusal(err: unknown): Refusal | null {
       line: 'Another product in Kuinn uses this SKU (a deleted one counts too), so Kuinn can’t bring this listing in.',
       testId: 'adopt-sku-conflict',
       link: { to: '/products', label: 'Go to products' },
+      lasting: true,
     }
   if (e.type === 'CATEGORY_NOT_MAPPED')
-    return { title: 'Category not supported yet', line: 'Kuinn doesn’t have a category for this Amazon product type yet, so it can’t bring this listing in.', testId: 'adopt-category' }
+    return { title: 'Category not supported yet', line: 'Kuinn doesn’t have a category for this Amazon product type yet, so it can’t bring this listing in.', testId: 'adopt-category', lasting: true }
   if (e.type === 'IDEMPOTENCY_KEY_REUSED')
     return { title: 'Try again', line: 'This request was already sent with different details. Try again.', testId: 'adopt-key' }
   if (e.status === 404) return { title: 'Listing read not found', line: 'This read is gone or belongs to another brand. The list has been read again.', testId: 'adopt-not-found' }
@@ -177,17 +190,20 @@ export function adoptRefusal(err: unknown): Refusal | null {
         title: 'Kuinn can’t bring this listing in',
         line: 'Kuinn brings in single listings only. This one is a variation, its seller account is not active, or its SKU is one Kuinn can’t use. You can still check its health here.',
         testId: 'adopt-not-standalone',
+        lasting: true,
       }
     if (field === 'attributes')
       return {
         title: 'Its text doesn’t fit Kuinn',
         line: 'It has more attributes than Kuinn can hold, so Kuinn can’t bring it in.',
         testId: 'adopt-attributes',
+        lasting: true,
       }
     return {
       title: 'Its text doesn’t fit Kuinn',
       line: `${fieldLabel(field)} is missing or longer than Kuinn allows. Kuinn never cuts text; fix it on Amazon, import again, then try.`,
       testId: 'adopt-text',
+      lasting: true,
     }
   }
   return null

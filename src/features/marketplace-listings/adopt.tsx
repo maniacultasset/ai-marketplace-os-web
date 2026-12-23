@@ -25,7 +25,18 @@ import { adoptOff, adoptRefusal, rowName, type AdoptOut, type ListingSnapshot } 
 
 type AdoptResult = { snapshotId: string; name: string; sku: string } & ({ ok: true; out: AdoptOut } | { ok: false; error: unknown })
 
-export function AdoptResults({ results, onClose, focusRef }: { results: AdoptResult[]; onClose: () => void; focusRef: RefObject<HTMLDivElement | null> }) {
+export function AdoptResults({
+  results,
+  onClose,
+  focusRef,
+  on = 'list',
+}: {
+  results: AdoptResult[]
+  onClose: () => void
+  focusRef: RefObject<HTMLDivElement | null>
+  /** The page it is on: the list, or one listing's report. */
+  on?: 'list' | 'report'
+}) {
   if (!results.length) return null
   // After a run the row's button may be gone (it becomes Open in Kuinn): focus moves here.
   return (
@@ -52,7 +63,7 @@ export function AdoptResults({ results, onClose, focusRef }: { results: AdoptRes
                   </Link>
                 </li>
               )
-            const refusal = adoptRefusal(r.error)
+            const refusal = adoptRefusal(r.error, on)
             return (
               <li key={r.snapshotId} data-testid={refusal?.testId ?? 'adopt-error'}>
                 <span className="font-semibold">{r.name}</span>: {refusal ? `${refusal.title}. ${refusal.line}` : `Kuinn couldn’t bring it in. ${describeError(r.error)}`}{' '}
@@ -105,6 +116,8 @@ export function useAdoptFlow() {
   const [results, setResults] = useState<AdoptResult[]>([])
   const [hidden, setHidden] = useState(false)
   const adopted = useAdopted()
+  // The last refusal of each read. Kept when the seller closes the results.
+  const [refused, setRefused] = useState<ReadonlyMap<string, unknown>>(() => new Map())
   const [answered, setAnswered] = useState(0)
   const resultsRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -127,6 +140,7 @@ export function useAdoptFlow() {
             setHidden(true)
             return
           }
+          setRefused((m) => new Map(m).set(s.id, error))
           setResults((r) => [{ ...base, ok: false as const, error }, ...r.filter((x) => x.snapshotId !== s.id)])
           setAnswered((n) => n + 1)
         },
@@ -143,6 +157,7 @@ export function useAdoptFlow() {
     busy: adopt.isPending,
     pendingId: adopt.isPending ? adopt.variables?.snapshotId : undefined,
     adopted,
+    refused,
     results,
     clearResults: () => setResults([]),
     resultsRef,

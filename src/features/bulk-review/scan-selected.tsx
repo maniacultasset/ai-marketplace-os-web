@@ -44,7 +44,18 @@ export function ScanUnavailable({ onClose, kind = 'listing' }: { onClose: () => 
   )
 }
 
-export function ScanStartError({ error, onClose, kind = 'listing' }: { error: unknown; onClose: () => void; kind?: ScanKind }) {
+export function ScanStartError({
+  error,
+  onClose,
+  kind = 'listing',
+  gone,
+}: {
+  error: unknown
+  onClose: () => void
+  kind?: ScanKind
+  /** What to say when a listing was not found, on a page without the list its usual line speaks of. */
+  gone?: ReactNode
+}) {
   const calm = scanStartRefusal(error, kind)
   return (
     <Banner
@@ -58,7 +69,7 @@ export function ScanStartError({ error, onClose, kind = 'listing' }: { error: un
         </Button>
       }
     >
-      <p>{calm ? calm.line : describeError(error)}</p>
+      <p>{calm?.reread && gone ? gone : calm ? calm.line : describeError(error)}</p>
       {calm?.wait ? <p className="mt-1 text-small">{calm.wait}</p> : null}
       {!calm && isApiError(error) ? <ReferenceId id={error.correlationId} /> : null}
     </Banner>

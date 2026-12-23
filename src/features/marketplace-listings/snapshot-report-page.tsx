@@ -27,7 +27,7 @@ import { mpName } from '@/features/listing-flow/format'
 import { AdoptDialog, AdoptResults, useAdoptFlow } from './adopt'
 import { useSnapshot, useSnapshotChecks, useSnapshotScan, useSnapshotScans } from './checks-api'
 import { checkView } from './checks-model'
-import { rowName } from './model'
+import { adoptRefusal, rowName } from './model'
 
 export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
   const profile = useBrandProfile()
@@ -82,6 +82,8 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
   const replaced = snapshot.data?.replaced === true
   const market = row ? mpName(row.marketplace) : shown.data?.report ? mpName(shown.data.report.listing_ref.marketplace) : 'the marketplace'
   const kuinnListing = row?.in_kuinn && row.listing_id ? row.listing_id : adopt.adopted.get(snapshotId)
+  // Refused for good on this page: the same press would only get the same answer.
+  const canAdopt = adopt.allowed && !adoptRefusal(adopt.refused.get(snapshotId), 'report')?.lasting
   // An older version is never checked: the check would say nothing about the listing as it is now.
   const canCheck = mayCheck && !replaced
   const loadError = scans.data ? null : scans.error
@@ -139,7 +141,7 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
         }
       />
       <div className="flex flex-col gap-4">
-        <AdoptResults results={adopt.results} onClose={adopt.clearResults} focusRef={adopt.resultsRef} />
+        <AdoptResults on="report" results={adopt.results} onClose={adopt.clearResults} focusRef={adopt.resultsRef} />
         {kuinnListing ? (
           <Banner
             tone="info"
@@ -165,7 +167,7 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
             title="You can read this report, but Kuinn can’t change the listing"
             data-testid="read-only"
             action={
-              adopt.allowed ? (
+              canAdopt ? (
                 <Button size="sm" onClick={() => adopt.ask(row)} disabled={adopt.busy} data-testid="adopt">
                   {adopt.busy ? <Spinner data-icon="inline-start" aria-hidden /> : null}
                   Bring into Kuinn
@@ -173,7 +175,7 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
               ) : null
             }
           >
-            It is not in Kuinn. {adopt.allowed ? `Bring it into Kuinn to fix it here, or change it on ${market}.` : `Change it on ${market}.`}
+            It is not in Kuinn. {canAdopt ? `Bring it into Kuinn to fix it here, or change it on ${market}.` : `Change it on ${market}.`}
           </Banner>
         ) : snapshot.isPending ? null : (
           // The listing was not found, and that is not known to mean anything: claim nothing about it.
@@ -195,7 +197,19 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
             {checks.hidden ? (
               <ScanUnavailable kind="snapshot" onClose={checks.clearError} />
             ) : (
-              <ScanStartError kind="snapshot" error={checks.error} onClose={checks.clearError} />
+              <ScanStartError
+                kind="snapshot"
+                error={checks.error}
+                onClose={checks.clearError}
+                gone={
+                  <>
+                    Kuinn no longer has this version of the listing, so nothing was checked.{' '}
+                    <Link to="/marketplace-listings" className="font-semibold hover:underline">
+                      Find it in Marketplace listings
+                    </Link>
+                  </>
+                }
+              />
             )}
           </div>
         ) : null}

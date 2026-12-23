@@ -154,6 +154,46 @@ describe('the report of a listing that is not in Kuinn', () => {
     await user.click(await screen.findByTestId('adopt-confirm'))
     expect((await screen.findByTestId('adopt-not-standalone')).textContent).toContain('You can still check its health here.')
     expect(screen.getByTestId('health-history')).toBeTruthy()
+    // The answer lasts, also once the seller closes it: no button and no promise of one.
+    const offersNothing = () => {
+      expect(screen.queryByTestId('adopt')).toBeNull()
+      expect(screen.getByTestId('read-only').textContent).toMatch(/It is not in Kuinn\. Change it on Amazon\.$/)
+    }
+    offersNothing()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByTestId('adopt-results')).toBeNull()
+    offersNothing()
+  })
+
+  it('offers Bring into Kuinn again after a failure that may pass', async () => {
+    const { user } = setup(<SnapshotReportPage snapshotId="s1" />, { ...reported(), 'POST /listing-health/snapshots/s1/adopt': () => envelope(500, 'INTERNAL_ERROR') })
+    await user.click(await screen.findByTestId('adopt'))
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    await screen.findByTestId('adopt-error')
+    expect(screen.getByTestId('adopt')).toBeTruthy()
+    expect(screen.getByTestId('read-only').textContent).toContain('Bring it into Kuinn')
+  })
+
+  it.each([
+    ['adopt-stale', () => envelope(409, 'STALE_VERSION')],
+    ['adopt-not-found', () => envelope(404, 'NOT_FOUND')],
+  ] as const)('%s sends the seller to the list, which is not on this page', async (testId, answer) => {
+    const { user } = setup(<SnapshotReportPage snapshotId="s1" />, { ...reported(), 'POST /listing-health/snapshots/s1/adopt': answer })
+    await user.click(await screen.findByTestId('adopt'))
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    const refusal = await screen.findByTestId(testId)
+    expect(refusal.textContent).not.toMatch(/The list/)
+    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
+    expect(screen.queryByTestId('adopt')).toBeNull()
+  })
+
+  it('a check of a version Kuinn no longer has sends the seller to the list too', async () => {
+    const { user } = setup(<SnapshotReportPage snapshotId="s1" />, { ...reported(), 'POST /listing-health/scans': () => envelope(404, 'NOT_FOUND') })
+    await user.click(await screen.findByTestId('check-health'))
+    const refusal = await screen.findByTestId('scan-not-found')
+    expect(refusal.textContent).toContain('nothing was checked')
+    expect(refusal.textContent).not.toMatch(/The list/)
+    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
   })
 
   it('offers no Bring into Kuinn while that switch is off', async () => {
