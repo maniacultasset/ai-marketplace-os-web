@@ -15,6 +15,9 @@ import type { SnapshotFilters } from '@/lib/query-keys'
 export type ListingSnapshot = Schema<'ListingSnapshotOut'>
 export type AdoptOut = Schema<'AdoptOut'>
 
+/** The listing's name on screen: its title, else its SKU. */
+export const rowName = (s: Pick<ListingSnapshot, 'title' | 'seller_sku'>) => s.title || `SKU ${s.seller_sku}`
+
 export const marketplaceListingsSearchSchema = z.object({
   account: z.string().uuid().optional().catch(undefined),
   kuinn: z.enum(['yes', 'no']).optional().catch(undefined),
@@ -172,7 +175,7 @@ export function adoptRefusal(err: unknown): Refusal | null {
     if (!field || field === 'snapshot_id')
       return {
         title: 'Kuinn can’t bring this listing in',
-        line: 'Kuinn brings in single listings only. This one is a variation, its seller account is not active, or its SKU is one Kuinn can’t use.',
+        line: 'Kuinn brings in single listings only. This one is a variation, its seller account is not active, or its SKU is one Kuinn can’t use. You can still check its health here.',
         testId: 'adopt-not-standalone',
       }
     if (field === 'attributes')

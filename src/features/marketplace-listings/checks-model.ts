@@ -32,7 +32,7 @@ export interface CheckView {
 const lineFor = (scan: ScanRead) => scanItemView({ targetId: '', scan, lost: false }, 'snapshot').word
 
 /** `item`: the check started here, if any; `known`: the finished scans of the row's snapshot. */
-export function checkView(item: ScanItem | undefined, known: readonly HealthScanSummary[] = []): CheckView {
+export function checkView(item: ScanItem | undefined, known: readonly ScanRead[] = []): CheckView {
   // A check that ended here counts as the newest until the read of the finished scans has it.
   const own = item?.scan && isScanDone(item.scan.status) && !known.some((s) => s.id === item.scan!.id) ? item.scan : null
   const all: ScanRead[] = own ? [own, ...known] : [...known]

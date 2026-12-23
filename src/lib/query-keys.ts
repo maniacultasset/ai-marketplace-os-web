@@ -203,6 +203,12 @@ export function keysFor(tid: string) {
       scans: () => [...T, 'listing-health', 'scans'] as const,
       /** GET /listing-health/scans (the brand's newest finished checks, for the row scores). */
       recentScans: () => [...T, 'listing-health', 'scans', 'recent'] as const,
+      /** GET /listing-health/scans?snapshot_id (one marketplace listing's finished checks). */
+      snapshotScans: (snapshotId: string) => [...T, 'listing-health', 'scans', 'of', snapshotId] as const,
+      /** GET /listing-health/scans/{scan_id} of a marketplace listing (a finished one, with its report). */
+      snapshotScan: (snapshotId: string, scanId: string) => [...T, 'listing-health', 'scan', snapshotId, scanId] as const,
+      /** One row of the snapshot list, found by its id (there is no route for one). */
+      snapshot: (snapshotId: string) => [...T, 'listing-health', 'snapshots', 'one', snapshotId] as const,
       /** Not a read: the checks this browser started that still run, so coming back follows them. */
       runningChecks: () => [...T, 'listing-health', 'running-checks'] as const,
     },

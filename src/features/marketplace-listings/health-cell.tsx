@@ -2,6 +2,7 @@
  * The health of one Marketplace listings row: the newest score, a check that runs, or why the last
  * one gave no result, and "Check health". A reviewer reads the score and has no button.
  */
+import type { ReactNode } from 'react'
 import { ScanScoreLine } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,6 +20,7 @@ export function HealthCell({
   canCheck,
   starting,
   onCheck,
+  report,
 }: {
   view: CheckView
   checks: RowChecks
@@ -28,6 +30,8 @@ export function HealthCell({
   /** Its request is on its way. */
   starting: boolean
   onCheck: () => void
+  /** The way to the full report, shown once there is one. */
+  report?: ReactNode
 }) {
   const checking = view.checking || starting
   const known = view.score || view.note
@@ -48,6 +52,7 @@ export function HealthCell({
           <span className="text-caption text-ink-3">{checks === 'error' ? 'Couldn’t load earlier checks' : 'No recent check'}</span>
         )}
       </div>
+      {view.score ? report : null}
       {canCheck ? (
         // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
         <Button

@@ -14,18 +14,21 @@
  * The scores on the rows come from one read of the brand's newest scans, not from one read per row:
  * a page has 50 rows and the brand may make 120 requests a minute (backend api/rate_limit.py).
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
+import type { Page } from '@/api/types'
 import { followScans } from '@/features/bulk-review/scan-api'
 import { isScanPending, matchScans, scanOff, scanSummary, SCAN_MAX, type ScanItem, type ScanRead } from '@/features/bulk-review/scan-model'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import type { HealthScanSummary } from '@/features/listing-health/model'
 import { walkPages } from '@/features/products-add/catalog'
+import { useCursorList } from '@/hooks/use-cursor-list'
 import { useKeys } from '@/lib/query-keys'
 import { useCatalogImportEnabled } from './api'
+import type { ListingSnapshot } from './model'
 
 /** At most this many pages of 200 scans are read for the rows. */
 const RECENT_PAGES = 5
@@ -40,6 +43,59 @@ export function useRecentScans() {
     enabled: listOn && healthOn,
     queryFn: () =>
       walkPages<HealthScanSummary>((cursor) => unwrap(api.GET('/listing-health/scans', { params: { query: { limit: 200, cursor } } })), RECENT_PAGES),
+  })
+}
+
+/** One marketplace listing's finished checks, newest first, 20 at a time. */
+export function useSnapshotScans(snapshotId: string) {
+  const keys = useKeys()
+  return useCursorList<HealthScanSummary>({
+    queryKey: keys.listingHealth.snapshotScans(snapshotId),
+    enabled: useListingHealthEnabled(),
+    keepPrevious: false,
+    fetchPage: (cursor) => unwrap(api.GET('/listing-health/scans', { params: { query: { snapshot_id: snapshotId, limit: 20, cursor } } })),
+  })
+}
+
+/** A finished check with its report. It never changes again. */
+export function useSnapshotScan(snapshotId: string, scanId: string | null) {
+  const keys = useKeys()
+  const on = useListingHealthEnabled()
+  return useQuery({
+    queryKey: keys.listingHealth.snapshotScan(snapshotId, scanId ?? 'none'),
+    enabled: on && !!scanId,
+    staleTime: Infinity,
+    queryFn: () => unwrap(api.GET('/listing-health/scans/{scan_id}', { params: { path: { scan_id: scanId! } } })),
+  })
+}
+
+/**
+ * The listing behind a snapshot id. There is no route for one, so the list is walked; the row the
+ * seller came from shows meanwhile. `replaced`: the whole list was read without it, so a newer read of
+ * the listing took its place (the list has only the latest of each).
+ */
+export function useSnapshot(snapshotId: string) {
+  const keys = useKeys()
+  const qc = useQueryClient()
+  const on = useListingHealthEnabled()
+  return useQuery({
+    queryKey: keys.listingHealth.snapshot(snapshotId),
+    enabled: on,
+    queryFn: async () => {
+      const { rows, truncated } = await walkPages<ListingSnapshot>(
+        (cursor) => unwrap(api.GET('/listing-health/snapshots', { params: { query: { limit: 200, cursor } } })),
+        RECENT_PAGES,
+      )
+      const row = rows.find((r) => r.id === snapshotId) ?? null
+      return { row, replaced: !row && !truncated }
+    },
+    placeholderData: () => {
+      for (const [, data] of qc.getQueriesData<InfiniteData<Page<ListingSnapshot>>>({ queryKey: keys.listingHealth.snapshots() })) {
+        const row = data?.pages?.flatMap((p) => p.data).find((r) => r.id === snapshotId)
+        if (row) return { row, replaced: false }
+      }
+      return undefined
+    },
   })
 }
 
@@ -89,11 +145,12 @@ export function useSnapshotChecks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Starts one check per snapshot and returns the ones asked for (none: all of them run already). */
-  const start = async (snapshotIds: readonly string[]): Promise<string[]> => {
+  /** Starts one check per snapshot that has none running. False: refused, and `error` says why. */
+  const start = async (snapshotIds: readonly string[]): Promise<boolean> => {
     const running = new Set(itemsRef.current.filter(isScanPending).map((i) => i.targetId))
     const ids = [...new Set(snapshotIds)].filter((id) => !running.has(id) && !startingRef.current.has(id))
-    if (!ids.length || ids.length > SCAN_MAX) return []
+    if (ids.length > SCAN_MAX) return false
+    if (!ids.length) return true
     for (const id of ids) startingRef.current.add(id)
     setStarting(new Set(startingRef.current))
     setError(null)
@@ -112,17 +169,18 @@ export function useSnapshotChecks() {
       const list = [...itemsRef.current.filter((i) => !asked.has(i.targetId)), ...matchScans(ids, (out.data as ScanRead[]).map(scanSummary))]
       show(list)
       if (mounted.current) void follow(list)
+      return true
     } catch (err) {
       // A 4xx is an answer: nothing started. Without one, the same key goes again, so a check that did start is not started twice.
       if (isApiError(err) && err.status >= 400 && err.status < 500) unanswered.current.delete(signature)
       if (scanOff(err)) setHidden(true)
       if (isApiError(err) && err.status === 404) void qc.invalidateQueries({ queryKey: keys.listingHealth.snapshots() })
       setError(err)
+      return false
     } finally {
       for (const id of ids) startingRef.current.delete(id)
       setStarting(new Set(startingRef.current))
     }
-    return ids
   }
 
   return { items, starting, start, error, hidden, clearError: () => setError(null) }

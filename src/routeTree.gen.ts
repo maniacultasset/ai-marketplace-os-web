@@ -46,6 +46,7 @@ import { Route as AppImportsNewRouteImport } from './routes/_app/imports/new'
 import { Route as AppIssuesIssueIdRouteImport } from './routes/_app/issues/$issueId'
 import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
 import { Route as AppListingsBulkRouteImport } from './routes/_app/listings/bulk'
+import { Route as AppMarketplaceListingsSnapshotIdRouteImport } from './routes/_app/marketplace-listings_.$snapshotId'
 import { Route as AppMarketplacesIndexRouteImport } from './routes/_app/marketplaces/index'
 import { Route as AppMarketplacesConnectedRouteImport } from './routes/_app/marketplaces/connected'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
@@ -254,6 +255,12 @@ const AppListingsBulkRoute = AppListingsBulkRouteImport.update({
   path: '/listings/bulk',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMarketplaceListingsSnapshotIdRoute =
+  AppMarketplaceListingsSnapshotIdRouteImport.update({
+    id: '/marketplace-listings_/$snapshotId',
+    path: '/marketplace-listings/$snapshotId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppMarketplacesIndexRoute = AppMarketplacesIndexRouteImport.update({
   id: '/marketplaces/',
   path: '/marketplaces/',
@@ -421,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/listings/bulk': typeof AppListingsBulkRoute
+  '/marketplace-listings/$snapshotId': typeof AppMarketplaceListingsSnapshotIdRoute
   '/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
@@ -481,6 +489,7 @@ export interface FileRoutesByTo {
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/listings/bulk': typeof AppListingsBulkRoute
+  '/marketplace-listings/$snapshotId': typeof AppMarketplaceListingsSnapshotIdRoute
   '/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
@@ -545,6 +554,7 @@ export interface FileRoutesById {
   '/_app/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/_app/listings/bulk': typeof AppListingsBulkRoute
+  '/_app/marketplace-listings_/$snapshotId': typeof AppMarketplaceListingsSnapshotIdRoute
   '/_app/marketplaces/connected': typeof AppMarketplacesConnectedRoute
   '/_app/products/$productId': typeof AppProductsProductIdRoute
   '/_app/products/new': typeof AppProductsNewRoute
@@ -608,6 +618,7 @@ export interface FileRouteTypes {
     | '/issues/$issueId'
     | '/jobs/$jobId'
     | '/listings/bulk'
+    | '/marketplace-listings/$snapshotId'
     | '/marketplaces/connected'
     | '/products/$productId'
     | '/products/new'
@@ -668,6 +679,7 @@ export interface FileRouteTypes {
     | '/issues/$issueId'
     | '/jobs/$jobId'
     | '/listings/bulk'
+    | '/marketplace-listings/$snapshotId'
     | '/marketplaces/connected'
     | '/products/$productId'
     | '/products/new'
@@ -731,6 +743,7 @@ export interface FileRouteTypes {
     | '/_app/issues/$issueId'
     | '/_app/jobs/$jobId'
     | '/_app/listings/bulk'
+    | '/_app/marketplace-listings_/$snapshotId'
     | '/_app/marketplaces/connected'
     | '/_app/products/$productId'
     | '/_app/products/new'
@@ -1033,6 +1046,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppListingsBulkRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/marketplace-listings_/$snapshotId': {
+      id: '/_app/marketplace-listings_/$snapshotId'
+      path: '/marketplace-listings/$snapshotId'
+      fullPath: '/marketplace-listings/$snapshotId'
+      preLoaderRoute: typeof AppMarketplaceListingsSnapshotIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/marketplaces/': {
       id: '/_app/marketplaces/'
       path: '/marketplaces'
@@ -1255,6 +1275,7 @@ interface AppRouteChildren {
   AppIssuesIssueIdRoute: typeof AppIssuesIssueIdRoute
   AppJobsJobIdRoute: typeof AppJobsJobIdRoute
   AppListingsBulkRoute: typeof AppListingsBulkRoute
+  AppMarketplaceListingsSnapshotIdRoute: typeof AppMarketplaceListingsSnapshotIdRoute
   AppMarketplacesConnectedRoute: typeof AppMarketplacesConnectedRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
@@ -1297,6 +1318,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIssuesIssueIdRoute: AppIssuesIssueIdRoute,
   AppJobsJobIdRoute: AppJobsJobIdRoute,
   AppListingsBulkRoute: AppListingsBulkRoute,
+  AppMarketplaceListingsSnapshotIdRoute: AppMarketplaceListingsSnapshotIdRoute,
   AppMarketplacesConnectedRoute: AppMarketplacesConnectedRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
