@@ -8,7 +8,8 @@
  * per brand) so a reload does not lose typing; photos are not kept, and the form says so.
  *
  * The side panel ("Before you save") says what a listing will also need, never as a warning, then
- * the marketplaces chosen and the category. Two marks only: "Needed to save" and "Needed for
+ * the marketplaces chosen and the category. What no marketplace needs waits in one closed line per
+ * group (./optional-group.tsx). Two marks only: "Needed to save" and "Needed for
  * {marketplace}". The star stays for facts Kuinn never fills. Readiness is checked only once the agent drafts the listing. The
  * category is a dropdown of the categories the agent can list, read from the backend
  * (features/products/catalog-categories.ts), with what each marketplace is sent for it and a
@@ -92,6 +93,7 @@ import {
   type GuidedContext,
   type ProductCreateBody,
   mapCreateErrors,
+  moreDetailsText,
   NEEDED_TO_SAVE,
   SECTIONS,
   sectionOfError,
@@ -117,12 +119,13 @@ import { filledViews } from './new-images-model'
 import { neededForApproval, newProductGaps } from '@/features/analytics-images/images/photo-views'
 import { newPendingImage, placePending, type PendingImage } from './new-images-model'
 import { CountryField, HsnField, PackageFields } from '@/features/products/seller-field-inputs'
-import { packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
+import { packageEmpty, packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
 import { ONLY_YOU } from '@/features/products/field-sources'
 import { styleFilled, styleSuggestions } from '@/features/products/style'
-import { marketplaceNames, missingNeeds, neededForText, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
+import { attrNeededBy, marketplaceNames, missingNeeds, neededForText, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
 import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
+import { OptionalGroup } from './optional-group'
 import { ID_HINT } from './identifiers'
 
 const DRAFT_PREFIX = 'la.guided-draft.'
@@ -725,11 +728,17 @@ export function GuidedForm({
         submitCount={submitCount}
         maxLength={ATTRIBUTE_TEXT_MAX * 2}
         hint={f.hint}
-        needed={need(f.key as NeededKey)}
+        needed={need(f.key as NeededKey) ?? (moreFabric.includes(f) ? neededForText(attrNeededBy(f.key, requirements.data, listOn)) : undefined)}
         quiet
         suggestions={f.key === 'style' ? styleSuggestions(values.category) : undefined}
       />
     )
+
+  const restFabric = formAttrFields(values.category, values.attrs, requirements.data?.levels).filter((f) => f.section === 'fabric' && f.key !== 'fabric_type')
+  // Colour and Style are what marketplaces ask for; the rest waits behind "More details".
+  const moreFabric = restFabric.filter((f) => f.key !== 'color' && f.key !== 'style')
+  const productSizeBy = attrNeededBy('product_dimensions', requirements.data, listOn)
+  const hasError = (...prefixes: string[]) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)))
 
   const compositionErrors = Object.fromEntries(
     Object.entries(errors).flatMap(([k, v]) => (k.startsWith('composition.') ? [[k.slice('composition.'.length), v]] : [])),
@@ -909,10 +918,17 @@ export function GuidedForm({
                   submitCount={submitCount}
                 />
               </div>
-              {formAttrFields(values.category, values.attrs, requirements.data?.levels)
-                .filter((f) => f.section === 'fabric' && f.key !== 'fabric_type')
-                .map(attrField)}
+              {restFabric.filter((f) => !moreFabric.includes(f)).map(attrField)}
             </div>
+            <OptionalGroup
+              title="More details:"
+              text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn)}
+              open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
+              error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
+              testId="more-details"
+            >
+              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
+            </OptionalGroup>
             <ExtraAttributes values={values} setValues={setValues} errors={errors} touch={touch} submitCount={submitCount} />
             <CriticalNote />
           </div>
@@ -1027,17 +1043,25 @@ export function GuidedForm({
               category={values.category}
               submitCount={submitCount}
             />
-            <PackageFields
-              kind="item"
-              id="g-item"
-              value={values.item}
-              onChange={(item) => set({ item })}
-              onBlur={touch}
-              errors={errors}
-              neededSize={need('product_size')}
-              quiet
-              submitCount={submitCount}
-            />
+            <OptionalGroup
+              title={productSizeBy.length ? 'Product size and weight:' : 'Product size and weight (optional).'}
+              text={productSizeBy.length ? `the size is needed for ${marketplaceNames(productSizeBy)}.` : 'Only some categories need it.'}
+              open={!packageEmpty(values.item) || productSizeBy.length > 0}
+              error={hasError('item')}
+              testId="product-size"
+            >
+              <PackageFields
+                kind="item"
+                id="g-item"
+                value={values.item}
+                onChange={(item) => set({ item })}
+                onBlur={touch}
+                errors={errors}
+                neededSize={need('product_size')}
+                quiet
+                submitCount={submitCount}
+              />
+            </OptionalGroup>
             <p className="text-caption text-ink-3">Amazon and Flipkart both ask for the package and the country of origin. Flipkart also asks for the HSN code.</p>
           </div>
         )

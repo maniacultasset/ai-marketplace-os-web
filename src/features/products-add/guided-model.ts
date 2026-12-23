@@ -52,7 +52,8 @@ import {
   type BarcodeDraft,
 } from '@/features/products/barcode'
 import type { Schema } from '@/api/types'
-import { marketplaceNames, type Marketplace, type Need, type NeedFieldId } from '@/features/products/needs'
+import { PHOTO_KEYS } from '@/features/photo-facts/model'
+import { attrNeededBy, marketplaceNames, recommendedBy, type Marketplace, type Need, type NeedFieldId, type Requirements } from '@/features/products/needs'
 import { levelsName, showsForCategory, type RequirementLevels } from '@/features/products/size-profile'
 import { STYLE_CATEGORIES, STYLE_HINT } from '@/features/products/style'
 import { CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
@@ -401,7 +402,7 @@ export function sectionOfError(key: string): SectionId {
   if (key === 'mrp' || key === 'selling_price') return 'price'
   if (key.startsWith('size_chart')) return 'size'
   if (key === 'images') return 'media'
-  if (key === 'hsn_code' || key === 'country_of_origin' || key === 'package' || key.startsWith('package.')) return 'shipping'
+  if (key === 'hsn_code' || key === 'country_of_origin' || /^(package|item)(\.|$)/.test(key)) return 'shipping'
   if (key.startsWith('manufacturer')) return 'care'
   if (key.startsWith('composition.') || key === 'attr.fiber_composition' || key.startsWith('extra.')) return 'fabric'
   if (key.startsWith('attr.')) return ATTR_FIELDS.find((f) => `attr.${f.key}` === key)?.section ?? 'fabric'
@@ -440,6 +441,11 @@ const WITHIN: readonly string[] = [
   'package.breadth',
   'package.height',
   'package.weight',
+  'item',
+  'item.length',
+  'item.breadth',
+  'item.height',
+  'item.weight',
   'country_of_origin',
   'attr.wash_care',
   'attr.iron_care',
@@ -651,7 +657,7 @@ export function sectionStates(
     size: sizeChartCount(v.sizeChart) > 0,
     media: ctx.imageCount > 0,
     price: !!(v.mrp.trim() || v.sellingPrice.trim()),
-    shipping: !!(v.hsn.trim() || v.country.trim()) || !packageEmpty(v.pkg),
+    shipping: !!(v.hsn.trim() || v.country.trim()) || !packageEmpty(v.pkg) || !packageEmpty(v.item),
     care: ATTR_FIELDS.some((f) => f.section === 'care' && (v.attrs[f.key] ?? '').trim()) || v.ownManufacturer,
     variants: false,
   }
@@ -724,15 +730,15 @@ export function mapCreateErrors(
       continue
     }
     if (key === 'images') msg = 'An image could not be attached. Remove it and add it again.'
-    // `package.length_cm` → the editor's `package.length`.
-    if (key.startsWith('package.')) key = key.replace(/_(cm|g)$/, '')
+    // `package.length_cm` → the editor's `package.length`; the product itself (`item`) alike.
+    if (/^(package|item)\./.test(key)) key = key.replace(/_(cm|g)$/, '')
     if (key === 'brand_name' || key === 'gender') msg = audienceServerMessage(key, err.type, msg)
     if (isBarcodeErrorKey(key)) {
       key = BARCODE_KEY
       msg = barcodeServerMessage(err.type, v.barcode)
     }
-    const known = ['sku', 'title', 'category', 'style_number', 'brand_name', 'gender', 'mrp', 'selling_price', 'size_chart', 'images', 'hsn_code', 'country_of_origin', 'package', BARCODE_KEY]
-    if (!(known.includes(key) || /^(attr|extra|size_chart|manufacturer|package)\./.test(key))) {
+    const known = ['sku', 'title', 'category', 'style_number', 'brand_name', 'gender', 'mrp', 'selling_price', 'size_chart', 'images', 'hsn_code', 'country_of_origin', 'package', 'item', BARCODE_KEY]
+    if (!(known.includes(key) || /^(attr|extra|size_chart|manufacturer|package|item)\./.test(key))) {
       unmapped = true
       continue
     }
@@ -740,4 +746,25 @@ export function mapCreateErrors(
   }
   if (err.details.length === 0) unmapped = true
   return { fields, unmapped }
+}
+
+/**
+ * The "More details" line: how many are optional and why they can wait. It names a marketplace only
+ * when that one's template recommends them, and photos only for the facts Kuinn reads from photos.
+ */
+export function moreDetailsText(fields: readonly string[], req: Requirements | null | undefined, sellOn: readonly Marketplace[]): string {
+  const needed = fields.filter((k) => attrNeededBy(k, req, sellOn).length)
+  const optional = fields.filter((k) => !needed.includes(k))
+  const by = sellOn.filter((m) => optional.some((k) => recommendedBy(k, req, [m]).length))
+  const all = by.every((m) => optional.every((k) => recommendedBy(k, req, [m]).length))
+  const read = optional.filter((k) => (PHOTO_KEYS as readonly string[]).includes(k)).length
+  const why = [
+    by.length ? `${marketplaceNames(by)} ${by.length === 1 ? 'recommends' : 'recommend'} ${all ? 'them' : 'some'}` : '',
+    read ? `Kuinn reads ${read * 2 > optional.length ? 'most' : 'some'} from your photos` : '',
+  ].filter(Boolean)
+  const count = [
+    needed.length ? `${needed.length} needed for ${marketplaceNames(sellOn.filter((m) => needed.some((k) => attrNeededBy(k, req, [m]).length)))}` : '',
+    optional.length ? `${optional.length} optional` : '',
+  ].filter(Boolean)
+  return `${count.join(', ')}.${why.length ? ` ${why.join(' and ')}.` : ''}`
 }
