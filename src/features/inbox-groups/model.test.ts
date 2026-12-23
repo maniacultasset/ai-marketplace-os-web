@@ -83,6 +83,7 @@ describe('card copy', () => {
     expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'VALUE_NOT_ALLOWED', listings: 5, field: 'facts.color' }))).toBe(
       '5 listings: Value not allowed',
     )
+    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'HEALTH_CONTENT_WEAK', listings: 5 }))).toBe('5 listings: Listing health')
   })
   it('says whether a group blocks or improves listings, and the marketplace for issues', () => {
     expect(groupMeta(group({ listings: 68 }))).toBe('Blocks 68 listings')
