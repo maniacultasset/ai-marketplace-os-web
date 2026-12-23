@@ -23,7 +23,7 @@ import { newIdempotencyKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import { BandChip, Banner, BulkBar, LaCard, ProgressBar, ProvisionalTag, Segmented, StatusChip } from '@/components/la'
-import { confidenceWord, isProvisional, scoreText, type Band } from '@/components/la/health-model'
+import { isProvisional, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
@@ -52,7 +52,7 @@ import { fetchListingsPage, usePublishListings, useReviewListings } from '@/feat
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
-import { isGradedHealth, type Product } from '@/features/products-add/catalog-model'
+import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -133,20 +133,19 @@ function RowChip({ row }: { row: ReviewRow }) {
 
 /**
  * The listing's newest health scan, as the Products list shows it: the score beside its band,
- * Provisional on low confidence, no number under an ungraded band, "Not scanned" without a scan.
+ * Provisional on low confidence, what the score rests on in one small line, no number under an
+ * ungraded band, "Not scanned" without a scan.
  */
 function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
   const h = row.latest_health
   if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
+  const basis = healthBasis(h)
   return (
-    <span
-      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
-      data-testid="health-cell"
-      title={h.confidence ? `${confidenceWord(h.confidence)} confidence` : undefined}
-    >
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="health-cell">
       {isGradedHealth(h) ? <b className="text-small font-semibold text-ink tabular-nums">{scoreText(h.score)}</b> : null}
       <BandChip band={(h.band ?? 'unknown') as Band} />
       {isProvisional(h.confidence) ? <ProvisionalTag /> : null}
+      {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2">{basis}</small> : null}
     </span>
   )
 }

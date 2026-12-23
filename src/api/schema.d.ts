@@ -8066,6 +8066,8 @@ export interface components {
             band?: ("healthy" | "needs_work" | "at_risk" | "critical" | "insufficient_data") | null;
             /** Confidence */
             confidence?: ("high" | "medium" | "low") | null;
+            /** Coverage */
+            coverage?: number | string | null;
             /**
              * Finished At
              * Format: date-time

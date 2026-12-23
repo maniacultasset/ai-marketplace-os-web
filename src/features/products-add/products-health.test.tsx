@@ -69,7 +69,7 @@ const product = (i: number, sku: string) => ({
   identifier_exemption: false,
   brand_name_inherited: false,
 })
-const health = (score: string, band: string, confidence = 'high') => ({ scan_id: `s-${score}`, score, band, confidence, finished_at: AT })
+const health = (score: string, band: string, confidence = 'high', coverage?: string) => ({ scan_id: `s-${score}`, score, band, confidence, coverage, finished_at: AT })
 const listing = (i: number, latest: unknown, marketplace = 'amazon') => ({
   id: `l${i}-${marketplace}`,
   product_id: `p${i}`,
@@ -89,7 +89,7 @@ const listing = (i: number, latest: unknown, marketplace = 'amazon') => ({
 // API order (newest first): RISK, NONE, HEALTHY, THIN, WORK.
 const PRODUCTS = [product(1, 'RISK-55'), product(2, 'NONE'), product(3, 'HEALTHY-91'), product(4, 'THIN'), product(5, 'WORK-72')]
 const LISTINGS = [
-  listing(1, health('55.40', 'at_risk', 'low')),
+  listing(1, health('55.40', 'at_risk', 'low', '0.6400')),
   listing(2, null),
   listing(3, health('91.00', 'healthy')),
   listing(4, health('30.00', 'insufficient_data')),
@@ -159,6 +159,19 @@ describe('Products Health column (listing health on)', () => {
     expect(within(cell).getByTestId('health-score').textContent).toBe('55')
     expect(within(cell).getByTestId('band-chip').textContent).toContain('At risk')
     expect(cell.textContent).toContain('Provisional')
+  })
+
+  it('shows how much was checked and the confidence under the score, on the table and the card', async () => {
+    setup()
+    await loaded(true)
+    const basisOf = (sku: string) =>
+      within(within(table()).getAllByRole('row').find((r) => r.textContent?.includes(sku))!).queryByTestId('health-basis')?.textContent ?? null
+    expect(basisOf('RISK-55')).toBe('64% of checks, Low confidence')
+    // A server without `coverage`: the confidence alone.
+    expect(basisOf('WORK-72')).toBe('High confidence')
+    expect(basisOf('THIN')).toBeNull()
+    expect(basisOf('NONE')).toBeNull()
+    expect(screen.getAllByTestId('card-health')[0]!.textContent).toContain('64% of checks, Low confidence')
   })
 
   it('reads "Not scanned" with no scan, never 0, and no number under Not enough data', async () => {
