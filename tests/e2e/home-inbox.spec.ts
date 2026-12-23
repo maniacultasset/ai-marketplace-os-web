@@ -317,12 +317,23 @@ test.describe('inbox', () => {
         const answer = detail.getByRole('region', { name: 'Your answer' })
         if (card.startsWith('answer:')) {
           await expect(answer).toHaveAttribute('data-answer-kind', task.expected_answer!.kind!)
-          await expect(answer.getByRole('button', { name: 'Skip this question' })).toBeEnabled()
-          if (card === 'answer:enum') await expect(answer.getByRole('radio').first()).toBeEnabled()
-          else if (card === 'answer:text') await expect(answer.getByRole('textbox')).toBeEditable()
-          // Save with no answer is refused on the screen, not sent.
-          await answer.getByRole('button', { name: 'Save answer' }).click()
-          await expect(answer.getByRole('alert')).toBeVisible()
+          const save = answer.getByRole('button', { name: 'Save answer' })
+          if (card === 'answer:acknowledge') {
+            await expect(answer.getByRole('button', { name: 'Got it' })).toBeEnabled()
+          } else {
+            await expect(answer.getByRole('button', { name: 'Skip this question' })).toBeEnabled()
+            if (card === 'answer:multi_enum') {
+              // More than one value cannot be sent from here yet, and the card says so.
+              await expect(answer.getByTestId('answer-read-only')).toBeVisible()
+              await expect(save).toHaveCount(0)
+            } else {
+              const choice = card === 'answer:enum' || card === 'answer:boolean'
+              await expect(answer.getByRole(choice ? 'radio' : 'textbox').first()).toBeEnabled()
+              // Save with no answer is refused on the screen, not sent.
+              await save.click()
+              await expect(answer.getByRole('alert')).toBeVisible()
+            }
+          }
         } else {
           await expect(answer).toHaveCount(0)
         }
