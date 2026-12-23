@@ -3,7 +3,7 @@
  * - "Someone else must approve": a brand where nobody but the viewer can approve. The next step is
  *   an invite: the button opens "Invite a teammate" on /team.
  * - "Two-person approval is on": the same for an owner while owner approval is off. Two ways
- *   forward: turn on owner approval (Settings > Autonomy) or invite a reviewer.
+ *   forward: turn on owner approval (Settings > Approvals and auto-fix) or invite a reviewer.
  * - ApprovalRule: the rule in one line before the seller reaches approval (setup), or one of the
  *   notices above when it blocks them.
  * - SelfApprovalNote: next to Approve when the server says the approval is a self-approval.

@@ -3,7 +3,7 @@ import { Page } from '@/components/app/page-header'
 import { BrandParties, ComplianceAside } from '@/features/onboarding/compliance'
 import { SetupColumns } from '@/features/onboarding/setup-frame'
 
-/** Settings > Compliance: the brand parties (manufacturer, marketer, packer, importer) and where the other facts live (owner: onboarding). */
+/** Settings > Legal details: the brand parties (manufacturer, marketer, packer, importer) and where the other facts live (owner: onboarding). */
 export const Route = createFileRoute('/_app/_settings/settings/compliance')({
   staticData: { title: 'Settings' },
   component: () => (

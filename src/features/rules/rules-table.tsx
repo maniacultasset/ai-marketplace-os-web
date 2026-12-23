@@ -2,7 +2,7 @@ import { columnHelper, DataTable } from '@/components/data-table'
 import { EmptyState } from '@/components/states/empty-state'
 import { Button } from '@/components/ui/button'
 import type { RulesFilters } from '@/lib/query-keys'
-import { fieldLabel, ruleTypeLabel, type Rule } from './labels'
+import { plainField, ruleTypeLabel, type Rule } from './labels'
 import { CategoryText, EnabledDot, MarketplaceMark, ScopeBadge, SeverityBadge } from './rule-badges'
 import { RulesFiltersBar } from './rules-filters'
 import type { useRulesList } from './use-rules'
@@ -23,9 +23,8 @@ const columns = col.columns([
   col.accessor('field', {
     header: 'Field',
     cell: (c) => (
-      <code className="font-mono text-[12.5px] text-foreground/90" title={fieldLabel(c.getValue())}>
-        {c.getValue()}
-      </code>
+      // The code stays one hover away, and in the rule's own sheet.
+      <span title={c.getValue()}>{plainField(c.getValue())}</span>
     ),
     meta: { className: 'max-w-32 truncate sm:max-w-56' },
   }),
@@ -133,9 +132,9 @@ function RuleCard({ rule, onOpen }: { rule: Rule; onOpen: () => void }) {
         <SeverityBadge severity={rule.severity} />
       </span>
       <span className="font-semibold text-ink">{ruleTypeLabel(rule.rule_type)}</span>
-      <code className="font-mono text-[12.5px] break-all text-ink-2" title={fieldLabel(rule.field)}>
-        {rule.field}
-      </code>
+      <span className="break-words text-ink-2" title={rule.field}>
+        {plainField(rule.field)}
+      </span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
         <CategoryText category={rule.category} />
         <span className="tabular-nums">v{rule.version}</span>

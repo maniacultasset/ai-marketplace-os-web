@@ -1,18 +1,20 @@
 /**
  * Compliance facts: where each one is kept. Shared by setup step 2 (/setup/manufacturer) and
- * Settings > Compliance (/settings/compliance).
+ * Settings > Legal details (/settings/compliance).
  *
  * The brand manufacturer is set once for the brand (GET/PATCH /brand-profile, ManufacturerCard);
- * Settings > Compliance also sets the marketer, packer and importer the same way (BrandParties).
+ * Settings > Legal details also sets the marketer, packer and importer the same way (BrandParties).
  * Everything else a product label needs (country of origin, HSN, MRP, size, care) is a product fact,
  * given in the guided form or the spreadsheet. There are no other brand-wide compliance defaults,
  * so none are shown.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Fold } from '@/components/app/fold'
 import { CardHead, LaCard } from '@/components/la/cards'
 import { IconTile } from '@/components/la/icons'
 import { ManufacturerCard } from '@/features/brand/manufacturer-card'
 import { BrandPartyCard } from '@/features/brand/party-card'
+import { useBrandManufacturer } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 
 /** The brand manufacturer card, editable with settings:manage (PATCH /brand-profile). */
@@ -21,16 +23,32 @@ export function BrandManufacturer({ onEditingChange }: { onEditingChange?: (edit
   return <ManufacturerCard canEdit={can(OP_ACTION['PATCH /brand-profile'])} onEditingChange={onEditingChange} />
 }
 
-/** Settings > Compliance: every brand party (`default_<role>`), the manufacturer first. */
+const OTHER_PARTIES = ['marketer', 'packer', 'importer'] as const
+
+/**
+ * Settings > Legal details: every brand party (`default_<role>`). The manufacturer is always in view;
+ * the others fold into one line that opens by itself once one of them is saved.
+ */
 export function BrandParties() {
   const can = useCan()
   const canEdit = can(OP_ACTION['PATCH /brand-profile'])
+  const saved = useBrandManufacturer().data?.data
+  const [editing, setEditing] = useState<readonly string[]>([])
+  const track = (role: string) => (on: boolean) => setEditing((e) => (on ? [...e, role] : e.filter((r) => r !== role)))
   return (
     <div className="flex flex-col gap-4" data-testid="brand-parties">
       <ManufacturerCard canEdit={canEdit} />
-      <BrandPartyCard role="marketer" canEdit={canEdit} />
-      <BrandPartyCard role="packer" canEdit={canEdit} />
-      <BrandPartyCard role="importer" canEdit={canEdit} />
+      <Fold
+        title="Other companies on the label"
+        text="(if different, or for imported goods)"
+        open={OTHER_PARTIES.some((role) => !!saved?.[`default_${role}`])}
+        keepOpen={editing.length > 0}
+        testId="other-parties"
+      >
+        {OTHER_PARTIES.map((role) => (
+          <BrandPartyCard key={role} role={role} canEdit={canEdit} onEditingChange={track(role)} />
+        ))}
+      </Fold>
     </div>
   )
 }

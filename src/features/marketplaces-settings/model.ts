@@ -124,7 +124,7 @@ export const AUTO_FIX_SCOPE: readonly { label: string; mode: AutoFixMode }[] = [
   { label: 'Rewrite titles that break a marketplace rule', mode: 'approval' },
 ]
 
-/** Client item 20: the brand setting on Settings > Autonomy (`./auto-fix-setting`). */
+/** Client item 20: the brand setting on Settings > Approvals and auto-fix (`./auto-fix-setting`). */
 export const AUTO_FIX_HASH = 'auto-fix'
 export const AUTO_FIX_SETTING = {
   label: 'Let Kuinn fix safe listing errors automatically',
@@ -141,7 +141,7 @@ export const AUTO_FIX_TRIES = 3
 export const NEVER_GUESSED = 'It never guesses fabric, measurements, origin, tax codes or care. Those always come from you.'
 
 export const AUTONOMY_REASON = {
-  scope: 'Choosing what the agent fixes on its own is not available yet.',
+  scope: 'Choosing what Kuinn fixes on its own is not available yet.',
   retry: 'Changing the number of automatic tries is not available yet.',
   notify: NOT_YET.notifications,
   perMarketplace: 'Per-marketplace settings are not available yet. Approval is required on every marketplace.',

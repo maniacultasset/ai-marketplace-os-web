@@ -1,6 +1,6 @@
 /**
  * Client item 20 bullet 3: "Let Kuinn fix safe listing errors automatically", on Settings >
- * Autonomy at `#auto-fix`. On by default (today's behaviour). Everyone reads it from
+ * Approvals and auto-fix at `#auto-fix`. On by default (today's behaviour). Everyone reads it from
  * GET /tenants/me (`auto_fix_enabled`); only an owner changes it, through PATCH /tenants/me with
  * the profile's ETag as If-Match. Off, every fix Kuinn finds waits as a suggested fix that the
  * seller applies from the listing ("Issues and fixes").
