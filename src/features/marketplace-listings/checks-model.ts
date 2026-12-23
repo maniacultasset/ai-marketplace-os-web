@@ -27,6 +27,8 @@ export interface CheckView {
   score: { band: Band; score?: number | string | null; coverage?: number | string | null; confidence?: Confidence | null } | null
   /** The newest check when it has no result, in words. */
   note: string | null
+  /** The newest check failed and nothing read so far says why: the list of checks has no reason, its report page does. */
+  askWhy: boolean
 }
 
 const lineFor = (scan: ScanRead) => scanItemView({ targetId: '', scan, lost: false }, 'snapshot').word
@@ -38,12 +40,12 @@ export function checkView(item: ScanItem | undefined, known: readonly ScanRead[]
   const all: ScanRead[] = own ? [own, ...known] : [...known]
   const scored = all.find((s) => s.status === 'succeeded' && s.band)
   const score = scored?.band ? { band: scored.band, score: scored.score, coverage: scored.coverage, confidence: scored.confidence } : null
-  if (item && isScanPending(item)) return { checking: true, runningId: item.scan!.id, score, note: null }
+  if (item && isScanPending(item)) return { checking: true, runningId: item.scan!.id, score, note: null, askWhy: false }
   // Lost, or no answer: the item says it, unless the finished scans have it by now.
-  if (item && (!item.scan || (item.lost && !known.some((s) => s.id === item.scan!.id)))) return { checking: false, runningId: null, score, note: scanItemView(item, 'snapshot').word }
+  if (item && (!item.scan || (item.lost && !known.some((s) => s.id === item.scan!.id)))) return { checking: false, runningId: null, score, note: scanItemView(item, 'snapshot').word, askWhy: false }
   const newest = all[0]
-  if (!newest || newest.status === 'succeeded') return { checking: false, runningId: null, score, note: null }
+  if (!newest || newest.status === 'succeeded') return { checking: false, runningId: null, score, note: null, askWhy: false }
   // The list of scans carries no reason; the check started here does.
   const said = item?.scan?.id === newest.id ? item.scan : newest
-  return { checking: false, runningId: null, score, note: lineFor(said) }
+  return { checking: false, runningId: null, score, note: lineFor(said), askWhy: said.status === 'failed' && said.error_code === undefined }
 }

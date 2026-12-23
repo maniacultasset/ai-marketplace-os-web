@@ -242,6 +242,22 @@ describe('from the list', () => {
     await waitFor(() => expect(within(t).getAllByTestId('see-report').map((a) => a.getAttribute('href'))).toEqual(['/marketplace-listings/s1', '/listings/l2/health']))
   })
 
+  it('links a row whose check failed earlier to the reason, on its read-only page', async () => {
+    setup(<Harness />, {
+      'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s2'), snap('s3', { in_kuinn: true, listing_id: 'l3' })])),
+      'GET /listing-health/scans': () =>
+        json(200, page([scan('r1', 's1', 'failed'), scan('r3', 's2', 'failed'), scan('r2', 's2', 'succeeded'), scan('r4', 's3', 'failed')])),
+    })
+    const t = await table()
+    // With a score there is one link, to the page that has both; a Kuinn listing's own page has no reason to show.
+    await waitFor(() =>
+      expect(within(t).getAllByTestId('see-report').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['See why: Kurta s1', '/marketplace-listings/s1'],
+        ['See report: Kurta s2', '/marketplace-listings/s2'],
+      ]),
+    )
+  })
+
   it('checks a selection with one request, then clears it and lists the checks', async () => {
     const { calls, user } = setup(<Harness />, {
       'POST /listing-health/scans': () => json(202, { data: [scan('r1', 's1'), scan('r2', 's2')] }),

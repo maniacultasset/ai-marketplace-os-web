@@ -30,7 +30,7 @@ describe('health checks of marketplace listings', () => {
   })
 
   it('says nothing about a row with no check, and shows the newest score', () => {
-    expect(checkView(undefined)).toEqual({ checking: false, runningId: null, score: null, note: null })
+    expect(checkView(undefined)).toEqual({ checking: false, runningId: null, score: null, note: null, askWhy: false })
     expect(checkView(undefined, [scan('B', 's1', { score: 80 }), scan('A', 's1')]).score?.score).toBe(80)
   })
 
@@ -62,6 +62,15 @@ describe('health checks of marketplace listings', () => {
     expect(words('INTERNAL_ERROR')).toBe('The check did not finish. Nothing changed on the listing.')
     // The reason is kept once the list has the scan (its rows carry no reason).
     expect(checkView(item('N', 'failed', { error_code: 'JOB_TIMEOUT' }), [scan('N', 's1', { status: 'failed', band: null })]).note).toContain('took too long')
+  })
+
+  it('asks for the reason only of a failed check whose reason was not read', () => {
+    const failed = scan('N', 's1', { status: 'failed', band: null })
+    expect(checkView(undefined, [failed]).askWhy).toBe(true)
+    // Followed here: the read of the check said why, or said there is no reason.
+    for (const error_code of ['CATEGORY_NOT_MAPPED', null]) expect(checkView(item('N', 'failed', { error_code }), [failed]).askWhy).toBe(false)
+    expect(checkView(undefined, [scan('N', 's1', { status: 'unavailable', band: null })]).askWhy).toBe(false)
+    expect(checkView(item('M', 'running'), [failed]).askWhy).toBe(false)
   })
 
   it('claims nothing about a check it stopped following, unless the finished checks have it', () => {

@@ -111,6 +111,13 @@ test.describe('V2 marketplace listings', V2, () => {
     await expect(cell.getByTestId('check-health')).toBeVisible({ timeout: 60_000 })
     if (status !== 'succeeded') {
       await expect(cell.getByTestId('check-note')).toBeVisible()
+      if (status === 'failed') {
+        // After a reload the row does not know the reason; its report page does.
+        await page.reload()
+        await cell.getByTestId('see-report').click()
+        await expect(page).toHaveURL(new RegExp(`/marketplace-listings/${id}$`))
+        await expect(page.getByTestId('check-note')).toBeVisible()
+      }
       await expectNoAlert(page)
       return
     }

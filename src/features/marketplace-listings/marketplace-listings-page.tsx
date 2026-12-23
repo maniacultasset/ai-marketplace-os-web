@@ -191,11 +191,12 @@ function BatchName({ item, name, snapshot }: { item: ScanItem; name: string; sna
 }
 
 /** The full report: a Kuinn listing's own health page, else the read-only one. */
-function ReportLink({ s }: { s: ListingSnapshot }) {
+function ReportLink({ s, text = 'See report' }: { s: ListingSnapshot; text?: string }) {
   const cls = 'focus-ring rounded-sm text-small font-semibold text-brand hover:underline'
   const label = (
     <>
-      See report<span className="sr-only"> of {rowName(s)}</span>
+      {text}
+      <span className="sr-only">: {rowName(s)}</span>
     </>
   )
   return s.in_kuinn && s.listing_id ? (
@@ -391,6 +392,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
       starting={checks.starting.has(s.id)}
       onCheck={() => void checks.start([s.id])}
       report={<ReportLink s={s} />}
+      // A Kuinn listing's own health page lists the failed check without its reason.
+      why={s.in_kuinn ? null : <ReportLink s={s} text="See why" />}
     />
   )
 

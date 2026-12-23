@@ -21,6 +21,7 @@ export function HealthCell({
   starting,
   onCheck,
   report,
+  why,
 }: {
   view: CheckView
   checks: RowChecks
@@ -32,6 +33,8 @@ export function HealthCell({
   onCheck: () => void
   /** The way to the full report, shown once there is one. */
   report?: ReactNode
+  /** The way to the reason the newest check failed, shown while the row does not know it. */
+  why?: ReactNode
 }) {
   const checking = view.checking || starting
   const known = view.score || view.note
@@ -52,7 +55,7 @@ export function HealthCell({
           <span className="text-caption text-ink-3">{checks === 'error' ? 'Couldn’t load earlier checks' : 'No recent check'}</span>
         )}
       </div>
-      {view.score ? report : null}
+      {view.score ? report : view.askWhy && !checking ? why : null}
       {canCheck ? (
         // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
         <Button
