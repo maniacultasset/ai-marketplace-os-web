@@ -51,12 +51,13 @@ export function scanForListing<T extends PickableScan>(scans: readonly T[], list
 /**
  * Review's sentence for a Critical score. The score is advice: the listing can still be approved, so
  * it never says "blocks". It names no actor, because a reviewer approves but may not edit. A problem
- * found on an earlier version may be gone, and a sent listing has no approval ahead of it.
+ * found on an earlier version may be gone, and a sent listing has no approval ahead of it. `approved`:
+ * the current version has its approval, which it keeps when sending fails or stops.
  */
-export function criticalLine({ status, earlier }: { status: ListingStatus; earlier: boolean }): string {
+export function criticalLine({ status, approved, earlier }: { status: ListingStatus; approved: boolean; earlier: boolean }): string {
   if (earlier) return 'Kuinn found a serious problem in an earlier version. This version has no score yet.'
   if (status === 'published' || status === 'publishing') return 'Kuinn found a serious problem.'
-  return `Kuinn found a serious problem. It should be fixed before ${status === 'approved' ? 'this is sent' : 'approval'}.`
+  return `Kuinn found a serious problem. It should be fixed before ${approved || status === 'approved' ? 'this is sent' : 'approval'}.`
 }
 
 export const SCAN_REASON: Record<HealthScan['reason'], string> = {

@@ -39,12 +39,12 @@ const summary = (id: string, version: string) => ({
 })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 5, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]>, on = true, status: ListingStatus = 'validated') {
+function setup(routes: Record<string, Handler | Handler[]>, on = true, status: ListingStatus = 'validated', approved: string | null = null) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({ 'GET /tenants/me': () => json(200, tenant(on), { ETag: 'W/"1"' }), ...routes })
   render(
     <QueryClientProvider client={queryClient}>
-      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2', status }} />
+      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2', approved_version_id: approved, status }} />
     </QueryClientProvider>,
   )
   return api
@@ -74,7 +74,7 @@ describe('DraftScoreCard', () => {
     expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
   })
 
-  const criticalSetup = (body: unknown, status: ListingStatus, version = 'v2') =>
+  const criticalSetup = (body: unknown, status: ListingStatus, version = 'v2', approved: string | null = null) =>
     setup(
       {
         'GET /listing-health/scans': () => json(200, page([summary('s2', version)])),
@@ -82,6 +82,7 @@ describe('DraftScoreCard', () => {
       },
       true,
       status,
+      approved,
     )
 
   it.each(['validated', 'needs_review', 'blocked'] as const)('a critical score on a %s draft says what was found and to fix it first, never that it blocks', async (status) => {
@@ -105,6 +106,17 @@ describe('DraftScoreCard', () => {
     queryClient.clear()
     criticalSetup(critical, 'published')
     expect((await screen.findByTestId('draft-score-critical')).textContent).toMatch(/^Kuinn found a serious problem\.Remove/)
+  })
+
+  it.each([
+    ['failed', 'v2', 'It should be fixed before this is sent.'],
+    ['blocked', 'v2', 'It should be fixed before this is sent.'],
+    ['failed', 'v1', 'It should be fixed before approval.'],
+    ['failed', null, 'It should be fixed before approval.'],
+  ] as const)('a %s listing with %s approved: %s', async (status, approved, words) => {
+    // Sending failed or stopped: the approval stays on its version, so only another version waits for one.
+    criticalSetup(critical, status, 'v2', approved)
+    expect((await screen.findByTestId('draft-score-critical')).textContent).toContain(words)
   })
 
   it('a critical score of an earlier version does not say this version has the problem', async () => {

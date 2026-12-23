@@ -17,7 +17,7 @@ import type { ListingDetail } from '@/features/listings/model'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
 import { criticalLine, dataAsOf, isCurrentScan, scanForListing, scannedText } from './model'
 
-export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'status'> }) {
+export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'approved_version_id' | 'status'> }) {
   const enabled = useListingHealthEnabled()
   const scans = useHealthScans(listing.id, { limit: 5 })
   const pick = scanForListing(scans.data?.data ?? [], listing)
@@ -41,6 +41,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   if (!report) return null
   const asOf = dataAsOf(report)
   const earlier = !isCurrentScan(pick, listing)
+  const approved = !!listing.current_version_id && listing.approved_version_id === listing.current_version_id
   // What was found, in the report's own words. A hard gate alone may come with no Critical issue.
   const found = report.issues?.find((i) => i.severity === 'critical')
   return (
@@ -61,7 +62,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
       />
       {isCritical(report) ? (
         <div className="mt-3 text-small break-words text-danger-ink" data-testid="draft-score-critical">
-          <p className="font-semibold">{criticalLine({ status: listing.status, earlier })}</p>
+          <p className="font-semibold">{criticalLine({ status: listing.status, approved, earlier })}</p>
           {found ? <p className="mt-0.5">{recommendationText(found.recommendation)}</p> : null}
         </div>
       ) : null}
