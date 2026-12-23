@@ -265,6 +265,6 @@ export function fixKindLabel(kind: Fix['kind']): string {
     case 'content_fix':
       return 'Text fix'
     case 'ai_correction':
-      return 'Rewritten by the agent'
+      return 'Rewritten by Kuinn'
   }
 }

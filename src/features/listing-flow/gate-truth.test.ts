@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ValidationSummary } from '@/features/listings/model'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { rollUpGates, type ErrorItem } from './gates'
+import { GATES, previewProblems, rollUpGates, type ErrorItem } from './gates'
 
 const V = '0b1c2d3e-0000-4000-8000-0000000004a1'
 
@@ -113,5 +113,31 @@ describe('blockingQuestions (B15)', () => {
   it('is empty for another status and while the tasks are unread', () => {
     expect(blockingQuestions({ ...blocked, status_reason: 'validation_errors' }, [task()])).toEqual([])
     expect(blockingQuestions(blocked, undefined)).toEqual([])
+  })
+})
+
+describe('checks before sending, in the seller’s words', () => {
+  it('names the nine checks plainly; the ids never change', () => {
+    expect(GATES.map((g) => [g.id, g.label])).toEqual([
+      ['identity', 'Name, brand and barcode'],
+      ['classification', 'Category'],
+      ['attributes', 'Product details'],
+      ['variants', 'Sizes and colours'],
+      ['media', 'Photos'],
+      ['content', 'Title and description'],
+      ['compliance', 'Legal details'],
+      ['commercial', 'Price and tax'],
+      ['submission', 'Sending to marketplace'],
+    ])
+  })
+
+  it('says "would refuse" for errors only, never for a warning', () => {
+    const warning = item({ severity: 'warning', message: 'odd colour' })
+    expect(previewProblems([warning, item(), item({ field: 'attributes.color' })], 'Amazon')).toMatchObject({
+      count: 'Amazon would refuse 2 details',
+      first: { message: 'fabric_type is required' },
+    })
+    expect(previewProblems([warning], 'Flipkart')).toMatchObject({ count: '1 detail to check', first: { message: 'odd colour' } })
+    expect(previewProblems([], 'Amazon')).toBeNull()
   })
 })

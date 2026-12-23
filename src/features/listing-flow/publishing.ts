@@ -10,7 +10,7 @@ import { APPROVED_PAUSED_LABEL, type ChipContext } from '@/lib/listing-chip'
 export interface PublishGate {
   /** Show the paused line (review page, approved banner, approve bar). */
   paused: boolean
-  /** Publish, retry and "Approve and resend" may be offered. */
+  /** Publish, retry and "Approve and send again" may be offered. */
   publishBuilt: boolean
 }
 
@@ -42,5 +42,5 @@ export function useChipContext(): ChipContext {
 export function notSentHero(title: string, mp: string, pause?: { paused: boolean; approved: boolean }): { title: string; line: string } {
   if (pause?.paused)
     return { title: pause.approved ? `${title}: ${APPROVED_PAUSED_LABEL}` : `${title} has not been sent to ${mp}`, line: AMAZON_PUBLISHING_PAUSED_TEXT }
-  return { title: `${title} has not been sent to ${mp}`, line: 'It goes out after a person approves it and it is published.' }
+  return { title: `${title} has not been sent to ${mp}`, line: `Nothing goes to ${mp} yet. A person approves it first, then sends it.` }
 }

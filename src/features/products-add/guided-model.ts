@@ -39,7 +39,7 @@ import {
   productTitleProblem,
   skuProblem,
 } from '@/features/products/schema'
-import { categoryLabel } from '@/features/products/categories'
+import { categoryGroup as pickerGroup, categoryLabel } from '@/features/products/categories'
 import { isMappedCategory } from '@/features/products/category-options'
 import {
   BARCODE_KEY,
@@ -82,12 +82,20 @@ export const SECTIONS: readonly { id: SectionId; label: string }[] = [
   { id: 'category', label: 'Category' },
   { id: 'fabric', label: 'Fabric and colour' },
   { id: 'size', label: 'Size chart' },
-  { id: 'media', label: 'Images' },
+  { id: 'media', label: 'Photos' },
   { id: 'price', label: 'Price' },
   { id: 'shipping', label: 'Tax and shipping' },
   { id: 'care', label: 'Care and legal' },
   { id: 'variants', label: 'Variants' },
 ]
+
+/** The section's name for this category: a home product's fabric step is about its material. */
+export const sectionLabelFor = (id: SectionId, home: boolean): string =>
+  id === 'fabric' && home ? 'Material and colour' : SECTIONS.find((s) => s.id === id)!.label
+
+/** A home category (lamps today), by the backend's group when it sends one. */
+export const isHomeCategory = (category: string | null | undefined, group?: string | null): boolean =>
+  !!category?.trim() && pickerGroup(category, group) === 'home'
 
 /** The mark on the fields a save needs. Every other mark is "Needed for {marketplace}". */
 export const NEEDED_TO_SAVE = 'Needed to save'
@@ -139,24 +147,59 @@ export function formAttrFields(
   attrs: Readonly<Record<string, string>>,
   levels?: RequirementLevels | null,
 ): AttrField[] {
-  return ATTR_FIELDS.filter(
+  return FORM_ATTR_FIELDS.filter(
     (f) =>
       showsForCategory(f.part, f.key, category, attrs[f.key], levels) &&
       (!f.categories || f.categories.includes((category ?? '').trim()) || !!(attrs[f.key] ?? '').trim() || levelsName(levels, f.key)),
   )
 }
 
+const LAMPS: readonly string[] = ['home_decor_lamps']
+
 /**
  * Client feedback item 10: the product editor's fields for one category's recommended
- * attributes (edit-model `CATEGORY_ATTRS`). Not on the add form, which takes them as extra rows.
+ * attributes (edit-model `CATEGORY_ATTRS`). The add form shows the ones with `categories` for those
+ * categories; the rest are typed there as extra rows.
  */
 export const CATEGORY_ATTR_FIELDS: readonly AttrField[] = [
   { key: 'kurta_type', label: 'Kurta style', hint: 'Straight, A-line, anarkali…', critical: false, section: 'fabric' },
-  { key: 'lamp_type', label: 'Lamp type', hint: 'Table, floor, bedside…', critical: false, section: 'fabric' },
-  { key: 'lamp_material', label: 'Lamp material', hint: 'What the body is made of, like brass or wood.', critical: false, section: 'fabric' },
-  { key: 'shade_material', label: 'Shade material', hint: 'Fabric, glass, paper…', critical: false, section: 'fabric' },
-  { key: 'light_source_type', label: 'Bulb type', hint: 'LED, E27, B22…', critical: false, section: 'fabric' },
+  { key: 'lamp_type', label: 'Lamp type', hint: 'Table, floor, bedside…', critical: false, section: 'fabric', categories: LAMPS },
+  { key: 'lamp_material', label: 'Lamp material', hint: 'What the body is made of, like brass or wood.', critical: false, section: 'fabric', categories: LAMPS },
+  { key: 'shade_material', label: 'Shade material', hint: 'Fabric, glass, paper…', critical: false, section: 'fabric', categories: LAMPS },
+  { key: 'light_source_type', label: 'Bulb type', hint: 'LED, E27, B22…', critical: false, section: 'fabric', categories: LAMPS },
 ]
+
+/** Every text attribute the add form can hold: what is checked, sent and mapped back from an error. */
+const FORM_ATTR_FIELDS: readonly AttrField[] = [...ATTR_FIELDS, ...CATEGORY_ATTR_FIELDS.filter((f) => f.categories)]
+
+/** A field of one category's own ("Lamp type"): shown beside the colour, never folded. */
+export const isOwnField = (key: string): boolean => FORM_ATTR_FIELDS.some((f) => f.key === key) && !ATTR_FIELDS.some((f) => f.key === key)
+
+/** The fabric and care-label facts of clothes. `composition` stands for the builder. */
+const CLOTHES_FACTS: readonly string[] = [
+  ...ATTR_FIELDS.filter((f) => f.key !== 'color' && f.key !== 'style').map((f) => f.key),
+  'composition',
+]
+const COMPOSITION_KEYS = ['fiber_composition', 'fabric_composition', 'material']
+
+/**
+ * The facts of clothes a home product can fold away: all of them, except any that a marketplace's
+ * requirements for this category name (at any level). Empty for every other category.
+ * They stay on the form: a value in one is still checked and sent.
+ */
+export function foldedForHome(home: boolean, req: Requirements | null | undefined): ReadonlySet<string> {
+  if (!home) return new Set()
+  const named = (k: string) => levelsName(req?.levels, k) || attrNeededBy(k, req, ['amazon', 'flipkart']).length > 0
+  return new Set(CLOTHES_FACTS.filter((k) => !(k === 'composition' ? COMPOSITION_KEYS.some(named) : named(k))))
+}
+
+/** The closed line over them. It says "not needed" only once the category's requirements are read. */
+export function foldedLine(what: 'Fabric' | 'Care label', category: string, answered: boolean): { title: string; text: string } {
+  const label = categoryLabel(category.trim())
+  return answered
+    ? { title: `${what} details, not needed for ${label}`, text: '' }
+    : { title: `${what} details:`, text: `Most ${label.toLowerCase()} do not need them.` }
+}
 
 /** Labels for every key the form or the detail page names. */
 export const ATTR_LABEL: Readonly<Record<string, string>> = {
@@ -254,12 +297,19 @@ export function reviveGuided(raw: Partial<GuidedValues> & { attrs?: Record<strin
     if (!composition.length) composition = [{ fibre: attrs.fiber_composition.trim(), percent: '' }]
   }
   delete attrs.fiber_composition
+  // A draft from before the lamp fields kept them as extra rows: they move to their own fields.
+  const extra = (raw.extra ?? []).filter((x) => {
+    const key = x.key.trim()
+    if (!isOwnField(key) || (attrs[key] ?? '').trim()) return true
+    attrs[key] = x.value
+    return false
+  })
   return {
     ...base,
     ...raw,
     attrs,
     composition,
-    extra: raw.extra ?? [],
+    extra,
     sizeChart: raw.sizeChart?.rows ? { ...base.sizeChart, ...raw.sizeChart } : base.sizeChart,
     manufacturer: { ...base.manufacturer, ...(raw.manufacturer ?? {}) },
     ownManufacturer: raw.ownManufacturer === true,
@@ -345,7 +395,7 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
   // A dropdown of mapped categories: any other value (an old draft) would save but never list.
   if (!v.category.trim()) {
     if (!v.kuinnSuggests && !v.notListed) e.category = 'Choose a category.'
-  } else if (!(listable ? listable.includes(v.category.trim()) : isMappedCategory(v.category))) e.category = 'Choose a category from the list. The agent can’t list this one.'
+  } else if (!(listable ? listable.includes(v.category.trim()) : isMappedCategory(v.category))) e.category = 'Choose a category from the list. Kuinn can’t list this one.'
   const style = v.styleNumber.trim()
   if (style) {
     if (hasStrayControlChars(style)) e.style_number = CONTROL_MSG
@@ -355,7 +405,7 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
     const b = brandNameProblem(v.brandName)
     if (b) e.brand_name = b
   }
-  for (const f of ATTR_FIELDS) {
+  for (const f of FORM_ATTR_FIELDS) {
     const p = textProblem(v.attrs[f.key] ?? '', f.label.toLowerCase(), ATTRIBUTE_TEXT_MAX)
     if (p) e[`attr.${f.key}`] = p
   }
@@ -406,7 +456,7 @@ export function sectionOfError(key: string): SectionId {
   if (key === 'hsn_code' || key === 'country_of_origin' || /^(package|item)(\.|$)/.test(key)) return 'shipping'
   if (key.startsWith('manufacturer')) return 'care'
   if (key.startsWith('composition.') || key === 'attr.fiber_composition' || key.startsWith('extra.')) return 'fabric'
-  if (key.startsWith('attr.')) return ATTR_FIELDS.find((f) => `attr.${f.key}` === key)?.section ?? 'fabric'
+  if (key.startsWith('attr.')) return FORM_ATTR_FIELDS.find((f) => `attr.${f.key}` === key)?.section ?? 'fabric'
   return 'fabric'
 }
 
@@ -423,6 +473,10 @@ const WITHIN: readonly string[] = [
   'attr.fiber_composition',
   'attr.color',
   'attr.style',
+  'attr.lamp_type',
+  'attr.lamp_material',
+  'attr.shade_material',
+  'attr.light_source_type',
   'attr.fit',
   'attr.neckline',
   'attr.sleeve_length',
@@ -475,7 +529,7 @@ export type ImageUploadIn = Schema<'ImageUploadIn'>
  */
 export function toProductCreate(v: GuidedValues, uploads?: { id: string; images: ImageUploadIn[] }): ProductCreateBody {
   const attributes: Record<string, string> = {}
-  for (const f of ATTR_FIELDS) {
+  for (const f of FORM_ATTR_FIELDS) {
     const val = (v.attrs[f.key] ?? '').trim()
     if (val) attributes[f.key] = val
   }
@@ -652,7 +706,7 @@ export function sectionStates(
     identity: !!(v.sku.trim() || v.title.trim() || v.styleNumber.trim() || normalizeBarcode(v.barcode.value) || v.barcode.none || v.barcode.exempt),
     category: !!v.category.trim() || v.kuinnSuggests || v.notListed,
     fabric:
-      ATTR_FIELDS.some((f) => f.section === 'fabric' && (v.attrs[f.key] ?? '').trim()) ||
+      FORM_ATTR_FIELDS.some((f) => f.section === 'fabric' && (v.attrs[f.key] ?? '').trim()) ||
       v.composition.some((r) => r.fibre.trim() || r.percent.trim()) ||
       v.extra.some((x) => x.key.trim() || x.value.trim()),
     size: sizeChartCount(v.sizeChart) > 0,
@@ -717,7 +771,7 @@ export function mapCreateErrors(
     if (key.startsWith('attr.')) {
       const attr = key.slice(5)
       if (err.type === 'UNKNOWN_FACT_KEY') msg = 'Unknown attribute.'
-      if (!(ATTR_FIELDS.some((f) => f.key === attr) || attr === 'fiber_composition')) {
+      if (!(FORM_ATTR_FIELDS.some((f) => f.key === attr) || attr === 'fiber_composition')) {
         const i = v.extra.findIndex((x) => x.key.trim() === attr)
         if (i < 0) {
           unmapped = true
@@ -730,7 +784,7 @@ export function mapCreateErrors(
       unmapped = true
       continue
     }
-    if (key === 'images') msg = 'An image could not be attached. Remove it and add it again.'
+    if (key === 'images') msg = 'A photo could not be attached. Remove it and add it again.'
     // `package.length_cm` → the editor's `package.length`; the product itself (`item`) alike.
     if (/^(package|item)\./.test(key)) key = key.replace(/_(cm|g)$/, '')
     if (key === 'brand_name' || key === 'gender') msg = audienceServerMessage(key, err.type, msg)

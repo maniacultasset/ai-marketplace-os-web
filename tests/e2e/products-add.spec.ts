@@ -150,7 +150,7 @@ test.describe('products table (p07)', () => {
     }
     await loginAs(page, USERS.acme.operator, '/products')
     const table = page.getByRole('table', { name: 'Products' })
-    await expect(table.getByRole('columnheader', { name: 'Health' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Health score' })).toBeVisible()
     for (const sku of skus) await table.getByRole('row').filter({ hasText: sku }).getByRole('checkbox', { name: 'Select row' }).click()
     await page.getByTestId('bulk-add-marketplace').click()
     const dialog = page.getByRole('dialog', { name: 'Add marketplace' })
@@ -252,7 +252,8 @@ test.describe('add products (p08-p11)', () => {
     await page.getByTestId('route-photos').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided\?.*start=photos/)
-    await expect(page.getByRole('heading', { name: 'Images', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Photos', level: 2 })).toBeVisible()
+    await expect(page.getByTestId('guided-step')).toContainText('Next: Name and SKU')
     await page.goto('/add')
     await page.getByTestId('route-bulk').click()
     await page.getByTestId('add-continue').click()
@@ -277,7 +278,7 @@ test.describe('add products (p08-p11)', () => {
     await skuField(page).fill(sku)
     await page.getByLabel('Product name').fill('PW guided kurta')
     await page.getByRole('button', { name: /^Category/ }).click()
-    // A dropdown of the categories the agent can list (lamps only because the seed sells one).
+    // A dropdown of the categories Kuinn can list (lamps only because the seed sells one).
     await page.getByTestId('g-category-trigger').click()
     await expect(page.getByRole('option', { name: 'T-shirts' })).toBeVisible()
     await page.getByRole('option', { name: 'Kurta sets' }).click()

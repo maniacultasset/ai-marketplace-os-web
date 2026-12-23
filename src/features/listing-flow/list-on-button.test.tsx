@@ -38,10 +38,10 @@ describe('ListOnButton', () => {
     s.flipkart = null
   })
 
-  it('says it only drafts: "Draft for Amazon", and nothing is sent until you approve', () => {
+  it('says it only writes: "Write for Amazon", and nothing is sent until you approve', () => {
     view('amazon')
     const b = screen.getByTestId('list-on-amazon')
-    expect(b.textContent).toBe('Draft for Amazon')
+    expect(b.textContent).toBe('Write for Amazon')
     expect(b.textContent).not.toMatch(/List on/)
     expect(b.getAttribute('title')).toBe('Nothing is sent until you approve.')
   })

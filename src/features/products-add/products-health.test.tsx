@@ -128,7 +128,7 @@ const skus = () =>
 /** The table has its rows and the brand's switches have landed. */
 async function loaded(on: boolean) {
   await waitFor(() => expect(within(table()).getAllByRole('row').length).toBe(PRODUCTS.length + 1))
-  if (on) await waitFor(() => expect(headers()).toContain('Health'))
+  if (on) await waitFor(() => expect(headers()).toContain('Health score'))
   // Off: the tenant read has answered (nothing on the page changes when it does).
   else await waitFor(() => expect(queryClient.getQueryCache().getAll().some((q) => q.state.data && JSON.stringify(q.state.data).includes('"listing_health_enabled":false'))).toBe(true))
 }
@@ -145,20 +145,20 @@ afterEach(() => {
 })
 
 describe('Products Health column (listing health on)', () => {
-  it('adds a Health column after Overall', async () => {
+  it('adds a Health score column after Overall', async () => {
     setup()
     await loaded(true)
-    expect(headers().slice(-4)).toEqual(['Overall', 'Health', 'Issues', 'Activity'])
+    expect(headers().slice(-4)).toEqual(['Overall', 'Health score', 'Issues', 'Activity'])
   })
 
-  it('shows the score with its band, Provisional on low confidence, as a whole number', async () => {
+  it('shows the score with its band, Rough score on low confidence, as a whole number', async () => {
     setup()
     await loaded(true)
     const risk = within(table()).getAllByRole('row').find((r) => r.textContent?.includes('RISK-55'))!
     const cell = within(risk).getByTestId('health-cell')
     expect(within(cell).getByTestId('health-score').textContent).toBe('55')
     expect(within(cell).getByTestId('band-chip').textContent).toContain('At risk')
-    expect(cell.textContent).toContain('Provisional')
+    expect(cell.textContent).toContain('Rough score')
   })
 
   it('shows how much was checked and the confidence under the score, on the table and the card', async () => {
@@ -188,8 +188,8 @@ describe('Products Health column (listing health on)', () => {
 
   it('shows "?" when the listings could not be loaded, and no health filter or sort', async () => {
     setup({ routes: { 'GET /listings': () => json(500, { error: { type: 'INTERNAL_ERROR', message: 'm', status: 500, correlation_id: 'r', details: null, error_report: null } }) } })
-    await waitFor(() => expect(headers()).toContain('Health'), { timeout: 5000 })
-    await waitFor(() => expect(screen.getAllByTitle('Health could not be loaded').length).toBeGreaterThan(0), { timeout: 5000 })
+    await waitFor(() => expect(headers()).toContain('Health score'), { timeout: 5000 })
+    await waitFor(() => expect(screen.getAllByTitle('Health score could not be loaded').length).toBeGreaterThan(0), { timeout: 5000 })
     expect(screen.queryByTestId('products-health-filter')).toBeNull()
     expect(screen.queryByTestId('products-health-sort')).toBeNull()
   })
@@ -204,7 +204,7 @@ describe('Products Health column (listing health on)', () => {
     await user.click(await screen.findByRole('option', { name: 'Not scanned' }))
     await waitFor(() => expect(skus()).toEqual(['NONE']))
     await user.click(screen.getByTestId('products-health-filter'))
-    await user.click(await screen.findByRole('option', { name: 'Any health' }))
+    await user.click(await screen.findByRole('option', { name: 'Any health score' }))
     await waitFor(() => expect(skus()).toHaveLength(PRODUCTS.length))
   })
 
@@ -223,10 +223,10 @@ describe('Products Health column (listing health on)', () => {
     await loaded(true)
     expect(skus()).toEqual(['RISK-55', 'NONE', 'HEALTHY-91', 'THIN', 'WORK-72'])
     await user.click(screen.getByTestId('products-health-sort'))
-    await user.click(await screen.findByRole('option', { name: 'Health: lowest first' }))
+    await user.click(await screen.findByRole('option', { name: 'Health score: lowest first' }))
     await waitFor(() => expect(skus()).toEqual(['RISK-55', 'WORK-72', 'HEALTHY-91', 'THIN', 'NONE']))
     await user.click(screen.getByTestId('products-health-sort'))
-    await user.click(await screen.findByRole('option', { name: 'Health: highest first' }))
+    await user.click(await screen.findByRole('option', { name: 'Health score: highest first' }))
     await waitFor(() => expect(skus()).toEqual(['HEALTHY-91', 'WORK-72', 'RISK-55', 'THIN', 'NONE']))
     await user.click(screen.getByTestId('products-health-sort'))
     await user.click(await screen.findByRole('option', { name: 'Newest first' }))

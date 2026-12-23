@@ -53,8 +53,8 @@ describe('FixedForYouCard', () => {
     expect(items[0]!.textContent).toContain('Title is 212 characters; the limit is 200.')
     expect(items[0]!.textContent).toContain('Shortened the title at a word boundary')
     // Only the AI rewrite carries the agent label.
-    expect(items[0]!.textContent).not.toContain('Rewritten by the agent')
-    expect(items[1]!.textContent).toContain('Rewritten by the agent')
+    expect(items[0]!.textContent).not.toContain('Rewritten by Kuinn')
+    expect(items[1]!.textContent).toContain('Rewritten by Kuinn')
   })
 
   it('says which fixes are safe, and that facts are never made up', async () => {

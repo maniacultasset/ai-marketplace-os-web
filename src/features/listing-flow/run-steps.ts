@@ -27,7 +27,7 @@ export interface RunStep {
 export const STEP_LABEL: Record<StepId, { todo: string; done: string }> = {
   understand: { todo: 'Understand the product', done: 'Understood the product' },
   write: { todo: 'Write titles and bullets', done: 'Wrote titles and bullets' },
-  check: { todo: 'Check against the rules', done: 'Checked against the rules' },
+  check: { todo: 'Check before sending', done: 'Checked' },
   approve: { todo: 'Your approval', done: 'Approved' },
   submit: { todo: 'Send to the marketplace', done: 'Sent' },
   live: { todo: 'Confirm live', done: 'Confirmed live' },
@@ -60,13 +60,13 @@ export const STAGE_SUB: Record<Stage, string> = {
   content_agent: 'Writing the title, bullets and description…',
   keyword_agent: 'Choosing search terms…',
   attribute_agent: 'Filling attributes…',
-  image_agent: 'Checking images…',
+  image_agent: 'Checking photos…',
   merge_outputs: 'Putting the listing together…',
   validate_schema: 'Checking the structure…',
   validate_rules: 'Running the marketplace rules…',
-  validate_vision: 'Checking images…',
+  validate_vision: 'Checking photos…',
   correct: 'Fixing what the checks found…',
-  quality_check: 'Final quality check…',
+  quality_check: 'Final check…',
 }
 
 export interface RunInput {
@@ -139,7 +139,7 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
     case 'published':
       if (ms === 'live' && liveConfirmed)
         return ORDER.map((s) => ({ id: s, label: stepLabel(s, 'done'), state: 'done' as const, sub: s === 'live' ? `${mp} confirmed it` : undefined }))
-      if (ms === 'live') return upTo('live', 'now', `${mp} reports it live. We can’t confirm it yet`)
+      if (ms === 'live') return upTo('live', 'now', `${mp} reports it live. Kuinn can’t confirm it yet`)
       if (ms === 'partially_live') return upTo('live', 'needs-you', 'Some variants are not live')
       if (ms === 'rejected') return upTo('submit', 'failed', `${mp} rejected it`)
       if (ms === 'inactive' || ms === 'removed') return upTo('live', 'failed', `${mp} reports it ${ms}`)
@@ -147,13 +147,13 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
     case 'blocked':
       if (reason === 'rejected') return upTo('approve', 'needs-you', 'Sent back by a reviewer')
       if (reason === 'marketplace_action_required') return upTo('submit', 'needs-you', `${mp} needs an action`)
-      if (reason === 'publish_attempts_exhausted') return upTo('submit', 'failed', 'All publish attempts used')
+      if (reason === 'publish_attempts_exhausted') return upTo('submit', 'failed', 'Every try at sending is used')
       return upTo('check', 'needs-you', checkSub ?? 'The checks found blocking issues')
     case 'failed':
-      if (reason === 'generation_failed') return upTo(genJob?.stage ? STAGE_STEP[genJob.stage] : 'write', 'failed', 'Generation failed')
+      if (reason === 'generation_failed') return upTo(genJob?.stage ? STAGE_STEP[genJob.stage] : 'write', 'failed', 'Writing failed')
       if (reason === 'publish_partial') return upTo('submit', 'failed', 'Some fields were not accepted')
       if (reason === 'marketplace_rejected') return upTo('submit', 'failed', `${mp} rejected it`)
-      return upTo('submit', 'failed', 'Publishing failed')
+      return upTo('submit', 'failed', 'Sending failed')
   }
 }
 

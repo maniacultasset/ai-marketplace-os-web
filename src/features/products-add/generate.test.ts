@@ -70,7 +70,7 @@ describe('generateMany', () => {
     expect(out).toHaveLength(34)
     expect(out.filter((o) => o.kind === 'failed')).toEqual([])
     expect(out.filter((o) => o.kind === 'accepted' && isWaitingForSlot(o.accepted))).toHaveLength(24)
-    expect(acceptedSummary(out)).toBe('10 drafting, 24 waiting for a free slot. Kuinn starts each one as a slot frees up.')
+    expect(acceptedSummary(out)).toBe('10 being written, 24 waiting for a free slot. Kuinn starts each one as a slot frees up.')
   })
 
   it('keeps its own text when nothing waits, and leaves out "0 drafting"', () => {
@@ -89,7 +89,7 @@ describe('generateMany', () => {
     const limited = new ApiError({ status: 429, type: 'RATE_LIMITED' as never, message: 'x', details: [], retryAfter: 12 })
     expect(generateErrorMessage(limited)).toBe('The request limit was reached. Try again in 12 s.')
     expect(generateErrorMessage(err(429, 'RATE_LIMITED'))).toBe('The request limit was reached. Try again in a minute.')
-    expect(generateErrorMessage(err(429, 'BUDGET_EXCEEDED'))).toBe('Today’s AI budget is used up. Drafts can start again after 5:30 am IST.')
+    expect(generateErrorMessage(err(429, 'BUDGET_EXCEEDED'))).toBe('Today’s budget for writing is spent. Writing can start again after 5:30 am IST.')
     for (const e of [limited, err(429, 'RATE_LIMITED'), err(429, 'BUDGET_EXCEEDED')]) expect(generateErrorMessage(e)).not.toMatch(/too many requests|brand/i)
   })
 })

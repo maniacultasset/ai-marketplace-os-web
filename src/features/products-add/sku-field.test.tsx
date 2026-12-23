@@ -22,6 +22,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 const { SkuField } = await import('./sku-field')
 const { SKU_HINT } = await import('./sku-check')
+const { ID_HINT } = await import('./identifiers')
 
 const answer = (body: unknown, status = 200) =>
   Promise.resolve({ data: status < 400 ? body : undefined, error: status >= 400 ? body : undefined, response: new Response(JSON.stringify(body), { status }) })
@@ -54,9 +55,11 @@ afterEach(() => {
 })
 
 describe('SkuField (client feedback 11 Nov)', () => {
-  it('says which ID goes to the marketplaces', () => {
+  it('says what a SKU is; where it is sent stays in "Which IDs go to the marketplace"', () => {
     setup()
-    expect(screen.getByText(new RegExp(SKU_HINT.replace('.', '\\.')))).toBeTruthy()
+    expect(screen.getByText(SKU_HINT)).toBeTruthy()
+    expect(ID_HINT.sku).toMatch(/Amazon and Flipkart/)
+    expect(ID_HINT.variantSku).toMatch(/own SKU/)
     expect(state()).toBe('idle')
   })
 

@@ -84,7 +84,7 @@ describe('ListOnPicker', () => {
 })
 
 describe('ListOnPicker: ticked before it is connected', () => {
-  const line = 'Amazon is ticked so Kuinn can write a draft now. You connect Amazon before it is sent.'
+  const line = 'You can add products before you connect Amazon. Sending needs a connection.'
   it('says why, only while the marketplace is ticked and not connected', () => {
     picker([], ['amazon'])
     expect(screen.getByTestId('list-on-connect-later-amazon').textContent).toBe(line)
@@ -118,7 +118,7 @@ describe('openForDrafts and firstListable', () => {
     expect(openForDrafts(['flipkart'], null)).toEqual([])
     expect(openForDrafts(['flipkart'], ['flipkart'])).toEqual(['flipkart'])
   })
-  it('the header "Draft for" never offers Flipkart before it is connected', () => {
+  it('the header "Write for" never offers Flipkart before it is connected', () => {
     expect(firstListable({}, [])).toBe('amazon')
     expect(firstListable({ amazon: {} }, [])).toBeNull()
     expect(firstListable({ amazon: {} }, ['flipkart'])).toBe('flipkart')

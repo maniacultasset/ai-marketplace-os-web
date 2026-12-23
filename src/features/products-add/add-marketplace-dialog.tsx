@@ -170,7 +170,7 @@ export function AddMarketplaceDialog({
         {results ? (
           <div className="flex flex-col gap-3" data-testid="generate-results">
             {accepted.length ? (
-              <Banner tone="success" role="status" title={`${accepted.length} ${accepted.length === 1 ? 'draft' : 'drafts'} queued`}>
+              <Banner tone="success" role="status" title={`${accepted.length} ${accepted.length === 1 ? 'listing' : 'listings'} queued`}>
                 {acceptedSummary(accepted) ?? 'Each one shows as Working until Kuinn finishes. While processing is paused it stays queued.'}
               </Banner>
             ) : null}
@@ -182,7 +182,7 @@ export function AddMarketplaceDialog({
                 </Link>
               </Button>
             ) : accepted.length > 1 ? (
-              <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-banner border border-line" aria-label="Queued drafts">
+              <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-banner border border-line" aria-label="Queued listings">
                 {accepted.map((a) =>
                   a.kind === 'accepted' ? (
                     <li key={a.accepted.job_id} className="flex items-center justify-between gap-3 px-3 py-2 text-small text-ink-2">
@@ -228,12 +228,12 @@ export function AddMarketplaceDialog({
               ) : (
                 <>
                   <p>
-                    <b className="text-ink">{plan.send.length}</b> {plan.send.length === 1 ? 'draft' : 'drafts'} will be started
+                    <b className="text-ink">{plan.send.length}</b> {plan.send.length === 1 ? 'listing' : 'listings'} to write
                     {plan.skipped.length ? `, ${plan.skipped.length} skipped` : ''}.
                   </p>
                   {photosNeeded.length && plan.send.length ? (
                     <p className="mt-1.5 text-attention-ink" data-testid="photos-needed">
-                      Approval will need: {photosNeeded.join(', ')}. You can add {photosNeeded.length === 1 ? 'it' : 'them'} while the draft runs.
+                      Approval will need: {photosNeeded.join(', ')}. You can add {photosNeeded.length === 1 ? 'it' : 'them'} while Kuinn writes.
                     </p>
                   ) : null}
                   {plan.skipped.length ? (
@@ -257,11 +257,11 @@ export function AddMarketplaceDialog({
             </div>
             {draft.error && !isNotImplemented(draft.error) ? (
               isApiError(draft.error) && draft.error.status === 404 ? (
-                <Banner tone="attention" role="status" title="No draft was started" data-testid="run-refusal-gone">
+                <Banner tone="attention" role="status" title="No listing was started" data-testid="run-refusal-gone">
                   A selected product no longer exists. Close this, reload the page and select again.
                 </Banner>
               ) : (
-                <RunRefusal error={draft.error} title="No draft was started" nothingLeft="Nothing is left to draft: these products already have a listing there." />
+                <RunRefusal error={draft.error} title="No listing was started" nothingLeft="Nothing is left to write: these products already have a listing there." />
               )
             ) : null}
           </div>
@@ -291,12 +291,12 @@ export function AddMarketplaceDialog({
               <Button className="min-w-40" disabled={plan.send.length === 0 || busy || tooMany} onClick={() => (onServer ? startRun() : void run(plan.send))} data-testid="start-generate">
                 {busy ? <Spinner data-icon="inline-start" aria-hidden /> : null}
                 {draft.isPending
-                  ? 'Starting drafts…'
+                  ? 'Starting…'
                   : sending
-                  ? `Starting drafts ${sending.done}/${sending.total}…`
+                  ? `Starting ${sending.done}/${sending.total}…`
                   : plan.send.length === 1
-                    ? 'Start 1 draft'
-                    : `Start ${plan.send.length} drafts`}
+                    ? 'Write 1 listing'
+                    : `Write ${plan.send.length} listings`}
               </Button>
             </>
           )}

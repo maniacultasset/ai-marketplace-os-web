@@ -131,7 +131,7 @@ describe('one headline number per listing', () => {
     expect((await screen.findByTestId('marketplace-issues-amazon', {}, wait)).textContent).toBe('8 open, 4 block approval')
   }, 60_000)
 
-  it('Validation tab: one line, with the three counts closed under it', async () => {
+  it('Checks tab: one line, with the three counts closed under it', async () => {
     open('/products/p1?tab=validation')
     expect((await screen.findByTestId('validation-to-fix', {}, wait)).textContent).toBe('4 to fix before approval')
     const counts = screen.getByTestId('validation-counts') as HTMLDetailsElement
@@ -140,13 +140,13 @@ describe('one headline number per listing', () => {
     expect(within(counts).getByTestId('validation-open-issues').textContent).toBe('8')
   }, 60_000)
 
-  it('Validation tab: a clean draft says nothing blocks approval, not that nothing is left to fix', async () => {
+  it('Checks tab: a clean draft says nothing blocks approval, not that nothing is left to fix', async () => {
     const passed = { passed: true, blocking_count: 0, warning_count: 0 }
     open('/products/p1?tab=validation', { status: 'validated', status_reason: null, display_state: 'ready_to_approve', needs_you_count: 0 }, [], passed)
     expect((await screen.findByTestId('validation-to-fix', {}, wait)).textContent).toBe('Nothing blocks approval')
   }, 60_000)
 
-  it('Validation tab: never "0 to fix", and warnings alone open the counts', async () => {
+  it('Checks tab: never "0 to fix", and warnings alone open the counts', async () => {
     const passed = { passed: true, blocking_count: 0, warning_count: 2 }
     open('/products/p1?tab=validation', { status: 'blocked', status_reason: 'rejected', display_state: 'blocked', needs_you_count: 0 }, [], passed)
     expect((await screen.findByTestId('validation-held', {}, wait)).textContent).toContain('blocked')
@@ -162,8 +162,16 @@ describe('one headline number per listing', () => {
     expect(screen.getByTestId('gates-tally').textContent).toMatch(/^\d passed · \d not checked yet$/)
   }, 60_000)
 
-  it('Field mapping: the server’s number in the chip, never its own', async () => {
+  it('What Amazon receives: the server’s number in the chip, never its own', async () => {
     open('/listings/l1/mapping')
     expect((await screen.findByTestId('mapping-chip', {}, wait)).textContent).toContain('Needs you · 4 to fix')
+  }, 60_000)
+
+  it('What Amazon receives: the rules version is kept, behind a closed Details line', async () => {
+    open('/listings/l1/mapping')
+    await screen.findByTestId('mapping-chip', {}, wait)
+    const details = (await screen.findByTestId('rules-details', {}, wait)) as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    expect(details.textContent).toContain('0 rules apply')
   }, 60_000)
 })

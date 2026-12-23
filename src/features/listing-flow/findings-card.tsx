@@ -90,7 +90,7 @@ export function FindingsCard({ findings, productId }: { findings: readonly Error
       {recommended.length ? (
         <Group
           title="Recommended to add"
-          sub="Not needed for approval. Add one only if you know it; Kuinn never guesses. Generate again to use it."
+          sub="Not needed for approval. Add one only if you know it, then write again to use it."
           items={recommended}
           more="more recommendation"
           testId="findings-recommended"

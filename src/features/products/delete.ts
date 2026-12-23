@@ -46,7 +46,7 @@ export interface DeleteOutcome {
 const REFUSAL: Record<string, string> = {
   INVALID_STATUS_TRANSITION: 'A listing was sent to a marketplace.',
   SUBMISSION_IN_FLIGHT: 'A listing is being sent to a marketplace.',
-  LISTING_BUSY: 'A listing is drafting. Try again in a minute.',
+  LISTING_BUSY: 'Kuinn is writing a listing for it. Try again in a minute.',
   NOT_FOUND: 'It was already deleted.',
   VALIDATION_FAILED: 'A size is deleted with its style.',
 }
@@ -158,8 +158,8 @@ export function announce(products: readonly DeleteTarget[], out: DeleteOutcome) 
     toast.success(out.deleted.length === 1 ? `${name(only)} deleted` : `${plural(out.deleted.length, 'product', 'products')} deleted`, {
       description:
         out.deleted.length === 1
-          ? 'Its open questions are closed and nothing more is drafted for it.'
-          : 'Their open questions are closed and nothing more is drafted for them.',
+          ? 'Its open questions are closed and nothing more is written for it.'
+          : 'Their open questions are closed and nothing more is written for them.',
     })
     return
   }

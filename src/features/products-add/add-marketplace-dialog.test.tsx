@@ -69,8 +69,8 @@ describe('AddMarketplaceDialog', () => {
     await userEvent.click(screen.getByTestId('start-generate'))
     const results = await waitFor(() => screen.getByTestId('generate-results'))
     expect(sent.n).toBe(34)
-    expect(results.textContent).toContain('34 drafts queued')
-    expect(results.textContent).toContain('10 drafting, 24 waiting for a free slot. Kuinn starts each one as a slot frees up.')
+    expect(results.textContent).toContain('34 listings queued')
+    expect(results.textContent).toContain('10 being written, 24 waiting for a free slot. Kuinn starts each one as a slot frees up.')
     expect(screen.getAllByText(/Waiting for a free slot/)).toHaveLength(24)
     expect(results.textContent).not.toMatch(/not started|too many requests/i)
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
@@ -79,7 +79,7 @@ describe('AddMarketplaceDialog', () => {
   it('keeps Flipkart chosen once it is connected', () => {
     s.flipkart = { status: 'active' }
     view()
-    expect(screen.getByTestId('start-generate').textContent).toBe('Start 1 draft')
+    expect(screen.getByTestId('start-generate').textContent).toBe('Write 1 listing')
     s.flipkart = null
   })
 })

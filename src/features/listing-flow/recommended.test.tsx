@@ -155,7 +155,7 @@ describe('a gate with only recommendations', () => {
         <GateList gates={gates} />
       </TooltipProvider>,
     )
-    expect(screen.getByLabelText('Attributes: Passed. 2 recommended to add')).toBeTruthy()
+    expect(screen.getByLabelText('Product details: Passed. 2 recommended to add')).toBeTruthy()
   })
 
   it('a real warning beside a recommendation still needs the seller', () => {

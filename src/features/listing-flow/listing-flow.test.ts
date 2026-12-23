@@ -121,9 +121,9 @@ describe('gates', () => {
       const g = media({ imageCount: 0, marketplaceName: name, rules: [{ rule_type: 'image_requirement', field: 'images' }] })
       expect(g.state).toBe('blocked')
       expect(g.findings).toEqual([])
-      expect(g.note).toBe(`Add at least one image. ${name} needs a main image.`)
+      expect(g.note).toBe(`Add at least one photo. ${name} needs a main photo.`)
     }
-    expect(media({ imageCount: 0 }).note).toBe('Add at least one image. The marketplace needs a main image.')
+    expect(media({ imageCount: 0 }).note).toBe('Add at least one photo. The marketplace needs a main photo.')
   })
 
   it('folds the open blocking issues the server counts into the gates (prod demo 9 Nov)', () => {
@@ -190,7 +190,7 @@ describe('gates', () => {
       const v = validation([])
       return { ...v, stages: [...v.stages!, { ...v.stages![0]!, listing_version_id: version, source: 'vision_model' }] }
     }
-    expect(media({ imageCount: 2, validation: withVision() })).toMatchObject({ state: 'passed', note: 'Passed the image checks.' })
+    expect(media({ imageCount: 2, validation: withVision() })).toMatchObject({ state: 'passed', note: 'Passed the photo checks.' })
     expect(media({ imageCount: 2, validation: withVision(V0) }).state).toBe('unchecked')
     expect(media({ imageCount: 2 })).toMatchObject({ state: 'unchecked', note: 'Not checked yet.' })
     expect(media({ imageCount: null, validation: withVision() }).state).toBe('unchecked')
@@ -237,7 +237,7 @@ describe('run steps', () => {
     expect(s.map((x) => x.label)).toEqual([
       'Understood the product',
       'Write titles and bullets',
-      'Check against the rules',
+      'Check before sending',
       'Your approval',
       'Send to the marketplace',
       'Confirm live',
@@ -268,8 +268,8 @@ describe('run steps', () => {
       runSteps({ job: { kind: 'listing_publish', status: 'succeeded', stage: null }, listing: { ...baseListing, status: 'published', marketplace_state: ms } as Listing, liveConfirmed })
     expect(pub('processing').find((x) => x.id === 'live')!.state).toBe('now')
     expect(pub('live', true).every((x) => x.state === 'done')).toBe(true)
-    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote titles and bullets', 'Checked against the rules', 'Approved', 'Sent', 'Confirmed live'])
-    expect(pub('live').find((x) => x.id === 'live')).toMatchObject({ state: 'now', sub: 'Amazon reports it live. We can’t confirm it yet' })
+    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote titles and bullets', 'Checked', 'Approved', 'Sent', 'Confirmed live'])
+    expect(pub('live').find((x) => x.id === 'live')).toMatchObject({ state: 'now', sub: 'Amazon reports it live. Kuinn can’t confirm it yet' })
     expect(pub('rejected').find((x) => x.id === 'submit')!.state).toBe('failed')
   })
 
@@ -492,7 +492,7 @@ describe('agent log', () => {
     expect(out.map((e) => e.id)).toEqual(['e1', 'e2', 'j:end', 'j:start'])
     expect(out[0]!.text).toBe('Approved by you.')
     expect(out[1]).toMatchObject({ tone: 'need', text: 'Rejected by a teammate. Reason: Off-brand voice.' })
-    expect(out[2]).toMatchObject({ tone: 'bad', text: 'Generation failed. Model timed out' })
+    expect(out[2]).toMatchObject({ tone: 'bad', text: 'Writing failed. Model timed out' })
   })
   it('shows the reviewer note and drops internal reasons', () => {
     const out = logEntries(
@@ -505,8 +505,8 @@ describe('agent log', () => {
       'me',
     )
     expect(out[0]!.text).toBe('Rejected by you. Reason: Inaccurate fact. Note: “The fabric is linen, not cotton.”')
-    expect(out[1]!.text).toBe('Fixed automatically by the agent.')
-    expect(out[2]!.text).toBe('Asked to publish by you.')
+    expect(out[1]!.text).toBe('Fixed automatically by Kuinn.')
+    expect(out[2]!.text).toBe('Asked to send by you.')
   })
 })
 

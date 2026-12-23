@@ -24,7 +24,7 @@ Element.prototype.scrollIntoView ??= () => {}
 const { routeTree } = await import('@/routeTree.gen')
 
 const AT = '2026-12-09T09:00:00Z'
-const REASON = 'Blocked listings can’t be approved. Fix the issues or regenerate first.'
+const REASON = 'Blocked listings can’t be approved. Fix the issues or write it again first.'
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
 const question = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -130,7 +130,7 @@ describe('why Approve is off, beside the button', () => {
     expect(link.getAttribute('href')).toBe(card.getAttribute('href'))
     expect(decodeURIComponent(link.getAttribute('href')!)).toContain('task:q1')
     // The line under it stays.
-    expect(off.parentElement!.textContent).toContain('Publishing sends Amazon only.')
+    expect(off.parentElement!.textContent).toContain('Approving does not send it. After that you can send it to Amazon.')
   }, 20_000)
 
   it('gives a reviewer the reason, without a link to a question they cannot answer', async () => {
@@ -143,7 +143,7 @@ describe('why Approve is off, beside the button', () => {
     open({ listing: ready })
     await vi.waitFor(() => expect(screen.getByTestId('approve').getAttribute('aria-disabled')).toBeNull(), wait)
     expect(screen.queryByTestId('approve-off')).toBeNull()
-    expect(screen.getByText('Publishing sends Amazon only.')).toBeTruthy()
+    expect(screen.getByText('Approving does not send it. After that you can send it to Amazon.')).toBeTruthy()
   }, 20_000)
 })
 
@@ -174,9 +174,9 @@ describe('a price question goes straight to the field', () => {
     ])
   }, 20_000)
 
-  it('once the price is on the product, asks to generate again instead of asking for it twice', async () => {
+  it('once the price is on the product, asks to write it again instead of asking for it twice', async () => {
     open({ tasks: [mrp], product: { mrp: '1999.00' } })
-    expect((await screen.findByTestId('approve-off-link', {}, wait)).textContent).toBe('Generate again')
+    expect((await screen.findByTestId('approve-off-link', {}, wait)).textContent).toBe('Write again')
     expect(screen.queryByTestId('resolution-answer')).toBeNull()
     expect(screen.queryByTestId('gates-questions')).toBeNull()
     expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.')

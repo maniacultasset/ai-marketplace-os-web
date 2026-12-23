@@ -3,8 +3,8 @@
  * the run id is the job id (GET /jobs/{id}) and everything else hangs off its listing:
  *   - Progress: run-steps.ts from the job stage and the listing status (never a fake bar);
  *   - Marketplaces: the product's listings (GET /listings?product_id=), the job's progress_pct on
- *     its own lane; supported marketplaces with no listing offer "Draft for <marketplace>";
- *   - Agent log: GET /listings/{id}/history plus the job's own start and finish.
+ *     its own lane; supported marketplaces with no listing offer "Write for <marketplace>";
+ *   - History: GET /listings/{id}/history plus the job's own start and finish.
  * Pause has no API and is not shown.
  */
 import { useQueryClient } from '@tanstack/react-query'
@@ -59,7 +59,7 @@ import { formatDuration } from '@/features/imports/format'
 import { useProduct } from '@/features/products/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, needsYourInfoLabel } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, needsYourInfoLabel, STATUS_WORD } from '@/lib/listing-chip'
 import { useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
@@ -91,7 +91,7 @@ export function AgentRun({ runId }: { runId: string }) {
     if (isNotFound(job.error) || job.error.status === 422)
       return (
         <Page>
-          <NotFound title="Run not found" description="There is no agent run with this ID in this brand." backTo="/products" backLabel="Back to products" />
+          <NotFound title="Run not found" description="There is no run with this ID in this brand." backTo="/products" backLabel="Back to products" />
         </Page>
       )
     return (
@@ -195,7 +195,7 @@ function RunBody({
     )
 
   const p = product.data
-  const chip = active ? { status: 'working' as const, label: 'Working' } : listingChip(listing, chipCtx)
+  const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
   const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review')
   const sub = [
@@ -253,7 +253,7 @@ function RunBody({
       <div className="mb-4 flex flex-col gap-3 empty:hidden">
         {waitingForSlot ? (
           <Banner tone="neutral" role="status" className="animate-page-in" title="Waiting for a free slot" data-testid="waiting-for-slot">
-            Your brand already has the most drafts in progress. Kuinn starts this one as a slot frees up. You can leave this page.
+            Kuinn is already writing as many listings as your brand can have at once. It starts this one as a slot frees up. You can leave this page.
           </Banner>
         ) : null}
         {waiting ? (
@@ -268,7 +268,7 @@ function RunBody({
         ) : null}
         {jobFailed ? (
           <Banner tone="danger" role="alert" className="animate-page-in" title={`${JOB_KIND_LABEL[job.kind] ?? 'The job'} failed.`}>
-            <span className="block">{job.error?.errors?.[0]?.message ?? 'The agent stopped before it finished.'}</span>
+            <span className="block">{job.error?.errors?.[0]?.message ?? 'Kuinn stopped before it finished.'}</span>
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
         ) : null}
@@ -431,13 +431,13 @@ function FailedJobAction({
                 },
                 onError: (e) => {
                   keepOnNetwork(regenKey)(e)
-                  toastError(e, 'Couldn’t start a new generation')
+                  toastError(e, 'Kuinn couldn’t start writing')
                 },
               },
             )
           }
         >
-          {regenerate.isPending ? 'Starting…' : 'Generate again'}
+          {regenerate.isPending ? 'Starting…' : 'Write again'}
         </ActionButton>
       )
     case 'retry-fields':
@@ -478,18 +478,18 @@ function FailedJobAction({
                   if (ok?.job_id) open(ok.job_id)
                   else if (out.failed[0]) {
                     const f = out.failed[0]
-                    toast.error(`Couldn’t publish to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
+                    toast.error(`Couldn’t send to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
                   }
                 },
                 onError: (e) => {
                   keepOnNetwork(publishKey)(e)
-                  toastError(e, 'Couldn’t publish')
+                  toastError(e, 'Couldn’t send it')
                 },
               },
             )
           }
         >
-          {publish.isPending ? 'Publishing…' : actions.publish.label}
+          {publish.isPending ? 'Sending…' : actions.publish.label}
         </ActionButton>
       )
     case 'status':
@@ -507,11 +507,19 @@ function FailedJobAction({
 
 /* ---------------------------------------------------------------------------------------------- */
 
+/** What a run at work is doing, in the status words every other screen uses. */
+export const runWord = (l: Pick<Listing, 'status'>, job: Pick<JobEnvelope, 'kind'>): string =>
+  l.status === 'publishing' || (job.kind === 'listing_publish' && l.status !== 'generating')
+    ? STATUS_WORD.sending
+    : l.status === 'generating' || job.kind === 'listing_generate'
+      ? STATUS_WORD.writing
+      : 'Working'
+
 function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   const at = clock(l.status_changed_at)
   if (run && job.status === 'queued' && job.waiting_for_slot) return 'Waiting for a free slot'
   if (run && (job.status === 'queued' || job.status === 'running')) return `${JOB_KIND_LABEL[job.kind] ?? 'Working'} · attempt ${job.attempt}`
-  if (l.status === 'published') return `Submitted · ${at}`
+  if (l.status === 'published') return `Sent · ${at}`
   if (needsYourInfo(l)) return `${needsYourInfoLabel(l)} · ${at}`
   return `${STATUS_META[l.status].label} · ${at}`
 }
@@ -539,7 +547,7 @@ function LaneAction({ l, quiet = false }: { l: Listing; quiet?: boolean }) {
     return (
       <Button size="sm" variant="warn" asChild>
         <Link to="/listings/$listingId/mapping" params={params}>
-          See field mapping
+          See the checks
         </Link>
       </Button>
     )
@@ -550,7 +558,7 @@ function LaneAction({ l, quiet = false }: { l: Listing; quiet?: boolean }) {
 const LANE_ROW = 'flex min-h-[72px] flex-wrap items-center gap-3 border-b border-line py-3.5 sm:flex-nowrap first:pt-0 last:border-b-0 last:pb-0'
 /**
  * Chip and action in a fixed grid: chips end on the same line across lanes and an empty action
- * cell keeps its width. The action column fits the longest label, "Draft for Flipkart".
+ * cell keeps its width. The action column fits the longest label, "Write for Flipkart".
  */
 const LANE_TRAIL = 'ml-auto grid shrink-0 grid-cols-[auto_9rem] items-center justify-items-end gap-3'
 
@@ -576,7 +584,7 @@ function Lanes({
     <ul className="m-0 mt-4 flex list-none flex-col p-0">
       {listings.map((l) => {
         const run = l.id === runListingId
-        const chip = run && active ? { status: 'working' as const, label: 'Working' } : listingChip(l, chipCtx)
+        const chip = run && active ? { status: 'working' as const, label: runWord(l, job) } : listingChip(l, chipCtx)
         return (
           <li key={l.id} data-lane={l.marketplace} className={LANE_ROW}>
             <MarketplaceTile id={l.marketplace} />
@@ -632,7 +640,7 @@ export function eventTone(action: string): DotTone {
 }
 
 function actorPhrase(e: AuditEvent, meId: string | undefined): string {
-  if (e.actor_type === 'system') return 'by the agent'
+  if (e.actor_type === 'system') return 'by Kuinn'
   if (e.actor_type === 'staff') return 'by support'
   if (e.actor_user_id && e.actor_user_id === meId) return 'by you'
   // Item 17: the API names a member of this brand; older backends do not.
@@ -681,7 +689,7 @@ function AgentLog({ listingId, job }: { listingId: string; job: JobEnvelope }) {
   return (
     <LaCard data-testid="agent-log">
       <CardHead
-        title="Agent log"
+        title="History"
         action={
           <Segmented<LogFilter>
             label="Show"
@@ -701,11 +709,11 @@ function AgentLog({ listingId, job }: { listingId: string; job: JobEnvelope }) {
           <Skeleton className="h-9" />
         </div>
       ) : history.error ? (
-        <ErrorState error={history.error} compact title="Couldn’t load the log" onRetry={() => void history.refetch()} />
+        <ErrorState error={history.error} compact title="Couldn’t load the history" onRetry={() => void history.refetch()} />
       ) : shown.length === 0 ? (
-        <p className="mt-4 text-small text-ink-2">Nothing logged here yet. Edits, approvals and rejections show up as they happen.</p>
+        <p className="mt-4 text-small text-ink-2">Nothing here yet. Edits, approvals and rejections show up as they happen.</p>
       ) : (
-        <Timeline className="mt-4" label="Agent log">
+        <Timeline className="mt-4" label="History">
           {shown.map((e) => (
             <TimelineItem key={e.id} tone={e.tone}>
               <span className="block text-caption text-ink-3">{clock(e.at)}</span>

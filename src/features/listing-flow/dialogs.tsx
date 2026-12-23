@@ -102,7 +102,7 @@ export function SendBackDialog({
         <DialogHeader>
           <DialogTitle>Send back with a note</DialogTitle>
           <DialogDescription>
-            The {marketplaceName} listing is not approved. Your note goes to the agent and stays in the listing’s history.
+            The {marketplaceName} listing is not approved. Your note goes to Kuinn and stays in the listing’s history.
           </DialogDescription>
         </DialogHeader>
         <div ref={bodyRef} className="flex flex-col gap-4">
@@ -154,9 +154,9 @@ export function SendBackDialog({
           <label className="flex items-start gap-2.5 text-body text-ink">
             <Checkbox checked={v.rewrite} onCheckedChange={(c) => setV((s) => ({ ...s, rewrite: c === true }))} className="mt-0.5" />
             <span>
-              Ask the agent to rewrite it with this note
+              Ask Kuinn to rewrite it with this note
               <span className="block text-small text-ink-2">
-                {v.rewrite ? sendBackRewriteLine(ownApproval) : 'The listing stays blocked until someone edits or regenerates it.'}
+                {v.rewrite ? sendBackRewriteLine(ownApproval) : 'The listing stays blocked until someone edits it or writes it again.'}
               </span>
             </span>
           </label>
@@ -325,7 +325,7 @@ export function EditDialog({
             Cancel
           </Button>
           <Button variant="primary" disabled={save.isPending} onClick={submit} data-testid="edit-save">
-            {save.isPending ? 'Saving…' : resend ? 'Save and resend' : 'Save as new version'}
+            {save.isPending ? 'Saving…' : resend ? 'Save and send again' : 'Save as new version'}
           </Button>
         </DialogFooter>
       </DialogContent>

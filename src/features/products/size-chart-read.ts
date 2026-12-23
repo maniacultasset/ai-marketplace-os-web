@@ -55,7 +55,7 @@ export function readErrorMessage(err: unknown): { message: string; paused?: bool
   if (isApiError(err)) {
     if (err.status === 429) return { message: 'Today’s limit for reading photos is used up. Try again tomorrow, or enter the sizes yourself.' }
     if (err.status === 409) return { message: 'The size chart photo is still being checked. Try again in a minute.' }
-    if (err.status === 422) return { message: 'Add a size chart photo on the Media tab first.' }
+    if (err.status === 422) return { message: 'Add a size chart photo on the Photos tab first.' }
   }
   return { message: describeError(err) }
 }

@@ -1,6 +1,6 @@
 /**
- * Quality gates (hi-fi p13, p18): the nine gates the design names, rolled up from what the API
- * really returns. The backend has no gate concept yet (analysis plan R4, `ErrorItem.gate` is
+ * "Checks before sending" (hi-fi p13, p18, there "quality gates"): the nine checks the design names, in
+ * the seller's words, rolled up from what the API really returns. The backend has no gate concept yet (analysis plan R4, `ErrorItem.gate` is
  * missing), so this is a client-side projection with one rule: a gate says "passed" only when
  * something real checked it.
  *
@@ -36,16 +36,19 @@ export type Rule = Schema<'RuleOut'>
 export type ErrorCode = Schema<'ErrorCode'>
 
 export const GATES = [
-  { id: 'identity', label: 'Identity' },
-  { id: 'classification', label: 'Classification' },
-  { id: 'attributes', label: 'Attributes' },
-  { id: 'variants', label: 'Variants' },
-  { id: 'media', label: 'Media' },
-  { id: 'content', label: 'Content' },
-  { id: 'compliance', label: 'Compliance' },
-  { id: 'commercial', label: 'Commercial' },
-  { id: 'submission', label: 'Submission' },
+  { id: 'identity', label: 'Name, brand and barcode' },
+  { id: 'classification', label: 'Category' },
+  { id: 'attributes', label: 'Product details' },
+  { id: 'variants', label: 'Sizes and colours' },
+  { id: 'media', label: 'Photos' },
+  { id: 'content', label: 'Title and description' },
+  { id: 'compliance', label: 'Legal details' },
+  { id: 'commercial', label: 'Price and tax' },
+  { id: 'submission', label: 'Sending to marketplace' },
 ] as const
+
+/** The card's title on Review and on the mapping page. */
+export const CHECKS_TITLE = 'Checks before sending'
 
 export type GateId = (typeof GATES)[number]['id']
 export type GateState = 'passed' | 'working' | 'warning' | 'blocked' | 'unchecked'
@@ -279,7 +282,7 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
     if (id === 'submission') {
       const ms = listing.marketplace_state
       if (ms === 'rejected' || (listing.status_reason && SUBMISSION_BLOCKED.has(listing.status_reason)) || errors.length)
-        return { id, label, state: 'blocked', findings: mine, note: 'The marketplace refused part of the submission.' }
+        return { id, label, state: 'blocked', findings: mine, note: 'The marketplace refused part of what was sent.' }
       if (ms === 'live') return { id, label, state: 'passed', findings: [], note: 'The marketplace reports it live.' }
       if (ms === 'processing' || ms === 'pending_review' || ms === 'partially_live')
         return { id, label, state: 'working', findings: mine, note: 'Sent. Waiting for the marketplace to confirm.' }
@@ -288,10 +291,10 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
     if (errors.length) return { id, label, state: 'blocked', findings: mine, note: plural(errors.length, 'blocking issue') }
     if (id === 'media') {
       if (imageCount === 0)
-        return { id, label, state: 'blocked', findings: [], note: `Add at least one image. ${marketplaceName ?? 'The marketplace'} needs a main image.` }
+        return { id, label, state: 'blocked', findings: [], note: `Add at least one photo. ${marketplaceName ?? 'The marketplace'} needs a main photo.` }
       if (mine.length) return { id, label, state: 'warning', findings: mine, note: warningNote(mine) }
       if (imageCount != null && imageCount > 0 && visionChecked(validation, listing.current_version_id))
-        return { id, label, state: 'passed', findings: [], note: 'Passed the image checks.' }
+        return { id, label, state: 'passed', findings: [], note: 'Passed the photo checks.' }
       return { id, label, state: 'unchecked', findings: [], note: 'Not checked yet.' }
     }
     if (mine.length) return { id, label, state: 'warning', findings: mine, note: warningNote(mine) }
@@ -299,6 +302,16 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
     if (covered.has(id)) return { id, label, state: 'passed', findings: [], note: 'Passed the checks that apply.' }
     return { id, label, state: 'unchecked', findings: [], note: checked ? 'No rule covers this yet.' : 'Not checked yet.' }
   })
+}
+
+/**
+ * What the marketplace preview says is wrong, counted from its errors only: a warning is never "would
+ * refuse". `first` is the problem to show beside the count. Null when the preview has nothing to say.
+ */
+export function previewProblems(errors: readonly ErrorItem[], mp: string): { count: string; first: ErrorItem } | null {
+  const refused = errors.filter((e) => e.severity === 'error')
+  if (refused.length) return { count: `${mp} would refuse ${plural(refused.length, 'detail')}`, first: refused[0]! }
+  return errors.length ? { count: `${plural(errors.length, 'detail')} to check`, first: errors[0]! } : null
 }
 
 export function plural(n: number, word: string): string {

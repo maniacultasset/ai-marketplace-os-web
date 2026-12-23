@@ -47,7 +47,7 @@ describe('resolutionHeadline: one calm line per state', () => {
 
   it('fix_ready asks a teammate to approve before it is sent', () => {
     const h = headline({ state: 'fix_ready' })
-    expect(h.title).toBe('Fix ready: approve to resend')
+    expect(h.title).toBe('Fix ready: approve to send again')
     expect(h.line).toMatch(/teammate who did not make the change approves it/)
     expect(h.working).toBe(false)
   })
@@ -221,7 +221,7 @@ describe('resolutionAction and helpers', () => {
 describe('QA 2026-11-09: truthful resolution copy', () => {
   it('an inactive listing is on the marketplace, not "waiting to confirm"', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive' })
-    expect(h.title).toBe('On Amazon, not buyable yet')
+    expect(h.title).toBe('On Amazon, but cannot be bought yet')
     expect(h.line).not.toContain('Waiting')
   })
   it('a reviewer is not told the answer is theirs to give', () => {

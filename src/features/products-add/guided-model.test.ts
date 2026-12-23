@@ -58,6 +58,22 @@ describe('guided form', () => {
     expect(validateGuided({ ...filled(), extra: [{ key: 'rise', value: 'x' }] })['extra.0.key']).toBeUndefined()
   })
 
+  it('a lamp’s own fields are checked, sent, counted and never added twice', () => {
+    const v = { ...filled(), category: 'home_decor_lamps', attrs: { lamp_type: 'Table', shade_material: 'Paper' } }
+    expect(toProductCreate(v).attributes).toEqual({ lamp_type: 'Table', shade_material: 'Paper' })
+    expect(sectionStates(v).fabric).toEqual({ kind: 'done' })
+    expect(validateGuided({ ...v, extra: [{ key: 'lamp_type', value: 'Floor' }] })['extra.0.key']).toBeDefined()
+    expect(validateGuided({ ...v, attrs: { lamp_type: 'x'.repeat(5000) } })['attr.lamp_type']).toBeDefined()
+    expect(sectionOfError('attr.lamp_type')).toBe('fabric')
+    // A value typed before the category changed still shows, and is still sent.
+    expect(formAttrFields('tshirts', v.attrs).map((f) => f.key)).toEqual(expect.arrayContaining(['lamp_type', 'shade_material']))
+    expect(formAttrFields('tshirts', {}).map((f) => f.key)).not.toContain('lamp_type')
+    // An older draft kept them as extra rows: they move to their own fields, nothing is lost.
+    const old = reviveGuided({ extra: [{ key: 'lamp_type', value: 'Floor' }, { key: 'occasion', value: 'Gift' }] })
+    expect(old.attrs.lamp_type).toBe('Floor')
+    expect(old.extra).toEqual([{ key: 'occasion', value: 'Gift' }])
+  })
+
   it('reports completeness per section', () => {
     const s = sectionStates({ ...filled(), attrs: { fabric_type: 'Jersey' } })
     expect(s.identity).toEqual({ kind: 'done' })

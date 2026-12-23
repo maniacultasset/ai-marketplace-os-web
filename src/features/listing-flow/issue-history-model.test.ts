@@ -101,7 +101,7 @@ describe('words', () => {
     expect(Object.keys(GROUP_LABEL)).toHaveLength(8)
     expect(fixKindLabel('repair')).toBe('Value format')
     expect(fixKindLabel('content_fix')).toBe('Text fix')
-    expect(fixKindLabel('ai_correction')).toBe('Rewritten by the agent')
+    expect(fixKindLabel('ai_correction')).toBe('Rewritten by Kuinn')
   })
 })
 

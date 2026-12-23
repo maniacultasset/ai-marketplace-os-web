@@ -8,7 +8,7 @@ import { useListOnChoice } from '@/features/products-add/list-on'
 const searchSchema = z.object({
   /** Marketplaces chosen on /add ("amazon,flipkart", or "none"); absent: the default. */
   on: z.string().optional().catch(undefined),
-  /** "photos": open on the Images section ("Photos and basics" on /add and Home). */
+  /** "photos": the Photos section comes first ("Photos and basics" on /add and Home). */
   start: z.enum(['photos']).optional().catch(undefined),
 })
 
@@ -29,5 +29,5 @@ function GuidedRoute() {
 function Guided() {
   const { on, start } = Route.useSearch()
   const { listOn, pending } = useListOnChoice(on)
-  return <GuidedForm listOn={listOn} listOnPending={pending} startAt={start === 'photos' ? 'media' : undefined} />
+  return <GuidedForm listOn={listOn} listOnPending={pending} photosFirst={start === 'photos'} />
 }
