@@ -63,7 +63,7 @@ test.describe('setup wizard', () => {
 
     const voice = `Plain and warm, e2e ${Date.now()}`
     const patch = page.waitForRequest((r) => r.method() === 'PATCH' && r.url().endsWith('/api/v1/tenants/me'))
-    await page.getByLabel('Brand voice').fill(voice)
+    await page.getByLabel('How should your listings sound? (optional)').fill(voice)
     await page.getByLabel('Brand name').focus() // blur the voice field
     const req = await patch
     expect(req.headers()['if-match']).toMatch(/^"/)
@@ -103,11 +103,11 @@ test.describe('setup wizard', () => {
     await patchProfile(request, token, { name: theirName })
 
     const mine = `Mine e2e ${Date.now()}`
-    await page.getByLabel('Brand voice').fill(mine)
+    await page.getByLabel('How should your listings sound? (optional)').fill(mine)
     await page.getByTestId('setup-continue').click()
     await expect(page.getByText('Someone saved a newer version')).toBeVisible()
     await expect(page.getByLabel('Brand name')).toHaveValue(theirName)
-    await expect(page.getByLabel('Brand voice')).toHaveValue(mine)
+    await expect(page.getByLabel('How should your listings sound? (optional)')).toHaveValue(mine)
     await shot(page, 'stale')
 
     await page.getByTestId('setup-continue').click()
@@ -119,7 +119,7 @@ test.describe('setup wizard', () => {
   test('Save and exit saves first, then goes Home', async ({ page, request }) => {
     await loginAs(page, USERS.bharat.owner, '/setup/brand')
     const voice = `Exit e2e ${Date.now()}`
-    await page.getByLabel('Brand voice').fill(voice)
+    await page.getByLabel('How should your listings sound? (optional)').fill(voice)
     await page.getByTestId('save-and-exit').click()
     await expect(page).toHaveURL(/\/home$/)
     expect((await getProfile(request, await ownerToken(request))).body.tone).toBe(voice)
