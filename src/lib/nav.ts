@@ -196,7 +196,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'user',
     action: 'tenant:read',
     placement: 'user',
-    keywords: ['profile', 'brand', 'switch'],
+    keywords: ['profile', 'brand', 'switch', 'workspace', 'agency', 'add brand'],
     description: 'Your email, role and brands',
   },
   {

@@ -131,7 +131,7 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold text-ink">Import listings from Amazon</p>
-          <p className="mt-1 text-small text-ink-2">Kuinn reads your existing Amazon listings so it can check their health. Nothing is changed on Amazon.</p>
+          <p className="mt-1 text-small text-ink-2">Kuinn reads your existing Amazon listings and shows them on this page. Nothing is changed on Amazon.</p>
         </div>
         {reconnect ? null : (
           <Button size="sm" onClick={go} disabled={start.isPending || !!view?.working} data-testid="import-start">

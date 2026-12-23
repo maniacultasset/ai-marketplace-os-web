@@ -32,6 +32,12 @@ const OUTCOME_CHIP: Record<BatchView['outcome'], { status: Parameters<typeof Sta
   stopped: { status: 'paused', label: 'Stopped' },
 }
 
+/** A run can end with no failed row and still leave rows undrafted because of their category: then it is not "Done". */
+function outcomeChip(view: BatchView) {
+  if (view.outcome !== 'succeeded' || !view.noCategory) return OUTCOME_CHIP[view.outcome]
+  return view.drafted ? OUTCOME_CHIP.partial : { ...OUTCOME_CHIP.partial, label: 'Not drafted' }
+}
+
 function Count({ value, label, tone }: { value: number; label: string; tone?: 'success' | 'attention' }) {
   return (
     <div className="rounded-tile border border-line bg-surface px-3 py-2">
@@ -214,7 +220,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
     )
   const b = q.data
   const view = batchView(b)
-  const chip = OUTCOME_CHIP[view.outcome]
+  const chip = outcomeChip(view)
   const stopped = view.outcome === 'stopped' && view.waiting > 0
   // The AI cost is for the owner only until it is a product decision for sellers (plan 2.9).
   const cost = isOwner ? costText(b.items?.cost_usd) : null
@@ -231,7 +237,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
           </div>
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
         </div>
-        <ProgressBar value={view.progress} tone={view.outcome === 'succeeded' ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
+        <ProgressBar value={view.progress} tone={view.outcome === 'succeeded' && !view.noCategory ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* The four counts add up to the run's rows: a blocked draft counts once, under attention. */}
           <Count value={view.ready} label={view.blocked ? 'ready for review' : 'drafted'} tone="success" />

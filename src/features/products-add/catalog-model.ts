@@ -10,7 +10,7 @@
  */
 import type { Schema, V1Paths } from '@/api/types'
 import type { ChipStatus } from '@/components/la/status-chip'
-import { isUngraded, toNumber } from '@/components/la/health-model'
+import { confidenceWord, isUngraded, percentText, toNumber } from '@/components/la/health-model'
 import { categoryLabel } from '@/features/products/categories'
 import { isApprovedPaused, listingChip, needsYourInfo, type ChipContext, type ChipView } from '@/lib/listing-chip'
 import { draftOpen } from '@/features/marketplaces/meta'
@@ -458,6 +458,18 @@ const scoreOf = (h: Pick<ListingHealth, 'score'>): number | null => toNumber(h.s
 
 /** A graded scan: a known score band and a readable score. Only these show and sort by a number. */
 export const isGradedHealth = (h: Pick<ListingHealth, 'score' | 'band'>) => !isUngraded(h.band) && scoreOf(h) !== null
+
+/**
+ * What a listed score rests on: "88% of checks, Medium confidence" (a score is never shown without
+ * it, docs/DESIGN.md `ScoreSummary`). Null when there is no score to explain. A server without
+ * `coverage` leaves the confidence alone.
+ */
+export function healthBasis(h: Pick<ListingHealth, 'score' | 'band' | 'coverage' | 'confidence'>): string | null {
+  if (!isGradedHealth(h)) return null
+  const coverage = percentText(h.coverage)
+  const parts = [coverage && `${coverage} of checks`, h.confidence && `${confidenceWord(h.confidence)} confidence`]
+  return parts.filter(Boolean).join(', ') || null
+}
 
 export interface RowHealth {
   health: ListingHealth

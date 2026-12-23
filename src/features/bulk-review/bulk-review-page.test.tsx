@@ -238,7 +238,7 @@ describe('BulkReviewPage', () => {
   })
 
   it('shows each listing’s health in the table and on the phone card, as Products does', async () => {
-    const health = (score: string, band: string, confidence = 'high') => ({ scan_id: `s-${score}`, score, band, confidence, finished_at: '2026-12-09T09:00:00Z' })
+    const health = (score: string, band: string, confidence = 'high') => ({ scan_id: `s-${score}`, score, band, confidence, coverage: '0.6400', finished_at: '2026-12-09T09:00:00Z' })
     s.rows = [
       listing('a', { latest_health: health('55.40', 'at_risk', 'low') }),
       listing('b', { latest_health: health('30.00', 'insufficient_data') }),
@@ -248,7 +248,8 @@ describe('BulkReviewPage', () => {
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
     expect(within(table()).getByRole('columnheader', { name: 'Health' })).toBeTruthy()
     const [risk, thin] = within(table()).getAllByTestId('health-cell')
-    expect(risk!.textContent).toMatch(/^55.*At risk.*Provisional$/)
+    // The score is followed by what it rests on (a score never shows without coverage and confidence).
+    expect(risk!.textContent).toMatch(/^55.*At risk.*Provisional64% of checks, Low confidence$/)
     // No number under an ungraded band, and never 0 for a listing with no scan.
     expect(thin!.textContent).toContain('Not enough data')
     expect(thin!.textContent).not.toContain('30')

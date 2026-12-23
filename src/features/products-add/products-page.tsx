@@ -31,7 +31,7 @@ import {
   type ChipStatus,
   type MarketplaceId,
 } from '@/components/la'
-import { confidenceWord, isProvisional, scoreText, type Band } from '@/components/la/health-model'
+import { isProvisional, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -65,6 +65,7 @@ import {
   filterCatalog,
   HEALTH_FILTERS,
   HEALTH_SORTS,
+  healthBasis,
   isGradedHealth,
   LISTING_FILTERS,
   mergeById,
@@ -188,7 +189,7 @@ function MarketCell({ row, id, className }: { row: CatalogRow; id: MarketplaceId
 
 /**
  * The row's listing health (V2): the band chip with the score beside it, Provisional on low
- * confidence. No number under an ungraded band ("Not enough data"), and "Not scanned" when no
+ * confidence, and what the score rests on in one small line (`healthBasis`). No number under an ungraded band ("Not enough data"), and "Not scanned" when no
  * listing has a scan, never 0. With two scanned listings it names the marketplace it shows.
  */
 function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
@@ -199,12 +200,12 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   const { health, marketplace, scanned } = shown
   const score = isGradedHealth(health) ? scoreText(health.score) : null
   const name = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? marketplace
-  const confidence = health.confidence ? `${confidenceWord(health.confidence)} confidence` : null
+  const basis = healthBasis(health)
   return (
     <span
       className={cn(ABOVE, 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1', card ? '' : 'max-w-full')}
       data-testid="health-cell"
-      title={[scanned > 1 ? `Worst of ${scanned} listings: ${name}` : name, confidence].filter(Boolean).join(' · ')}
+      title={scanned > 1 ? `Worst of ${scanned} listings: ${name}` : name}
     >
       {score !== null ? (
         <b className="text-small font-semibold text-ink tabular-nums" data-testid="health-score">
@@ -214,6 +215,7 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
       <BandChip band={(health.band ?? 'unknown') as Band} />
       {isProvisional(health.confidence) ? <ProvisionalTag /> : null}
       {scanned > 1 ? <small className="text-caption text-ink-3">{name}</small> : null}
+      {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2" data-testid="health-basis">{basis}</small> : null}
     </span>
   )
 }

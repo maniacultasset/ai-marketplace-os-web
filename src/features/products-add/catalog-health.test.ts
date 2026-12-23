@@ -3,7 +3,7 @@
  * read the same pick (catalog-model `rowHealth`, `filterByHealth`, `sortByHealth`).
  */
 import { describe, expect, it } from 'vitest'
-import { filterByHealth, isGradedHealth, rowHealth, sortByHealth, type CatalogRow, type ListingHealth } from './catalog-model'
+import { filterByHealth, healthBasis, isGradedHealth, rowHealth, sortByHealth, type CatalogRow, type ListingHealth } from './catalog-model'
 import { cleanProductsSearch, productsSearchSchema } from './products-search'
 
 const AT = '2026-12-20T09:00:00Z'
@@ -66,6 +66,22 @@ describe('isGradedHealth', () => {
     expect(isGradedHealth(health('72.5', null))).toBe(false)
     expect(isGradedHealth(health('72.5', 'brand_new' as never))).toBe(false)
     expect(isGradedHealth(health('', 'healthy'))).toBe(false)
+  })
+})
+
+describe('healthBasis', () => {
+  it('says how much was checked and how sure the score is', () => {
+    expect(healthBasis(health('72.5', 'needs_work', { coverage: '0.8800', confidence: 'medium' }))).toBe('88% of checks, Medium confidence')
+  })
+
+  it('keeps the confidence when the server sends no coverage, and is null with neither', () => {
+    expect(healthBasis(health('72.5', 'needs_work'))).toBe('High confidence')
+    expect(healthBasis(health('72.5', 'needs_work', { coverage: null }))).toBe('High confidence')
+    expect(healthBasis(health('72.5', 'needs_work', { confidence: null }))).toBeNull()
+  })
+
+  it('is null when no score is shown', () => {
+    expect(healthBasis(health('30', 'insufficient_data', { coverage: '0.4' }))).toBeNull()
   })
 })
 
