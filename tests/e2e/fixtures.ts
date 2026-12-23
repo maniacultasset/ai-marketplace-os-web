@@ -84,6 +84,24 @@ export const test = base
 export { expect }
 
 /**
+ * Record the JSON bodies the page POSTs to `path` (under /api/v1), from its next load on. They are
+ * read in the page: the app fetches with a Request object, and Chrome can leave its body out of
+ * Playwright's postData(). Call before the page loads; the returned function reads them.
+ */
+export async function recordPosts(page: Page, path: string) {
+  await page.addInitScript((url) => {
+    const w = window as unknown as { __posts?: string[] }
+    const orig = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      const req = new Request(input, init)
+      if (req.method === 'POST' && req.url.endsWith(url)) (w.__posts ??= []).push(await req.clone().text())
+      return orig(req)
+    }
+  }, `/api/v1${path}`)
+  return async () => (await page.evaluate(() => (window as unknown as { __posts?: string[] }).__posts ?? [])).map((b) => JSON.parse(b) as unknown)
+}
+
+/**
  * Fill an input and check the value sticks. A freshly mounted react-hook-form field can drop a
  * value typed in the first few milliseconds (a re-render re-attaches the field's ref and writes
  * the stored value back). No person types that fast; Playwright does, so retry until it holds.
