@@ -6495,6 +6495,11 @@ export interface components {
              * @description The report's Content Quality score (T S A K only).
              */
             score?: number | string | null;
+            /**
+             * Score Change
+             * @description This scan's Content Quality score minus the score of its previous scan; null when there is none to compare.
+             */
+            score_change?: number | null;
             /** Snapshot Id */
             snapshot_id?: string | null;
             /**
@@ -6552,6 +6557,11 @@ export interface components {
              * @description The report's Content Quality score (T S A K only).
              */
             score?: number | string | null;
+            /**
+             * Score Change
+             * @description This scan's Content Quality score minus the score of its previous scan; null when there is none to compare.
+             */
+            score_change?: number | null;
             /** Snapshot Id */
             snapshot_id?: string | null;
             /**

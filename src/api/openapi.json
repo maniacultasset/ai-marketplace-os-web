@@ -7829,6 +7829,18 @@
             "description": "The report's Content Quality score (T S A K only).",
             "title": "Score"
           },
+          "score_change": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This scan's Content Quality score minus the score of its previous scan; null when there is none to compare.",
+            "title": "Score Change"
+          },
           "snapshot_id": {
             "anyOf": [
               {
@@ -8042,6 +8054,18 @@
             ],
             "description": "The report's Content Quality score (T S A K only).",
             "title": "Score"
+          },
+          "score_change": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This scan's Content Quality score minus the score of its previous scan; null when there is none to compare.",
+            "title": "Score Change"
           },
           "snapshot_id": {
             "anyOf": [
