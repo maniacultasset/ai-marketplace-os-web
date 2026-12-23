@@ -315,10 +315,11 @@ test.describe('inbox', () => {
         await page.goto(`/inbox?item=task:${task.id}`)
         const detail = page.getByTestId('task-detail')
         await expect(detail).toHaveAttribute('data-task-id', task.id)
-        await expect(detail.getByTestId('task-question')).toHaveText(task.question)
+        // The API writes a fact's key ("the mrp"); the screen puts MRP, SKU, HSN and GST in capitals.
+        await expect(detail.getByTestId('task-question')).toHaveText(task.question, { ignoreCase: true })
         // A photo task's codes are put into words, so its text is not the API's.
         if (card === 'image_replacement') await expect(detail.getByTestId('task-reason')).not.toBeEmpty()
-        else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason)
+        else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason, { ignoreCase: true })
 
         const answer = detail.getByRole('region', { name: 'Your answer' })
         if (card.startsWith('answer:')) {
@@ -376,6 +377,14 @@ test.describe('inbox', () => {
         }
       })
     }
+    // beforeAll's products have no MRP, and the question and its reason say it in capitals.
+    const mrp = tasks.find((t) => t.target_path === 'facts.mrp')
+    expect(mrp).toBeTruthy()
+    await page.goto(`/inbox?item=task:${mrp!.id}`)
+    const detail = page.getByTestId('task-detail')
+    await expect(detail).toHaveAttribute('data-task-id', mrp!.id)
+    await expect(detail.getByTestId('task-question')).toContainText('MRP')
+    await expect(detail).not.toContainText(/\bmrp\b/)
     expect(sent).toEqual([])
   })
 

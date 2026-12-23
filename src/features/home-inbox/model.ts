@@ -22,6 +22,7 @@ export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
 import { needsYourInfoLabel } from '@/lib/listing-chip'
+import { withAcronyms } from '@/lib/seller-text'
 
 type Listing = Schema<'ListingOut'>
 type Marketplace = Schema<'Marketplace'>
@@ -949,9 +950,9 @@ export const IMAGE_PROBLEMS: Readonly<Record<string, string>> = {
 const IMAGE_PROBLEM_DEFAULT = 'it does not meet the marketplace photo rules'
 const LEGACY_IMAGE_REASON = /^The current image failed these checks: (.+?)(?: \.\.\.)?\.?$/
 
-/** A question's reason, with an old image reason's raw check codes put in plain words. */
+/** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */
 export function taskReason(task: Pick<Task, 'kind' | 'reason'>): string {
-  const reason = task.reason ?? ''
+  const reason = withAcronyms(task.reason ?? '')
   if (task.kind !== 'image_replacement') return reason
   const m = LEGACY_IMAGE_REASON.exec(reason.trim())
   if (!m) return reason
