@@ -6,8 +6,8 @@
  * - `ScoreSummary`: the Content Quality score as a ring with its band word, ALWAYS with coverage and
  *   confidence in plain words (the ring is not exported on its own, so a score can never appear
  *   without them). Low confidence shows the score as "Provisional".
- * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Blocked / Not
- *   measured yet).
+ * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Serious problem /
+ *   Not measured yet).
  * - `DimensionBars`: the four content dimensions as labelled meters, plus "Images: Not scored in V2".
  * - `IssueCard`: one fix-list item, in the server's order (the caller keeps the array order).
  * - Evidence (2.5): "See the checks" under each dimension, "See the evidence" on the compliance panel
@@ -106,7 +106,7 @@ export function BandChip({ band, className }: { band: Band; className?: string }
   return <MetaChip meta={bandMeta(band)} className={className} testId="band-chip" />
 }
 
-/** "● Clear", "▲ Issues", "■ Blocked", "○ Not measured yet" (neutral). */
+/** "● Clear", "▲ Issues", "■ Serious problem", "○ Not measured yet" (neutral). */
 export function ComplianceChip({ state, className }: { state: ComplianceState; className?: string }) {
   return <MetaChip meta={complianceMeta(state)} className={className} testId="compliance-chip" />
 }
@@ -384,7 +384,7 @@ export function CompliancePanel({
   hardGates?: readonly string[]
   /** The report's C-dimension check results, for each check's outcome word and evidence. */
   results?: readonly CheckResult[]
-  /** The report is Critical: the page's banner says the listing is blocked, so this card never points elsewhere for it. */
+  /** The report is Critical: the page's banner says what to fix first, so this card never points elsewhere. */
   critical?: boolean
   className?: string
 }) {
@@ -408,7 +408,7 @@ export function CompliancePanel({
             <li key={id}>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-ink">{healthCheckName(id)}</span>
-                {gates.has(id) ? <MetaChip meta={COMPLIANCE_META.blocked}>Blocking</MetaChip> : <OutcomeChip check={byId.get(id)} testId={`compliance-check-${id}`} />}
+                {gates.has(id) ? <MetaChip meta={COMPLIANCE_META.blocked} /> : <OutcomeChip check={byId.get(id)} testId={`compliance-check-${id}`} />}
               </span>
               <NoDataReason check={byId.get(id)} />
             </li>
@@ -508,6 +508,7 @@ export function IssueCard({
   issue,
   position,
   checks = [],
+  who,
   where,
   action,
   className,
@@ -515,6 +516,8 @@ export function IssueCard({
   issue: HealthIssue
   position?: number
   checks?: readonly CheckResult[]
+  /** Who does the work, when it is not the usual answer (a listing that is not in Kuinn). */
+  who?: string
   where?: ReactNode
   action?: ReactNode
   className?: string
@@ -546,7 +549,7 @@ export function IssueCard({
         ) : null}
         <dt className="text-ink-3">Who</dt>
         <dd>
-          {whoText(issue)}
+          {who ?? whoText(issue)}
           {where ? <> · {where}</> : null}
         </dd>
         {issue.fix ? (

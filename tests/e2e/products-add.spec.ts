@@ -40,6 +40,18 @@ const skuField = (page: Page) => page.getByRole('textbox', { name: 'SKU', exact:
 const bulkFile = (page: Page, caps: Record<string, boolean>) =>
   page.getByLabel(caps.listing_health_enabled ? 'CSV or Excel file' : 'CSV file', { exact: true })
 
+test('on a phone every field is 16 px, so iOS does not zoom, and the form does not scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await loginAs(page, USERS.acme.owner, '/add/guided')
+  await expect(page.getByRole('textbox').first()).toBeVisible()
+  const sizes = await page
+    .locator('input:visible, select:visible, textarea:visible')
+    .evaluateAll((els) => els.map((el) => Number.parseFloat(getComputedStyle(el).fontSize)))
+  expect(sizes.length).toBeGreaterThan(0)
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
 test.describe('products table (p07)', () => {
   test('counts come from the API and sum to All', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.reviewer, '/products')
@@ -111,6 +123,59 @@ test.describe('products table (p07)', () => {
     const bodies = await page.evaluate(() => (window as unknown as { __generateBodies?: string[] }).__generateBodies ?? [])
     expect(bodies).toHaveLength(1)
     expect(JSON.parse(bodies[0]!)).toMatchObject({ marketplace: 'amazon', force_regenerate: false })
+  })
+
+  test('add marketplace for two products starts one server run and shows its progress, or says calmly why not', async ({ page }) => {
+    const tokens = await apiLogin(page.request, USERS.acme.operator)
+    const me = await page.request.get('/api/v1/tenants/me', { headers: { Authorization: `Bearer ${tokens.access_token}` } })
+    const caps = ((await me.json()) as { capabilities?: Record<string, unknown> }).capabilities
+    test.skip(caps?.listing_health_enabled !== true, 'listing_health_enabled is off for this brand')
+    // Two new products, so neither has an Amazon listing and the run always starts.
+    const skus = ['A', 'B'].map((x) => `KTEST-PW-2P-${Date.now().toString(36).toUpperCase()}-${x}`)
+    for (const sku of skus) {
+      const made = await page.request.post('/api/v1/products', {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+        data: {
+          sku,
+          title: `E2E two products ${sku}`,
+          category: 'ethnic_wear_kurta_sets',
+          mrp: '1499.00',
+          selling_price: '999.00',
+          gender: 'women',
+          identifier_exemption: true,
+          attributes: { color: 'blue', fabric_type: 'cotton', style: 'Straight' },
+        },
+      })
+      expect(made.status(), await made.text()).toBe(201)
+    }
+    await loginAs(page, USERS.acme.operator, '/products')
+    const table = page.getByRole('table', { name: 'Products' })
+    await expect(table.getByRole('columnheader', { name: 'Health' })).toBeVisible()
+    for (const sku of skus) await table.getByRole('row').filter({ hasText: sku }).getByRole('checkbox', { name: 'Select row' }).click()
+    await page.getByTestId('bulk-add-marketplace').click()
+    const dialog = page.getByRole('dialog', { name: 'Add marketplace' })
+    await dialog.getByRole('checkbox', { name: /Amazon/ }).click()
+    const start = dialog.getByTestId('start-generate')
+    await expect(start).toBeEnabled()
+    const singles: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/api/v1/listings/generate')) singles.push(r.url())
+    })
+    const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/listings/generate/batch') && r.request().method() === 'POST')
+    await start.click()
+    const res = await answered
+    expect(res.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/)
+    if (res.status() === 202) {
+      const { batch_id } = (await res.json()) as { batch_id: string }
+      await expect(page).toHaveURL(new RegExp(`batch=${batch_id}`))
+      await expect(page.getByTestId('batch-progress')).toBeVisible()
+      // The run is found again after a reload.
+      await page.reload()
+      await expect(page.getByTestId('batch-progress')).toBeVisible()
+    } else {
+      await expect(dialog.getByTestId('run-refusal-calm')).toBeVisible()
+    }
+    expect(singles).toEqual([])
   })
 })
 

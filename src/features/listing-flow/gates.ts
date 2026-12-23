@@ -27,6 +27,7 @@
  *     summary never adds recommendations to what must be fixed.
  */
 import type { Schema } from '@/api/types'
+import { ADVISORY_SOURCES } from '@/features/inbox/model'
 import type { Listing, ValidationSummary } from '@/features/listings/model'
 import { isRecommendation } from './recommended'
 
@@ -186,11 +187,12 @@ type OpenIssue = Pick<
 
 /**
  * The open blocking issues the server counts in `needs_you_count` (backend
- * listing_issues.open_error_counts): severity error, on the current version or on none.
+ * listing_issues.open_error_counts): severity error, on the current version or on none. A health or
+ * monitor issue is advice and stops no approval, so it is never one of them.
  */
 export function issueFindings(issues: readonly OpenIssue[], currentVersionId: string | null | undefined): ErrorItem[] {
   return issues
-    .filter((i) => i.status === 'open' && i.severity === 'error' && (i.listing_version_id == null || i.listing_version_id === currentVersionId))
+    .filter((i) => i.status === 'open' && i.severity === 'error' && !ADVISORY_SOURCES.has(i.source) && (i.listing_version_id == null || i.listing_version_id === currentVersionId))
     .map((i) => ({
       field: i.field_path,
       error_code: i.error_code,

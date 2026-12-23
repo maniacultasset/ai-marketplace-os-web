@@ -167,6 +167,14 @@ describe('gates', () => {
     expect(twice.find((x) => x.id === 'media')!.findings).toHaveLength(1)
   })
 
+  it.each(['health', 'monitor'])('a serious %s issue never makes a check read as blocked: it stops no approval', (source) => {
+    const row = { status: 'open', severity: 'error', listing_version_id: V1, field_path: 'title', error_code: 'TITLE_KEYWORD_STUFFING', error_class: 'validation', message: 'Fix the title.', source }
+    const other = { ...row, source: 'vision_model' }
+    expect(issueFindings([row, other] as never, V1).map((i) => i.source)).toEqual(['vision_model'])
+    const gates = rollUpGates({ listing: baseListing, validation: validation([]), rules: null, preview: null, imageCount: 1, issues: issueFindings([row] as never, V1) })
+    expect(gateCounts(gates).blocked).toBe(0)
+  })
+
   it('offers Regenerate on Review for a fact answered after the version was written', () => {
     const t = (over: Record<string, unknown>) => ({ kind: 'missing_fact' as const, product_id: 'p1', answered_at: '2026-11-09T10:00:00Z', ...over })
     expect(answeredAfter([t({})], 'p1', '2026-11-09T09:00:00Z')).toBe(true)

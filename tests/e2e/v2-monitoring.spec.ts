@@ -1,22 +1,40 @@
+import type { Page } from '@playwright/test'
 import { expect, loginAs, test, USERS, visibleNavIds } from './fixtures'
-import { auth, expectNoAlert, session, V2, watchApi, type PageBody } from './v2-support'
+import { monitoringAlert, type Alert } from './v2-alert'
+import { disconnectAmazon } from './v2-live'
+import { auth, expectNoAlert, onPhoneAs, session, V2, watchApi, type Capabilities, type PageBody } from './v2-support'
 
 /**
- * V2 Week 2: monitoring alerts (/monitoring), the Monitoring row on Home and the change timeline
- * on a listing's health page. Live backend, no mocks. Read-only: nothing is acknowledged.
+ * V2 Week 2: monitoring alerts (/monitoring), the Monitoring row on Home, the alert's row in the
+ * Inbox and the change timeline on a listing's health page. Live backend, no mocks. Nothing is
+ * acknowledged.
  *
  * Switch: capabilities.monitoring_enabled (true only with listing_health_enabled). Off: no nav
  * item, no Home row, a calm "not on" page and 501 from the API. On: every count is checked
- * against the same GET /monitoring/alerts read the page makes. The seed may hold no alerts, so
- * the empty states are accepted. The Home row sits on the dashboard only (a brand with listings).
+ * against the same GET /monitoring/alerts read the page makes. The three alert tests share one
+ * alert that v2-alert.ts makes on the fake marketplace; what that needs is listed there and in
+ * README "End-to-end tests", and they skip by name without it. The Home row sits on the
+ * dashboard only (a brand with listings).
  *
  * Tenant: Acme Apparel.
  */
 
 const OWNER = USERS.acme.owner
-type Alert = { id: string; message: string }
+
+/** One alert per worker: the first test that needs it waits for it. */
+let made: ReturnType<typeof monitoringAlert> | null = null
+async function sharedAlert(page: Page, token: string, caps: Capabilities): Promise<Alert> {
+  made ??= monitoringAlert(page.request, token, caps)
+  const got = await made
+  test.skip('skip' in got, 'skip' in got ? got.skip : '')
+  return (got as { alert: Alert }).alert
+}
 
 test.describe('V2 monitoring', V2, () => {
+  test.afterAll(async ({ request }) => {
+    await disconnectAmazon(request)
+  })
+
   test('off: no nav item, no Home row, a calm page and a 501', async ({ page }) => {
     const { token, caps } = await session(page.request, OWNER)
     test.skip(caps.monitoring_enabled === true, 'monitoring_enabled is on for this brand')
@@ -35,6 +53,59 @@ test.describe('V2 monitoring', V2, () => {
     const api = await page.request.get('/api/v1/monitoring/alerts?state=open', { headers: auth(token) })
     expect(api.status()).toBe(501)
     expect((await api.json()).error.type).toBe('NOT_IMPLEMENTED')
+  })
+
+  test('an alert opens its detail and lifecycle in words, with the id in the URL', async ({ page, browser }) => {
+    test.setTimeout(420_000)
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
+    const alert = await sharedAlert(page, token, caps)
+
+    await loginAs(page, OWNER, `/monitoring?listing=${alert.listing_id}`)
+    const row = page.getByTestId('alert-row').filter({ hasText: alert.message })
+    await expect(row).toHaveCount(1)
+    await row.click()
+    await expect(page).toHaveURL(new RegExp(`alert=${alert.id}`))
+    const detail = page.getByTestId('alert-detail')
+    await expect(detail).toContainText(alert.message)
+    await expect(detail.getByTestId('alert-lifecycle-line')).not.toBeEmpty()
+    await expect(detail.getByRole('link', { name: 'Open listing health' })).toHaveAttribute('href', `/listings/${alert.listing_id}/health`)
+    if (alert.lifecycle === 'open') await expect(detail.getByTestId('acknowledge')).toBeVisible()
+    await expectNoAlert(page)
+
+    // On a small phone the alert takes the screen, with nothing cut off sideways.
+    await onPhoneAs(browser, OWNER, `/monitoring?listing=${alert.listing_id}&alert=${alert.id}`, async (p) => {
+      await expect(p.getByTestId('alert-detail')).toContainText(alert.message)
+    })
+  })
+
+  test('the alert shows in the Inbox', async ({ page }) => {
+    test.setTimeout(420_000)
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
+    const alert = await sharedAlert(page, token, caps)
+
+    await loginAs(page, OWNER, '/inbox?view=issues')
+    await expect(page.getByTestId('inbox-list')).toContainText('Buyers can’t buy this')
+    // Its own row, or inside its group when several listings share the problem: the link opens it.
+    await page.goto(`/inbox?view=issues&item=issue:${alert.id}`)
+    const pane = page.locator(`[data-testid="issue-pane"][data-issue-id="${alert.id}"]`)
+    await expect(pane).toBeVisible()
+    await expect(pane.getByRole('heading', { name: 'Buyers can’t buy this' })).toBeVisible()
+    await expectNoAlert(page)
+  })
+
+  test('the change behind the alert is on the listing’s timeline', async ({ page }) => {
+    test.setTimeout(420_000)
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
+    const alert = await sharedAlert(page, token, caps)
+
+    await loginAs(page, OWNER, `/listings/${alert.listing_id}/health`)
+    const lost = page.getByTestId('monitoring-timeline').locator('[data-testid="timeline-event"][data-kind="buyable_lost"]').first()
+    await expect(lost).toContainText('Shoppers can no longer buy it')
+    await expect(lost).toContainText('Before: can be bought, shows in search. Now: shows in search.')
+    await expectNoAlert(page)
   })
 
   test('the alert list matches GET /monitoring/alerts, and Open / All live in the URL', async ({ page }) => {
@@ -58,21 +129,6 @@ test.describe('V2 monitoring', V2, () => {
     await all
     await expect(page).toHaveURL(/state=all/)
     await expectNoAlert(page)
-  })
-
-  test('an alert opens its detail and lifecycle in words, with the id in the URL', async ({ page }) => {
-    const { token, caps } = await session(page.request, OWNER)
-    test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
-    const res = await page.request.get('/api/v1/monitoring/alerts?state=all&limit=1', { headers: auth(token) })
-    const alert = ((await res.json()) as PageBody<Alert>).data[0]
-    test.skip(!alert, 'no monitoring alert in this brand')
-
-    await loginAs(page, OWNER, '/monitoring?state=all')
-    await page.getByTestId('alert-row').first().click()
-    await expect(page).toHaveURL(new RegExp(`alert=${alert!.id}`))
-    const detail = page.getByTestId('alert-detail')
-    await expect(detail).toContainText(alert!.message)
-    await expect(detail.getByTestId('alert-lifecycle-line')).not.toBeEmpty()
   })
 
   test('Home row: the open alert count from the same read, and a link to /monitoring', async ({ page }) => {

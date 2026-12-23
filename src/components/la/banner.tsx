@@ -41,10 +41,11 @@ export function Banner({
   const t = TONE[tone]
   const glyph = icon === undefined ? t.icon : icon
   return (
-    <div role={role} data-testid={testId} className={cn('flex items-start gap-3 rounded-banner border px-4 py-3 text-body', t.box, className)}>
+    <div role={role} data-testid={testId} className={cn('flex flex-wrap items-start gap-3 rounded-banner border px-4 py-3 text-body', t.box, className)}>
       {/* Tone tile: flat on a tinted banner, raised on the white neutral one. */}
       {glyph ? <IconTile icon={glyph} tone={t.tile} size="sm" flat={tone !== 'neutral'} className="-my-1" /> : null}
-      <div className="min-w-0 flex-1">
+      {/* On a phone the text keeps a readable width, and an action that no longer fits goes under it. */}
+      <div className="min-w-0 flex-1 basis-44 sm:basis-0">
         {title ? <p className="font-bold">{title}</p> : null}
         {children ? <div className={cn(title && 'mt-0.5')}>{children}</div> : null}
       </div>

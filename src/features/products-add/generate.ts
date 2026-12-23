@@ -7,6 +7,8 @@
  * the parts the client can know up front so the dialog never sends a request it knows will fail:
  *   - a variant (parent_product_id set)           → 422 product_id: generate the style instead;
  *   - a listing already past `created`             → 409 INVALID_STATUS_TRANSITION (without force).
+ *     The server's own run for a selection (POST /listings/generate/batch, `onServer`) also writes a
+ *     listing that `failed` again (services/bulk_draft/items.py `classify`).
  * Everything else (no template for the category: 422 category; rate limit or daily budget: 429) is
  * reported per item.
  *
@@ -36,6 +38,9 @@ export interface GeneratePlan {
   skipped: { product: Pick<Product, 'id' | 'sku' | 'title'>; marketplace: Marketplace; reason: SkipReason }[]
 }
 
+/** One server run takes at most this many products (BatchDraftRequest). */
+export const DRAFT_RUN_MAX = 200
+
 export const SKIP_COPY: Record<SkipReason, string> = {
   variant: 'Variants are listed through their style.',
   'already-listed': 'Already has a listing there.',
@@ -46,6 +51,7 @@ export function planGenerate(
   marketplaces: readonly Marketplace[],
   listingsOf: (productId: string) => Partial<Record<Marketplace, Pick<Listing, 'status'>>>,
   newKey: () => string = newIdempotencyKey,
+  onServer = false,
 ): GeneratePlan {
   const plan: GeneratePlan = { send: [], skipped: [] }
   for (const p of products) {
@@ -56,7 +62,7 @@ export function planGenerate(
         continue
       }
       const existing = listingsOf(p.id)[m]
-      if (existing && existing.status !== 'created') {
+      if (existing && existing.status !== 'created' && !(onServer && existing.status === 'failed')) {
         plan.skipped.push({ product, marketplace: m, reason: 'already-listed' })
         continue
       }

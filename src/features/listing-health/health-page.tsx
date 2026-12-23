@@ -42,7 +42,7 @@ import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFix
 import { FixPanel } from './fix-panel'
 import { dataAsOf, eventText, healthSentence, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
 
-function HealthSkeleton() {
+export function HealthSkeleton() {
   return (
     <div aria-busy="true" className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
       <div className="flex flex-col gap-4">
@@ -106,15 +106,16 @@ function ScanState({ scan, action, hasReport }: { scan: HealthScan; action: Reac
 }
 
 /** The scans in the history, and how to read more of them or open one. */
-interface ScanHistory {
+export interface ScanHistory {
   rows: readonly HealthScanSummary[]
   open: (scanId: string) => void
   /** Null when every scan is shown. */
   older: { load: () => void; loading: boolean; failed: boolean } | null
 }
 
-function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: ScanHistory; shownId: string | null }) {
-  const fixes = useListingFixHistory(listingId)
+/** `listingId` null: the listing is not in Kuinn, so it has scans and no fixes. */
+function HistoryCard({ listingId, scans, shownId }: { listingId: string | null; scans: ScanHistory; shownId: string | null }) {
+  const fixes = useListingFixHistory(listingId ?? 'none', { enabled: listingId !== null })
   const events = fixes.data?.events ?? []
   return (
     <LaCard data-testid="health-history">
@@ -161,8 +162,8 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
           {scans.older.loading ? 'Loading…' : 'Show older scans'}
         </Button>
       ) : null}
-      <h4 className="mt-5 text-small font-bold text-ink">Fixes</h4>
-      {fixes.isPending ? (
+      {listingId ? <h4 className="mt-5 text-small font-bold text-ink">Fixes</h4> : null}
+      {!listingId ? null : fixes.isPending ? (
         <Skeleton className="mt-2 h-10 w-full" />
       ) : fixes.error ? (
         <p className="mt-2 text-small text-ink-2">{isNotImplemented(fixes.error) ? 'Fix history is not available yet.' : 'Couldn’t load the fix history.'}</p>
@@ -206,19 +207,23 @@ function PlaceLink({ place, listingId, productId, className }: { place: ReturnTy
   )
 }
 
-function HealthReportView({
+export function HealthReportView({
   listingId,
   scan,
   listing,
   scans,
   past,
+  marketplace,
 }: {
-  listingId: string
+  /** Null: the listing is not in Kuinn. The report is then read-only: no Fix, no link to a product or an Inbox it does not have. */
+  listingId: string | null
   scan: HealthScan
-  listing: ReturnType<typeof useListing>['data']
+  listing?: ReturnType<typeof useListing>['data']
   scans: ScanHistory
   /** An earlier report opened from the history: nothing here is about the listing as it is now. */
   past: boolean
+  /** The marketplace's name, for a listing that can only be changed there. */
+  marketplace?: string
 }) {
   const report = scan.report!
   const critical = isCritical(report)
@@ -235,7 +240,8 @@ function HealthReportView({
     : quiet
       ? { title: quiet.title, sub: quiet.head }
       : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
-  const invalidate = useInvalidateHealth(listingId)
+  const changeThere = `Change it on ${marketplace ?? 'the marketplace'}.`
+  const invalidate = useInvalidateHealth(listingId ?? 'none')
   const asOf = dataAsOf(report)
   // The change is of the latest score only, and never beside a score this page does not show.
   const change = past || reason ? null : scoreChangeText(scans.rows.find((s) => s.id === scan.id)?.score_change ?? scan.score_change)
@@ -244,16 +250,21 @@ function HealthReportView({
   return (
     <div className="flex flex-col gap-4">
       {critical ? (
-        <Banner tone="danger" role="status" title={past ? 'Critical: a verified problem blocked this listing at this scan' : 'Critical: a verified problem blocks this listing'} data-testid="critical-banner">
+        <Banner tone="danger" role="status" title={past ? 'Critical: Kuinn found a serious problem in this scan' : 'Critical: Kuinn found a serious problem'} data-testid="critical-banner">
           <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
           {/* Kuinn cannot rewrite it, so the Fix button is not the way: say who acts, and where. */}
-          {!past && firstCritical && !kuinnCanFix(firstCritical) ? (
+          {!past && firstCritical && (!listingId || !kuinnCanFix(firstCritical)) ? (
             <p className="mt-1" data-testid="critical-needs-you">
               This one needs you.{' '}
-              <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
+              {listingId ? (
+                <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
+              ) : (
+                changeThere
+              )}
             </p>
           ) : null}
-          {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
+          {/* The score stops no approval, so a failed gate is where the problem was found, never a block. */}
+          {report.hard_gates?.length ? <p className="mt-1 text-small">{report.hard_gates.length === 1 ? 'Found by this check' : 'Found by these checks'}: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
       ) : null}
       {asOf ? <p className="text-small text-ink-2">Data as of {clock(asOf)}.</p> : null}
@@ -279,7 +290,7 @@ function HealthReportView({
             </p>
           </LaCard>
           {/* A fix is for the listing as it is now, never for a past report. */}
-          {past ? null : (
+          {past || !listingId ? null : (
             <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
           )}
           <LaCard>
@@ -293,11 +304,13 @@ function HealthReportView({
                 {issues.map((issue, i) => (
                   <li key={issue.issue_key}>
                     <IssueCard
-                      issue={issue}
+                      // Without a Kuinn listing there is no change of Kuinn's to announce, and every fix is the seller's.
+                      issue={listingId ? issue : { ...issue, fix: null }}
+                      who={listingId || issue.effort > 2 ? undefined : `You, on ${marketplace ?? 'the marketplace'}`}
                       position={i + 1}
                       checks={checks}
                       where={
-                        !past && sellerPlace(issue, scan.reason) ? (
+                        !past && listingId && sellerPlace(issue, scan.reason) ? (
                           <PlaceLink place={sellerPlace(issue, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="text-brand hover:underline" />
                         ) : null
                       }

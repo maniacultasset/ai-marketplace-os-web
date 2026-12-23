@@ -212,9 +212,11 @@ describe('HealthPage', () => {
       'GET /listing-health/scans/s1': () => json(200, scan('s1', critical, { band: 'critical', hard_gates: ['T06'] })),
     })
     const banner = await screen.findByTestId('critical-banner')
-    expect(banner.textContent).toContain('Critical')
+    expect(banner.textContent).toContain('Critical: Kuinn found a serious problem')
+    // The score never stops an approval, so nothing here says it does.
+    expect(banner.textContent).not.toMatch(/block/i)
     // The gate is named, never a bare code.
-    expect(banner.textContent).toContain('Blocking checks: Title claims')
+    expect(banner.textContent).toContain('Found by this check: Title claims')
     expect(banner.textContent).not.toContain('T06')
     // The report's own evidence is behind the first fix's closed "See why".
     const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
@@ -722,7 +724,9 @@ describe('HealthPage', () => {
       expect(open).toHaveLength(1)
       await user.click(open[0]!)
       expect((await screen.findByTestId('past-report')).textContent).toContain('The listing may have changed since this scan.')
-      expect((await screen.findByTestId('critical-banner')).textContent).toContain('blocked this listing at this scan')
+      const banner = await screen.findByTestId('critical-banner')
+      expect(banner.textContent).toContain('Critical: Kuinn found a serious problem in this scan')
+      expect(banner.textContent).not.toMatch(/block/i)
       expect(screen.getByTestId('scanned-at').textContent).not.toContain('since the last scan')
       expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Health report' }))
       expect(screen.queryByTestId('fix-panel')).toBeNull()

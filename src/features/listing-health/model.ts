@@ -17,6 +17,7 @@ export type HealthFixDetail = V1Paths['/listing-health/fixes/{fix_id}']['get']['
 export type HealthFixAccepted = Schema<'HealthFixAcceptedOut'>
 export type HealthFixEvent = Schema<'HealthFixEventOut'>
 export type HealthFixCheck = Schema<'HealthFixCheckOut'>
+type ListingStatus = Schema<'ListingStatus'>
 export type FixState = HealthFix['state']
 export type ScanStatus = HealthScan['status']
 
@@ -45,6 +46,18 @@ export const isCurrentScan = (scan: Omit<PickableScan, 'status'>, listing: Scann
 export function scanForListing<T extends PickableScan>(scans: readonly T[], listing: ScannedListing | null | undefined): T | null {
   const done = scans.filter((s) => s.status === 'succeeded')
   return done.find((s) => isCurrentScan(s, listing)) ?? done[0] ?? null
+}
+
+/**
+ * Review's sentence for a Critical score. The score is advice: the listing can still be approved, so
+ * it never says "blocks". It names no actor, because a reviewer approves but may not edit. A problem
+ * found on an earlier version may be gone, and a sent listing has no approval ahead of it. `approved`:
+ * the current version has its approval, which it keeps when sending fails or stops.
+ */
+export function criticalLine({ status, approved, earlier }: { status: ListingStatus; approved: boolean; earlier: boolean }): string {
+  if (earlier) return 'Kuinn found a serious problem in an earlier version. This version has no score yet.'
+  if (status === 'published' || status === 'publishing') return 'Kuinn found a serious problem.'
+  return `Kuinn found a serious problem. It should be fixed before ${approved || status === 'approved' ? 'this is sent' : 'approval'}.`
 }
 
 export const SCAN_REASON: Record<HealthScan['reason'], string> = {
@@ -100,6 +113,21 @@ const SCAN_FAILURE: Record<string, string> = {
 }
 
 export const scanFailure = (code: string | null | undefined): string | null => lookup<string | null>(SCAN_FAILURE, code, null)
+
+/**
+ * The same for a listing read from the marketplace. It may have no product in Kuinn, so no line sends
+ * the seller to one: CATEGORY_NOT_MAPPED here means the marketplace's product type fits none of
+ * Kuinn's categories, or more than one (backend listing_health/inputs.py `snapshot_category`).
+ */
+const SNAPSHOT_SCAN_FAILURE: Record<string, string> = {
+  BUDGET_EXCEEDED: 'Today’s health checks are used up. You can check again after 5:30 am IST.',
+  CATEGORY_NOT_MAPPED: 'Kuinn can’t match this kind of product to one of its categories yet, so it can’t score this listing.',
+  JOB_TIMEOUT: 'It took too long. Check it again.',
+  NOT_FOUND: 'Kuinn no longer has this version of the listing.',
+  ...Object.fromEntries(AI_PAUSED_CODES.map((c) => [c, 'AI is paused. Check it again once it is back.'])),
+}
+
+export const snapshotScanFailure = (code: string | null | undefined): string | null => lookup<string | null>(SNAPSHOT_SCAN_FAILURE, code, null)
 
 /**
  * Why a marketplace snapshot was read (ListingSnapshotOut `origin`). `scan_refresh` is the fresh

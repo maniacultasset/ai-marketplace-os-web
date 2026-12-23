@@ -138,6 +138,25 @@ test.describe('home', () => {
     await expect(page.getByTestId('tile-live-value')).toHaveText(complete ? String(live) : new RegExp(`^${live}\\+$`))
   })
 
+  test('on a small phone every tile keeps its button inside the card, and nothing scrolls sideways', async ({ page }) => {
+    const { access_token } = await apiLogin(page.request, USERS.acme.owner)
+    const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })
+    test.skip(((await l.json()) as PageBody<unknown>).data.length === 0, 'first run: no dashboard tiles')
+    await page.setViewportSize({ width: 390, height: 900 })
+    await loginAs(page, USERS.acme.owner, '/home')
+    await expect(page.getByTestId('home-tiles')).toBeVisible()
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const id of ['tile-live-link', 'tile-working-link', 'tile-needs-link']) {
+        // The space from the button to its card's right edge: the card's own 16 px padding.
+        const space = () =>
+          page.getByTestId(id).evaluate((el) => el.closest('[data-emphasis]')!.getBoundingClientRect().right - el.getBoundingClientRect().right)
+        await expect.poll(space, { message: `${id} at ${width} px` }).toBeGreaterThanOrEqual(16)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  })
+
   test('Needs you and "Waiting for you" match open tasks and issues', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.owner)
     const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })

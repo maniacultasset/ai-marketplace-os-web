@@ -161,7 +161,7 @@ repo). Put these in `.env.local` or the environment:
 |---|---|---|
 | `E2E_API_URL` | yes | Backend base URL |
 | `E2E_FAKE_MARKETPLACE_URL` | for marketplace and journey specs | The backend's fake Amazon/Flipkart OAuth server (`make fake-marketplace`) |
-| `E2E_BACKEND_DIR` | no | Path to a local backend checkout. It resets the local login rate limiter between runs and enables the token-refresh test. |
+| `E2E_BACKEND_DIR` | no | Path to a local backend checkout. It resets the local login rate limiter between runs, and enables the token-refresh test and the monitoring alert the V2 specs make. |
 | `E2E_BASE_URL` | no | App URL, default `http://localhost:5173` |
 | `E2E_WORKERS` | no | Default 1, because login is rate limited per user |
 | `E2E_PASSWORD` | no | Seed users' password, default `devpassword123` |
@@ -188,15 +188,42 @@ pnpm e2e tests/e2e/mfa.spec.ts   # backend restarted with MFA_ENFORCEMENT=off
 The V2 specs (`tests/e2e/v2-*.spec.ts`) carry the `@v2` tag, so they run alone with
 `pnpm e2e:v2` (same as `pnpm e2e --grep @v2`). Each one reads the brand's switches from
 `GET /tenants/me` first: while a switch is off it checks the calm "not on" state and the 501;
-while it is on it checks the feature against the same API read the page makes. To cover the on
-paths, start the backend with these on for the seed brands: `LISTING_HEALTH_ENABLED`,
-`LISTING_HEALTH_FIXES_ENABLED`, `MONITORING_ENABLED`, `CATALOG_IMPORT_ENABLED`,
-`AI_SPEND_VIEW_ENABLED` and `CATEGORY_REQUESTS_ENABLED`, with the stub AI engine and the job
-worker running. The import test also needs `E2E_FAKE_MARKETPLACE_URL` and a live Amazon account
-(`marketplaces.spec.ts` connects Bharat Home's). Keep `KEYWORDS_ENABLED`, `COMPETITORS_ENABLED`
-and `PROFIT_ENABLED` off (as in prod) in the same run to cover their off states; turn one on only
-to check its on path. Health scans need the seeded kurta sets evaluation definitions, as the
-backend's `scripts/e2e/listing_health.sh` does.
+while it is on it checks the feature against the same API read the page makes. Two runs, with the
+backend's API and worker restarted between them, cover every test but one (41 tests):
+
+| Backend variable (API and worker) | Run 1, all on | Run 2, all off |
+|---|---|---|
+| `LISTING_HEALTH_ENABLED` | `on` | `off` |
+| `LISTING_HEALTH_FIXES_ENABLED` | `on` | `off` |
+| `LISTING_HEALTH_ADOPT_ENABLED` | `on` | `off` |
+| `CATALOG_IMPORT_ENABLED` | `on` | `off` |
+| `MONITORING_ENABLED` | `on` | `off` |
+| `KEYWORDS_ENABLED` | `on` | `off` |
+| `COMPETITORS_ENABLED` | `on` | `off` |
+| `PROFIT_ENABLED` | `on` | `off` |
+| `AI_SPEND_VIEW_ENABLED` | `on` | `off` |
+| `CATEGORY_REQUESTS_ENABLED` | `on` | `off` |
+| Expected | 32 run, 9 skip: the 8 "off" tests and the Amazon import | 11 run, 30 skip: the "on" tests |
+
+- Use `on`, not `pilot`: one test reads Bharat Home's switches too. `NEW_CATEGORIES_ENABLED` changes
+  no V2 spec. Keywords, competitors, monitoring, import, fixes and adopt read as off while
+  `LISTING_HEALTH_ENABLED` is off.
+- Run 1 needs the job worker, the stub AI engine, `E2E_FAKE_MARKETPLACE_URL` (the API and the worker
+  pointed at that fake, as `make dev` sets the API) and `E2E_BACKEND_DIR`. Load the evaluation checks
+  and the marketplace capabilities once per database: `python -m app.cli checks load` and
+  `python -m app.cli capabilities load`.
+- The three alert tests in `v2-monitoring.spec.ts` share one alert that `tests/e2e/v2-alert.ts` makes:
+  it connects Amazon on the fake for Acme Apparel, publishes a `KTEST-` listing, makes the fake stop
+  selling it, imports the account again and runs the monitor pass once from `E2E_BACKEND_DIR`. That
+  checkout's `.env`, or an exported `DATABASE_URL`, must name the database of the API under test. An
+  open alert from an earlier run is used again.
+- That fixture and `v2-competitors.spec.ts` replace Acme's Amazon connection and revoke it at the end,
+  and refuse a backend that is not on this machine.
+- The import test in `v2-marketplace-listings.spec.ts` stays a named skip: it needs a brand with a live
+  Amazon account at that moment, and `marketplaces.spec.ts` revokes Bharat Home's when it ends. Connect
+  one by hand on the fake to run it.
+- The stub engine sends no keywords yet, so `v2-keywords.spec.ts` ends on "No keywords yet"; it checks
+  the groups as soon as the API returns a set.
 
 Sign in with Google has unit tests for every state (`src/features/google/*.test.ts*`). A Playwright
 spec needs the backend's fake Google provider (served next to the fake marketplace) and is not

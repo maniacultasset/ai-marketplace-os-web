@@ -85,8 +85,8 @@ describe('resolutionHeadline: one calm line per state', () => {
   })
 
   it('idle, and an unknown future state, read as idle', () => {
-    expect(headline({ state: 'idle' }).title).toBe('Nothing to do right now')
-    expect(headline({ state: 'something_new' as Resolution['state'] }).title).toBe('Nothing to do right now')
+    expect(headline({ state: 'idle' }).title).toBe('No fix is running')
+    expect(headline({ state: 'something_new' as Resolution['state'] }).title).toBe('No fix is running')
   })
 
   it('the working states are the polled ones', () => {

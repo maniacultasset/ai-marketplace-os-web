@@ -48,6 +48,12 @@ describe('buildProfitBody', () => {
     if (!out.ok) expect(Object.keys(out.errors)).toEqual([field])
   })
 
+  it('an error keeps MRP and GST in capitals, and other names in small letters', () => {
+    expect(readField('gst', '')).toEqual({ ok: false, error: 'Enter GST rate in percent.' })
+    expect(readField('mrp', '0')).toEqual({ ok: false, error: 'Enter MRP above ₹0.' })
+    expect(readField('cost', '')).toEqual({ ok: false, error: 'Enter your cost.' })
+  })
+
   it("'1.005' is refused, never rounded", () => {
     const out = buildProfitBody('l1', { ...filled, price: '1.005' })
     expect(out).toEqual({ ok: false, errors: { price: 'Use at most 2 decimals, like 499 or 499.50.' } })

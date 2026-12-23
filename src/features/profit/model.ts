@@ -13,6 +13,7 @@ import { lookup } from '@/components/la/health-model'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { waitWords } from '@/features/marketplace-listings/model'
 import { categoryLabel } from '@/features/products/categories'
+import { withAcronyms } from '@/lib/seller-text'
 import { MAX_BPS, toBps, toPaise, type ParseProblem, type Parsed } from './money'
 
 export type ProfitIn = Schema<'ProfitIn'>
@@ -56,11 +57,14 @@ export const FIELD_SPEC: Record<ProfitField, FieldSpec> = {
   margin: { label: 'Target margin', unit: 'bps', key: 'target_margin_bps', optional: true, below: MAX_BPS, hint: 'Optional, in percent.' },
 }
 
+/** A field's name inside a sentence: "selling price", with MRP and GST still in capitals. */
+const inSentence = (label: string) => withAcronyms(label.toLowerCase())
+
 function problemText(spec: FieldSpec, problem: ParseProblem): string {
   const example = spec.unit === 'paise' ? 'like 499 or 499.50' : 'like 7 or 7.5'
   switch (problem) {
     case 'blank':
-      return `Enter ${spec.label.toLowerCase()}${spec.unit === 'paise' ? '' : ' in percent'}.`
+      return `Enter ${inSentence(spec.label)}${spec.unit === 'paise' ? '' : ' in percent'}.`
     case 'decimals':
       return `Use at most 2 decimals, ${example}.`
     case 'too_large':
@@ -76,7 +80,7 @@ export function readField(field: ProfitField, raw: string): { ok: true; value: n
   if (spec.optional && !raw.trim()) return { ok: true, value: null }
   const parsed: Parsed = spec.unit === 'paise' ? toPaise(raw) : toBps(raw)
   if (!parsed.ok) return { ok: false, error: problemText(spec, parsed.problem) }
-  if (spec.min !== undefined && parsed.value < spec.min) return { ok: false, error: `Enter ${spec.label.toLowerCase()} above ₹0.` }
+  if (spec.min !== undefined && parsed.value < spec.min) return { ok: false, error: `Enter ${inSentence(spec.label)} above ₹0.` }
   if (spec.below !== undefined && parsed.value >= spec.below) return { ok: false, error: 'Enter less than 100%.' }
   return { ok: true, value: parsed.value }
 }

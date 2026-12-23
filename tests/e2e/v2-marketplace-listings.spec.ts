@@ -1,6 +1,7 @@
 import { expect, loginAs, test, USERS, visibleNavIds } from './fixtures'
 import { FAKE_MARKETPLACE_URL } from './env'
-import { auth, expectNoAlert, session, V2, waitForJob, watchApi, type PageBody } from './v2-support'
+import { connectAmazon, disconnectAmazon, fakeControl, LIVE_SKU_PREFIX, noLiveListingReason } from './v2-live'
+import { auth, expectNoAlert, RUN, session, V2, waitForJob, waitForScan, watchApi, type PageBody } from './v2-support'
 
 /**
  * V2 Week 2: Marketplace listings (/marketplace-listings): the connect card or the catalog
@@ -8,9 +9,10 @@ import { auth, expectNoAlert, session, V2, waitForJob, watchApi, type PageBody }
  * backend, no mocks. Nothing here clicks "Bring into Kuinn".
  *
  * Switch: capabilities.catalog_import_enabled (true only with listing_health_enabled). Off: no
- * nav item, a calm "not on" page and 501 from the API. The import test needs the job worker,
- * E2E_FAKE_MARKETPLACE_URL and a brand with a live Amazon account (marketplaces.spec.ts connects
- * Bharat Home's); it skips otherwise. The card follows GET /marketplaces/accounts.
+ * nav item, a calm "not on" page and 501 from the API. The import test needs the job worker and
+ * E2E_FAKE_MARKETPLACE_URL. It uses a brand's live Amazon account, else connects Acme's on the fake
+ * with one listing Kuinn did not make; the health test after it checks such a listing. The card
+ * follows GET /marketplaces/accounts.
  */
 
 type Account = { id: string; marketplace: string; status: string }
@@ -24,6 +26,10 @@ async function liveAmazon(request: import('@playwright/test').APIRequestContext,
 const IMPORT_CALM = '[data-testid="import-cooldown"], [data-testid="import-reconnect"], [data-testid="import-no-account"], [data-testid="import-amazon-only"]'
 
 test.describe('V2 marketplace listings', V2, () => {
+  test.afterAll(async ({ request }) => {
+    await disconnectAmazon(request)
+  })
+
   test('off: no nav item, a calm page and a 501', async ({ page }) => {
     const { token, caps } = await session(page.request, USERS.acme.owner)
     test.skip(caps.catalog_import_enabled === true, 'catalog_import_enabled is on for this brand')
@@ -90,7 +96,21 @@ test.describe('V2 marketplace listings', V2, () => {
         break
       }
     }
-    test.skip(!picked, 'no brand has the import on and a live Amazon account')
+    if (!picked && !noLiveListingReason()) {
+      // None yet: connect Acme's on the fake, with one listing Kuinn did not make.
+      const { token, caps } = await session(page.request, USERS.acme.owner)
+      if (caps.catalog_import_enabled === true) {
+        await connectAmazon(page.request)
+        const sku = `${LIVE_SKU_PREFIX}${RUN}-OWN`
+        await fakeControl(page.request, {
+          spapi_get: { [sku]: 'buyable' },
+          spapi_offer: { [sku]: '749.00' },
+          spapi_catalog_listings: { rows: [{ sku, status: 'Active', item_name: 'Blue Cotton Kurta Set', price: '749.00' }] },
+        })
+        picked = { owner: USERS.acme.owner, token }
+      }
+    }
+    test.skip(!picked, 'no brand has the import on and a live Amazon account, and none can be connected here')
 
     await loginAs(page, picked!.owner, '/marketplace-listings')
     const card = page.getByTestId('import-card')
@@ -111,6 +131,73 @@ test.describe('V2 marketplace listings', V2, () => {
     const snaps = await page.request.get('/api/v1/listing-health/snapshots?limit=1', { headers: auth(picked!.token) })
     const any = ((await snaps.json()) as PageBody<unknown>).data.length > 0
     if (status === 'succeeded' && any) await expect(page.getByTestId('live-state').first()).toBeVisible()
+    await expectNoAlert(page)
+  })
+
+  test('Check health on a row that is not in Kuinn ends in a read-only report, or says why not', async ({ page }) => {
+    test.setTimeout(240_000)
+    let picked: { owner: string; token: string; id: string } | null = null
+    for (const tenant of ['bharat', 'acme'] as const) {
+      const { token, caps } = await session(page.request, USERS[tenant].owner)
+      if (caps.catalog_import_enabled !== true || caps.listing_health_enabled !== true) continue
+      const res = await page.request.get('/api/v1/listing-health/snapshots?limit=50&in_kuinn=false', { headers: auth(token) })
+      expect(res.status()).toBe(200)
+      const row = ((await res.json()) as PageBody<{ id: string }>).data[0]
+      if (row) {
+        picked = { owner: USERS[tenant].owner, token, id: row.id }
+        break
+      }
+    }
+    test.skip(!picked, 'no brand has an imported listing that is not in Kuinn')
+    const { owner, token, id } = picked!
+
+    // Read the JSON body in the page: branded Chrome leaves it out of Playwright's postData().
+    await page.addInitScript(() => {
+      const w = window as unknown as { __scanBodies?: string[] }
+      const orig = window.fetch.bind(window)
+      window.fetch = async (input, init) => {
+        const req = new Request(input, init)
+        if (req.method === 'POST' && req.url.endsWith('/api/v1/listing-health/scans')) (w.__scanBodies ??= []).push(await req.clone().text())
+        return orig(req)
+      }
+    })
+    await loginAs(page, owner, '/marketplace-listings?kuinn=no')
+    const cell = page.getByRole('table', { name: 'Marketplace listings' }).getByTestId('health-cell').first()
+    const asked = page.waitForResponse((r) => r.url().endsWith('/api/v1/listing-health/scans') && r.request().method() === 'POST')
+    await cell.getByTestId('check-health').click()
+    const res = await asked
+    const bodies = await page.evaluate(() => (window as unknown as { __scanBodies?: string[] }).__scanBodies ?? [])
+    expect(bodies.map((b) => JSON.parse(b) as unknown)).toEqual([{ targets: [{ snapshot_id: id }] }])
+    if (res.status() !== 202) {
+      // The day's checks are used up, or checks are off: a calm block, never red.
+      await expectNoAlert(page)
+      return
+    }
+    const scan = ((await res.json()) as { data: { id: string }[] }).data[0]!
+    const { status } = await waitForScan(page.request, token, scan.id)
+    await expect(cell.getByTestId('check-health')).toBeVisible({ timeout: 60_000 })
+    if (status !== 'succeeded') {
+      await expect(cell.getByTestId('check-note')).toBeVisible()
+      // A check whose job ended early is in no list, so only a listed failure has its link after a reload.
+      const past = await page.request.get(`/api/v1/listing-health/scans?snapshot_id=${id}&limit=1`, { headers: auth(token) })
+      const newest = ((await past.json()) as PageBody<{ id: string; status: string }>).data[0]
+      if (newest?.id === scan.id && newest.status === 'failed') {
+        // After a reload the row does not know the reason; its report page does.
+        await page.reload()
+        await cell.getByTestId('see-report').click()
+        await expect(page).toHaveURL(new RegExp(`/marketplace-listings/${id}$`))
+        await expect(page.getByTestId('check-note')).toBeVisible()
+      }
+      await expectNoAlert(page)
+      return
+    }
+    await cell.getByTestId('see-report').click()
+    await expect(page).toHaveURL(new RegExp(`/marketplace-listings/${id}$`))
+    await expect(page.getByTestId('read-only')).toBeVisible()
+    await expect(page.getByTestId('health-history')).toBeVisible()
+    // Read-only: nothing here asks Kuinn for a fix.
+    await expect(page.getByRole('button', { name: /fix/i })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Health report' }).locator('a[href^="/listings/"]')).toHaveCount(0)
     await expectNoAlert(page)
   })
 })

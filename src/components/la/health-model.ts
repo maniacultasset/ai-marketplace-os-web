@@ -4,7 +4,7 @@
  * into plain words, glyphs and tones. Nothing here scores, ranks or re-sorts.
  *
  * Scoring rules the words follow (tech lead plan 2.4): bands Healthy >= 80, Needs work 60-79,
- * At risk < 60, Critical on any hard gate; Compliance & Status apart (Clear, Issues, Blocked); a
+ * At risk < 60, Critical on any hard gate; Compliance & Status apart (Clear, Issues, Serious problem); a
  * score is never shown without its coverage and confidence; Low confidence shows it as Provisional.
  * Missing data is unknown, never zero and never a pass (owner-approved 10 Dec): low coverage reads
  * "Not enough data" and a compliance state with no check run reads "Not measured yet", both neutral.
@@ -172,7 +172,7 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
   clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
   // "Issues" can still sit beside a listing that is blocked elsewhere (a V1 gate such as a missing
   // barcode), so this line never says the listing is not blocked; the Review screen owns that answer.
-  // Under the Critical banner, which already says the listing is blocked, `complianceLine` drops it.
+  // Under the Critical banner, which already says what to fix first, `complianceLine` drops it.
   issues: {
     label: 'Issues',
     glyph: '▲',
@@ -180,9 +180,16 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
     line: 'Compliance problems found. See each check below; the Review screen shows whether the listing is blocked.',
     lineNoChecks: 'Compliance problems found. The Review screen shows whether the listing is blocked.',
   },
-  // The same "■ Blocked" as StatusChip (attention tone), so one word never has two colours; the
-  // Critical band and banner carry the danger tone.
-  blocked: { label: 'Blocked', glyph: '■', tone: 'attention', line: 'A verified problem blocks this listing until it is fixed.' },
+  // The server's `blocked` means that a compliance check failed as a hard gate. The score stops no
+  // approval, so the words say what was found, never "Blocked" (StatusChip's word for a listing that
+  // is). Attention tone, like a failed check; the Critical band and banner carry the danger tone.
+  blocked: {
+    label: 'Serious problem',
+    glyph: '■',
+    tone: 'attention',
+    line: 'Kuinn found a serious problem. See each check below.',
+    lineNoChecks: 'Kuinn found a serious problem.',
+  },
   // No C check could run (no marketplace data yet, or every check is not applicable). Never green:
   // "nothing found" is not "nothing wrong".
   unknown: {
@@ -193,7 +200,7 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
   },
 }
 
-/** The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above says the listing is blocked. */
+/** The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above says what to fix first. */
 export function complianceLine(state: ComplianceState, { hasChecks, critical }: { hasChecks: boolean; critical: boolean }): string {
   if (critical && state === 'issues') return hasChecks ? 'Compliance problems found. See each check below.' : 'Compliance problems found.'
   const meta = complianceMeta(state)
@@ -257,7 +264,7 @@ export function contentDimensions(dims: readonly DimensionResult[] | null | unde
  * The one map from a check id to its short name (2.5), used wherever a check is named: the evidence
  * lists, the issue cards, the Critical banner, the coverage notes and the compliance panel.
  */
-// Topics, not outcomes: a name like "No rule violations" read as a pass next to a blocking C03.
+// Topics, not outcomes: a name like "No rule violations" read as a pass next to a failed C03.
 // The outcome is a separate word (`checkOutcomeMeta`).
 export const HEALTH_CHECK_NAME: Record<string, string> = {
   T01: 'Product type in the title',

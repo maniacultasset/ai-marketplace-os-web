@@ -1,6 +1,7 @@
 /**
  * Bulk "Scan selected" hooks (W4-U-CARRY-3). The screen part is ./scan-selected.tsx, the words
- * are in ./scan-model.ts.
+ * are in ./scan-model.ts. `followScans` is also the reader behind "Check health" on Marketplace
+ * listings (features/marketplace-listings/checks-api.ts).
  *
  * Shown only while GET /tenants/me `capabilities.listing_health_enabled` is true (the bulk page
  * needs it too) and the role may ask for scans (`product:import`, as the health page). The run is
@@ -39,6 +40,68 @@ export function useScanSelectedShown(): boolean {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+export interface FollowOptions {
+  /** False once a newer run, Close or leaving the page takes over: reading stops and nothing is shown. */
+  alive: () => boolean
+  /** The whole list after each pass. */
+  show: (items: ScanItem[]) => void
+  /** The scans that ended in this pass. */
+  onEnded: (ended: ScanItem[]) => void
+}
+
+/** Reads the unfinished scans until each one ends, is lost, or the time runs out (module docstring). */
+export async function followScans(first: readonly ScanItem[], { alive, show, onEnded }: FollowOptions): Promise<void> {
+  const list = [...first]
+  const fails = new Map<number, number>()
+  const lastRead = new Map<number, number>()
+  const started = Date.now()
+  let pass = 0
+  let reads = 0
+  while (alive()) {
+    const pending = list.map((it, i) => (isScanPending(it) ? i : -1)).filter((i) => i >= 0)
+    if (!pending.length) return
+    const left = SCAN_FOLLOW_MS - (Date.now() - started)
+    if (left <= 0) {
+      show(list.map((it) => (isScanPending(it) ? { ...it, lost: true } : it)))
+      return
+    }
+    await sleep(Math.min(left, Math.max(jobPollInterval(Date.now() - started), reads * MS_PER_READ)))
+    if (!alive()) return
+    pass++
+    // The least recently read first, so every scan gets its turn.
+    const batch = pending.sort((a, b) => (lastRead.get(a) ?? 0) - (lastRead.get(b) ?? 0)).slice(0, PASS_READS)
+    reads = 0
+    let waitFor = 0
+    const ended: ScanItem[] = []
+    for (const i of batch) {
+      const it = list[i]!
+      reads++
+      lastRead.set(i, pass)
+      try {
+        const scan = await unwrap(api.GET('/listing-health/scans/{scan_id}', { params: { path: { scan_id: it.scan!.id } } }))
+        if (!alive()) return
+        fails.delete(i)
+        list[i] = { ...it, scan: scanSummary(scan) }
+        if (isScanDone(scan.status)) ended.push(list[i]!)
+      } catch (err) {
+        if (!alive()) return
+        if (isApiError(err) && err.status === 429) {
+          waitFor = (err.retryAfter ?? 60) * 1000
+          break
+        }
+        // 404, 403 or 501 will not change: stop reading this one. Other failures get a few tries.
+        const final = isApiError(err) && (err.status === 404 || err.status === 403 || err.status === 501)
+        const n = (fails.get(i) ?? 0) + 1
+        fails.set(i, n)
+        if (final || n >= MAX_READ_FAILS) list[i] = { ...it, lost: true }
+      }
+    }
+    show([...list])
+    if (ended.length) onEnded(ended)
+    if (waitFor) await sleep(Math.min(waitFor, Math.max(0, SCAN_FOLLOW_MS - (Date.now() - started))))
+  }
+}
+
 export function useScanSelected() {
   const keys = useKeys()
   const qc = useQueryClient()
@@ -51,61 +114,16 @@ export function useScanSelected() {
   const runId = useRef(0)
   useEffect(() => () => void runId.current++, [])
 
-  const follow = async (id: number, first: ScanItem[]) => {
-    const list = [...first]
-    const fails = new Map<number, number>()
-    const lastRead = new Map<number, number>()
-    const started = Date.now()
-    let pass = 0
-    let reads = 0
-    while (runId.current === id) {
-      const pending = list.map((it, i) => (isScanPending(it) ? i : -1)).filter((i) => i >= 0)
-      if (!pending.length) return
-      const left = SCAN_FOLLOW_MS - (Date.now() - started)
-      if (left <= 0) {
-        setItems(list.map((it) => (isScanPending(it) ? { ...it, lost: true } : it)))
-        return
-      }
-      await sleep(Math.min(left, Math.max(jobPollInterval(Date.now() - started), reads * MS_PER_READ)))
-      if (runId.current !== id) return
-      pass++
-      // The least recently read first, so every scan gets its turn.
-      const batch = pending.sort((a, b) => (lastRead.get(a) ?? 0) - (lastRead.get(b) ?? 0)).slice(0, PASS_READS)
-      reads = 0
-      let waitFor = 0
-      let ended = false
-      for (const i of batch) {
-        const it = list[i]!
-        reads++
-        lastRead.set(i, pass)
-        try {
-          const scan = await unwrap(api.GET('/listing-health/scans/{scan_id}', { params: { path: { scan_id: it.scan!.id } } }))
-          if (runId.current !== id) return
-          fails.delete(i)
-          list[i] = { ...it, scan: scanSummary(scan) }
-          if (isScanDone(scan.status)) {
-            ended = true
-            void qc.invalidateQueries({ queryKey: keys.listings.health(it.listingId) })
-          }
-        } catch (err) {
-          if (runId.current !== id) return
-          if (isApiError(err) && err.status === 429) {
-            waitFor = (err.retryAfter ?? 60) * 1000
-            break
-          }
-          // 404, 403 or 501 will not change: stop reading this one. Other failures get a few tries.
-          const final = isApiError(err) && (err.status === 404 || err.status === 403 || err.status === 501)
-          const n = (fails.get(i) ?? 0) + 1
-          fails.set(i, n)
-          if (final || n >= MAX_READ_FAILS) list[i] = { ...it, lost: true }
-        }
-      }
-      setItems([...list])
-      // A finished scan may open Inbox items (Critical issues are mirrored there).
-      if (ended) void qc.invalidateQueries({ queryKey: keys.tasks.all() })
-      if (waitFor) await sleep(Math.min(waitFor, Math.max(0, SCAN_FOLLOW_MS - (Date.now() - started))))
-    }
-  }
+  const follow = (id: number, first: ScanItem[]) =>
+    followScans(first, {
+      alive: () => runId.current === id,
+      show: setItems,
+      onEnded: (ended) => {
+        for (const it of ended) void qc.invalidateQueries({ queryKey: keys.listings.health(it.targetId) })
+        // A finished scan may open Inbox items (Critical issues are mirrored there).
+        void qc.invalidateQueries({ queryKey: keys.tasks.all() })
+      },
+    })
 
   const run = async (listingIds: readonly string[]) => {
     const id = ++runId.current

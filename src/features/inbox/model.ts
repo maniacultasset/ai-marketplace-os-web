@@ -59,6 +59,9 @@ export const SOURCES = [
   'monitor',
 ] as const satisfies readonly ErrorSource[]
 
+/** The sources whose issues never hold a listing back in Kuinn (backend INERT_ISSUE_SOURCES). */
+export const ADVISORY_SOURCES: ReadonlySet<string> = new Set<ErrorSource>(['health', 'monitor'])
+
 export const MARKETPLACE_LABEL: Record<Marketplace, string> = { amazon: 'Amazon', flipkart: 'Flipkart', myntra: 'Myntra', meesho: 'Meesho', nykaa: 'Nykaa Fashion' }
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
