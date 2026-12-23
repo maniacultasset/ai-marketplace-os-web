@@ -12,7 +12,7 @@ describe('monitoring model', () => {
     expect(alertSeverity('warning').label).toBe('Worth a look')
   })
 
-  it('offers Acknowledge only on an open alert', () => {
+  it('offers Mark as seen only on an open alert', () => {
     expect(canAcknowledge({ lifecycle: 'open' })).toBe(true)
     expect(canAcknowledge({ lifecycle: 'acknowledged' })).toBe(false)
     expect(canAcknowledge({ lifecycle: 'resolved' })).toBe(false)
