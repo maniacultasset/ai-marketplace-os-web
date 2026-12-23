@@ -8,7 +8,7 @@
  */
 import { isApiError, isNotImplemented } from '@/api/errors'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
-import { isScanDone, type HealthScan, type HealthScanSummary } from '@/features/listing-health/model'
+import { isScanDone, scanFailure, type HealthScan, type HealthScanSummary } from '@/features/listing-health/model'
 
 /** The server's cap (backend listing_health/scans.py MAX_SCAN_TARGETS). The schema has no maxItems. */
 export const SCAN_MAX = 200
@@ -68,7 +68,7 @@ export function scanItemView(item: ScanItem): ScanItemView {
   if (!s) return { word: 'Kuinn got no answer for this one. Scan it again from its health page.', tone: 'attention' }
   if (s.status === 'succeeded') return { word: 'Scanned', tone: 'success' }
   if (s.status === 'unavailable') return { word: 'Kuinn could not read this listing now. Nothing is wrong with it.', tone: 'neutral' }
-  if (s.status === 'failed') return { word: 'The scan did not finish. Nothing changed on the listing.', tone: 'attention' }
+  if (s.status === 'failed') return { word: `The scan did not finish. ${scanFailure(s.error_code) ?? 'Nothing changed on the listing.'}`, tone: 'attention' }
   // Kuinn stopped reading it here (gone, refused, or the time ran out): claim nothing about it.
   if (item.lost) return { word: 'Not followed here any more. Open its health page to see it.', tone: 'neutral' }
   if (s.status === 'queued') return { word: 'Queued', tone: 'working' }

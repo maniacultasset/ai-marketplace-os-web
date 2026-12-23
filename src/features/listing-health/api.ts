@@ -22,6 +22,7 @@ import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader } from '@/api/idempotency'
 import { useBrandProfile } from '@/features/brand/api'
+import { useCursorList } from '@/hooks/use-cursor-list'
 import { jobPollInterval } from '@/hooks/use-job-polling'
 import { useKeys } from '@/lib/query-keys'
 import { fixIsWorking, isScanDone, type HealthFix, type HealthFixAccepted, type HealthFixDetail, type HealthScan } from './model'
@@ -48,7 +49,7 @@ function useStartedAt(id: string | null | undefined) {
   return at
 }
 
-/** The listing's finished scans, newest first (one page: the latest and a short history). */
+/** The listing's newest finished scans, newest first (one page). */
 export function useHealthScans(listingId: string, opts: { enabled?: boolean; limit?: number } = {}) {
   const keys = useKeys()
   const enabled = useListingHealthEnabled() && (opts.enabled ?? true)
@@ -57,6 +58,17 @@ export function useHealthScans(listingId: string, opts: { enabled?: boolean; lim
     enabled,
     queryFn: () =>
       unwrap(api.GET('/listing-health/scans', { params: { query: { listing_id: listingId, limit: opts.limit ?? 20 } } })),
+  })
+}
+
+/** The listing's finished scans, newest first, 20 at a time ("Show older scans" reads the next page). */
+export function useHealthScanHistory(listingId: string) {
+  const keys = useKeys()
+  return useCursorList({
+    queryKey: [...keys.listings.healthScans(listingId), 'history'] as const,
+    enabled: useListingHealthEnabled(),
+    keepPrevious: false,
+    fetchPage: (cursor) => unwrap(api.GET('/listing-health/scans', { params: { query: { listing_id: listingId, limit: 20, cursor } } })),
   })
 }
 

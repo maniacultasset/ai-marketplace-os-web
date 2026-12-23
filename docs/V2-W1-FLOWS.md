@@ -28,7 +28,9 @@ open page ─► latest finished scan (GET /listing-health/scans?listing_id, new
    └─► scan detail (GET /listing-health/scans/{id}) ─► report
             │
             ├─ Critical band or hard gates ─► Critical banner (first, says what blocks)
-            ├─ Content Quality: ScoreRing + band word, coverage and confidence in words
+            ├─ Content Quality: ScoreRing + band word, coverage and confidence in words, then
+            │     "Scanned <date>" and the server's `score_change` ("Up 8 since the last scan")
+            │     Marketplace data over 7 days old now ─► "Data as of <date>"
             │     Low confidence ─► score reads "Provisional", asks for a re-scan
             ├─ Compliance & Status panel apart: Clear / Issues / Blocked
             ├─ Dimensions T S A K as bars, each with coverage; Images "Not scored in V2"
@@ -39,7 +41,12 @@ open page ─► latest finished scan (GET /listing-health/scans?listing_id, new
 Scan now: `POST /listing-health/scans` (Idempotency-Key) answers one queued scan; the page polls
 `GET /listing-health/scans/{id}` with the job backoff (1 s, 2 s, then 5 s; paused in a hidden tab;
 429 waits Retry-After) until `succeeded`, `unavailable` or `failed`. `unavailable` is a calm state
-("Kuinn could not read this listing now"), not an error.
+("Kuinn could not read this listing now"), not an error. A `failed` scan says why in words when its
+`error_code` has them (`scanFailure`, also used by Scan selected), else it shows the code.
+
+The scan in flight sits in the URL (`?scan=`), because `GET /listing-health/scans` lists only finished
+ones: a reload, or a link from Scan selected to a scan still running, keeps following it. It leaves the
+URL once the scan ends, is gone or is another listing's.
 
 Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 
@@ -58,13 +65,18 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
   a listing that is not Kuinn's, paused, archived or in a status that can't be rewritten (409),
   today's AI allowance (429) and AI paused (503).
 - A fix that stopped (rejected, not seen live) shows a stopped step on the stepper. Its events say
-  why: a reviewer rejected it, it failed its safety checks, or the listing moved on.
+  why: a reviewer rejected it, it failed its safety checks, the listing changed (`superseded`) or
+  Kuinn could not finish it (`job_failed`). With no event for it, the line names the causes it could be.
+- "Not marketplace-validated" says why: no dry run on this marketplace, or the check was skipped
+  because the listing already had a problem to solve first.
 - A `published` fix is re-read every 45 s (visible tab) until the live check settles it.
 - A validated fix goes into V1's approval: the page links to Review ("Open Review to approve" only
   for a role that can approve). It never shows Approve or Publish itself (maker-checker stays on
   the Review screen).
 
-History: each scan row shows the overall band in its own slot, then the Content Quality score
+History: 20 scans at a time ("Show older scans" follows the cursor). A finished scan opens its own
+report in place, marked "You are looking at a past report", with "Back to the latest" and without Fix
+with Kuinn. Each scan row shows the overall band in its own slot, then the Content Quality score
 with its coverage and confidence (Provisional on Low); without coverage or confidence the number
 is left out. Compliance & Status shows its state and coverage, never a bare number, because the
 contract gives it no confidence of its own.
@@ -72,8 +84,8 @@ contract gives it no confidence of its own.
 ## Flow 2: draft score on Review (FE-W1-06)
 
 On `/listings/$listingId/review`, above Quality gates: the scan of the current version (else the
-newest) as a compact card: ScoreRing, band word, coverage and confidence in words, and "Open
-health". Hidden when the switch is off and on 404, 501 or any failed read, so V1 is unchanged.
+newest) as a compact card: ScoreRing, band word, coverage and confidence in words, when it was
+scanned (and "Data as of" once the marketplace data is over 7 days old), and "Open health". Hidden when the switch is off and on 404, 501 or any failed read, so V1 is unchanged.
 With no finished scan it is one quiet line, "No health score yet. Open health". Nothing shows while it
 loads, so Quality gates never jump. The Live screen has a "Listing health" link behind the same
 switch.

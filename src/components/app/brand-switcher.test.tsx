@@ -45,6 +45,8 @@ describe('BrandSwitcher', () => {
     s.me = { tenant_id: 'a', role: 'owner', memberships: [brand('a', 'Kalakar', 'owner')] }
     show()
     await userEvent.click(screen.getByRole('button', { name: 'Switch brand' }))
+    expect(await screen.findByText('Your workspace')).toBeTruthy()
+    expect(screen.getByTestId('brand-count').textContent).toBe('1 brand')
     await userEvent.click(await screen.findByTestId('add-brand'))
     expect(await screen.findByTestId('add-brand-dialog')).toBeTruthy()
   })
@@ -66,7 +68,7 @@ describe('BrandSwitcher', () => {
     }
     show()
     await userEvent.click(screen.getByRole('button', { name: 'Switch brand' }))
-    expect((await screen.findByTestId('brand-count')).textContent).toBe('3')
+    expect((await screen.findByTestId('brand-count')).textContent).toBe('3 brands')
     const item = await screen.findByRole('menuitem', { name: /Bharat Weaves/ })
     expect(item.textContent).toContain('operator')
     await userEvent.click(item)

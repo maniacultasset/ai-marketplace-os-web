@@ -53,6 +53,13 @@ describe('scan selected model', () => {
     expect(scanItemView(item('brand_new')).word).not.toContain('Scanned')
   })
 
+  it('says why a scan failed when the code is known, so a used-up allowance is not scanned again', () => {
+    const failed = (error_code: string | null) => scanItemView({ ...item('failed'), scan: { id: 'S1', listing_id: 'L1', status: 'failed', error_code } as ScanItem['scan'] }).word
+    expect(failed('BUDGET_EXCEEDED')).toBe('The scan did not finish. Today’s scan allowance is used. It resets at 5:30 am IST; scan again after that.')
+    expect(failed('INTERNAL_ERROR')).toBe('The scan did not finish. Nothing changed on the listing.')
+    expect(failed(null)).toBe('The scan did not finish. Nothing changed on the listing.')
+  })
+
   it('counts only the parts that are not zero', () => {
     expect(scanHeadline([item('succeeded'), item('succeeded'), item('failed'), item('queued'), item('unavailable')])).toBe(
       '2 scanned · 1 could not read · 1 did not finish · 1 running',

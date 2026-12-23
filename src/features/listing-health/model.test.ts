@@ -5,15 +5,20 @@ import { pollDelay } from './api'
 import {
   calmRefusal,
   checkName,
+  dataAsOf,
   eventText,
   fixStepView,
   fixUnavailable,
   earlierStops,
   latestRound,
   noChangeView,
+  outcomeLine,
   outcomeMeta,
+  scanFailure,
   scanForListing,
+  scannedText,
   scanReason,
+  scoreChangeText,
   skipReason,
   SNAPSHOT_ORIGIN,
   snapshotOrigin,
@@ -128,6 +133,91 @@ describe('latestRound', () => {
   })
 })
 
+describe('how old a report is', () => {
+  const now = new Date('2026-12-20T12:00:00')
+  it('names the day it was scanned, and today as today', () => {
+    expect(scannedText({ created_at: '2026-12-09T09:00:00', finished_at: '2026-12-09T10:00:00' }, now)).toBe('Scanned 9 Dec, 10:00')
+    expect(scannedText({ created_at: '2026-12-20T10:00:00', finished_at: null }, now)).toBe('Scanned today, 10:00')
+    expect(scannedText({ created_at: 'x' }, now)).toBeNull()
+  })
+  it('dates the data once it is over 7 days old when read, not only when scanned', () => {
+    const report = (fetched_at: string | null, data_as_of: string | null = null) =>
+      ({ data_as_of, listing_ref: { source: 'live_snapshot', marketplace: 'amazon', fetched_at } }) as Parameters<typeof dataAsOf>[0]
+    expect(dataAsOf(report('2026-12-13T12:00:00'), now)).toBeNull()
+    expect(dataAsOf(report('2026-12-13T11:59:00'), now)).toBe('2026-12-13T11:59:00')
+    expect(dataAsOf(report('2026-12-13T11:59:00', '2026-12-01T00:00:00'), now)).toBe('2026-12-01T00:00:00')
+    expect(dataAsOf(report(null), now)).toBeNull()
+  })
+})
+
+describe('scoreChangeText', () => {
+  it('words the server’s number, and says nothing without one', () => {
+    expect(scoreChangeText(8)).toBe('Up 8 since the last scan')
+    expect(scoreChangeText(-3)).toBe('Down 3 since the last scan')
+    expect(scoreChangeText(0)).toBe('Same score as the last scan')
+    expect(scoreChangeText(null)).toBeNull()
+    expect(scoreChangeText(undefined)).toBeNull()
+  })
+})
+
+describe('a fix Kuinn stopped itself', () => {
+  const state = { state: 'rejected' as const, verify_failed_reason: null }
+  const feedback = (reason_code: string, note: string | null = null) => ev({ seq: 3, kind: 'feedback', reason_code, note })
+  const round = (passed: boolean) => ev({ seq: 2, kind: 'validation', round: 1, passed })
+  const why = (...events: HealthFixEvent[]) => fixStepView(state, events).stopped
+
+  it('says the listing changed, never that a reviewer rejected it', () => {
+    expect(why(round(true), feedback('superseded'))).toBe('The listing changed after Kuinn wrote this fix, so the fix was stopped.')
+  })
+  it('says Kuinn could not finish it, unless its safety checks failed first (the better reason)', () => {
+    expect(why(feedback('job_failed'))).toBe('Kuinn could not finish this fix. You can ask for it again.')
+    // With the job's own reason, the line never invites a retry that would be refused.
+    expect(why(feedback('job_failed', 'The daily AI budget is used up.'))).toBe('The daily AI budget is used up.')
+    expect(why(round(false), feedback('job_failed'))).toContain('did not pass its safety checks')
+  })
+  it('keeps a reviewer’s reject, with any other code or none', () => {
+    expect(why(round(true), feedback('poor_quality', 'Too long'))).toBe('A reviewer rejected this fix.')
+    expect(why(round(true), ev({ seq: 3, kind: 'feedback' }))).toBe('A reviewer rejected this fix.')
+  })
+  it('never shows its note as a person’s feedback in the history', () => {
+    expect(eventText(feedback('job_failed', 'The daily AI budget is used up.'))).toBe('Stopped: The daily AI budget is used up.')
+    expect(eventText(feedback('superseded'))).toBe('The listing changed after Kuinn wrote this fix, so the fix was stopped.')
+  })
+})
+
+describe('outcomeLine: why a fix is not marketplace-validated', () => {
+  const line = (...reasons: string[]) => outcomeLine({ outcome: 'not_validated', reasons })
+  it('says the check was skipped when the listing already had a problem, never that there is no dry run', () => {
+    const text = line('Already on the listing, not changed by this fix: facts.identifier: A barcode is needed.')
+    expect(text).toContain('already has a problem to solve first')
+    expect(text).not.toContain('dry run')
+  })
+  it('says there is no dry run only with no reason or that reason', () => {
+    expect(line()).toContain('no dry run')
+    expect(line('This marketplace has no validation dry run; the version is not marketplace-validated.')).toContain('no dry run')
+  })
+  it('claims no cause for another reason, which is printed below it', () => {
+    expect(line('Connect the Amazon account to run this check.')).toBe('The marketplace did not check this fix.')
+  })
+  it('keeps the other outcomes as they are', () => {
+    expect(outcomeLine({ outcome: 'passed', reasons: [] })).toBeUndefined()
+    expect(outcomeLine({ outcome: 'not_run', reasons: [] })).toContain('an earlier check failed')
+  })
+})
+
+describe('scanFailure', () => {
+  it('gives the reason and the next step for each code a scan can fail with', () => {
+    expect(scanFailure('BUDGET_EXCEEDED')).toContain('resets at 5:30 am IST')
+    expect(scanFailure('CATEGORY_NOT_MAPPED')).toContain('Check the category')
+    expect(scanFailure('JOB_TIMEOUT')).toContain('Scan again')
+    expect(scanFailure('AI_CREDIT_EXHAUSTED')).toContain('AI is paused')
+    expect(scanFailure('AI_PROVIDER_KEY_INVALID')).toBe(scanFailure('AI_CREDIT_EXHAUSTED'))
+  })
+  it('claims nothing for a code it does not know', () => {
+    for (const code of ['INTERNAL_ERROR', 'BRAND_NEW', 'toString', null, undefined]) expect(scanFailure(code)).toBeNull()
+  })
+})
+
 describe('earlierStops', () => {
   const failedRound = (seq: number, round: number, check: 'deterministic' | 'rescore' | 'regression', reasons: string[]) =>
     ev({
@@ -210,6 +300,11 @@ describe('fix refusals are keyed on the error type, never the status alone', () 
     expect(calmRefusal(e(409, 'STALE_VERSION'))?.testId).toBe('fix-stale')
     expect(calmRefusal(e(409, 'LISTING_BUSY'))?.testId).toBe('fix-busy')
     expect(calmRefusal(e(409, 'IDEMPOTENCY_KEY_REUSED'))).toBeNull()
+    // An edit that is not published yet is its own state: waiting or scanning again does not help.
+    const edit = calmRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'm', [{ loc: ['listing', 'unpublished_edit'], msg: 'm', type: 'conflict' }]))
+    expect(edit?.testId).toBe('fix-unpublished-edit')
+    expect(edit?.line).toContain('is not published yet. Publish it')
+    expect(calmRefusal(e(409, 'INVALID_STATUS_TRANSITION'))?.testId).toBe('fix-listing-state')
     expect(fixUnavailable(new Error('x'))).toBeNull()
   })
   it('the 422 is "nothing to fix" only at issue_keys', () => {

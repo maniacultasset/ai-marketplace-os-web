@@ -51,8 +51,9 @@ export function DismissIssueButton({ issue }: { issue: Issue }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Dismiss this warning?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{issueHeadline(issue)}” stops counting as open for this listing. It stays visible under Dismissed, and
-              comes back if a later check finds it again.
+              “{issueHeadline(issue)}” stops counting as open for this listing. It stays visible under Dismissed, and{' '}
+              {/* A dismissed health warning is opened again only as a Critical (backend listing_health/mirror.py). */}
+              {issue.source === 'health' ? 'comes back only if a later scan finds it is Critical.' : 'comes back if a later check finds it again.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
