@@ -152,6 +152,10 @@ describe('FirstRun: one next step', () => {
     expect(screen.getByTestId('setup-brand').textContent).toBe('Brand profileOptional')
     expect(screen.getByRole('link', { name: 'Brand profile' }).getAttribute('href')).toBe('/setup/brand')
     expect(screen.getByTestId('setup-line').textContent).toBe('4 steps left')
+    cleanup()
+    s.paused = true
+    view()
+    expect(header()).toContain('Add your first product. Kuinn writes the listing once AI drafting is back.')
   })
 
   it('a product with no draft: the one primary button opens that product, and adding another is second', () => {
