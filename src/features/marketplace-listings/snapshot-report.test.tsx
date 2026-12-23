@@ -242,6 +242,30 @@ describe('from the list', () => {
     await waitFor(() => expect(within(t).getAllByTestId('see-report').map((a) => a.getAttribute('href'))).toEqual(['/marketplace-listings/s1', '/listings/l2/health']))
   })
 
+  it('after Bring into Kuinn on the list, the report page knows the listing is in Kuinn, and so does the list again', async () => {
+    const routes = { ...reported(), 'POST /listing-health/snapshots/s1/adopt': () => json(201, { listing_id: 'l9', product_id: 'p9', created: true }) }
+    const { user } = setup(<Harness />, routes)
+    const t = await table()
+    await user.click((await within(t).findAllByTestId('adopt'))[0]!)
+    await user.click(await screen.findByTestId('adopt-confirm'))
+    await screen.findByTestId('adopt-done')
+    // The report stays where the server has it: under the read. The new listing's own page has none yet.
+    expect((await within(t).findByTestId('see-report')).getAttribute('href')).toBe('/marketplace-listings/s1')
+    cleanup()
+
+    const { calls } = setup(<SnapshotReportPage snapshotId="s1" />, routes)
+    expect(within(await screen.findByTestId('in-kuinn')).getByRole('link').getAttribute('href')).toBe('/listings/l9/health')
+    expect(await screen.findByTestId('health-history')).toBeTruthy()
+    expect(screen.queryByTestId('read-only')).toBeNull()
+    expect(screen.queryByTestId('adopt')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    cleanup()
+
+    setup(<Harness />, routes)
+    expect((await within(await table()).findByTestId('open-in-kuinn')).getAttribute('href')).toBe('/listings/l9/review')
+    expect(within(await table()).getAllByTestId('adopt')).toHaveLength(1)
+  })
+
   it('links a row whose check failed earlier to the reason, on its read-only page', async () => {
     setup(<Harness />, {
       'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s2'), snap('s3', { in_kuinn: true, listing_id: 'l3' })])),

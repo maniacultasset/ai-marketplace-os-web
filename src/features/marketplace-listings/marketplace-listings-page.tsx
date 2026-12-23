@@ -190,7 +190,11 @@ function BatchName({ item, name, snapshot }: { item: ScanItem; name: string; sna
   )
 }
 
-/** The full report: a Kuinn listing's own health page, else the read-only one. */
+/**
+ * The full report: a Kuinn listing's own health page, else the read-only one. A listing just brought
+ * into Kuinn has its report on the read-only page still: the server keeps the checks of a read under
+ * that read, so the new listing's own page has none until it is checked there.
+ */
 function ReportLink({ s, text = 'See report' }: { s: ListingSnapshot; text?: string }) {
   const cls = 'focus-ring rounded-sm text-small font-semibold text-brand hover:underline'
   const label = (

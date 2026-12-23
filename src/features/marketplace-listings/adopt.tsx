@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useAdoptEnabled, useAdoptSnapshot } from './api'
+import { useAdopted, useAdoptEnabled, useAdoptSnapshot } from './api'
 import { adoptOff, adoptRefusal, rowName, type AdoptOut, type ListingSnapshot } from './model'
 
 type AdoptResult = { snapshotId: string; name: string; sku: string } & ({ ok: true; out: AdoptOut } | { ok: false; error: unknown })
@@ -104,9 +104,7 @@ export function useAdoptFlow() {
   const [confirm, ask] = useState<ListingSnapshot | null>(null)
   const [results, setResults] = useState<AdoptResult[]>([])
   const [hidden, setHidden] = useState(false)
-  // snapshot id -> the Kuinn listing its Bring into Kuinn made or found. The read is not rewritten by
-  // the adopt (only the next listing read records the link), so the row trusts this answer meanwhile.
-  const [adopted, setAdopted] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const adopted = useAdopted()
   const [answered, setAnswered] = useState(0)
   const resultsRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -121,7 +119,6 @@ export function useAdoptFlow() {
       { snapshotId: s.id, key: newIdempotencyKey() },
       {
         onSuccess: (out) => {
-          setAdopted((m) => new Map(m).set(s.id, out.listing_id))
           setResults((r) => [{ ...base, ok: true as const, out }, ...r.filter((x) => x.snapshotId !== s.id)])
           setAnswered((n) => n + 1)
         },

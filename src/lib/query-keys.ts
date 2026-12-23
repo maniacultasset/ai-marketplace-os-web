@@ -211,6 +211,8 @@ export function keysFor(tid: string) {
       snapshot: (snapshotId: string) => [...T, 'listing-health', 'snapshots', 'one', snapshotId] as const,
       /** Not a read: the checks this browser started that still run, so coming back follows them. */
       runningChecks: () => [...T, 'listing-health', 'running-checks'] as const,
+      /** Not a read: snapshot id -> the Kuinn listing a Bring into Kuinn made or found this session. */
+      adopted: () => [...T, 'listing-health', 'adopted'] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

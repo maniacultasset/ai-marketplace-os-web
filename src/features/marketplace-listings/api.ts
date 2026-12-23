@@ -14,7 +14,7 @@
  * `listing_health_adopt_enabled`. While a switch is false nothing behind it is read or offered,
  * and the routes answer 501 anyway.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { idempotencyHeader } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
@@ -64,10 +64,22 @@ export function useStartCatalogImport() {
   })
 }
 
+const NONE: ReadonlyMap<string, string> = new Map()
+
+/**
+ * snapshot id -> the Kuinn listing its Bring into Kuinn made or found. The server does not rewrite the
+ * read (only the next listing read records the link), so the list and the report page share this answer
+ * meanwhile. Kept in the query cache, which is cleared with the session.
+ */
+export function useAdopted(): ReadonlyMap<string, string> {
+  const keys = useKeys()
+  return useQuery<ReadonlyMap<string, string>>({ queryKey: keys.listingHealth.adopted(), queryFn: skipToken, staleTime: Infinity, gcTime: Infinity }).data ?? NONE
+}
+
 /**
  * Bring one read into Kuinn. On success the snapshot lists and the products are read again; the
- * read's own `in_kuinn` stays false until Kuinn's next listing read records the link, so the page
- * keeps the answer's listing id for that row meanwhile.
+ * read's own `in_kuinn` stays false until Kuinn's next listing read records the link, so
+ * the answer's listing id is kept meanwhile (`useAdopted`).
  */
 export function useAdoptSnapshot() {
   const keys = useKeys()
@@ -80,7 +92,9 @@ export function useAdoptSnapshot() {
           params: { path: { snapshot_id: snapshotId }, header: idempotencyHeader(key) },
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (out, { snapshotId }) => {
+      // Here and not in the page, so an answer that comes after the seller left the page is kept too.
+      qc.setQueryData<ReadonlyMap<string, string>>(keys.listingHealth.adopted(), (m) => new Map(m).set(snapshotId, out.listing_id))
       void qc.invalidateQueries({ queryKey: keys.listingHealth.snapshots() })
       void qc.invalidateQueries({ queryKey: keys.products.all() })
       void qc.invalidateQueries({ queryKey: keys.listings.lists() })
