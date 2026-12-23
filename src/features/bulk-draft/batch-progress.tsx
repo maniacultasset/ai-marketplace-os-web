@@ -265,7 +265,9 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
         ) : null}
         {stopped && mayRetry && view.failed > 0 ? (
           <p className="mt-2 text-small text-ink-2">
-            This also tries the {view.failed.toLocaleString('en-IN')} failed {view.failed === 1 ? 'row' : 'rows'} below again. Fix {view.failed === 1 ? 'it' : 'them'} first if you can.
+            {/* The server queues the failed rows before it knows if the run can send them, so their reasons go even when nothing is drafted. */}
+            This also moves the {view.failed.toLocaleString('en-IN')} failed {view.failed === 1 ? 'row' : 'rows'} below back to waiting, so {view.failed === 1 ? 'it leaves' : 'they leave'} this list. Fix{' '}
+            {view.failed === 1 ? 'it' : 'them'} first if you can, and download the CSV to keep the reasons.
           </p>
         ) : null}
         {stopped && retry.error ? (

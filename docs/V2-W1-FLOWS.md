@@ -97,7 +97,9 @@ template ─► upload (CSV, or XLSX when on) ─► check rows ─► Send N to
 
 A stopped run (`budget`, `ai_paused`) says why and that the rest waits; it never reads as failed.
 Nothing continues it by itself, so it offers "Draft the remaining N" (the same retry-failed call,
-which also sends the failed rows again; the page says so).
+which also puts the failed rows back to waiting; the page says so and points to the CSV first).
+After a `budget` stop it asks to start again after 5:30 am IST: started sooner, the call is usually
+accepted (202), drafts nothing and stops again.
 A finished run splits its drafts with `items.drafted_blocked`: "167 ready for review, 33 need
 attention". "Review the drafts" opens the bulk list on All, "See blocked listings" on Blocked.
 A run saved with the import (URL or history) is used only while the switch is on: switched off,

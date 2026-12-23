@@ -259,7 +259,7 @@ describe('Bulk upload, V2 on', () => {
     expect(progress.textContent).toContain('Stopped after 90 drafts')
     expect(progress.textContent).toContain('110waiting')
     expect(screen.queryByTestId('failed-rows')).toBeNull()
-    expect(screen.queryByText(/This also tries/)).toBeNull()
+    expect(screen.queryByText(/This also moves/)).toBeNull()
     expect(screen.getByRole('progressbar', { name: 'Drafting progress' }).firstElementChild!.className).not.toContain('bg-success')
     expect(screen.getByText('Drafting stopped before the end. The rest waits until someone starts it again.')).toBeTruthy()
     expect(screen.queryByText(/Drafting finished/)).toBeNull()
@@ -286,9 +286,41 @@ describe('Bulk upload, V2 on', () => {
     })
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     expect((await screen.findByTestId('draft-remaining')).textContent).toBe('Draft the remaining 108')
-    expect(screen.getByText('This also tries the 2 failed rows below again. Fix them first if you can.')).toBeTruthy()
+    expect(screen.getByText('This also moves the 2 failed rows below back to waiting, so they leave this list. Fix them first if you can, and download the CSV to keep the reasons.')).toBeTruthy()
     expect(await screen.findAllByTestId('failed-row')).toHaveLength(2)
     expect(screen.queryByTestId('retry-failed')).toBeNull()
+  })
+
+  it('started again before the allowance resets: accepted, stopped again with the failed rows gone, and the page had said both', async () => {
+    // The run stops a little under the cap, so the server accepts the call, queues the failed rows and then sends nothing.
+    const stopped = (counts: Record<string, number>, sent: number) => ({
+      ...batch('stopped', counts),
+      driver: { job_id: 'j', status: 'succeeded', sent, skipped: {}, not_sent: counts.queued, stopped_reason: 'budget' },
+    })
+    let again = false
+    serve((path) => {
+      if (path === '/batches/{batch_id}') return ok(again ? stopped({ drafted: 90, queued: 110 }, 0) : stopped({ drafted: 90, failed: 2, queued: 108 }, 92))
+      if (path === '/batches/{batch_id}/failed-items') return ok(page(again ? [] : failed))
+      return undefined
+    })
+    post.mockImplementation(() => {
+      again = true
+      return ok({ batch_id: BATCH, job_id: 'j12', item_count: 110, poll_url: 'p', batch_url: 'b' }, 202)
+    })
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const rest = await screen.findByTestId('draft-remaining')
+    const why = /Do that after 5:30 am IST, when the allowance resets\. If you start sooner, it will probably stop again\./
+    expect(screen.getByTestId('batch-progress').textContent).toMatch(why)
+    expect(screen.getByText(/so they leave this list\..*download the CSV to keep the reasons/)).toBeTruthy()
+    expect(screen.getByTestId('failed-csv')).toBeTruthy()
+
+    await userEvent.click(rest)
+    await waitFor(() => expect(screen.getByTestId('draft-remaining').textContent).toBe('Draft the remaining 110'))
+    expect(screen.queryByTestId('failed-rows')).toBeNull()
+    expect(screen.queryByText(/This also moves/)).toBeNull()
+    // The reason stays on the page: the click did nothing because the allowance has not reset.
+    expect(screen.getByTestId('batch-progress').textContent).toMatch(why)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('today’s allowance still used: the refusal reads calm and the button stays', async () => {

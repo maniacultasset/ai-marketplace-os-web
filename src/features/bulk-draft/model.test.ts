@@ -49,6 +49,9 @@ describe('batchView', () => {
     const stop = (stopped_reason: 'budget' | 'ai_paused' | null) =>
       batchView(batch({ items: items({ drafted: 90, queued: 110 }, 'stopped'), driver: { job_id: 'j', status: 'succeeded', sent: 90, skipped: {}, not_sent: 110, stopped_reason } })).line
     for (const reason of ['budget', 'ai_paused', null] as const) expect(stop(reason)).toContain('The rest waits until someone starts it again')
+    // Only the day's allowance has a time to wait for.
+    expect(stop('budget')).toContain('Do that after 5:30 am IST')
+    for (const reason of ['ai_paused', null] as const) expect(stop(reason)).not.toContain('5:30')
   })
 
   it('splits the drafts that are blocked from the ones ready for review', () => {

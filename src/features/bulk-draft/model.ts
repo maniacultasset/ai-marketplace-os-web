@@ -107,7 +107,8 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
       // Nothing continues a stopped run by itself: a person starts it again (batches/{id}/retry-failed).
       line =
         stopped === 'budget'
-          ? 'The AI allowance for the day was used. It resets at 5:30 am IST. The rest waits until someone starts it again.'
+          ? // Started before the reset it is usually accepted, drafts nothing and stops again: the run stops a little under the cap.
+            'The AI allowance for the day was used. The rest waits until someone starts it again. Do that after 5:30 am IST, when the allowance resets. If you start sooner, it will probably stop again.'
           : stopped === 'ai_paused'
             ? 'AI drafting was paused. The rest waits until someone starts it again, once AI is back.'
             : 'The run stopped before every row was drafted. The rest waits until someone starts it again.'
