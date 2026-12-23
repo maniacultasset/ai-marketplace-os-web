@@ -296,11 +296,12 @@ test.describe('inbox', () => {
       if (t.kind === 'marketplace_error_review' || t.kind === 'permission_decision') return 'account'
       if (t.product_id && /^(variants\[[^\]]+\]\.)?facts\.identifier$/.test(t.target_path ?? '')) return 'identifier'
       if (t.product_id && t.kind === 'image_replacement') return t.kind
+      if (t.product_id && (t.target_path === 'facts.mrp' || t.target_path === 'facts.selling_price')) return 'price'
       return 'soon'
     }
     const byCard = new Map(tasks.map((t) => [cardOf(t), t]))
     // The three cards beforeAll's products open; the others are checked when the brand has one.
-    expect([...byCard.keys()]).toEqual(expect.arrayContaining(['answer:text', 'identifier', 'soon']))
+    expect([...byCard.keys()]).toEqual(expect.arrayContaining(['answer:text', 'identifier', 'price']))
 
     await loginAs(page, USERS.acme.owner, '/inbox')
     const sent = watchApi(page, /^\/tasks\/[^/]+\/(answer|close)$/)
@@ -349,6 +350,10 @@ test.describe('inbox', () => {
         if (card === 'identifier') {
           await expect(detail.getByTestId('identifier-how')).toBeVisible()
           await expect(detail.getByTestId('task-add-barcode')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
+        } else if (card === 'price') {
+          // The price is typed on the product, so the one button goes there.
+          await expect(detail.getByTestId('price-how')).toBeVisible()
+          await expect(detail.getByTestId('task-add-price')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
         } else if (card === 'image_replacement') {
           await expect(detail.getByTestId('image-task-how')).toBeVisible()
           await expect(detail.getByTestId('task-open-photos')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}\\?tab=media`))

@@ -54,7 +54,8 @@ export async function loginAs(page: Page, email: string, path = '/') {
   await page.goto('/login')
   await page.evaluate((rt) => localStorage.setItem('mkos.rt', rt), tokens.refresh_token)
   await page.goto(path)
-  await expect(page.getByTestId('user-menu')).toBeVisible()
+  // The set-up screens have no user menu; their way out shows the session is in.
+  await expect(page.getByTestId('user-menu').or(page.getByTestId('save-and-exit'))).toBeVisible()
   return tokens
 }
 

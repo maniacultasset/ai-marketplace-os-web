@@ -121,12 +121,12 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
     staleRef.current = v
     setStale(v)
   }
+  // The ref moves at once, not at the next render: a queued save reads it right after a merge, and an
+  // old draft would write the other person's change back to what it was.
   const setDraft = (next: (d: ProfileDraft) => ProfileDraft) => {
-    setDraftState((d) => {
-      const n = next(d)
-      draftRef.current = n
-      return n
-    })
+    const n = next(draftRef.current)
+    draftRef.current = n
+    setDraftState(n)
   }
   const setBaseBoth = (v: Versioned<TenantOut>) => {
     baseRef.current = v
@@ -192,7 +192,10 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
 
   const saveNow = useCallback(
     (source: SaveSource = 'explicit') => {
-      const run = () => doSave(source)
+      // Pressing the button also blurs the field, so a blur-save can be ahead of this one. When that
+      // finds a conflict, this press came before the person could see it: it must not decide it.
+      const seen = staleRef.current
+      const run = () => (staleRef.current !== seen && staleRef.current?.conflicts.length ? Promise.resolve(false) : doSave(source))
       chain.current = chain.current.then(run, run)
       return chain.current
     },

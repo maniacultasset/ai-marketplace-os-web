@@ -70,6 +70,42 @@ describe('setup step 1', () => {
     fireEvent.blur(box)
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('You both changed how your listings sound: check it, then save again.'))
   })
+
+  // One press blurs the field (a save) and clicks the button (a second save, queued behind it).
+  const pressContinue = (box: HTMLElement) => {
+    fireEvent.blur(box)
+    fireEvent.click(screen.getByTestId('setup-continue'))
+  }
+  const newer = (over: object) => {
+    save.mockRejectedValueOnce(new ApiError({ type: 'STALE_VERSION', status: 409, message: 'stale' }))
+    save.mockImplementation(({ body }: { body: object }) => Promise.resolve({ data: { ...profile.data, ...over, ...body }, etag: '"t3"' }))
+    latest.mockResolvedValue({ data: { ...profile.data, ...over }, etag: '"t2"' })
+  }
+
+  it('one press after someone renamed the brand saves only my change and never the old name', async () => {
+    newer({ name: 'Loomline India' })
+    show(<BrandStep />)
+    const box = screen.getByRole('textbox', { name: LABEL })
+    fireEvent.change(box, { target: { value: 'Warm' } })
+    pressContinue(box)
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1]![0]).toEqual({ body: { tone: 'Warm' }, etag: '"t2"' })
+  })
+
+  it('one press never decides a conflict the person has not seen yet', async () => {
+    newer({ tone: 'Bold' })
+    show(<BrandStep />)
+    const box = screen.getByRole('textbox', { name: LABEL })
+    fireEvent.change(box, { target: { value: 'Warm' } })
+    pressContinue(box)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('You both changed'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(save).toHaveBeenCalledTimes(1)
+    // Now that it is on the screen, pressing again is the person's own answer.
+    fireEvent.click(screen.getByTestId('setup-continue'))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1]![0]).toMatchObject({ body: { tone: 'Warm' } })
+  })
 })
 
 describe('Settings > Brand profile', () => {

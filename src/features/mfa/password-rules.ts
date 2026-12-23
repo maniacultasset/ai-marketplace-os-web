@@ -20,8 +20,8 @@ export type PasswordRule = 'length' | 'upper' | 'lower' | 'digit' | 'symbol' | '
 /** Short labels for the live checklist (the server's 422 sentences are longer). */
 export const RULE_LABELS: Record<PasswordRule, string> = {
   length: `At least ${PASSWORD_MIN} characters`,
-  upper: 'An upper-case letter (A-Z)',
-  lower: 'A lower-case letter (a-z)',
+  upper: 'A capital letter (A-Z)',
+  lower: 'A small letter (a-z)',
   digit: 'A number (0-9)',
   symbol: 'A symbol or a space',
   personal: 'Not your name or the first part of your email',

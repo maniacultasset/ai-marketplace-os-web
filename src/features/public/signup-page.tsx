@@ -42,6 +42,8 @@ import { TimeAgo } from '@/features/signup-admin/time'
 import { useCountdown } from '@/features/signup-admin/use-countdown'
 import { useGoogleEnabled } from '@/features/google/api'
 import { GoogleEntry } from '@/features/google/google-button'
+import { PasswordRules } from '@/features/mfa/components'
+import { checkPassword } from '@/features/mfa/password-rules'
 import { isCoarsePointer } from '@/lib/pointer'
 import { filterInput, FORM_VALIDATION_MODE, phoneChars } from '@/lib/validation'
 import { AsideLink, AuthColumn, AuthFrame, FormAlert } from './auth-frame'
@@ -70,10 +72,16 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
     ...FORM_VALIDATION_MODE,
   })
   const { errors, submitCount } = form.formState
+  const [password, email, ownerName] = form.watch(['password', 'email', 'owner_name'])
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null)
     const body = toSignupBody(values)
+    // The server's rules, checked here first: a refused password used to name them one at a time.
+    if (checkPassword(body.password, { email: body.email, displayName: body.owner_name }).length) {
+      form.setError('password', { message: 'Meet every rule in the list.' }, { shouldFocus: true })
+      return
+    }
     try {
       const out = await create.mutateAsync(body)
       const handle = out.status_handle ?? null
@@ -173,10 +181,17 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                     autoComplete="new-password"
                     placeholder={`At least ${PASSWORD_MIN} characters`}
                     aria-invalid={!!errors.password}
-                    aria-describedby={fieldHintId('password')}
+                    aria-describedby={`${fieldHintId('password')} signup-password-rules`}
                     {...form.register('password')}
                   />
                 </LaField>
+                {password ? (
+                  <PasswordRules id="signup-password-rules" value={password} email={email} displayName={ownerName} firstPassword />
+                ) : (
+                  <p id="signup-password-rules" className="-mt-2 text-small text-ink-2">
+                    Use a capital letter, a small letter, a number, and a symbol or space.
+                  </p>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <LaField label={<Optional>Phone</Optional>} htmlFor="phone" error={errors.phone?.message} submitCount={submitCount} confirmFix>
                     <Input

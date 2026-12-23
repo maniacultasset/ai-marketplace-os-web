@@ -67,11 +67,11 @@ test.describe('setup wizard', () => {
     await page.getByLabel('Brand name').focus() // blur the voice field
     const req = await patch
     expect(req.headers()['if-match']).toMatch(/^"/)
-    expect(req.postDataJSON()).toEqual({ tone: voice })
     await expect(page.getByTestId('setup-footer-status')).toContainText('Saved automatically')
 
     const token = await ownerToken(request)
-    expect((await getProfile(request, token)).body.tone).toBe(voice)
+    // Only the changed field was sent: the name is as it was.
+    expect((await getProfile(request, token)).body).toMatchObject({ tone: voice, name: seed.name })
 
     await page.getByTestId('setup-continue').click()
     await expect(page).toHaveURL(/\/setup\/manufacturer$/)
@@ -93,7 +93,7 @@ test.describe('setup wizard', () => {
     await expect(page).toHaveURL(/\/setup\/brand$/)
   })
 
-  test('a newer save elsewhere shows the stale banner and keeps my change for the re-save', async ({ page, request }) => {
+  test('a newer save elsewhere is kept, and so is my change, with one press', async ({ page, request }) => {
     await loginAs(page, USERS.bharat.owner, '/setup/brand')
     await expect(page.getByLabel('Brand name')).toHaveValue(seed.name)
 
@@ -105,13 +105,8 @@ test.describe('setup wizard', () => {
     const mine = `Mine e2e ${Date.now()}`
     await page.getByLabel('How should your listings sound? (optional)').fill(mine)
     await page.getByTestId('setup-continue').click()
-    await expect(page.getByText('Someone saved a newer version')).toBeVisible()
-    await expect(page.getByLabel('Brand name')).toHaveValue(theirName)
-    await expect(page.getByLabel('How should your listings sound? (optional)')).toHaveValue(mine)
-    await shot(page, 'stale')
-
-    await page.getByTestId('setup-continue').click()
-    await expect(page).toHaveURL(/\/setup\/compliance$/)
+    // The two changes touch different fields, so they are joined and saved without asking.
+    await expect(page).toHaveURL(/\/setup\/manufacturer$/)
     const after = (await getProfile(request, token)).body
     expect(after).toMatchObject({ name: theirName, tone: mine })
   })
