@@ -13,7 +13,7 @@ import { z } from 'zod'
 import type { ChipStatus } from '@/components/la/status-chip'
 import { V1_MARKETPLACES } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
-import { humanizeCode, isAutoFix, type Issue, type Task } from '@/features/inbox/model'
+import { ADVISORY_SOURCES, humanizeCode, isAutoFix, type Issue, type Task } from '@/features/inbox/model'
 import { NO_TRAIL_TEXT, onVersion, versionRef } from '@/features/listing-flow/auto-fix-model'
 import { causeLabel, fixState, laneView, type FixContext, type LaneView } from '@/features/listing-flow/lanes'
 import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/format'
@@ -278,9 +278,6 @@ export function splitTasks(tasks: readonly Task[], more: boolean, issues: readon
  * health problem), so it is never called optional. `improves`: everything else.
  */
 export type Stake = 'blocks' | 'live' | 'improves'
-
-/** The sources whose issues never hold a listing back in Kuinn (backend INERT_ISSUE_SOURCES). */
-const ADVISORY_SOURCES: ReadonlySet<string> = new Set(['health', 'monitor'])
 
 export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>): Stake {
   if (!ADVISORY_SOURCES.has(i.source)) return i.severity === 'error' ? 'blocks' : 'improves'
