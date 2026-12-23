@@ -14,7 +14,13 @@ describe('checkPassword (mirrors core/password_policy.py check)', () => {
     expect(RULE_ORDER).toEqual(['length', 'upper', 'lower', 'digit', 'symbol', 'personal'])
   })
 
-  it('needs 12 to 1024 code points of the raw value', () => {
+  it('does not count a space at the start or the end: the API strips it', () => {
+    expect(checkPassword('TulipRain2026 ', who)).toEqual(['symbol'])
+    expect(checkPassword(' Tulip-Rain1', who)).toEqual(['length'])
+    expect(checkPassword(' Tulip Rain 2026 ', who)).toEqual([])
+  })
+
+  it('needs 12 to 1024 code points', () => {
     expect(checkPassword('Abcdefgh-12', who)).toEqual(['length'])
     expect(checkPassword('Abcdefgh-123', who)).toEqual([])
     // An astral character is one code point (Python len), not two UTF-16 units.

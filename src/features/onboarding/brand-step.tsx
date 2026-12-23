@@ -63,6 +63,14 @@ import { SetupBody, SetupColumns, SetupFooter, SetupHeading } from './setup-fram
 
 type SaveSource = 'blur' | 'explicit'
 
+/** Bring the conflict banner into view and focus it: only for a press, never for a blur. */
+const showStale = () =>
+  requestAnimationFrame(() => {
+    const el = document.getElementById('setup-stale')
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  })
+
 /** Read-only look for a value the viewer cannot change: muted fill and text, no hover cue. */
 const READ_ONLY_CONTROL = 'bg-subtle text-ink-2 border-line shadow-none cursor-default'
 
@@ -148,7 +156,11 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
       return false
     }
     const body = buildPatch(baseRef.current.data, current)
-    if (!body) return true
+    if (!body) {
+      // Nothing left to send: the person took the other value, so the conflict is settled.
+      if (source === 'explicit') setStaleBoth(null)
+      return true
+    }
     setState({ kind: 'saving' })
     try {
       const next = await save.mutateAsync({ body, etag: baseRef.current.etag })
@@ -168,12 +180,7 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
           setState({ kind: 'idle' })
           // A blur-save must not pull focus from the field the person just moved to; the banner is
           // role="alert", so it is announced either way.
-          if (source === 'explicit')
-            requestAnimationFrame(() => {
-              const el = document.getElementById('setup-stale')
-              el?.scrollIntoView({ block: 'center' })
-              el?.focus({ preventScroll: true })
-            })
+          if (source === 'explicit') showStale()
         } catch (e) {
           setState({ kind: 'error', error: isApiError(e) ? e : null })
         }
@@ -193,9 +200,14 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
   const saveNow = useCallback(
     (source: SaveSource = 'explicit') => {
       // Pressing the button also blurs the field, so a blur-save can be ahead of this one. When that
-      // finds a conflict, this press came before the person could see it: it must not decide it.
+      // finds a conflict, this press came before the person could see it: it must not decide it. It
+      // takes them to the banner instead.
       const seen = staleRef.current
-      const run = () => (staleRef.current !== seen && staleRef.current?.conflicts.length ? Promise.resolve(false) : doSave(source))
+      const run = async () => {
+        if (staleRef.current === seen || !staleRef.current?.conflicts.length) return doSave(source)
+        if (source === 'explicit') showStale()
+        return false
+      }
       chain.current = chain.current.then(run, run)
       return chain.current
     },
@@ -210,7 +222,7 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
     setContinuing(false)
     if (ok) await navigate({ to: '/setup/manufacturer' })
     else requestAnimationFrame(() => focusFirstInvalid(document.querySelector('[data-setup-form]')))
-    // A stale-version banner focuses itself (see doSave).
+    // A stale-version banner focuses itself (see showStale).
   }
 
   const err = (k: 'name' | 'tone') => errors[k]

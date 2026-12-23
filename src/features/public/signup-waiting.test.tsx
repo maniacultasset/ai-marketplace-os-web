@@ -79,6 +79,27 @@ describe('the password waiting screens', () => {
     expect(document.body.textContent).not.toMatch(/create (your )?account|we will email|within \d/i)
   })
 
+  it('the password message follows the rules list: it stays while a rule is broken and goes when the last one is met', async () => {
+    const { calls, user } = mount(<SignupPage />, {})
+    const box = screen.getByLabelText('Password')
+    const message = () => screen.queryByText('Meet every rule in the list.')
+    await user.type(screen.getByLabelText('Your name'), 'Meera Iyer')
+    await user.type(box, 'Meera-Lantern-2026')
+    expect(message()).toBeNull()
+    // Every problem in one round: the terms box and the brand name are missing too.
+    await user.click(screen.getByTestId('signup-submit'))
+    await waitFor(() => expect(message()).toBeTruthy())
+    await user.type(box, 'x')
+    expect(message()).toBeTruthy()
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+    // The rule was about the name, so changing the name settles it.
+    await user.clear(screen.getByLabelText('Your name'))
+    await user.type(screen.getByLabelText('Your name'), 'Asha Rao')
+    await waitFor(() => expect(message()).toBeNull())
+    expect(box.getAttribute('aria-invalid')).toBe('false')
+    expect(calls.some((c) => c.path === '/signup')).toBe(false)
+  })
+
   it('after sending: polls with the handle, never re-sends the password, then continues to sign in', async () => {
     const { calls, user } = mount(<SignupPage />, {
       'POST /signup': () => json(202, { request_id: 'r1', status: 'pending', status_handle: HANDLE }),

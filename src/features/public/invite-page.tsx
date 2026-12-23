@@ -329,7 +329,7 @@ function NewAccountForm({
             className={TOUCH_TEXT}
             aria-invalid={!!errors.display_name}
             aria-describedby={fieldHintId('invite-name')}
-            {...form.register('display_name')}
+            {...form.register('display_name', { deps: ['password'] })}
           />
         </LaField>
         <LaField label="Password" htmlFor="invite-password" error={errors.password?.message} submitCount={submitCount}>
@@ -343,7 +343,7 @@ function NewAccountForm({
             {...form.register('password')}
           />
         </LaField>
-        <PasswordRules id={rulesId} value={password} email={preview.email} displayName={displayName} />
+        <PasswordRules id={rulesId} value={password} email={preview.email} displayName={displayName} firstPassword />
         <LaField label="Type it again" htmlFor="invite-confirm" error={errors.confirm?.message} submitCount={submitCount}>
           <PasswordInput
             id="invite-confirm"

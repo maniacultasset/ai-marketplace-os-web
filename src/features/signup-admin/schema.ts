@@ -82,8 +82,8 @@ export const signupFormSchema = z.object({
   website: website(),
   password: z
     .string()
-    .refine((v) => codePoints(v) >= PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
-    .refine((v) => codePoints(v) <= PASSWORD_MAX, `Shorten the password to ${PASSWORD_MAX} characters or fewer.`),
+    .refine((v) => codePoints(v.trim()) >= PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
+    .refine((v) => codePoints(v.trim()) <= PASSWORD_MAX, `Shorten the password to ${PASSWORD_MAX} characters or fewer.`),
   /** Client-side only: `SignupCreate` has no consent field, so this is not sent or stored. */
   agree: z.boolean().refine((v) => v, 'Agree to the terms and confirm that you have read the privacy policy.'),
 })

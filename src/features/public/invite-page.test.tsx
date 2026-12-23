@@ -125,6 +125,20 @@ describe('InvitePage', () => {
     expect(api.acceptInviteWithPassword).not.toHaveBeenCalled()
   })
 
+  it('new account: changing the name re-checks a password refused for holding it, and no rule speaks of old passwords', async () => {
+    open(`/invite#token=${TOKEN}`)
+    api.lookupOnce.mockResolvedValue(preview('new'))
+    render(<InvitePage />)
+    await screen.findByTestId('invite-new-form')
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Mango Rao' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Blue-Mango-2026!' } })
+    fireEvent.click(screen.getByTestId('invite-new-submit'))
+    await screen.findByText('Meet every rule in the list.')
+    expect(document.body.textContent).not.toMatch(/last 10 passwords/)
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Asha Rao' } })
+    await waitFor(() => expect(screen.queryByText('Meet every rule in the list.')).toBeNull())
+  })
+
   it('new account: a 401 means a Google sign-up for this email is waiting for review', async () => {
     open(`/invite#token=${TOKEN}`)
     api.lookupOnce.mockResolvedValue(preview('new'))

@@ -28,6 +28,7 @@ import { PasswordInput } from '@/features/signup-admin/password-input'
 import {
   LOGIN_EMAIL_MAX,
   NAME_MAX,
+  normalizeEmail,
   PASSWORD_MIN,
   PHONE_MAX,
   SIGNUP_FORM_DEFAULTS,
@@ -45,7 +46,7 @@ import { GoogleEntry } from '@/features/google/google-button'
 import { PasswordRules } from '@/features/mfa/components'
 import { checkPassword } from '@/features/mfa/password-rules'
 import { isCoarsePointer } from '@/lib/pointer'
-import { filterInput, FORM_VALIDATION_MODE, phoneChars } from '@/lib/validation'
+import { collapseSpaces, filterInput, FORM_VALIDATION_MODE, phoneChars } from '@/lib/validation'
 import { AsideLink, AuthColumn, AuthFrame, FormAlert } from './auth-frame'
 import { RecoveryHint } from './recovery-hint'
 import { COMPANY } from './company'
@@ -74,12 +75,17 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
   const { errors, submitCount } = form.formState
   const [password, email, ownerName] = form.watch(['password', 'email', 'owner_name'])
 
+  // Worked out from what is typed now, not stored: the rules also depend on the name and the email,
+  // so the message stays while a rule is broken and goes when the last one is met.
+  const rulesBroken = checkPassword(password, { email: normalizeEmail(email), displayName: collapseSpaces(ownerName) }).length > 0
+  const passwordError = errors.password?.message ?? (submitCount > 0 && rulesBroken ? 'Meet every rule in the list.' : undefined)
+
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null)
     const body = toSignupBody(values)
     // The server's rules, checked here first: a refused password used to name them one at a time.
-    if (checkPassword(body.password, { email: body.email, displayName: body.owner_name }).length) {
-      form.setError('password', { message: 'Meet every rule in the list.' }, { shouldFocus: true })
+    if (rulesBroken) {
+      form.setFocus('password')
       return
     }
     try {
@@ -171,7 +177,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                 <LaField
                   label="Password"
                   htmlFor="password"
-                  error={errors.password?.message}
+                  error={passwordError}
                   submitCount={submitCount}
                   confirmFix
                   hint={<RecoveryHint who="new-owner" />}
@@ -180,7 +186,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                     id="password"
                     autoComplete="new-password"
                     placeholder={`At least ${PASSWORD_MIN} characters`}
-                    aria-invalid={!!errors.password}
+                    aria-invalid={!!passwordError}
                     aria-describedby={`${fieldHintId('password')} signup-password-rules`}
                     {...form.register('password')}
                   />
