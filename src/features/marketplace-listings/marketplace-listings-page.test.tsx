@@ -4,6 +4,7 @@
  * with its promise, its success link and each refusal.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
@@ -100,7 +101,9 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { importO
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>
-      <Harness initial={opts.search ?? {}} />
+      <TooltipProvider>
+        <Harness initial={opts.search ?? {}} />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
   return { ...api, user }
@@ -115,6 +118,8 @@ beforeEach(() => {
   Element.prototype.hasPointerCapture ??= () => false
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
+  // The tooltip measures itself; jsdom has no layout.
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 })
 afterEach(() => {
   cleanup()
@@ -148,7 +153,7 @@ describe('MarketplaceListingsPage', () => {
     expect(within(body[1]!).getByRole('link').getAttribute('href')).toBe('/listings/L2/review')
     await user.click(screen.getByRole('radio', { name: 'Not in Kuinn' }))
     await waitFor(() => expect(calls.some((c) => c.path === '/listing-health/snapshots' && c.query.includes('in_kuinn=false'))).toBe(true))
-    await user.click(screen.getByRole('radio', { name: 'Suppressed only' }))
+    await user.click(screen.getByRole('radio', { name: 'Problems only' }))
     await waitFor(() => expect(calls.some((c) => c.query.includes('suppressed=true'))).toBe(true))
   })
 
@@ -206,10 +211,31 @@ describe('MarketplaceListingsPage', () => {
     expect(screen.getByRole('table', { name: 'Listings on Amazon' })).toBeTruthy()
   })
 
-  it('with no Amazon account, offers to connect one instead of importing', async () => {
+  it('with no Amazon account but listings read before, offers to reconnect instead of importing', async () => {
     setup({}, { accounts: [] })
-    expect((await screen.findByTestId('import-card')).textContent).toContain('Connect Amazon to import your listings')
+    await rows()
+    // The list has rows from before: the card says how to refresh it, not how to start.
+    const card = screen.getByTestId('import-card')
+    expect(card.textContent).toContain('Reconnect Amazon to refresh this list')
+    expect(card.textContent).toContain('The listings below are as Kuinn last read them.')
+    expect(within(card).getByRole('link', { name: 'Go to marketplaces' })).toBeTruthy()
     expect(screen.queryByTestId('import-start')).toBeNull()
+  })
+
+  it('with no Amazon account and nothing read yet, asks to connect one', async () => {
+    setup({ 'GET /listing-health/snapshots': () => json(200, page([])) }, { accounts: [] })
+    expect((await screen.findAllByText('No listings read yet')).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('import-card').textContent).toContain('Connect Amazon to import your listings')
+  })
+
+  it('says when each listing was last checked, with how it was read on focus', async () => {
+    const { user } = setup()
+    await rows()
+    expect(within(table()).getByRole('columnheader', { name: 'Last checked' })).toBeTruthy()
+    const at = within(table()).getAllByTestId('checked-at')[0]!
+    expect(within(table()).queryByText(/Import from Amazon/)).toBeNull()
+    await user.hover(at)
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Import from Amazon')
   })
 
   it('offers no Bring into Kuinn while adopt is off', async () => {
@@ -298,6 +324,7 @@ describe('MarketplaceListingsPage', () => {
     setup({ 'GET /marketplaces/accounts': () => envelope(500, 'INTERNAL_ERROR') })
     await rows()
     expect(screen.queryByText('Connect Amazon to import your listings')).toBeNull()
+    expect(screen.queryByText('Reconnect Amazon to refresh this list')).toBeNull()
   })
 
   it('a 501 on Bring into Kuinn hides it on every row', async () => {
