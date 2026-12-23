@@ -27,12 +27,15 @@ export interface BatchView {
   /** Drafted rows that are not blocked. */
   ready: number
   failed: number
+  /** Rows Kuinn could not draft because of the product's category. */
+  noCategory: number
+  /** Rows that needed no new draft. */
   skipped: number
   /** Queued or drafting now; on a stopped run, the rows it never sent. */
   waiting: number
-  /** Failed rows and blocked drafts: the ones a person has to act on. */
+  /** Failed rows, rows with a category problem and blocked drafts: the ones a person has to act on. */
   needsAttention: number
-  /** Finished rows (drafted, failed or skipped) over all rows, 0..1. */
+  /** Finished rows (drafted, failed, skipped or not draftable) over all rows, 0..1. */
   progress: number
   done: boolean
   headline: string
@@ -41,22 +44,31 @@ export interface BatchView {
 
 const JOB_DONE: readonly string[] = ['succeeded', 'partial', 'failed', 'cancelled', 'dead_letter']
 
+/** The driver's skip reasons that are about the category. Today the server sends only `no_category`, for all of them. */
+const CATEGORY_SKIPS = ['no_category', 'no_template', 'category_off'] as const
+
 /** The batch in words. */
 export function batchView(b: Batch): BatchView {
   const total = b.item_count
   if (!b.items) {
     // A batch made before per-row state: read its jobs.
     const c = b.counts_by_state ?? {}
-    const drafted = n(c.succeeded)
+    const drafted = n(c.succeeded) + n(c.partial) // a partial generation made a draft too
     const failed = n(c.failed) + n(c.dead_letter) + n(c.cancelled)
-    const waiting = n(c.queued) + n(c.running)
+    const waiting = n(c.waiting) + n(c.queued) + n(c.running)
     const done = waiting === 0 && !!b.driver && JOB_DONE.includes(b.driver.status)
     const outcome: BatchOutcome = !done ? 'running' : failed === 0 ? 'succeeded' : drafted === 0 ? 'failed' : 'partial'
-    return finish({ outcome, total, drafted, blocked: 0, ready: drafted, failed, skipped: 0, waiting, needsAttention: failed }, b)
+    return finish({ outcome, total, drafted, blocked: 0, ready: drafted, failed, noCategory: 0, skipped: 0, waiting, needsAttention: failed }, b)
   }
   const c = b.items.counts ?? {}
   const drafted = n(c.drafted)
   const blocked = Math.min(drafted, n(b.items.drafted_blocked))
+  // The rows say how many were skipped; only the driver says why. Never more than the rows count.
+  const why = b.driver?.skipped ?? {}
+  const noCategory = Math.min(
+    n(c.skipped),
+    CATEGORY_SKIPS.reduce((sum, r) => sum + n(why[r]), 0),
+  )
   return finish(
     {
       outcome: b.items.outcome,
@@ -65,22 +77,28 @@ export function batchView(b: Batch): BatchView {
       blocked,
       ready: drafted - blocked,
       failed: n(c.failed),
-      skipped: n(c.skipped),
+      noCategory,
+      skipped: n(c.skipped) - noCategory,
       waiting: n(c.queued) + n(c.drafting),
-      needsAttention: n(c.failed) + blocked,
+      needsAttention: n(c.failed) + noCategory + blocked,
     },
     b,
   )
 }
 
 function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b: Batch): BatchView {
-  const finished = v.drafted + v.failed + v.skipped
+  const finished = v.drafted + v.failed + v.noCategory + v.skipped
   const progress = v.total > 0 ? Math.max(0, Math.min(1, finished / v.total)) : 0
   const done = v.outcome !== 'running'
   const stopped = b.driver?.stopped_reason
   const attention = `${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
   const split = `${v.ready.toLocaleString('en-IN')} ready for review, ${attention}`
   const blockedLine = v.blocked ? `${plural(v.blocked, 'draft is', 'drafts are')} blocked. Open ${v.blocked === 1 ? 'it' : 'each one'} to see what to do.` : null
+  // The API does not list these rows one by one, so the line says what to check.
+  const categoryLine = v.noCategory
+    ? `${plural(v.noCategory, v.failed ? 'more row was' : 'row was', v.failed ? 'more rows were' : 'rows were')} not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product.`
+    : null
+  const withCategory = (text: string) => (categoryLine ? `${text} ${categoryLine}` : text)
   let headline: string
   let line: string
   switch (v.outcome) {
@@ -89,14 +107,23 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
       line = 'Drafting runs on the server. You can close this tab; it keeps going and this page picks up where it is.'
       break
     case 'succeeded':
-      headline = v.blocked ? split : `${plural(v.drafted, 'draft')} ready for review`
-      line = blockedLine ?? (v.skipped ? `${plural(v.skipped, 'product')} needed no new draft.` : 'Every product was drafted. A person approves each one before it is sent.')
+      headline = !v.drafted ? 'No drafts were made' : v.needsAttention ? split : `${plural(v.drafted, 'draft')} ready for review`
+      line = blockedLine
+        ? withCategory(blockedLine)
+        : (categoryLine ??
+          (v.skipped
+            ? `${plural(v.skipped, 'product')} needed no new draft.`
+            : v.drafted
+              ? 'Every product was drafted. A person approves each one before it is sent.'
+              : 'Nothing in this run was sent for drafting.'))
       break
     case 'partial':
       headline = v.blocked ? split : `${v.drafted.toLocaleString('en-IN')} drafted, ${attention}`
-      line = v.blocked
-        ? `${blockedLine} ${plural(v.failed, 'row was', 'rows were')} not drafted: see why below, fix, then retry.`
-        : 'Each row below says why and what to do. Fix them, then retry only those rows.'
+      line = withCategory(
+        v.blocked
+          ? `${blockedLine} ${plural(v.failed, 'row was', 'rows were')} not drafted: see why below, fix, then retry.`
+          : 'Each row below says why and what to do. Fix them, then retry only those rows.',
+      )
       break
     case 'failed':
       headline = 'No drafts were made'
@@ -105,13 +132,14 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
     case 'stopped':
       headline = v.blocked ? `Stopped: ${split}` : `Stopped after ${plural(v.drafted, 'draft')}`
       // Nothing continues a stopped run by itself: a person starts it again (batches/{id}/retry-failed).
-      line =
+      line = withCategory(
         stopped === 'budget'
           ? // Started before the reset it is usually accepted, drafts nothing and stops again: the run stops a little under the cap.
             'The AI allowance for the day was used. The rest waits until someone starts it again. Do that after 5:30 am IST, when the allowance resets. If you start sooner, it will probably stop again.'
           : stopped === 'ai_paused'
             ? 'AI drafting was paused. The rest waits until someone starts it again, once AI is back.'
-            : 'The run stopped before every row was drafted. The rest waits until someone starts it again.'
+            : 'The run stopped before every row was drafted. The rest waits until someone starts it again.',
+      )
       break
   }
   return { ...v, progress, done, headline, line }

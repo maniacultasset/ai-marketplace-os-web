@@ -68,6 +68,50 @@ describe('batchView', () => {
     expect(batchView(batch({ item_count: 2, items: items({ drafted: 2 }, 'succeeded', 0, 2) })).headline).toBe('0 ready for review, 2 need attention')
   })
 
+  it('tells rows with a category problem apart from rows that needed no draft', () => {
+    const driver = (skipped: Record<string, number>) => ({ job_id: 'j', status: 'succeeded' as const, sent: 0, skipped, not_sent: 0 })
+    const why = 'not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product.'
+
+    const all = batchView(batch({ item_count: 3, items: items({ skipped: 3 }, 'succeeded'), driver: driver({ no_category: 3 }) }))
+    expect(all.headline).toBe('No drafts were made')
+    expect(all.line).toBe(`3 rows were ${why}`)
+    expect([all.noCategory, all.skipped, all.needsAttention, all.progress]).toEqual([3, 0, 3, 1])
+
+    const mixed = batchView(batch({ item_count: 10, items: items({ drafted: 7, skipped: 3 }, 'succeeded'), driver: driver({ no_category: 1, busy: 2 }) }))
+    expect(mixed.headline).toBe('7 ready for review, 1 needs attention')
+    expect(mixed.line).toBe(`1 row was ${why}`)
+    expect([mixed.noCategory, mixed.skipped]).toEqual([1, 2])
+
+    // Failed rows are listed below with their reason; these are not, so the line counts them apart.
+    const partial = batchView(batch({ items: items({ drafted: 178, failed: 20, skipped: 2 }, 'partial'), driver: driver({ no_category: 2 }) }))
+    expect(partial.headline).toBe('178 drafted, 22 need attention')
+    expect(partial.line).toBe(`Each row below says why and what to do. Fix them, then retry only those rows. 2 more rows were ${why}`)
+  })
+
+  it('never counts more category rows than the run skipped, and reads no reason as before', () => {
+    const skipped = (driver?: Batch['driver']) => batchView(batch({ item_count: 4, items: items({ drafted: 2, skipped: 2 }, 'succeeded'), driver }))
+    const over = skipped({ job_id: 'j', status: 'succeeded', sent: 2, skipped: { no_category: 5 }, not_sent: 0 })
+    expect([over.noCategory, over.skipped]).toEqual([2, 0])
+    for (const none of [skipped(null), skipped({ job_id: 'j', status: 'succeeded', sent: 2, skipped: {}, not_sent: 0 })]) {
+      expect(none.headline).toBe('2 drafts ready for review')
+      expect(none.line).toBe('2 products needed no new draft.')
+      expect([none.noCategory, none.skipped, none.needsAttention]).toEqual([0, 2, 0])
+    }
+  })
+
+  it('never says drafts are ready when none were made', () => {
+    const v = batchView(batch({ item_count: 4, items: items({ skipped: 4 }, 'succeeded') }))
+    expect(v.headline).toBe('No drafts were made')
+    expect(v.line).toBe('4 products needed no new draft.')
+    // A batch made before per-row state, with every row skipped.
+    const old = batchView(batch({ item_count: 1, driver: { job_id: 'j', status: 'succeeded', sent: 0, skipped: { busy: 1 }, not_sent: 0 } }))
+    expect([old.headline, old.line]).toEqual(['No drafts were made', 'Nothing in this run was sent for drafting.'])
+    // Its partial generations are drafts, and its waiting ones are not finished.
+    const driver = { job_id: 'j', status: 'succeeded' as const, sent: 1, skipped: {}, not_sent: 0 }
+    expect(batchView(batch({ item_count: 1, counts_by_state: { partial: 1 }, driver })).headline).toBe('1 draft ready for review')
+    expect(batchView(batch({ item_count: 1, counts_by_state: { waiting: 1 }, driver })).outcome).toBe('running')
+  })
+
   it('reads a backend that does not count blocked drafts as before', () => {
     const { drafted_blocked: _, ...old } = items({ drafted: 200 }, 'succeeded')
     const v = batchView(batch({ items: old as Batch['items'] }))

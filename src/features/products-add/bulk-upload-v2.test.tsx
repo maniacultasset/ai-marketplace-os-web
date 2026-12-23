@@ -196,6 +196,24 @@ describe('Bulk upload, V2 on', () => {
     expect(screen.queryByTestId('bulk-send')).toBeNull()
   })
 
+  it('a run that drafted nothing because of the category is not shown as done', async () => {
+    serve((path) =>
+      path === '/batches/{batch_id}'
+        ? ok({ ...batch('succeeded', { skipped: 200 }), driver: { job_id: 'j', status: 'succeeded', sent: 0, skipped: { no_category: 200 }, not_sent: 0 } })
+        : undefined,
+    )
+    renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
+    const text = (await screen.findByTestId('batch-progress')).textContent
+    expect(text).toContain('No drafts were made')
+    expect(text).toContain('Not drafted')
+    expect(text).toContain('Check the category on the product.')
+    expect(text).toContain('200need attention')
+    expect(text).toContain('0needed no draft')
+    expect(text).not.toContain('Done')
+    expect(await screen.findByText('Drafting finished. No drafts were made.')).toBeTruthy()
+    expect(screen.queryByTestId('batch-review-drafts')).toBeNull()
+  })
+
   it('finds the run again from the import history when the URL has no batch (a reopened tab)', async () => {
     localStorage.setItem(
       'mkos.imports.t1.u1',
