@@ -189,8 +189,10 @@ test.describe('home', () => {
       const id = i.task_id ?? i.issue_id ?? (i.kind === 'blocked' ? i.product_id : i.listing_id)
       await expect(card.getByTestId('waiting-action').nth(k)).toHaveAttribute('href', new RegExp(id!))
     }
+    // The Inbox is offered once: on the tile, or on the card when the tile opens Products instead.
+    const tileOpensInbox = (await page.getByTestId('tile-needs-link').getAttribute('href')) === '/inbox'
     const all = card.getByTestId('waiting-view-all')
-    if (s.needs_you.blocked + s.needs_you.questions > 0) await expect(all).toHaveAttribute('href', '/inbox')
+    if (s.needs_you.blocked + s.needs_you.questions > 0 && !tileOpensInbox) await expect(all).toHaveAttribute('href', '/inbox')
     else await expect(all).toHaveCount(0)
   })
 
@@ -199,11 +201,15 @@ test.describe('home', () => {
     const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })
     test.skip(((await l.json()) as PageBody<unknown>).data.length === 0, 'first run: no marketplace row')
     await loginAs(page, USERS.acme.owner, '/home')
-    for (const id of ['myntra', 'ajio']) {
-      const card = page.getByTestId(`home-mp-${id}`)
-      await expect(card).toContainText('On the roadmap')
-      await expect(card.getByRole('button', { name: 'Join waitlist' })).toHaveAttribute('aria-disabled', 'true')
-    }
+    // One line on Home; the rows and their waitlist buttons are one click away.
+    const more = page.getByTestId('home-mp-more')
+    await expect(more).toHaveText(/^On the roadmap: .*Myntra.*AJIO/)
+    await more.getByRole('link').click()
+    await expect(page).toHaveURL(/\/marketplaces$/)
+    await page.getByTestId('roadmap-fold').click()
+    const join = page.getByRole('button', { name: /Join waitlist/ })
+    await expect(join).toHaveCount(4)
+    for (const b of await join.all()) await expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('Add products is hidden for a reviewer', async ({ page }) => {

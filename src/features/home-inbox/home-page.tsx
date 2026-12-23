@@ -11,13 +11,13 @@ import { Link, type LinkProps } from '@tanstack/react-router'
 import { Wallet } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Page, PageHeader } from '@/components/app/page-header'
-import { LaCard, CardHead, DashedCard, MetricTile, TaskRow } from '@/components/la/cards'
+import { LaCard, CardHead, MetricTile, TaskRow } from '@/components/la/cards'
 import { CountUp } from '@/components/la/count-up'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { Icon, IconGlyph, IconTile } from '@/components/la/icons'
-import { MARKETPLACES, MarketplaceTile, type MarketplaceId } from '@/components/la/marketplace'
+import { MARKETPLACES, MarketplaceTile } from '@/components/la/marketplace'
+import { ROADMAP } from '@/components/la/roadmap'
 import { StatusChip } from '@/components/la/status-chip'
-import { RoadmapChip, WaitlistButton } from '@/components/la/unavailable'
 import { ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -161,8 +161,6 @@ export function DashboardBody({
 
       {/* One read answers every tile, so the row rises once and counts up once. */}
       <div className="stagger-children grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4" data-testid="home-tiles">
-        <Tile testId="tile-live" chip={<StatusChip status="live" />} view={live} />
-        <Tile testId="tile-working" chip={<StatusChip status="working">In progress</StatusChip>} view={working} />
         <MetricTile
           emphasis="attention"
           className="col-span-2 md:col-span-1"
@@ -197,19 +195,30 @@ export function DashboardBody({
             </div>
           }
         />
+        <Tile testId="tile-live" chip={<StatusChip status="live" />} view={live} />
+        <Tile testId="tile-working" chip={<StatusChip status="working">In progress</StatusChip>} view={working} />
       </div>
 
-      <MonitoringHomeTile />
-
-      <MarketplaceRow summary={summary} />
-
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <WaitingCard summary={summary} />
+      {/* Right under the tiles: what waits for you, with the feed beside it from lg. On a phone the
+          feed goes last. Each block brings its own top margin, since Monitoring may show nothing. */}
+      <div className={BLOCKS} data-testid="home-blocks">
+        <WaitingCard summary={summary} inboxLink={!needs.inbox} />
         <AgentFeed summary={summary} />
+        <div className={WIDE_BLOCK}>
+          <MonitoringHomeTile />
+        </div>
+        <div className={WIDE_BLOCK}>
+          <MarketplaceRow summary={summary} />
+        </div>
       </div>
     </>
   )
 }
+
+const BLOCKS = 'grid grid-cols-[minmax(0,1fr)] gap-x-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]'
+const WIDE_BLOCK = 'min-w-0 lg:col-span-2'
+/** The feed: beside Waiting from lg, last on a phone. */
+const FEED_PLACE = 'mt-4 max-lg:order-last'
 
 /** "updated just now" / "updated 4 minutes ago": when this screen last read the API. */
 function Updated({ at }: { at: number }) {
@@ -269,10 +278,9 @@ function Tile({ chip, view, testId }: { chip: ReactNode; view: SummaryTile; test
   )
 }
 
-const MARKETPLACE_CARDS: readonly MarketplaceId[] = ['amazon', 'flipkart', 'myntra', 'ajio']
-const SUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id): id is (typeof ADAPTER_MARKETPLACES)[number] => (ADAPTER_MARKETPLACES as readonly string[]).includes(id))
-const UNSUPPORTED_CARDS = MARKETPLACE_CARDS.filter((id) => !(ADAPTER_MARKETPLACES as readonly string[]).includes(id))
-const MARKETPLACE_ROW = 'mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3'
+const SUPPORTED_CARDS = ADAPTER_MARKETPLACES
+const ROADMAP_NAMES = MARKETPLACES.filter((m) => !m.supported).map((m) => m.name)
+const MARKETPLACE_ROW = 'mt-4 grid grid-cols-2 gap-3'
 
 const LINK_ATTENTION =
   'inline-flex min-h-10 items-center gap-1 font-semibold text-attention-ink underline decoration-attention-line underline-offset-4 hover:decoration-attention pointer-fine:min-h-0'
@@ -419,51 +427,35 @@ function MarketplaceCardSkeleton() {
 }
 
 /**
- * Marketplaces Kuinn does not list on yet, in one quiet card so the two real ones keep the room.
- * Static (no API): the skeleton body shows the same card, so it never swaps on load.
+ * Marketplaces Kuinn does not list on yet, in one quiet line to Marketplaces, where each has its row
+ * and its waitlist button. Static (no API): the skeleton body shows the same line, so it never swaps
+ * on load.
  */
 function UnsupportedMarketplaces() {
   return (
-    <DashedCard pad="sm" className="col-span-2 lg:col-span-1" data-testid="home-mp-more">
-      <h3 className="text-small font-semibold text-ink-2">More marketplaces</h3>
-      <ul className="mt-1.5">
-        {UNSUPPORTED_CARDS.map((id) => (
-          <li
-            key={id}
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line py-2 last:border-b-0 last:pb-0"
-            data-testid={`home-mp-${id}`}
-          >
-            <span className="flex min-w-0 items-center gap-2.5 font-semibold text-ink">
-              <MarketplaceTile id={id} size="xs" />
-              {MARKETPLACES.find((x) => x.id === id)?.name ?? id}
-            </span>
-            <span className="ml-auto flex items-center gap-2">
-              <RoadmapChip />
-              <WaitlistButton
-                name={MARKETPLACES.find((x) => x.id === id)?.name ?? id}
-                variant="link"
-                size="xs"
-                className="h-auto px-0 text-caption font-medium text-ink-3 no-underline aria-disabled:opacity-100"
-              />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </DashedCard>
+    <p className="col-span-2 text-small text-ink-2" data-testid="home-mp-more">
+      <Link
+        to="/marketplaces"
+        className="focus-ring inline-flex min-h-10 items-center rounded-sm underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink-3"
+      >
+        {ROADMAP.label}: {ROADMAP_NAMES.join(', ')}
+      </Link>
+    </p>
   )
 }
 
-function WaitingCard({ summary }: { summary: HomeSummary }) {
+/** `inboxLink`: only when the Needs you tile above does not open the Inbox itself, so it shows once. */
+function WaitingCard({ summary, inboxLink }: { summary: HomeSummary; inboxLink: boolean }) {
   const can = useCan()
   const rows = summary.needs_you_items.map(waitingRow)
   const inbox = summary.needs_you.blocked + summary.needs_you.questions
   const empty = waitingEmpty(summary)
   return (
-    <LaCard data-testid="waiting-card">
+    <LaCard className="mt-4" data-testid="waiting-card">
       <CardHead
         title="Waiting for you"
         action={
-          inbox > 0 ? (
+          inbox > 0 && inboxLink ? (
             <Link
               to="/inbox"
               className="group -mx-1 -my-2 inline-flex min-h-10 items-center gap-1 rounded-sm px-1 text-small font-bold text-brand underline-offset-4 hover:underline"
@@ -557,7 +549,7 @@ function AgentFeed({ summary }: { summary: HomeSummary }) {
   const rows = feedRows(summary.activity).slice(0, FEED_ROWS)
   const sub = feedSummary(summary.activity)
   return (
-    <LaCard data-testid="agent-feed">
+    <LaCard className={FEED_PLACE} data-testid="agent-feed">
       <CardHead
         title="What the agent did"
         icon="activity"
@@ -625,19 +617,13 @@ function HomeSkeletonBody() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <TileSkeleton />
-        <TileSkeleton />
         <TileSkeleton attention className="col-span-2 md:col-span-1" />
+        <TileSkeleton />
+        <TileSkeleton />
       </div>
-      <div className={MARKETPLACE_ROW}>
-        {SUPPORTED_CARDS.map((m) => (
-          <MarketplaceCardSkeleton key={m} />
-        ))}
-        <UnsupportedMarketplaces />
-      </div>
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className={BLOCKS}>
         {[0, 1].map((card) => (
-          <LaCard key={card}>
+          <LaCard key={card} className={card === 1 ? FEED_PLACE : 'mt-4'}>
             <Skeleton className="h-[22px] w-40" />
             <div className="mt-2">
               {Array.from({ length: 3 }, (_, i) => (
@@ -652,6 +638,12 @@ function HomeSkeletonBody() {
             </div>
           </LaCard>
         ))}
+        <div className={cn(WIDE_BLOCK, MARKETPLACE_ROW)}>
+          {SUPPORTED_CARDS.map((m) => (
+            <MarketplaceCardSkeleton key={m} />
+          ))}
+          <UnsupportedMarketplaces />
+        </div>
       </div>
       <span className="sr-only">Loading Home…</span>
     </div>
