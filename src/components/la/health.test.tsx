@@ -155,12 +155,14 @@ describe('CompliancePanel', () => {
     expect(within(panel).getByRole('list', { name: 'Compliance checks' }).children).toHaveLength(5)
   })
 
-  it('flags a blocking C check', () => {
+  it('flags a C hard gate as a serious problem, never as blocking: the score stops no approval', () => {
     render(<CompliancePanel compliance={{ state: 'blocked', coverage: '0.7', checks: ['C01', 'C02'] }} hardGates={['C01', 'T06']} />)
-    expect(screen.getByTestId('compliance-chip').textContent).toContain('Blocked')
-    // The same tone as StatusChip's Blocked, so one word never has two colours.
+    expect(screen.getByTestId('compliance-chip').textContent).toContain('Serious problem')
+    // Attention, like a failed check: the danger tone is the Critical band's.
     expect(screen.getByTestId('compliance-chip').getAttribute('data-tone')).toBe('attention')
-    expect(screen.getAllByText('Blocking')).toHaveLength(1)
+    // The chip of the panel, and the one of the gated check.
+    expect(screen.getAllByText('Serious problem')).toHaveLength(2)
+    expect(screen.getByTestId('compliance-panel').textContent).not.toMatch(/block/i)
   })
 
   it('never says an Issues listing is not blocked (a V1 gate can still block it)', () => {
@@ -177,13 +179,13 @@ describe('CompliancePanel', () => {
     }
   })
 
-  it('says no more than that problems were found while the Critical banner says the listing is blocked', () => {
+  it('says no more than that problems were found while the Critical banner says what to fix first', () => {
     const { rerender } = render(<CompliancePanel critical compliance={{ state: 'issues', coverage: '0.8', checks: ['C01', 'C02'] }} />)
     expect(screen.getByTestId('compliance-panel').textContent).toContain('Compliance problems found. See each check below. Kept apart')
     expect(screen.getByTestId('compliance-panel').textContent).not.toContain('Review screen')
     // The other states keep their own line.
     rerender(<CompliancePanel critical compliance={{ state: 'blocked', coverage: '0.8', checks: ['C01'] }} />)
-    expect(screen.getByTestId('compliance-panel').textContent).toContain('A verified problem blocks this listing until it is fixed.')
+    expect(screen.getByTestId('compliance-panel').textContent).toContain('Kuinn found a serious problem. See each check below. Kept apart')
   })
 
   it('does not point at a check list when the report lists no checks', () => {
@@ -208,9 +210,9 @@ describe('CompliancePanel', () => {
     expect(screen.getByTestId('compliance-check-C01').textContent).toContain('Not applicable')
     expect(screen.getByTestId('compliance-check-C03').textContent).toContain('Passed')
     expect(screen.getByTestId('compliance-check-C05').textContent).toContain('Not checked')
-    // a hard gate keeps its Blocking word instead of a second chip
+    // a hard gate says Serious problem instead of a second chip
     expect(screen.queryByTestId('compliance-check-C04')).toBeNull()
-    expect(screen.getAllByText('Blocking')).toHaveLength(1)
+    expect(screen.getAllByText('Serious problem')).toHaveLength(2)
   })
 })
 

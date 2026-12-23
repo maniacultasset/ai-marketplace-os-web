@@ -27,12 +27,12 @@ open page ─► latest finished scan (GET /listing-health/scans?listing_id, new
    │
    └─► scan detail (GET /listing-health/scans/{id}) ─► report
             │
-            ├─ Critical band or hard gates ─► Critical banner (first, says what blocks)
+            ├─ Critical band or hard gates ─► Critical banner (first, says what was found)
             ├─ Content Quality: ScoreRing + band word, coverage and confidence in words, then
             │     "Scanned <date>" and the server's `score_change` ("Up 8 since the last scan")
             │     Marketplace data over 7 days old now ─► "Data as of <date>"
             │     Low confidence ─► score reads "Provisional", asks for a re-scan
-            ├─ Compliance & Status panel apart: Clear / Issues / Blocked
+            ├─ Compliance & Status panel apart: Clear / Issues / Serious problem
             ├─ Dimensions T S A K as bars, each with coverage; Images "Not scored in V2"
             ├─ Fixes in the server's order (issue cards); none at Medium or above ─► "No change needed"
             └─ History: earlier scans (score, band, reason) and the fix timeline

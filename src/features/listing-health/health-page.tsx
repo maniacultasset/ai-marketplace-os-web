@@ -244,7 +244,7 @@ function HealthReportView({
   return (
     <div className="flex flex-col gap-4">
       {critical ? (
-        <Banner tone="danger" role="status" title={past ? 'Critical: a verified problem blocked this listing at this scan' : 'Critical: a verified problem blocks this listing'} data-testid="critical-banner">
+        <Banner tone="danger" role="status" title={past ? 'Critical: Kuinn found a serious problem in this scan' : 'Critical: Kuinn found a serious problem'} data-testid="critical-banner">
           <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
           {/* Kuinn cannot rewrite it, so the Fix button is not the way: say who acts, and where. */}
           {!past && firstCritical && !kuinnCanFix(firstCritical) ? (
@@ -253,7 +253,8 @@ function HealthReportView({
               <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
             </p>
           ) : null}
-          {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
+          {/* The score stops no approval, so a failed gate is where the problem was found, never a block. */}
+          {report.hard_gates?.length ? <p className="mt-1 text-small">{report.hard_gates.length === 1 ? 'Found by this check' : 'Found by these checks'}: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
       ) : null}
       {asOf ? <p className="text-small text-ink-2">Data as of {clock(asOf)}.</p> : null}
