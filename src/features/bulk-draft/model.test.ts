@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { batchPollDelay, batchView, costText, isXlsx, type Batch } from './model'
 
-const items = (counts: Record<string, number>, outcome: NonNullable<Batch['items']>['outcome'], needs = counts.failed ?? 0) => ({
+const items = (counts: Record<string, number>, outcome: NonNullable<Batch['items']>['outcome'], needs = counts.failed ?? 0, drafted_blocked = 0) => ({
   counts,
+  drafted_blocked,
   outcome,
   needs_attention: needs,
   cost_usd: '0.42',
@@ -42,6 +43,33 @@ describe('batchView', () => {
     const stopped = batchView(batch({ items: items({ drafted: 90, queued: 110 }, 'stopped'), driver: { job_id: 'j', status: 'succeeded', sent: 90, skipped: {}, not_sent: 110, stopped_reason: 'budget' } }))
     expect(stopped.headline).toBe('Stopped after 90 drafts')
     expect(stopped.line).toContain('AI allowance')
+  })
+
+  it('a stopped run never says it goes on by itself: a person starts it again', () => {
+    const stop = (stopped_reason: 'budget' | 'ai_paused' | null) =>
+      batchView(batch({ items: items({ drafted: 90, queued: 110 }, 'stopped'), driver: { job_id: 'j', status: 'succeeded', sent: 90, skipped: {}, not_sent: 110, stopped_reason } })).line
+    for (const reason of ['budget', 'ai_paused', null] as const) expect(stop(reason)).toContain('The rest waits until someone starts it again')
+  })
+
+  it('splits the drafts that are blocked from the ones ready for review', () => {
+    const ok = batchView(batch({ items: items({ drafted: 200 }, 'succeeded', 0, 33) }))
+    expect(ok.headline).toBe('167 ready for review, 33 need attention')
+    expect(ok.line).toBe('33 drafts are blocked. Open each one to see what to do.')
+    expect([ok.ready, ok.blocked, ok.needsAttention, ok.drafted]).toEqual([167, 33, 33, 200])
+
+    const partial = batchView(batch({ items: items({ drafted: 180, failed: 20 }, 'partial', 20, 1) }))
+    expect(partial.headline).toBe('179 ready for review, 21 need attention')
+    expect(partial.line).toBe('1 draft is blocked. Open it to see what to do. 20 rows were not drafted: see why below, fix, then retry.')
+
+    expect(batchView(batch({ items: items({ drafted: 90, queued: 110 }, 'stopped', 0, 10) })).headline).toBe('Stopped: 80 ready for review, 10 need attention')
+    expect(batchView(batch({ item_count: 2, items: items({ drafted: 2 }, 'succeeded', 0, 2) })).headline).toBe('0 ready for review, 2 need attention')
+  })
+
+  it('reads a backend that does not count blocked drafts as before', () => {
+    const { drafted_blocked: _, ...old } = items({ drafted: 200 }, 'succeeded')
+    const v = batchView(batch({ items: old as Batch['items'] }))
+    expect(v.headline).toBe('200 drafts ready for review')
+    expect([v.ready, v.blocked, v.needsAttention]).toEqual([200, 0, 0])
   })
 
   it('falls back to the jobs’ counts for a batch made before per-row state', () => {

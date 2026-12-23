@@ -1,7 +1,8 @@
 /**
  * The server-side bulk draft run (V2 Week 1, FE-W1-03): live progress that resumes from the batch
  * id in the URL, then the partial-failure report ("180 drafted, 20 need attention"), each failed
- * row with its reason and next step, the CSV download and "Retry failed rows".
+ * row with its reason and next step, the CSV download and "Retry failed rows". A run stopped by the
+ * day's AI allowance or an AI pause offers "Draft the remaining N" (nothing else continues it).
  */
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -42,14 +43,44 @@ function Count({ value, label, tone }: { value: number; label: string; tone?: 's
   )
 }
 
-function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; view: BatchView; onRetried: (batchId: string) => void; filename: string }) {
-  const can = useCan()
-  const aiPaused = useAiPaused()
-  const rows = useFailedItems(batchId, view.done && view.failed > 0)
+/** Sends the run's failed and waiting rows again (one idempotency key per intent). */
+function useRetryRun(batchId: string, onRetried: (batchId: string) => void) {
   const retry = useRetryFailed(batchId)
   const intent = useIntentKey()
+  const start = () =>
+    retry.mutate(
+      { key: intent.get() },
+      {
+        onSuccess: (out) => {
+          intent.reset()
+          onRetried(out.batch_id)
+        },
+        onError: (e) => {
+          if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
+        },
+      },
+    )
+  return { retry, start }
+}
+
+/** Nothing for a role that can't start drafts; the honest unavailable state while AI is paused. */
+function RetryButton({ label, testId, pending, onClick }: { label: string; testId: string; pending: boolean; onClick: () => void }) {
+  const can = useCan()
+  const aiPaused = useAiPaused()
+  if (!can(OP_ACTION['POST /batches/{batch_id}/retry-failed'])) return null
+  if (aiPaused) return <UnavailableButton reason={AI_PAUSED_REASON}>{label}</UnavailableButton>
+  return (
+    <Button size="sm" disabled={pending} data-testid={testId} onClick={onClick}>
+      {pending ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="refresh" size={16} />}
+      {label}
+    </Button>
+  )
+}
+
+function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; view: BatchView; onRetried: (batchId: string) => void; filename: string }) {
+  const rows = useFailedItems(batchId, view.done && view.failed > 0)
+  const { retry, start } = useRetryRun(batchId, onRetried)
   const [downloading, setDownloading] = useState(false)
-  const mayRetry = can(OP_ACTION['POST /batches/{batch_id}/retry-failed'])
   const list = rows.data?.rows ?? []
 
   const download = async () => {
@@ -66,37 +97,15 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
   return (
     <LaCard pad="none" className="overflow-hidden" data-testid="failed-rows">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <CardHead title="Rows that need attention" sub="Why each row was not drafted, and what to do next." />
+        <CardHead title="Rows that were not drafted" sub="Why, and what to do next." />
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => void download()} disabled={downloading} data-testid="failed-csv">
             {downloading ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="download" size={16} />}
             Download CSV
           </Button>
-          {!mayRetry ? null : aiPaused ? (
-            <UnavailableButton reason={AI_PAUSED_REASON}>Retry failed rows</UnavailableButton>
-          ) : (
-            <Button
-              size="sm"
-              disabled={retry.isPending}
-              data-testid="retry-failed"
-              onClick={() =>
-                retry.mutate(
-                  { key: intent.get() },
-                  {
-                    onSuccess: (out) => {
-                      intent.reset()
-                      onRetried(out.batch_id)
-                    },
-                    onError: (e) => {
-                      if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
-                    },
-                  },
-                )
-              }
-            >
-              {retry.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="refresh" size={16} />}
-              Retry failed rows
-            </Button>
+          {/* A stopped run has one button for all of it ("Draft the remaining N", which sends these rows too). */}
+          {view.outcome === 'stopped' ? null : (
+            <RetryButton label="Retry failed rows" testId="retry-failed" pending={retry.isPending} onClick={start} />
           )}
         </div>
       </div>
@@ -114,7 +123,7 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
         <ErrorState error={rows.error} compact onRetry={() => void rows.refetch()} />
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full text-small" aria-label="Rows that need attention">
+          <table className="w-full text-small" aria-label="Rows that were not drafted">
             <thead>
               <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
                 {/* `position` is the item's place in this drafting run (one item per product and
@@ -187,6 +196,8 @@ function announcement(view: BatchView): string {
 
 export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv' }: { batchId: string; onRetried: (batchId: string) => void; filename?: string }) {
   const q = useBatch(batchId)
+  const { retry, start } = useRetryRun(batchId, onRetried)
+  const mayRetry = useCan()(OP_ACTION['POST /batches/{batch_id}/retry-failed'])
   const isOwner = useMe().data?.role === 'owner'
   if (q.isPending)
     return (
@@ -204,6 +215,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
   const b = q.data
   const view = batchView(b)
   const chip = OUTCOME_CHIP[view.outcome]
+  const stopped = view.outcome === 'stopped' && view.waiting > 0
   // The AI cost is for the owner only until it is a product decision for sellers (plan 2.9).
   const cost = isOwner ? costText(b.items?.cost_usd) : null
   return (
@@ -219,22 +231,46 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
           </div>
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
         </div>
-        <ProgressBar value={view.progress} tone={view.done && view.failed === 0 ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
+        <ProgressBar value={view.progress} tone={view.outcome === 'succeeded' ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Count value={view.drafted} label="drafted" tone="success" />
-          <Count value={view.waiting} label="queued or drafting" />
+          {/* The four counts add up to the run's rows: a blocked draft counts once, under attention. */}
+          <Count value={view.ready} label={view.blocked ? 'ready for review' : 'drafted'} tone="success" />
+          <Count value={view.waiting} label={stopped ? 'waiting' : 'queued or drafting'} />
           <Count value={view.needsAttention} label={view.needsAttention === 1 ? 'needs attention' : 'need attention'} tone={view.needsAttention ? 'attention' : undefined} />
           <Count value={view.skipped} label="needed no draft" />
         </div>
         {cost ? <p className="mt-3 text-caption text-ink-3">AI cost so far: {cost}</p> : null}
-        {view.drafted > 0 && view.done ? (
+        {view.done && (stopped || view.drafted > 0) ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {stopped ? (
+              <RetryButton label={`Draft the remaining ${view.waiting.toLocaleString('en-IN')}`} testId="draft-remaining" pending={retry.isPending} onClick={start} />
+            ) : null}
+            {view.drafted > 0 ? (
+              <Button variant="secondary" size="sm" asChild>
+                {/* All: a finished draft can also be "Needs review" or blocked, so the default filter could open empty. */}
+                <Link to="/listings/bulk" search={{ status: 'all' }} data-testid="batch-review-drafts">
+                  <Icon name="eye" size={16} />
+                  Review the drafts
+                </Link>
+              </Button>
+            ) : null}
+            {view.blocked > 0 ? (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/listings/bulk" search={{ status: 'blocked' }} data-testid="batch-blocked-drafts">
+                  See blocked listings
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {stopped && mayRetry && view.failed > 0 ? (
+          <p className="mt-2 text-small text-ink-2">
+            This also tries the {view.failed.toLocaleString('en-IN')} failed {view.failed === 1 ? 'row' : 'rows'} below again. Fix {view.failed === 1 ? 'it' : 'them'} first if you can.
+          </p>
+        ) : null}
+        {stopped && retry.error ? (
           <div className="mt-4">
-            <Button variant="secondary" size="sm" asChild>
-              <Link to="/listings/bulk" data-testid="batch-review-drafts">
-                <Icon name="eye" size={16} />
-                Review the drafts
-              </Link>
-            </Button>
+            <RunRefusal error={retry.error} title="The remaining rows were not sent" nothingLeft="There is nothing left to draft in this run." />
           </div>
         ) : null}
       </LaCard>

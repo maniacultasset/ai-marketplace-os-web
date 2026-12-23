@@ -8,7 +8,7 @@
  *   GET  /batches/{batch_id}                     per-row counts and `items.outcome`; poll >= 3 s
  *   GET  /batches/{batch_id}/failed-items        failed rows with reason and next step
  *   GET  /batches/{batch_id}/failed-items.csv    the same as a CSV download
- *   POST /batches/{batch_id}/retry-failed        202 BatchDraftAccepted (Idempotency-Key)
+ *   POST /batches/{batch_id}/retry-failed        202 BatchDraftAccepted (Idempotency-Key); also continues a stopped run
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
@@ -119,7 +119,7 @@ export async function downloadFailedCsv(batchId: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** POST /batches/{batch_id}/retry-failed: only the failed rows go again. */
+/** POST /batches/{batch_id}/retry-failed: the failed rows go again, and the rows a stopped run left waiting. */
 export function useRetryFailed(batchId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
