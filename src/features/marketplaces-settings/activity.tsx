@@ -1,6 +1,6 @@
 /**
  * /activity, honest v1. The API has no brand-wide activity feed (DESIGN.md "Not in the API yet"),
- * but every listing keeps its own audit history. So the page says the feed is coming, lists the
+ * but every listing keeps its own audit history. So the page lists the
  * brand's listings, most recent activity first (GET /listings orders by last_event_at),
  * names each one by its product (GET /products/{id}, cached per product) and opens any listing's real history inline
  * (GET /listings/{id}/history, plus what the marketplace said from GET /listings/{id}/submissions),
@@ -35,16 +35,11 @@ export function ActivityView() {
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="listings-activity" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="listings-activity" className="font-display text-h3 text-ink">
-              Listing history
-            </h2>
-            <p className="text-caption text-ink-3">Most recent activity first</p>
-          </div>
-          <p className="text-caption text-ink-3" data-testid="activity-coming-soon">
-            One feed for the whole brand is coming. For now, each listing keeps its own history.
-          </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="listings-activity" className="font-display text-h3 text-ink">
+            Listing history
+          </h2>
+          <p className="text-caption text-ink-3">Most recent activity first</p>
         </div>
 
         {list.error && !list.rows.length ? (
@@ -70,7 +65,7 @@ export function ActivityView() {
           <LaCard pad="none">
             <EmptyState
               title="No listings yet"
-              description="When the agent writes a listing, its history starts here."
+              description="When Kuinn writes a listing, its history starts here."
               actions={
                 <Button asChild>
                   <Link to="/add">Add products</Link>

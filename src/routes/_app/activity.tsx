@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_app/activity')({
 function ActivityPage() {
   return (
     <Page className="max-w-[1100px]">
-      <PageHeader title="Activity" description="What the agent and your team did, listing by listing." />
+      <PageHeader title="Activity" description="The history of each listing: what Kuinn and your team did." />
       <ActivityView />
     </Page>
   )

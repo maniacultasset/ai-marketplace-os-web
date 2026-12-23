@@ -134,9 +134,9 @@ test.describe('settings', () => {
 })
 
 test.describe('activity', () => {
-  test('says the brand-wide feed is coming and opens real per-listing history', async ({ page }) => {
+  test('says it is the history of each listing, and opens the real one', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/activity')
-    await expect(page.getByTestId('activity-coming-soon')).toContainText('One feed for the whole brand is coming')
+    await expect(page.getByText('The history of each listing: what Kuinn and your team did.')).toBeVisible()
     const rows = page.getByTestId('activity-listing')
     const empty = page.getByText('No listings yet')
     await expect(rows.first().or(empty)).toBeVisible()
