@@ -68,7 +68,6 @@ import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/fl
 import { CategorySelect } from '@/features/products/category-select'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
-import { connectLaterText } from '@/features/marketplaces/meta'
 import { invalidateListingWork } from '@/features/listings/api'
 import { tenantName, useMe, useSession } from '@/lib/auth'
 import { AudienceSelect, BrandField } from '@/features/products/audience-fields'
@@ -108,7 +107,7 @@ import {
   type SectionId,
   type SectionState,
 } from './guided-model'
-import { serializeListOn, useConnectedMarketplaces } from './list-on'
+import { connectFirstText, serializeListOn, useConnectedMarketplaces } from './list-on'
 import { CategorySuggest } from './category-suggest'
 import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'
@@ -126,7 +125,7 @@ import { attrNeededBy, marketplaceNames, missingNeeds, neededForText, requiremen
 import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
 import { OptionalGroup } from './optional-group'
-import { ID_HINT } from './identifiers'
+import { STYLE_NUMBER_HINT } from './identifiers'
 
 const DRAFT_PREFIX = 'la.guided-draft.'
 
@@ -789,7 +788,7 @@ export function GuidedForm({
               onChange={(styleNumber) => set({ styleNumber })}
               onBlur={() => touch('style_number')}
               error={errors.style_number}
-              hint={`Your design code, like KS-1042. ${ID_HINT.styleNumber} Optional.`}
+              hint={STYLE_NUMBER_HINT}
               submitCount={submitCount}
               maxLength={64 + 8}
               code
@@ -1260,7 +1259,7 @@ export function GuidedForm({
               )}
               {connectLater.map((m) => (
                 <p key={m} className="mt-3 text-small text-ink-2" data-testid={`guided-connect-later-${m}`}>
-                  {connectLaterText(m, draftStart)}{' '}
+                  {connectFirstText(m, draftStart)}{' '}
                   <Link to="/add" className="font-semibold text-brand hover:underline">
                     Change marketplaces
                   </Link>

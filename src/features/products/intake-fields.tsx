@@ -357,7 +357,7 @@ export function CompositionEditor({
       label="Fabric composition"
       htmlFor={`${id}-0-fibre`}
       error={totalError}
-      hint={filled ? undefined : 'Each fibre and its percent, as on the label. Never guessed.'}
+      hint={filled ? undefined : 'Each fibre and its percent, as on the label. Only you can give this.'}
       critical={critical}
       {...chipFor(filled, { source, needed, quiet }, critical, totalError)}
       submitCount={submitCount}

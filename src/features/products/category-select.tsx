@@ -146,7 +146,7 @@ export function CategorySelect({
   onBlur,
   lampsEnabled,
   error,
-  hint = 'Decides which marketplace template the agent fills.',
+  hint = 'Pick the closest match. It decides which details the marketplace asks for.',
   submitCount,
   required = true,
   disabled,

@@ -106,7 +106,7 @@ export function SkuField({
         onChange={onChange}
         onBlur={onBlur}
         error={error ?? taken}
-        hint={`${SKU_HINT} Sizes and colours get their own SKUs on the variants step.`}
+        hint={SKU_HINT}
         submitCount={submitCount}
         maxLength={SKU_MAX + 8}
         code

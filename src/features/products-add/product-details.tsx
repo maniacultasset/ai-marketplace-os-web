@@ -55,7 +55,7 @@ import { sizeFlags, variantSizes } from '@/features/analytics-images/images/phot
 import { SizeRunAction } from '@/features/products/size-run-action'
 import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
-import { ID_HINT } from './identifiers'
+import { ID_HINT, STYLE_NUMBER_HINT } from './identifiers'
 import { humanizeSlug, productCategoryLabel } from './catalog-model'
 import type { ProductEditSession } from './product-edit-session'
 import { ATTR_FIELDS, ATTR_LABEL, CATEGORY_ATTR_FIELDS } from './guided-model'
@@ -294,7 +294,7 @@ export function ProductDetailsCard({
                 {chip('mrp')}
               </>
             ) : (
-              <Missing critical needed={need('mrp')}>Needed to publish</Missing>
+              <Missing critical needed={need('mrp')}>Needed before sending</Missing>
             )}
           </Row>
           <Row k="Selling price">
@@ -721,7 +721,7 @@ export function ProductDetailsEditor({
                 onChange={(styleNumber) => patch({ styleNumber }, 'style_number')}
                 onBlur={() => touch('style_number')}
                 error={errors.style_number}
-                hint={`${ID_HINT.styleNumber} Optional.`}
+                hint={STYLE_NUMBER_HINT}
                 submitCount={submitted}
                 maxLength={72}
                 code
@@ -744,6 +744,7 @@ export function ProductDetailsEditor({
               />
             )}
           </div>
+          <IdGuide variant={isVariant} />
         </Group>
         <Group title="Barcode">
           <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
@@ -770,7 +771,7 @@ export function ProductDetailsEditor({
               onChange={(mrp) => patch({ mrp }, 'mrp', 'selling_price')}
               onBlur={() => touch('mrp')}
               error={errors.mrp}
-              hint={isVariant && !d.mrp ? 'Empty uses the style’s MRP. Needed to publish.' : 'Needed to publish.'}
+              hint={isVariant && !d.mrp ? 'Empty uses the style’s MRP. Needed before sending.' : 'Needed before sending.'}
               source={saved('mrp', d.mrp.trim() === b.mrp.trim(), !!d.mrp.trim())}
               needed={need('mrp')}
               submitCount={submitted}
