@@ -46,7 +46,8 @@ in a component. Use these Tailwind names:
 - Elevation: see **Matte surfaces** below. The old names still work and map onto the matte scale:
   `shadow-sm` = `shadow-raised-sm`, `shadow-md` = `shadow-raised-md`, `shadow-lg`/`shadow-pop` =
   `shadow-raised-lg`, `shadow-primary` = `shadow-raised-brand`, `shadow-elev-1/2/3` = raised sm/md/lg.
-- Sizes: control 40 (`h-10`), button 36/30/44, sidebar 232/72, top bar 56.
+- Sizes: control 40 (`h-10`), button 36/30/44, sidebar 232/72, top bar 56. On touch and below 768px every `input`,
+  `select` and `textarea` is 16px (one rule in `index.css`, over any text utility), or iOS zooms the page on focus.
 - Focus: controls get a brand border plus the ring (a 2px surface gap, then 2px of 60% brand) via the `focus-ring` utility, so it reads on raised, inset and brand-filled controls alike. The ring is
   drawn on top of the control's resting depth, read from `--focus-rest` (inset fields and raised buttons set
   it), so focus never flattens a control. Everything else gets the global 2px brand outline. Every interactive

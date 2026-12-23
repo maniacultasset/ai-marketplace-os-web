@@ -40,6 +40,18 @@ const skuField = (page: Page) => page.getByRole('textbox', { name: 'SKU', exact:
 const bulkFile = (page: Page, caps: Record<string, boolean>) =>
   page.getByLabel(caps.listing_health_enabled ? 'CSV or Excel file' : 'CSV file', { exact: true })
 
+test('on a phone every field is 16 px, so iOS does not zoom, and the form does not scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await loginAs(page, USERS.acme.owner, '/add/guided')
+  await expect(page.getByRole('textbox').first()).toBeVisible()
+  const sizes = await page
+    .locator('input:visible, select:visible, textarea:visible')
+    .evaluateAll((els) => els.map((el) => Number.parseFloat(getComputedStyle(el).fontSize)))
+  expect(sizes.length).toBeGreaterThan(0)
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
 test.describe('products table (p07)', () => {
   test('counts come from the API and sum to All', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.reviewer, '/products')

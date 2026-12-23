@@ -723,6 +723,16 @@
     min-width: 40px;
   }
 }
+/* iOS Safari zooms the page when a field under 16px takes focus, and the zoom stays. So every field
+   is 16px on touch and at phone width. Not in a layer, so it wins over a text-size utility, on a raw
+   <input> too. The page can still be zoomed by hand: never set maximum-scale for this. */
+@media (pointer: coarse), (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
 /* Reveal on scroll (src/lib/use-reveal.ts): only once the hook has marked the scope, an element
    waits below and transparent (no transition, so it never animates out), then rises --rise into
    place when it enters view. The hook sets --d (batch stagger, or a pinned data-reveal-delay) and,
