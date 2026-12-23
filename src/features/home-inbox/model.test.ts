@@ -289,18 +289,18 @@ describe('marketplace cards', () => {
     })
   })
   it('names the one listing to fix and links its product (prod QA 9 Nov, item 22)', () => {
-    const one = { listings: 1, live: 0, partly: 0, working: 0, problem: 1, firstProblem: { productId: 'p1', label: 'Needs your info · 6' } }
+    const one = { listings: 1, live: 0, partly: 0, working: 0, problem: 1, firstProblem: { productId: 'p1', label: 'Needs you · 6 to fix' } }
     expect(marketplaceCard({ status: 'active' }, one, true)).toEqual({
       chip: { status: 'not-listed', label: 'None live yet' },
       sub: '',
       action: null,
-      problem: { productId: 'p1', label: 'Needs your info · 6', text: '1 to fix: Needs your info · 6' },
+      problem: { productId: 'p1', label: 'Needs you · 6 to fix', text: '1 listing: Needs you · 6 to fix' },
     })
     const s = summarizeListings(
       [{ product_id: 'p1', marketplace: 'amazon', status: 'blocked', status_reason: 'validation_errors', marketplace_state: 'not_submitted', display_state: 'needs_you', needs_you_count: 6 }],
       true,
     )
-    expect(s.byMarketplace.amazon.firstProblem).toEqual({ productId: 'p1', label: 'Needs your info · 6' })
+    expect(s.byMarketplace.amazon.firstProblem).toEqual({ productId: 'p1', label: 'Needs you · 6 to fix' })
     expect(problemLabel({ status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted' })).toBe('Publishing failed')
     expect(problemLabel({ status: 'published', marketplace_state: 'rejected' })).toBe('Rejected by the marketplace')
   })

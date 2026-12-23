@@ -127,7 +127,7 @@ describe('gates', () => {
   })
 
   it('folds the open blocking issues the server counts into the gates (prod demo 9 Nov)', () => {
-    // three failed stored photo checks: the header said "Needs your info · 3", Review "0 need you"
+    // three failed stored photo checks: the header said "Needs you · 3 to fix", Review "0 need you"
     const photo = (code: string, over: Record<string, unknown> = {}) => ({
       status: 'open' as const,
       severity: 'error' as const,

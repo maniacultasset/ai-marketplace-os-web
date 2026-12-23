@@ -20,7 +20,7 @@ export type ReviewFilter = 'validated' | 'needs_review' | 'blocked' | 'approved'
 
 export const REVIEW_FILTERS: readonly { value: ReviewFilter; label: string }[] = [
   { value: 'validated', label: 'Ready to approve' },
-  { value: 'needs_review', label: 'Needs review' },
+  { value: 'needs_review', label: 'Has warnings' },
   { value: 'blocked', label: 'Blocked' },
   { value: 'approved', label: 'Approved, not sent' },
   { value: 'all', label: 'All' },
@@ -53,7 +53,7 @@ export function bulkApproveEligibility<T extends Row>(rows: readonly T[]): Eligi
   const out: Eligibility<T> = { eligible: [], skipped: [...v1.skipped] }
   for (const r of v1.eligible) {
     if (r.status === 'validated') out.eligible.push(r)
-    else out.skipped.push({ listing: r, reason: 'Needs review: approve it on its own' })
+    else out.skipped.push({ listing: r, reason: 'With warnings: approve it on its own' })
   }
   return out
 }

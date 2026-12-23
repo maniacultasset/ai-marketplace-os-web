@@ -49,7 +49,7 @@ describe('bulkApproveEligibility', () => {
   it('applies the bulk rule even to one selected row: a listing with warnings is approved on its own page', () => {
     const one = bulkApproveEligibility([row('n', { status: 'needs_review', approved_version_id: null })])
     expect(one.eligible).toEqual([])
-    expect(one.skipped[0]?.reason).toBe('Needs review: approve it on its own')
+    expect(one.skipped[0]?.reason).toBe('With warnings: approve it on its own')
     expect(bulkApproveEligibility([row('v', { status: 'validated', approved_version_id: null })]).eligible).toHaveLength(1)
   })
 })

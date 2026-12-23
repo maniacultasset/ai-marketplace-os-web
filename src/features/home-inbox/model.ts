@@ -113,7 +113,7 @@ export interface ProblemRef {
 export function problemLabel(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'status_reason'>>): string {
   if (l.marketplace_state === 'rejected') return 'Rejected by the marketplace'
   if (l.display_state === 'needs_you') return needsYourInfoLabel(l)
-  return statusReasonLabel(l.status_reason) ?? (l.status === 'failed' ? 'The last step failed' : 'Needs attention')
+  return statusReasonLabel(l.status_reason) ?? (l.status === 'failed' ? 'The last step failed' : 'Needs you')
 }
 
 export interface ListingsSnapshot {
@@ -359,7 +359,7 @@ export function marketplaceCard(
     chip: t.live ? { status: 'live', label: `${t.live}${plus} live` } : { status: 'not-listed', label: 'None live yet' },
     sub: sub.join(' · ') || (one ? '' : 'Nothing else in progress'),
     action: null,
-    ...(one ? { problem: { ...one, text: `1 to fix: ${one.label}` } } : {}),
+    ...(one ? { problem: { ...one, text: `1 listing: ${one.label}` } } : {}),
   }
 }
 

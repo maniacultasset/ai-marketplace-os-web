@@ -188,7 +188,8 @@ line; screens that still use an older word change when they are next worked on.
 | Kuinn | Whoever does the work: reads, writes, checks, sends | the agent, the AI, the system, the engine |
 | Write, Write again | Making a listing's text, and making it anew | generate, regenerate, draft (as a verb) |
 | Send to {marketplace} | Putting an approved listing on a marketplace | publish, submit, push |
-| Needs you · N to fix | A listing that waits for the seller, with its one headline number | needs your info, action required, open issues |
+| Needs you · N to fix | A listing that waits for the seller, with its one headline number. Any other number on the listing carries its own noun ("2 checks", "8 open issues") | needs your info, action required, open issues |
+| Has warnings | A listing that passed its checks with warnings to read before approving | needs review |
 | Checks | What Kuinn looks at before a listing is sent | quality gates, validation, rules engine |
 | Health score | The 0 to 100 score of a listing | quality score, draft score, readiness |
 | Photos | Product pictures | images, media, assets |

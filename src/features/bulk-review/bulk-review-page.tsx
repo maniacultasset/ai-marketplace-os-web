@@ -178,7 +178,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
   )
 }
 
-/** The reasons rows are skipped, counted ("2 Needs review: approve it on its own"). */
+/** The reasons rows are skipped, counted ("2 With warnings: approve it on its own"). */
 function skippedSummary(skipped: readonly { reason: string }[]): string {
   const by = new Map<string, number>()
   for (const s of skipped) by.set(s.reason, (by.get(s.reason) ?? 0) + 1)
