@@ -1,6 +1,6 @@
 import { expect, loginAs, test, USERS, visibleNavIds } from './fixtures'
 import { FAKE_MARKETPLACE_URL } from './env'
-import { auth, expectNoAlert, session, V2, waitForJob, watchApi, type PageBody } from './v2-support'
+import { auth, expectNoAlert, session, V2, waitForJob, waitForScan, watchApi, type PageBody } from './v2-support'
 
 /**
  * V2 Week 2: Marketplace listings (/marketplace-listings): the connect card or the catalog
@@ -76,6 +76,62 @@ test.describe('V2 marketplace listings', V2, () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Marketplace listings' })).toBeVisible()
     await expect(page.getByRole('table', { name: 'Marketplace listings' }).or(page.getByRole('heading', { name: 'No listings read yet' })).first()).toBeVisible()
     await expect(page.getByTestId('import-card')).toHaveCount(0)
+  })
+
+  test('Check health on a row that is not in Kuinn ends in a read-only report, or says why not', async ({ page }) => {
+    test.setTimeout(240_000)
+    let picked: { owner: string; token: string; id: string } | null = null
+    for (const tenant of ['bharat', 'acme'] as const) {
+      const { token, caps } = await session(page.request, USERS[tenant].owner)
+      if (caps.catalog_import_enabled !== true || caps.listing_health_enabled !== true) continue
+      const res = await page.request.get('/api/v1/listing-health/snapshots?limit=50&in_kuinn=false', { headers: auth(token) })
+      expect(res.status()).toBe(200)
+      const row = ((await res.json()) as PageBody<{ id: string }>).data[0]
+      if (row) {
+        picked = { owner: USERS[tenant].owner, token, id: row.id }
+        break
+      }
+    }
+    test.skip(!picked, 'no brand has an imported listing that is not in Kuinn')
+    const { owner, token, id } = picked!
+
+    await loginAs(page, owner, '/marketplace-listings?kuinn=no')
+    const cell = page.getByRole('table', { name: 'Marketplace listings' }).getByTestId('health-cell').first()
+    const asked = page.waitForResponse((r) => r.url().endsWith('/api/v1/listing-health/scans') && r.request().method() === 'POST')
+    await cell.getByTestId('check-health').click()
+    const res = await asked
+    expect(res.request().postDataJSON()).toEqual({ targets: [{ snapshot_id: id }] })
+    if (res.status() !== 202) {
+      // The day's checks are used up, or checks are off: a calm block, never red.
+      await expectNoAlert(page)
+      return
+    }
+    const scan = ((await res.json()) as { data: { id: string }[] }).data[0]!
+    const { status } = await waitForScan(page.request, token, scan.id)
+    await expect(cell.getByTestId('check-health')).toBeVisible({ timeout: 60_000 })
+    if (status !== 'succeeded') {
+      await expect(cell.getByTestId('check-note')).toBeVisible()
+      // A check whose job ended early is in no list, so only a listed failure has its link after a reload.
+      const past = await page.request.get(`/api/v1/listing-health/scans?snapshot_id=${id}&limit=1`, { headers: auth(token) })
+      const newest = ((await past.json()) as PageBody<{ id: string; status: string }>).data[0]
+      if (newest?.id === scan.id && newest.status === 'failed') {
+        // After a reload the row does not know the reason; its report page does.
+        await page.reload()
+        await cell.getByTestId('see-report').click()
+        await expect(page).toHaveURL(new RegExp(`/marketplace-listings/${id}$`))
+        await expect(page.getByTestId('check-note')).toBeVisible()
+      }
+      await expectNoAlert(page)
+      return
+    }
+    await cell.getByTestId('see-report').click()
+    await expect(page).toHaveURL(new RegExp(`/marketplace-listings/${id}$`))
+    await expect(page.getByTestId('read-only')).toBeVisible()
+    await expect(page.getByTestId('health-history')).toBeVisible()
+    // Read-only: nothing here asks Kuinn for a fix.
+    await expect(page.getByRole('button', { name: /fix/i })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Health report' }).locator('a[href^="/listings/"]')).toHaveCount(0)
+    await expectNoAlert(page)
   })
 
   test('Import listings from Amazon starts a job and shows it, or says calmly why not', async ({ page }) => {

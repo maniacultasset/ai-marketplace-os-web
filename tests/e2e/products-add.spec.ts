@@ -124,6 +124,44 @@ test.describe('products table (p07)', () => {
     expect(bodies).toHaveLength(1)
     expect(JSON.parse(bodies[0]!)).toMatchObject({ marketplace: 'amazon', force_regenerate: false })
   })
+
+  test('add marketplace for two products starts one server run and shows its progress, or says calmly why not', async ({ page }) => {
+    const tokens = await apiLogin(page.request, USERS.acme.operator)
+    const me = await page.request.get('/api/v1/tenants/me', { headers: { Authorization: `Bearer ${tokens.access_token}` } })
+    const caps = ((await me.json()) as { capabilities?: Record<string, unknown> }).capabilities
+    test.skip(caps?.listing_health_enabled !== true, 'listing_health_enabled is off for this brand')
+    await loginAs(page, USERS.acme.operator, '/products')
+    const table = page.getByRole('table', { name: 'Products' })
+    await expect(table.getByRole('columnheader', { name: 'Health' })).toBeVisible()
+    const boxes = table.getByRole('checkbox', { name: 'Select row' })
+    test.skip((await boxes.count()) < 2, 'this brand has fewer than two products')
+    await boxes.nth(0).click()
+    await boxes.nth(1).click()
+    await page.getByTestId('bulk-add-marketplace').click()
+    const dialog = page.getByRole('dialog', { name: 'Add marketplace' })
+    await dialog.getByRole('checkbox', { name: /Amazon/ }).click()
+    const start = dialog.getByTestId('start-generate')
+    if (await start.isDisabled()) return // both products already have an Amazon listing
+    const singles: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/api/v1/listings/generate')) singles.push(r.url())
+    })
+    const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/listings/generate/batch') && r.request().method() === 'POST')
+    await start.click()
+    const res = await answered
+    expect(res.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/)
+    if (res.status() === 202) {
+      const { batch_id } = (await res.json()) as { batch_id: string }
+      await expect(page).toHaveURL(new RegExp(`batch=${batch_id}`))
+      await expect(page.getByTestId('batch-progress')).toBeVisible()
+      // The run is found again after a reload.
+      await page.reload()
+      await expect(page.getByTestId('batch-progress')).toBeVisible()
+    } else {
+      await expect(dialog.getByTestId('run-refusal-calm')).toBeVisible()
+    }
+    expect(singles).toEqual([])
+  })
 })
 
 test.describe('product detail (p17)', () => {

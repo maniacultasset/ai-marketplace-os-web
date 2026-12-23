@@ -187,7 +187,8 @@ export function keysFor(tid: string) {
     /**
      * V2 Week 2 Listing Health reads that are not one listing's: the marketplace listings (latest
      * reads) and whether any fix has run for the brand. `all()` prefixes both: after a catalog
-     * import or a Bring into Kuinn invalidate `snapshots()` (every filter).
+     * import or a Bring into Kuinn invalidate `snapshots()` (every filter). `scans()` prefixes the
+     * finished health checks read for those rows: after a check ends invalidate it.
      */
     listingHealth: {
       all: () => [...T, 'listing-health'] as const,
@@ -199,6 +200,19 @@ export function keysFor(tid: string) {
           'snapshots',
           { accountId: f.accountId ?? null, inKuinn: f.inKuinn ?? null, suppressed: f.suppressed ?? null },
         ] as const,
+      scans: () => [...T, 'listing-health', 'scans'] as const,
+      /** GET /listing-health/scans (the brand's newest finished checks, for the row scores). */
+      recentScans: () => [...T, 'listing-health', 'scans', 'recent'] as const,
+      /** GET /listing-health/scans?snapshot_id (one marketplace listing's finished checks). */
+      snapshotScans: (snapshotId: string) => [...T, 'listing-health', 'scans', 'of', snapshotId] as const,
+      /** GET /listing-health/scans/{scan_id} of a marketplace listing (a finished one, with its report). */
+      snapshotScan: (snapshotId: string, scanId: string) => [...T, 'listing-health', 'scan', snapshotId, scanId] as const,
+      /** One row of the snapshot list, found by its id (there is no route for one). */
+      snapshot: (snapshotId: string) => [...T, 'listing-health', 'snapshots', 'one', snapshotId] as const,
+      /** Not a read: the checks this browser started that still run, so coming back follows them. */
+      runningChecks: () => [...T, 'listing-health', 'running-checks'] as const,
+      /** Not a read: snapshot id -> the Kuinn listing a Bring into Kuinn made or found this session. */
+      adopted: () => [...T, 'listing-health', 'adopted'] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

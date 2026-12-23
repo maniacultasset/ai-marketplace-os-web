@@ -27,13 +27,19 @@ export interface Walked<T> {
   truncated: boolean
 }
 
-export async function walkPages<T>(fetchPage: (cursor: string | undefined) => Promise<Page<T>>, maxPages = WALK_MAX_PAGES): Promise<Walked<T>> {
+/** `done`: stop early once a page holds what the caller looks for. */
+export async function walkPages<T>(
+  fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
+  maxPages = WALK_MAX_PAGES,
+  done?: (page: readonly T[]) => boolean,
+): Promise<Walked<T>> {
   const rows: T[] = []
   let cursor: string | undefined
   for (let i = 0; i < maxPages; i++) {
     const page = await fetchPage(cursor)
     rows.push(...page.data)
     if (!page.page.has_more || !page.page.next_cursor) return { rows, truncated: false }
+    if (done?.(page.data)) break
     cursor = page.page.next_cursor
   }
   return { rows, truncated: true }

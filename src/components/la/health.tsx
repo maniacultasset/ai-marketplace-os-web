@@ -508,6 +508,7 @@ export function IssueCard({
   issue,
   position,
   checks = [],
+  who,
   where,
   action,
   className,
@@ -515,6 +516,8 @@ export function IssueCard({
   issue: HealthIssue
   position?: number
   checks?: readonly CheckResult[]
+  /** Who does the work, when it is not the usual answer (a listing that is not in Kuinn). */
+  who?: string
   where?: ReactNode
   action?: ReactNode
   className?: string
@@ -546,7 +549,7 @@ export function IssueCard({
         ) : null}
         <dt className="text-ink-3">Who</dt>
         <dd>
-          {whoText(issue)}
+          {who ?? whoText(issue)}
           {where ? <> · {where}</> : null}
         </dd>
         {issue.fix ? (

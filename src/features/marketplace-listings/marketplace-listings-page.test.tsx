@@ -94,6 +94,7 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { importO
     'GET /tenants/me': () => json(200, tenant(opts), { ETag: 'W/"1"' }),
     'GET /marketplaces/accounts': () => json(200, page(opts.accounts ?? [account()])),
     'GET /listing-health/snapshots': () => json(200, page([snap('s1'), snap('s2', { in_kuinn: true, listing_id: 'L2' })])),
+    'GET /listing-health/scans': () => json(200, page([])),
     ...routes,
   })
   const user = userEvent.setup()

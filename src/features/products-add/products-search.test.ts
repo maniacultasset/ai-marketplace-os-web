@@ -30,6 +30,12 @@ describe('Products filters in the URL', () => {
     expect(cleanProductsSearch({ status: 'live', q: 'k' })).toEqual({ status: 'live', q: 'k' })
   })
 
+  it('keeps the drafting run, and drops a value that is no run id', () => {
+    const batch = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+    expect(cleanProductsSearch(productsSearchSchema.parse({ batch, q: 'k' }))).toEqual({ batch, q: 'k' })
+    expect(productsSearchSchema.parse({ batch: 'nope' })).toEqual({})
+  })
+
   it('reads the Archived view', () => {
     expect(productsSearchSchema.parse({ status: 'archived' })).toEqual({ status: 'archived' })
     expect(cleanProductsSearch({ status: 'archived', q: '' })).toEqual({ status: 'archived' })

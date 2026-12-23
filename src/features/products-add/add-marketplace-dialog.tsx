@@ -1,16 +1,22 @@
 /**
  * "Add marketplace" (hi-fi p07 bulk bar, p17 "List on …"): queue AI generation of the same canonical
  * product on more marketplaces. Real call: POST /listings/generate per product x marketplace
- * (see ./generate.ts). Marketplaces outside the API (Myntra, AJIO, Meesho, Nykaa) are shown and
+ * (see ./generate.ts). For more than one product, while the server drafts in bulk (`onBatchStarted`
+ * given), one POST /listings/generate/batch starts one run on the server instead, and the page shows
+ * its progress; one product keeps the call per marketplace. Marketplaces outside the API (Myntra, AJIO, Meesho, Nykaa) are shown and
  * disabled with the reason, never selectable.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
+import { isApiError, isNotImplemented } from '@/api/errors'
+import { useIntentKey } from '@/api/idempotency'
 import { Banner } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { useSelectionDraft } from '@/features/bulk-draft/api'
+import { RunRefusal } from '@/features/bulk-draft/batch-progress'
 import { usePublishNotes } from '@/features/listing-flow/publish-note'
 import { invalidateListingWork } from '@/features/listings/api'
 import { openForDrafts } from '@/features/marketplaces/meta'
@@ -20,6 +26,7 @@ import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { ListOnPicker, useConnectedMarketplaces } from './list-on'
 import {
   acceptedSummary,
+  DRAFT_RUN_MAX,
   generateMany,
   isWaitingForSlot,
   planGenerate,
@@ -38,6 +45,7 @@ export function AddMarketplaceDialog({
   products,
   listingsOf,
   initial,
+  onBatchStarted,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
@@ -46,6 +54,8 @@ export function AddMarketplaceDialog({
   listingsOf: (productId: string) => Partial<Record<Marketplace, Listing>>
   /** Marketplaces ticked when the dialog opens. */
   initial?: readonly Marketplace[]
+  /** Given while the server drafts in bulk: it gets the run a selection of more than one product started. */
+  onBatchStarted?: (batchId: string) => void
 }) {
   const keys = useKeys()
   const qc = useQueryClient()
@@ -58,7 +68,16 @@ export function AddMarketplaceDialog({
   // connected, because the picker hides its checkbox and it could not be unticked.
   const draftable = useMemo(() => openForDrafts(chosen, connected), [chosen, connected])
 
-  const plan = useMemo(() => planGenerate(products, draftable, listingsOf), [products, draftable, listingsOf])
+  // Off after all (501): this selection goes product by product, as before.
+  const [serverOff, setServerOff] = useState(false)
+  const onServer = !!onBatchStarted && !serverOff && products.length > 1
+  const plan = useMemo(() => planGenerate(products, draftable, listingsOf, undefined, onServer), [products, draftable, listingsOf, onServer])
+  const productIds = useMemo(() => [...new Set(plan.send.map((i) => i.product.id))], [plan])
+  const tooMany = onServer && productIds.length > DRAFT_RUN_MAX
+  const draft = useSelectionDraft()
+  const intent = useIntentKey()
+  // Set in the press itself: a second press before the button turns off starts nothing.
+  const asking = useRef(false)
   // Feedback 7 and 8: said before the draft starts; it never stops the draft.
   const only = products.length === 1 ? products[0] : undefined
   const photosNeeded = only ? neededForApproval(viewGaps(only.photo_views, only.size_chart_check, draftable)) : []
@@ -83,11 +102,44 @@ export function AddMarketplaceDialog({
     )
   }
 
+  /** One request for the whole selection. Without an answer, the next press sends the same key: never a second run. */
+  const startRun = () => {
+    if (asking.current || tooMany) return
+    asking.current = true
+    draft.mutate(
+      { productIds, marketplaces: draftable, key: intent.get() },
+      {
+        onSuccess: (out) => {
+          intent.reset()
+          invalidateListingWork(qc, keys, [])
+          onBatchStarted?.(out.batch_id)
+        },
+        onError: (e) => {
+          if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
+          if (isNotImplemented(e)) {
+            setServerOff(true)
+            void run(planGenerate(products, draftable, listingsOf).send)
+          }
+        },
+        onSettled: () => {
+          asking.current = false
+        },
+      },
+    )
+  }
+  const choose = (v: Marketplace[]) => {
+    setChosen(v)
+    // Another request: a new key, and the last refusal is not about it.
+    intent.reset()
+    draft.reset()
+  }
+  const busy = !!sending || draft.isPending
+
   const accepted = results?.filter((r) => r.kind === 'accepted') ?? []
   const failed = results?.filter((r) => r.kind === 'failed') ?? []
   const single = accepted[0]?.kind === 'accepted' ? accepted[0] : null
   const close = (v: boolean) => {
-    if (sending) return
+    if (busy) return
     onOpenChange(v)
     if (!v) {
       setResults(null)
@@ -111,7 +163,7 @@ export function AddMarketplaceDialog({
         <DialogHeader>
           <DialogTitle>Add marketplace</DialogTitle>
           <DialogDescription>
-            The agent drafts a listing from the same product. Nothing is sent to a marketplace until a person approves it.
+            Kuinn writes a listing from the same product. Nothing is sent to a marketplace until a person approves it.
           </DialogDescription>
         </DialogHeader>
 
@@ -119,7 +171,7 @@ export function AddMarketplaceDialog({
           <div className="flex flex-col gap-3" data-testid="generate-results">
             {accepted.length ? (
               <Banner tone="success" role="status" title={`${accepted.length} ${accepted.length === 1 ? 'draft' : 'drafts'} queued`}>
-                {acceptedSummary(accepted) ?? 'Each one shows as Working until the agent finishes. While processing is paused it stays queued.'}
+                {acceptedSummary(accepted) ?? 'Each one shows as Working until Kuinn finishes. While processing is paused it stays queued.'}
               </Banner>
             ) : null}
             {/* listing-flow: each accepted job is an agent run (/runs/<job id>, p12). */}
@@ -169,7 +221,7 @@ export function AddMarketplaceDialog({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <ListOnPicker value={draftable} onChange={setChosen} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} notes={publishNotes} />
+            <ListOnPicker value={draftable} onChange={choose} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} notes={publishNotes} />
             <div className="rounded-banner border border-line bg-subtle px-4 py-3 text-small text-ink-2" aria-live="polite">
               {draftable.length === 0 ? (
                 'Choose at least one marketplace.'
@@ -193,9 +245,25 @@ export function AddMarketplaceDialog({
                       ))}
                     </ul>
                   ) : null}
+                  {tooMany ? (
+                    <p className="mt-1.5 text-attention-ink" data-testid="too-many-products">
+                      One run takes up to {DRAFT_RUN_MAX} products. You chose {productIds.length.toLocaleString('en-IN')}, so select fewer.
+                    </p>
+                  ) : onServer && plan.send.length ? (
+                    <p className="mt-1.5">You can close the page while they are written.</p>
+                  ) : null}
                 </>
               )}
             </div>
+            {draft.error && !isNotImplemented(draft.error) ? (
+              isApiError(draft.error) && draft.error.status === 404 ? (
+                <Banner tone="attention" role="status" title="No draft was started" data-testid="run-refusal-gone">
+                  A selected product no longer exists. Close this, reload the page and select again.
+                </Banner>
+              ) : (
+                <RunRefusal error={draft.error} title="No draft was started" nothingLeft="Nothing is left to draft: these products already have a listing there." />
+              )
+            ) : null}
           </div>
         )}
 
@@ -217,12 +285,14 @@ export function AddMarketplaceDialog({
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => close(false)} disabled={!!sending}>
+              <Button variant="ghost" onClick={() => close(false)} disabled={busy}>
                 Cancel
               </Button>
-              <Button className="min-w-40" disabled={plan.send.length === 0 || !!sending} onClick={() => void run(plan.send)} data-testid="start-generate">
-                {sending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-                {sending
+              <Button className="min-w-40" disabled={plan.send.length === 0 || busy || tooMany} onClick={() => (onServer ? startRun() : void run(plan.send))} data-testid="start-generate">
+                {busy ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+                {draft.isPending
+                  ? 'Starting drafts…'
+                  : sending
                   ? `Starting drafts ${sending.done}/${sending.total}…`
                   : plan.send.length === 1
                     ? 'Start 1 draft'

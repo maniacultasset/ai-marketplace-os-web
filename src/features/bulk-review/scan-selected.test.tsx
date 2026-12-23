@@ -203,10 +203,10 @@ describe('Scan selected', () => {
     render(
       <ScanResult
         items={[
-          { listingId: 'a', scan: scan('S1', 'a', 'running'), lost: true },
-          { listingId: 'b', scan: scan('S2', 'b', 'queued'), lost: true },
-          { listingId: 'c', scan: scan('S3', 'c', 'succeeded'), lost: false },
-          { listingId: 'd', scan: null, lost: true },
+          { targetId: 'a', scan: scan('S1', 'a', 'running'), lost: true },
+          { targetId: 'b', scan: scan('S2', 'b', 'queued'), lost: true },
+          { targetId: 'c', scan: scan('S3', 'c', 'succeeded'), lost: false },
+          { targetId: 'd', scan: null, lost: true },
         ]}
         names={new Map()}
         onClose={() => undefined}
