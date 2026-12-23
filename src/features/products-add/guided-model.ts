@@ -82,7 +82,7 @@ export const SECTIONS: readonly { id: SectionId; label: string }[] = [
   { id: 'category', label: 'Category' },
   { id: 'fabric', label: 'Fabric and colour' },
   { id: 'size', label: 'Size chart' },
-  { id: 'media', label: 'Images' },
+  { id: 'media', label: 'Photos' },
   { id: 'price', label: 'Price' },
   { id: 'shipping', label: 'Tax and shipping' },
   { id: 'care', label: 'Care and legal' },
@@ -730,7 +730,7 @@ export function mapCreateErrors(
       unmapped = true
       continue
     }
-    if (key === 'images') msg = 'An image could not be attached. Remove it and add it again.'
+    if (key === 'images') msg = 'A photo could not be attached. Remove it and add it again.'
     // `package.length_cm` → the editor's `package.length`; the product itself (`item`) alike.
     if (/^(package|item)\./.test(key)) key = key.replace(/_(cm|g)$/, '')
     if (key === 'brand_name' || key === 'gender') msg = audienceServerMessage(key, err.type, msg)

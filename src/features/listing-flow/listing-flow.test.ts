@@ -121,9 +121,9 @@ describe('gates', () => {
       const g = media({ imageCount: 0, marketplaceName: name, rules: [{ rule_type: 'image_requirement', field: 'images' }] })
       expect(g.state).toBe('blocked')
       expect(g.findings).toEqual([])
-      expect(g.note).toBe(`Add at least one image. ${name} needs a main image.`)
+      expect(g.note).toBe(`Add at least one photo. ${name} needs a main photo.`)
     }
-    expect(media({ imageCount: 0 }).note).toBe('Add at least one image. The marketplace needs a main image.')
+    expect(media({ imageCount: 0 }).note).toBe('Add at least one photo. The marketplace needs a main photo.')
   })
 
   it('folds the open blocking issues the server counts into the gates (prod demo 9 Nov)', () => {
@@ -190,7 +190,7 @@ describe('gates', () => {
       const v = validation([])
       return { ...v, stages: [...v.stages!, { ...v.stages![0]!, listing_version_id: version, source: 'vision_model' }] }
     }
-    expect(media({ imageCount: 2, validation: withVision() })).toMatchObject({ state: 'passed', note: 'Passed the image checks.' })
+    expect(media({ imageCount: 2, validation: withVision() })).toMatchObject({ state: 'passed', note: 'Passed the photo checks.' })
     expect(media({ imageCount: 2, validation: withVision(V0) }).state).toBe('unchecked')
     expect(media({ imageCount: 2 })).toMatchObject({ state: 'unchecked', note: 'Not checked yet.' })
     expect(media({ imageCount: null, validation: withVision() }).state).toBe('unchecked')

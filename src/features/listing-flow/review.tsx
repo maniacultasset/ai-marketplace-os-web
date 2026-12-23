@@ -893,13 +893,13 @@ function ReadsAs({
             <figure className="relative m-0 size-[130px] shrink-0" data-testid="reads-as-photo">
               <SavedPhoto
                 src={leadView}
-                alt={`Main photo, one of ${plural(imageCount, 'image')} attached`}
+                alt={`Main photo, one of ${plural(imageCount, 'photo')} attached`}
                 onError={refreshViews}
                 iconSize={28}
                 className="size-full rounded-xl border border-line bg-field text-ink-2 shadow-inset-md"
               />
               <figcaption className="absolute bottom-2 left-2 rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">
-                {plural(imageCount, 'image')}
+                {plural(imageCount, 'photo')}
               </figcaption>
             </figure>
           ) : (
@@ -909,16 +909,16 @@ function ReadsAs({
                 imageCount ? 'border-line bg-field text-ink-2' : 'border-attention-line bg-attention-bg text-attention-ink',
               )}
               role="img"
-              aria-label={`${imageCount} images attached`}
+              aria-label={`${plural(imageCount, 'photo')} attached`}
             >
               <Icon name="image" size={28} />
-              <span className="text-caption">{imageCount ? plural(imageCount, 'image') : 'No images'}</span>
+              <span className="text-caption">{imageCount ? plural(imageCount, 'photo') : 'No photos'}</span>
             </div>
           )}
           {imageCount ? null : (
             <Button size="sm" variant="secondary" asChild>
               <Link to="/products/$productId" params={{ productId: listing.product_id }} search={{ tab: 'media' }} data-testid="add-images">
-                Add images
+                Add photos
               </Link>
             </Button>
           )}

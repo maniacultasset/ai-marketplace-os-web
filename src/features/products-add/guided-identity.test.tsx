@@ -152,7 +152,7 @@ describe('Guided form: no warning before the seller types', () => {
 
   it('uses two marks only, and draws no blank field as a problem', async () => {
     setup(['amazon'])
-    for (const section of [/^Identity/, /^Category/, /^Fabric and colour/, /^Size chart/, /^Images/, /^Price/, /^Tax and shipping/, /^Care and legal/]) {
+    for (const section of [/^Identity/, /^Category/, /^Fabric and colour/, /^Size chart/, /^Photos/, /^Price/, /^Tax and shipping/, /^Care and legal/]) {
       await open(section)
       const form = screen.getByTestId('guided-fields')
       const marks = [...form.querySelectorAll('[data-slot="field-required"], [data-testid="photo-slot-needed"]')].map((m) => m.textContent)

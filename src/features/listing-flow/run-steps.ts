@@ -60,11 +60,11 @@ export const STAGE_SUB: Record<Stage, string> = {
   content_agent: 'Writing the title, bullets and description…',
   keyword_agent: 'Choosing search terms…',
   attribute_agent: 'Filling attributes…',
-  image_agent: 'Checking images…',
+  image_agent: 'Checking photos…',
   merge_outputs: 'Putting the listing together…',
   validate_schema: 'Checking the structure…',
   validate_rules: 'Running the marketplace rules…',
-  validate_vision: 'Checking images…',
+  validate_vision: 'Checking photos…',
   correct: 'Fixing what the checks found…',
   quality_check: 'Final check…',
 }

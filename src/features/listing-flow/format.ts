@@ -149,6 +149,9 @@ export function sellerFinding(f: {
   return { message, action: AGENT_GUIDANCE.test(raw) ? `Fix ${label.toLowerCase()} on the product page, then check again.` : capital(plainMessage(raw)) }
 }
 
+/** Every plain door to a listing says the same thing. "See progress" and "See why" keep their own words. */
+export const openListingLabel = (marketplaceName: string) => `Open ${marketplaceName} listing`
+
 /** The write button's words: Kuinn writes the listing here and sends nothing, so it never says "List" (Chrome pass 2). */
 export const draftLabel = (marketplaceName: string) => `Write for ${marketplaceName}`
 

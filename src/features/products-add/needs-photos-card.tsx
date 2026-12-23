@@ -1,6 +1,6 @@
 /**
  * The "needs photos" list on the bulk check step (./needs-photos.ts): every imported style or
- * standalone product with no main photo, each linking to its Media tab.
+ * standalone product with no main photo, each linking to its Photos tab.
  */
 import { useQueries } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -11,7 +11,7 @@ import { useKeys } from '@/lib/query-keys'
 import { detailIdsToRead, needsPhotos } from './needs-photos'
 
 /**
- * Imported styles and standalone products with no main photo, each linking to its Media tab.
+ * Imported styles and standalone products with no main photo, each linking to its Photos tab.
  * `photosWaiting`: the import's photo links still downloading (G2 `photos.waiting`, 0 while sheet
  * photos are off), so the list may still shrink by itself.
  */

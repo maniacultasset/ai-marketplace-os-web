@@ -252,7 +252,7 @@ test.describe('add products (p08-p11)', () => {
     await page.getByTestId('route-photos').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided\?.*start=photos/)
-    await expect(page.getByRole('heading', { name: 'Images', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Photos', level: 2 })).toBeVisible()
     await page.goto('/add')
     await page.getByTestId('route-bulk').click()
     await page.getByTestId('add-continue').click()

@@ -291,10 +291,10 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
     if (errors.length) return { id, label, state: 'blocked', findings: mine, note: plural(errors.length, 'blocking issue') }
     if (id === 'media') {
       if (imageCount === 0)
-        return { id, label, state: 'blocked', findings: [], note: `Add at least one image. ${marketplaceName ?? 'The marketplace'} needs a main image.` }
+        return { id, label, state: 'blocked', findings: [], note: `Add at least one photo. ${marketplaceName ?? 'The marketplace'} needs a main photo.` }
       if (mine.length) return { id, label, state: 'warning', findings: mine, note: warningNote(mine) }
       if (imageCount != null && imageCount > 0 && visionChecked(validation, listing.current_version_id))
-        return { id, label, state: 'passed', findings: [], note: 'Passed the image checks.' }
+        return { id, label, state: 'passed', findings: [], note: 'Passed the photo checks.' }
       return { id, label, state: 'unchecked', findings: [], note: 'Not checked yet.' }
     }
     if (mine.length) return { id, label, state: 'warning', findings: mine, note: warningNote(mine) }

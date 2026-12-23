@@ -599,7 +599,7 @@ export function GuidedForm({
       const failed = await afterCreate(p)
       if (failed)
         toast.error(`Saved, but ${failed === 1 ? 'one photo' : `${failed} photos`} did not upload`, {
-          description: 'Retry them here, or add them on the product’s Media tab.',
+          description: 'Retry them here, or add them on the product’s Photos tab.',
         })
       return p
     } catch (err) {
@@ -955,7 +955,7 @@ export function GuidedForm({
               profile={sizeProfileFor(values.category, requirements.data)}
             />
             <p className="text-caption text-ink-3">
-              Have a size chart photo? Add it in Images as Size chart. Once the product is saved, you can read the sizes from it on the product page and check them before saving.
+              Have a size chart photo? Add it in Photos as Size chart. Once the product is saved, you can read the sizes from it on the product page and check them before saving.
             </p>
           </div>
         )

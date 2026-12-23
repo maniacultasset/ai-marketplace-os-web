@@ -154,7 +154,7 @@ export function NewProductImages({
           <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-small font-bold text-ink">Add as</span>
-              <Segmented label="Image type" value={moreSlot} onChange={setMoreSlot} options={MORE_NEW.map((s) => ({ value: s, label: SLOT_LABEL[s] }))} />
+              <Segmented label="Photo type" value={moreSlot} onChange={setMoreSlot} options={MORE_NEW.map((s) => ({ value: s, label: SLOT_LABEL[s] }))} />
             </div>
             <div
               {...dz.getRootProps({
@@ -164,11 +164,11 @@ export function NewProductImages({
                   dz.isDragActive && 'border-brand bg-brand-bg',
                   locked && 'cursor-not-allowed opacity-60',
                 ),
-                'aria-label': `Add ${SLOT_LABEL[moreSlot].toLowerCase()} images`,
+                'aria-label': `Add ${SLOT_LABEL[moreSlot].toLowerCase()} photos`,
               })}
               data-testid="new-image-dropzone"
             >
-              <input {...dz.getInputProps({ 'aria-label': 'Image files' })} />
+              <input {...dz.getInputProps({ 'aria-label': 'Photo files' })} />
               <p className="text-body font-semibold text-ink">
                 {dz.isDragActive ? `Drop to add as ${SLOT_LABEL[moreSlot].toLowerCase()}` : (
                   <>

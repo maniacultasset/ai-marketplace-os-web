@@ -322,7 +322,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
   return (
     <LaCard>
       <CardHead
-        title="Images for this product"
+        title="Photos for this product"
         sub={
           byColour
             ? 'Pick a colour to add its own photos. Photos under All colours show for every colour.'
@@ -369,13 +369,13 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
                 <span key={id} className="relative size-20">
                   <SavedPhoto
                     src={views.get(id)}
-                    alt={`Image ${i + 1}`}
+                    alt={`Photo ${i + 1}`}
                     onError={refreshViews}
                     iconSize={24}
                     testId="variants-stored-photo"
                     className="size-full rounded-lg border border-line bg-field text-ink-3 shadow-inset-sm"
                   />
-                  <span className="absolute bottom-1 left-1 rounded border border-line bg-surface px-1 text-caption font-semibold text-ink">Image {i + 1}</span>
+                  <span className="absolute bottom-1 left-1 rounded border border-line bg-surface px-1 text-caption font-semibold text-ink">Photo {i + 1}</span>
                 </span>
               ))}
               {fresh.map((u) => (
@@ -395,7 +395,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
                   type="button"
                   onClick={() => input.current?.click()}
                   className="focus-ring tactile flex size-20 items-center justify-center rounded-lg border border-dashed border-line-strong text-ink-2 hover:border-brand hover:bg-brand-bg/50 hover:text-brand active:shadow-pressed"
-                  aria-label={byColour ? `Add photos for ${g.label}` : 'Add images'}
+                  aria-label={byColour ? `Add photos for ${g.label}` : 'Add photos'}
                 >
                   <Icon name="plus" size={22} />
                 </button>
@@ -404,7 +404,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
             {byColour && empty && g.colourwayId ? <p className="mt-1.5 text-caption text-ink-3">Uses the photos for all colours until you add its own.</p> : null}
             <div className="mt-2 flex flex-wrap gap-2 empty:hidden" aria-live="polite">
               {stored.map((id, i) => (
-                <ReportChip key={id} imageId={id} label={`Image ${i + 1}`} />
+                <ReportChip key={id} imageId={id} label={`Photo ${i + 1}`} />
               ))}
               {fresh.map((u) =>
                 u.state.kind === 'accepted' ? (
@@ -442,7 +442,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
           }}
         />
       ) : null}
-      {count === 0 && !byColour ? <p className="mt-2 text-small text-ink-2">No images yet. The first one you add becomes the main image.</p> : null}
+      {count === 0 && !byColour ? <p className="mt-2 text-small text-ink-2">No photos yet. The first one you add becomes the main photo.</p> : null}
     </LaCard>
   )
 }
@@ -455,7 +455,7 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
     <DashedCard className="flex flex-col items-center justify-center text-center">
       <IconTile icon="upload" size="lg" />
       <h3 className="mt-3 font-display text-h3 text-ink">Size chart</h3>
-      <p className="mt-1 max-w-[34ch] text-small text-ink-2">Upload your brand’s chart for this style. It is checked like any other image.</p>
+      <p className="mt-1 max-w-[34ch] text-small text-ink-2">Upload your brand’s chart for this style. It is checked like any other photo.</p>
       {canUpload ? (
         <>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => input.current?.click()} disabled={last?.state.kind === 'uploading'}>
@@ -504,7 +504,7 @@ function ProductPicker({ listOn }: { listOn: Marketplace[] | null }) {
   const styles = (all.data?.rows ?? []).filter((p) => !p.parent_product_id)
   return (
     <Page>
-      <PageHeader title="Variants and media" description="Choose the product to add sizes, colours and images to." />
+      <PageHeader title="Sizes, colours and photos" description="Choose the product to add sizes, colours and photos to." />
       <LaCard className="max-w-xl">
         {all.isPending ? (
           <Skeleton className="h-10 w-full" />
@@ -661,7 +661,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
   if (p.parent_product_id)
     return (
       <Page>
-        <PageHeader title="Variants and media" description={`${p.title} · ${p.sku}`} />
+        <PageHeader title="Sizes, colours and photos" description={`${p.title} · ${p.sku}`} />
         <Banner tone="attention" title="This product is a variant" action={<Button size="sm" variant="secondary" asChild><Link to="/add/variants" search={{ product: p.parent_product_id, ...(on ? { on } : {}) }}>Open its style</Link></Button>}>
           Sizes and colours are added to the style, not to one of its variants.
         </Banner>
@@ -705,7 +705,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
       <Page className="flex-1">
         <div ref={editorRef} className="contents">
         <PageHeader
-          title="Variants and media"
+          title="Sizes, colours and photos"
           description={
             <>
               <Link to="/products/$productId" params={{ productId: p.id }} className="hover:underline">
@@ -954,8 +954,8 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
             </>
           ) : (
             <LaCard className="lg:col-span-2">
-              <CardHead title="Images" />
-              <p className="mt-2 text-small text-ink-2">Image upload is not available on this server yet.</p>
+              <CardHead title="Photos" />
+              <p className="mt-2 text-small text-ink-2">Photo upload is not available on this server yet.</p>
             </LaCard>
           )}
         </div>

@@ -72,7 +72,7 @@ describe('Live screen (tenant capabilities)', () => {
     expect(hero()).toContain('Approved · publishing paused')
     expect(hero()).toContain(PAUSED)
     expect(hero()).not.toMatch(/goes out|Review and approve/)
-    expect(screen.getByTestId('live-open-review').textContent).toBe('Open the listing')
+    expect(screen.getByTestId('live-open-review').textContent).toBe('Open Amazon listing')
     expect(screen.queryByRole('button', { name: /publish|resend/i })).toBeNull()
     expect(screen.queryByText('Watch it being sent')).toBeNull()
   })

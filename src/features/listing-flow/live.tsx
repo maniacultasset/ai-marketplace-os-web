@@ -34,7 +34,7 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useListingResolution, useListingStatus, useProductListings } from './api'
-import { clock, mpName } from './format'
+import { clock, mpName, openListingLabel } from './format'
 import { plural } from './gates'
 import { ListOnButton } from './list-on'
 import { liveProof, maskId, type Proof } from './proof'
@@ -204,7 +204,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           {proof.state === 'not-sent' ? (
             <Button variant="secondary" asChild>
               <Link to="/listings/$listingId/review" params={{ listingId: listing.id }} data-testid="live-open-review">
-                {approvedPaused ? 'Open the listing' : 'Review and approve'}
+                {approvedPaused ? openListingLabel(mp) : 'Review and approve'}
               </Link>
             </Button>
           ) : null}
@@ -321,7 +321,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                   return (
                     <Button key={m.id} variant="secondary" asChild>
                       <Link to="/listings/$listingId/review" params={{ listingId: existing.id }}>
-                        Open {m.name}
+                        {openListingLabel(m.name)}
                       </Link>
                     </Button>
                   )

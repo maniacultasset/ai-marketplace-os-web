@@ -35,7 +35,7 @@ export function SizeChartReadButton({
     return (
       <p className="flex items-start gap-1.5 text-caption text-ink-3" data-testid="size-chart-read-none">
         <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
-        Add a size chart photo on the Media tab to read the sizes from it.
+        Add a size chart photo on the Photos tab to read the sizes from it.
       </p>
     )
 

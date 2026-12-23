@@ -59,11 +59,11 @@ describe('guided form photos (SI12)', () => {
 
   it('keeps More photos collapsed until opened, then adds other kinds', async () => {
     const { onAdd } = setup()
-    expect(screen.queryByLabelText('Image files')).toBeNull()
+    expect(screen.queryByLabelText('Photo files')).toBeNull()
     await userEvent.click(screen.getByTestId('more-photos-toggle'))
     await userEvent.click(screen.getByRole('radio', { name: 'Lifestyle' }))
     const f = new File(['x'], 'l.jpg', { type: 'image/jpeg' })
-    await userEvent.upload(screen.getByLabelText('Image files'), [f, f])
+    await userEvent.upload(screen.getByLabelText('Photo files'), [f, f])
     expect(onAdd).toHaveBeenCalledWith([f, f], 'lifestyle', null)
   })
 

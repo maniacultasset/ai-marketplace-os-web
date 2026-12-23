@@ -47,7 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProductImagesCard } from '@/features/analytics-images/images/images-card'
 import { useFixCounts } from '@/features/home-inbox/api'
 import { AutoFixedChip } from '@/features/listing-flow/auto-fix'
-import { DRAFT_HINT, draftLabel } from '@/features/listing-flow/format'
+import { DRAFT_HINT, draftLabel, openListingLabel } from '@/features/listing-flow/format'
 import { currentFindings, dedupeFindings, type ErrorItem } from '@/features/listing-flow/gates'
 import { listingDetailQuery, listingPreviewQuery, useListingHistory, useListingVersions } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
@@ -100,7 +100,7 @@ import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel } fro
 const TAB_LABEL: Record<DetailTab, string> = {
   overview: 'Overview',
   variants: 'Variants',
-  media: 'Media',
+  media: 'Photos',
   content: 'Content',
   marketplaces: 'Marketplaces',
   validation: 'Checks',
@@ -192,9 +192,9 @@ function PendingSupportedGrid({ detailed }: { detailed?: boolean }) {
 /** The Media tab's images card while the product loads: head, drop zone, two image rows. */
 function ImagesCardSkeleton() {
   return (
-    <Card className="gap-0 py-0" aria-busy="true" aria-label="Loading images">
+    <Card className="gap-0 py-0" aria-busy="true" aria-label="Loading photos">
       <CardHeader className="flex h-12 flex-row items-center justify-between gap-3 border-b py-0 [.border-b]:pb-0">
-        <CardTitle>Images</CardTitle>
+        <CardTitle>Photos</CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-3 p-4 sm:p-5">
         <Skeleton className="h-9 w-40 rounded-control" />
@@ -497,7 +497,7 @@ function LoadedDetail({
           {review ? (
             <Button asChild data-testid="header-review">
               <Link to="/listings/$listingId/review" params={{ listingId: review.id }}>
-                Review {marketplaceName(review.marketplace)}
+                {openListingLabel(marketplaceName(review.marketplace))}
               </Link>
             </Button>
           ) : null}
@@ -926,13 +926,13 @@ function MarketplaceCard({
         ) : chip.status === 'needs-you' || chip.status === 'blocked' ? (
           <Button variant="warn" size="sm" asChild>
             <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-              {chip.status === 'blocked' ? 'See why' : 'Review'}
+              {chip.status === 'blocked' ? 'See why' : openListingLabel(m.name)}
             </Link>
           </Button>
         ) : (
           <Button variant="secondary" size="sm" asChild>
             <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-              Open listing
+              {openListingLabel(m.name)}
             </Link>
           </Button>
         )}
@@ -1214,7 +1214,7 @@ function ContentTab({ data }: { data: DetailData }) {
               <div className={CARD_ACTIONS}>
                 <Button variant="secondary" size="sm" asChild>
                   <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-                    Open content
+                    {openListingLabel(marketplaceName(l.marketplace))}
                   </Link>
                 </Button>
               </div>
@@ -1382,7 +1382,7 @@ function ValidationCard({
       <div className={CARD_ACTIONS}>
         <Button variant="secondary" size="sm" asChild>
           <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
-            See every check
+            {openListingLabel(marketplaceName(listing.marketplace))}
           </Link>
         </Button>
       </div>
