@@ -1,7 +1,8 @@
 /**
  * Footer bar (hi-fi p02, p03, p08, p09, p11): pinned to the bottom of the content column, white,
  * 1px top line, padding 14 28 (16 on mobile). Left: save state / reassurance copy. Right: Back +
- * the one primary action. From md up the buttons never wrap under a long status line.
+ * the one primary action. From md up the buttons never wrap under a long status line. On a phone the
+ * status keeps a readable width, and buttons that no longer fit beside it go under it.
  * `statusRow` (Review): below lg the status has its own full row above the buttons.
  */
 import type { ReactNode } from 'react'
@@ -27,10 +28,10 @@ export function FooterBar({
   const row = cn(ROW, statusRow ? 'lg:flex-nowrap' : 'md:flex-nowrap')
   const content = (
     <>
-      <div className={cn('min-w-0 text-small text-ink-2', statusRow ? 'basis-full lg:flex-1' : 'flex-1')} aria-live="polite">
+      <div className={cn('min-w-0 text-small text-ink-2', statusRow ? 'basis-full lg:flex-1' : 'flex-1 basis-36 md:basis-0')} aria-live="polite">
         {status}
       </div>
-      <div className={cn('flex min-w-0 flex-wrap items-center gap-2', statusRow ? 'w-full justify-end lg:w-auto lg:shrink-0' : 'md:shrink-0')}>{children}</div>
+      <div className={cn('flex min-w-0 flex-wrap items-center gap-2', statusRow ? 'w-full justify-end lg:w-auto lg:shrink-0' : 'ml-auto justify-end md:shrink-0')}>{children}</div>
     </>
   )
   return (
