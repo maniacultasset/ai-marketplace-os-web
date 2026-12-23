@@ -6044,6 +6044,18 @@ export interface components {
             data: components["schemas"]["HealthFixBatchItemOut"][];
         };
         /**
+         * HealthFixChangeOut
+         * @description One changed field of a fix: its text before and after.
+         */
+        HealthFixChangeOut: {
+            /** After */
+            after?: string | null;
+            /** Before */
+            before?: string | null;
+            /** Path */
+            path: string;
+        };
+        /**
          * HealthFixCheckOut
          * @description One of the four safety checks of a round (`FixValidation.checks`).
          */
@@ -6190,6 +6202,11 @@ export interface components {
             before_version_id: string;
             /** Changed Paths */
             changed_paths?: string[];
+            /**
+             * Changes
+             * @description The text before and after of each changed field. Set on GET /listing-health/fixes/{fix_id} only, not on the list.
+             */
+            changes?: components["schemas"]["HealthFixChangeOut"][];
             /**
              * Id
              * Format: uuid

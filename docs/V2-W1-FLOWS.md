@@ -46,8 +46,9 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 - 202 with a fix: the change-state stepper (Proposed, Checked, Approved, Published, Live) follows
   `GET /listing-health/fixes/{fix_id}`; the four safety checks (deterministic, marketplace,
   re-score, regression) and their reasons come from `GET /listing-health/fixes/{fix_id}/history`.
-  Before and after: the before and after scores, the changed fields, and the current text of
-  those fields. The earlier text is kept by the backend but has no read yet, so the page says so.
+  Before and after: the before and after scores, then each changed field with its old and new text
+  (`changes` on the single-fix read), also after the listing has moved on. A field without them (an
+  older backend) shows its current text, and the page says the earlier text can't be shown.
 - 202 with no fix: "Nothing to fix yet", with the questions sent to the Inbox and the skipped
   issues in plain words. A calm state.
 - 501: "Fixes are not available yet". A calm state.

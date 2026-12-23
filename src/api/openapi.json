@@ -6400,6 +6400,42 @@
         "title": "HealthFixBatchOut",
         "type": "object"
       },
+      "HealthFixChangeOut": {
+        "description": "One changed field of a fix: its text before and after.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "HealthFixChangeOut",
+        "type": "object"
+      },
       "HealthFixCheckOut": {
         "description": "One of the four safety checks of a round (`FixValidation.checks`).",
         "properties": {
@@ -6839,6 +6875,14 @@
               "type": "string"
             },
             "title": "Changed Paths",
+            "type": "array"
+          },
+          "changes": {
+            "description": "The text before and after of each changed field. Set on GET /listing-health/fixes/{fix_id} only, not on the list.",
+            "items": {
+              "$ref": "#/components/schemas/HealthFixChangeOut"
+            },
+            "title": "Changes",
             "type": "array"
           },
           "id": {

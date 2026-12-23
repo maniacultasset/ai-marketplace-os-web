@@ -4,13 +4,15 @@
  * checks, and reads values out of the listing for the before/after.
  */
 import { isApiError, type ApiError } from '@/api/errors'
-import type { Schema } from '@/api/types'
+import type { Schema, V1Paths } from '@/api/types'
 import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
 export type HealthScanSummary = Schema<'HealthScanSummaryOut'>
 export type HealthFix = Schema<'HealthFixOut'>
+/** The single-fix read: the only one that carries `changes` (absent on an older backend). */
+export type HealthFixDetail = V1Paths['/listing-health/fixes/{fix_id}']['get']['responses'][200]['content']['application/json']
 export type HealthFixAccepted = Schema<'HealthFixAcceptedOut'>
 export type HealthFixEvent = Schema<'HealthFixEventOut'>
 export type HealthFixCheck = Schema<'HealthFixCheckOut'>

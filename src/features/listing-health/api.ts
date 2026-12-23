@@ -9,7 +9,7 @@
  *   GET  /listing-health/scans/{scan_id}           queued | running | succeeded | unavailable | failed
  *   POST /listing-health/scans/{scan_id}/fix       202 {fix | null, asks, skipped} (Idempotency-Key); 501 while fixes are off
  *   GET  /listing-health/fixes?listing_id          newest first
- *   GET  /listing-health/fixes/{fix_id}            its state and the before / after / verify scores
+ *   GET  /listing-health/fixes/{fix_id}            its state, the before / after / verify scores and the changed text (`changes`)
  *   GET  /listing-health/fixes/{fix_id}/history    its events, oldest first (the four checks per round)
  *   GET  /listing-health/listings/{id}/fix-history every fix event of the listing
  *
@@ -24,7 +24,7 @@ import { idempotencyHeader } from '@/api/idempotency'
 import { useBrandProfile } from '@/features/brand/api'
 import { jobPollInterval } from '@/hooks/use-job-polling'
 import { useKeys } from '@/lib/query-keys'
-import { fixIsWorking, isScanDone, type HealthFix, type HealthFixAccepted, type HealthScan } from './model'
+import { fixIsWorking, isScanDone, type HealthFix, type HealthFixAccepted, type HealthFixDetail, type HealthScan } from './model'
 
 /** Listing Health is on for this brand (GET /tenants/me). False until the read lands. */
 export function useListingHealthEnabled(): boolean {
@@ -159,7 +159,7 @@ export function useHealthFix(
   const q = useQuery({
     queryKey: keys.listings.healthFix(listingId, fixId ?? 'none'),
     enabled,
-    queryFn: (): Promise<HealthFix> => unwrap(api.GET('/listing-health/fixes/{fix_id}', { params: { path: { fix_id: fixId! } } })),
+    queryFn: (): Promise<HealthFixDetail> => unwrap(api.GET('/listing-health/fixes/{fix_id}', { params: { path: { fix_id: fixId! } } })),
     refetchIntervalInBackground: false,
     // `stop`: the fix's job has ended, so a fix still `proposed` will not move by itself. A
     // `published` fix waits for the automated live check: read it slowly (visible tab only).
