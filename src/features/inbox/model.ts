@@ -84,12 +84,6 @@ export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   accepted_warning: 'Warning accepted',
 }
 
-export const RESUME_LABEL: Record<Task['resume_from'], string> = {
-  generate: 'generation',
-  validate: 'validation',
-  publish: 'publishing',
-}
-
 /** Every ErrorCode in the contract (unit-tested equal to openapi.json), for URL validation. */
 export const ERROR_CODES = [
   'ACCOUNT_PERMISSION_DENIED', 'API_REJECTED_PARTIAL', 'AI_CREDIT_EXHAUSTED', 'AI_PROVIDER_KEY_INVALID', 'AUTH_EXPIRED', 'BANNED_TERM', 'BATCH_TOO_LARGE',

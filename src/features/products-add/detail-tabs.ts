@@ -14,7 +14,7 @@ export function isEditTarget(edit: string): edit is EditTarget {
 /**
  * The product page's search (`?tab=`, `?edit=`): an unknown tab falls back to Overview, never
  * elsewhere. `?edit=` is an edit target (`barcode`) or an attribute key (Review's "Add on the
- * product", client feedback item 10) that opens the editor on that field once; a malformed value
+ * product", client feedback item 10) or a price (`mrp`, `selling_price`) that opens the editor on that field once; a malformed value
  * is dropped.
  */
 export const detailSearch = z.object({

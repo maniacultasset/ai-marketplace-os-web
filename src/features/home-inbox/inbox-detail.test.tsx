@@ -6,14 +6,15 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Issue } from '@/features/inbox/model'
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
-    <a href={to} {...rest}>
+  Link: ({ to, search, params: _params, children, ...rest }: { to: string; search?: unknown; params?: unknown; children: ReactNode }) => (
+    <a href={to} data-search={JSON.stringify(search)} {...rest}>
       {children}
     </a>
   ),
 }))
 // Every right, so a hidden control is hidden by the issue's state, not by the role.
-vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
+const role = vi.hoisted(() => ({ can: true }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<object>()), useCan: () => () => role.can }))
 vi.mock('@/features/inbox/dismiss-issue', () => ({ DismissIssueButton: () => <button type="button">Dismiss</button> }))
 // SI11: a closed fix reads its listing and the resolution read; these tests run with neither.
 vi.mock('@/features/listings/api', async (orig) => ({ ...(await orig<object>()), useListing: () => ({ data: undefined }) }))
@@ -244,6 +245,42 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.getByTestId('task-add-barcode').getAttribute('href')).toBe('/products/$productId')
     expect(screen.getByTestId('identifier-how').textContent).toContain('EAN, UPC or GTIN')
     expect(screen.getByTestId('task-detail').textContent).not.toContain('facts.identifier')
+  })
+
+  it.each([
+    ['facts.mrp', 'Add the mrp on the product. Give the amount in rupees.', 'Add the MRP', 'mrp', 'MRP'],
+    ['facts.selling_price', 'Add the selling price on the product. Give the amount in rupees.', 'Add the selling price', 'selling_price', 'Selling price'],
+  ])('a price question (%s) has one working button to the field, and no dead answer box', (target_path, question, label, field, name) => {
+    showTask(mkTask({ target_path, question, blocking: true, expected_answer: { kind: 'money_inr' } }))
+    const button = screen.getByTestId('task-add-price')
+    expect(button.textContent).toBe(label)
+    expect(button.getAttribute('href')).toBe('/products/$productId')
+    expect(JSON.parse(button.getAttribute('data-search')!)).toEqual({ edit: field })
+    expect(screen.getByTestId('price-how').textContent).toBe(`${label} on the product. This closes on its own once the listing is checked again.`)
+    expect(screen.queryByTestId('answer-soon')).toBeNull()
+    expect(screen.queryByTestId('task-confirm')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    const pane = screen.getByTestId('task-detail').textContent
+    expect(pane).toContain(`Tee · ${name} · Missing fact`)
+    expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
+  })
+
+  it('tells a person who can’t edit products who sets the price', () => {
+    role.can = false
+    showTask(mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.' }))
+    role.can = true
+    const button = screen.getByTestId('task-add-price')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('An operator or owner sets the price on the product.')).toBeTruthy()
+  })
+
+  it('other kinds of question keep today’s layout, and never say the draft goes on by itself', () => {
+    showTask(mkTask({ target_path: 'facts.style_number' }))
+    expect(screen.getByTestId('answer-soon')).toBeTruthy()
+    expect(screen.queryByTestId('task-add-price')).toBeNull()
+    const line = screen.getByTestId('task-resume').textContent
+    expect(line).toContain('Regenerate the listing once this is done.')
+    expect(line).not.toContain('resumes')
   })
 
   it('a photo question with an open error behind it does not say it never blocks', () => {

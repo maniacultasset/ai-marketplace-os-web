@@ -11,6 +11,8 @@ describe('product page deep links (prod QA 9 Nov, item 13)', () => {
   it('opens the editor at the barcode or an attribute by ?edit=; a malformed value is dropped', () => {
     expect(detailSearch.parse({ edit: 'barcode' })).toEqual({ edit: 'barcode' })
     expect(detailSearch.parse({ edit: 'sleeve_length' })).toEqual({ edit: 'sleeve_length' })
+    expect(detailSearch.parse({ edit: 'mrp' })).toEqual({ edit: 'mrp' })
+    expect(detailSearch.parse({ edit: 'selling_price' })).toEqual({ edit: 'selling_price' })
     expect(detailSearch.parse({ edit: 'Price!' })).toEqual({ edit: undefined })
     expect(detailSearch.parse({ edit: '../x' })).toEqual({ edit: undefined })
   })

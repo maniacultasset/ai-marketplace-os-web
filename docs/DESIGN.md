@@ -340,7 +340,7 @@ features. The owner restyles them to this system.
 | `/listings/$listingId/health` (V2, behind `capabilities.listing_health_enabled`) | `routes/_app/listings/$listingId/health.tsx` → `features/listing-health/health-page.tsx` | listing-health | built (FE-W1-05; flows in docs/V2-W1-FLOWS.md) |
 | `/listings/bulk` (V2, same switch) | `routes/_app/listings/bulk.tsx` → `features/bulk-review/bulk-review-page.tsx` | bulk-review | built (FE-W1-02) |
 | `/listings/$listingId/review` (p13), `/listings/$listingId/live` (p14) | `routes/_app/listings/$listingId/*` → `features/listing-flow/review.tsx`, `live.tsx` | listing-flow | built |
-| `/inbox` | `routes/_app/inbox.tsx` → `features/home-inbox/inbox-page.tsx` | home-inbox | built (p15, p15b; fact questions answered with `features/photo-facts/answer-card.tsx`; a refused publish's account tasks show the marketplace's words and real links, `home-inbox/account-task.tsx`; other kinds disabled) |
+| `/inbox` | `routes/_app/inbox.tsx` → `features/home-inbox/inbox-page.tsx` | home-inbox | built (p15, p15b; fact questions answered with `features/photo-facts/answer-card.tsx`; a refused publish's account tasks show the marketplace's words and real links, `home-inbox/account-task.tsx`; an MRP or selling price question opens that field on the product; other kinds disabled) |
 | `/issues/$issueId` | `routes/_app/issues/$issueId.tsx` → `features/home-inbox/issue-detail-page.tsx` | home-inbox | built (p16; pass `?listing=<listing_id>` when linking, the API has no GET /issues/{id}) |
 | `/marketplaces`, `/marketplaces/connected` | `routes/_app/marketplaces/*` | marketplaces | working, restyle to p04 |
 | `/activity` | `routes/_app/activity.tsx` | activity | placeholder (no tenant-wide feed: per-listing history only) |
@@ -358,7 +358,8 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   (p04), URL, catalog-export and PIM intake (p08), product search, export, pause, archive and resubmit (p07, p12,
   p17), skipping and assigning questions (p15), and the notifications bell.
 - **Disabled with a reason, where the design puts the control:** brand-authorisation upload (p04), Flipkart drafts
-  until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15),
+  until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15; a missing barcode or price instead gets one working button to
+  the field on the product, never a disabled answer box),
   "Choose category" on issues (p16), and the Notifications and Audit log settings.
 - **"Join waitlist" disabled, plus a Not available chip:** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
   waitlist API does not exist, so the waitlist cannot capture interest yet.

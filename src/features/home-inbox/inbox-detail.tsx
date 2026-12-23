@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/states/error-state'
 import { CategorySuggestionCard } from '@/features/assist/category-suggestion-card'
 import { DismissIssueButton } from '@/features/inbox/dismiss-issue'
 import { useProduct } from '@/features/products/api'
+import { priceEditLink, priceQuestion, type PriceQuestion } from '@/features/products/price-question'
 import { RegenerateListings } from '@/features/listings/regenerate-action'
 import { useListing } from '@/features/listings/api'
 import { useListingResolution } from '@/features/listing-flow/api'
@@ -30,14 +31,13 @@ import {
   isAccountReviewTask,
   issueHeadline,
   MARKETPLACE_LABEL,
-  RESUME_LABEL,
   suggestionTexts,
   TASK_KIND_LABEL,
   TASK_STATUS_LABEL,
   type Issue,
   type Task,
 } from '@/features/inbox/model'
-import { useCan } from '@/lib/permissions'
+import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useFindOpenTask } from '@/features/inbox-groups/api'
 import { GroupDetail } from '@/features/inbox-groups/group-detail'
 import { groupItemKey, groupTitle, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
@@ -340,6 +340,7 @@ function TaskDetail({
   const blocking = isBlockingTask(task, linked)
   const account = isAccountReviewTask(task)
   const identifier = isIdentifierTask(task)
+  const price = priceQuestion(task)
   // An answer to a question behind a marketplace refusal goes into a new version by itself.
   const refusal = linked.find((i) => ADAPTER_SOURCES.has(i.source))
   // Amazon publishing switched off: the new version is approved, never resent.
@@ -407,13 +408,17 @@ function TaskDetail({
                 ? 'Drafts can start once the category is chosen.'
                 : identifier
                 ? 'This holds your listing back. Regenerate the listing after you add it.'
+                : price
+                ? `${blocking ? 'This holds your listing back. ' : ''}Regenerate the listing after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
+                : task.kind === 'reconnect_account'
+                ? ''
                 : fact && refusal
                   ? publishingPaused
                     ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Publishing to Amazon is paused for now.</>
                     : <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend /></>
                   : fact
                     ? `${photo ? 'This holds your listing back. ' : ''}Regenerate the listing after you answer to use it.`
-                    : `The agent resumes from ${RESUME_LABEL[task.resume_from]} once this is answered.`}
+                    : 'Regenerate the listing once this is done.'}
         </p>
       </LaCard>
 
@@ -437,6 +442,8 @@ function TaskDetail({
         <CategoryReviewTask task={task} remaining={remaining} />
       ) : open && identifier ? (
         <IdentifierTask task={task} remaining={remaining} />
+      ) : open && price ? (
+        <PriceTask price={price} remaining={remaining} />
       ) : open && task.kind === 'image_replacement' && task.product_id ? (
         <ImageTask productId={task.product_id} photoFixes={product?.photoFixes === true} remaining={remaining} />
       ) : open ? (
@@ -561,6 +568,45 @@ function IdentifierTask({ task, remaining }: { task: Task; remaining: number }) 
             Add the barcode
           </UnavailableButton>
         )}
+      </div>
+      {remaining > 0 ? <p className="text-center text-small text-ink-3 lg:hidden">{remaining} more after this</p> : null}
+    </>
+  )
+}
+
+/**
+ * A missing or refused MRP or selling price. The tasks API cannot take this answer: the seller sets
+ * the price on the product, then regenerates, and the question closes once the listing is checked
+ * again. One working button straight to the field, and no answer box.
+ */
+function PriceTask({ price, remaining }: { price: PriceQuestion; remaining: number }) {
+  const can = useCan()
+  return (
+    <>
+      <Banner tone="attention" icon="info">
+        <span data-testid="price-how">
+          <b>{price.label} on the product.</b> This closes on its own once the listing is checked again.
+        </span>
+      </Banner>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        {can(OP_ACTION['PATCH /products/{product_id}']) ? (
+          <Button asChild size="lg" className="max-sm:h-[52px] max-sm:w-full" data-testid="task-add-price">
+            <Link {...priceEditLink(price)}>
+              {price.label}
+              <Icon name="arrow" size={16} />
+            </Link>
+          </Button>
+        ) : (
+          <UnavailableButton
+            size="lg"
+            className="max-sm:h-[52px] max-sm:w-full"
+            reason="An operator or owner sets the price on the product."
+            data-testid="task-add-price"
+          >
+            {price.label}
+          </UnavailableButton>
+        )}
+        <RegenerateListings productId={price.productId} variant="secondary" />
       </div>
       {remaining > 0 ? <p className="text-center text-small text-ink-3 lg:hidden">{remaining} more after this</p> : null}
     </>
