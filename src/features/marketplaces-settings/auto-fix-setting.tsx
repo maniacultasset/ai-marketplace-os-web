@@ -24,7 +24,7 @@ import { useMe } from '@/lib/auth'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { AUTO_FIX_HASH, AUTO_FIX_SCOPE, AUTO_FIX_SETTING, NEVER_GUESSED, modeWith, type AutoFixMode } from './model'
+import { AUTO_FIX_HASH, AUTO_FIX_SCOPE, AUTO_FIX_SETTING, ALWAYS_FROM_YOU, modeWith, type AutoFixMode } from './model'
 
 const MODE_CHIP: Record<AutoFixMode, { status: ChipStatus; label: string }> = {
   auto: { status: 'live', label: 'On its own' },
@@ -124,7 +124,7 @@ export function AutoFixSetting() {
         {enabled
           ? 'A data fix is checked again, or sent again after sending failed, without asking you. '
           : 'Each data fix waits on the listing until you apply it; then Kuinn checks again or sends it again. '}
-        A change to the title, bullets or description becomes a new version that a person approves. {NEVER_GUESSED}
+        A change to the title, bullets or description becomes a new version that a person approves. {ALWAYS_FROM_YOU}
       </p>
     </LaCard>
   )

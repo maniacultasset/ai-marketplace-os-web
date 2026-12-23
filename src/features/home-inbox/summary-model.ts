@@ -39,7 +39,7 @@ export const DEFINITION = {
   live: 'Listings the marketplace has confirmed live, including ones with only some variants live. Each listing is one product on one marketplace.',
   progress: 'Listings Kuinn or the marketplace is working on: being written, being sent, or sent and waiting for the marketplace to confirm. Nothing to do.',
   needsYou:
-    'What waits on you: listings stopped by a check or the marketplace, questions that hold a listing back, and listings ready for you to approve or publish.',
+    'What waits on you: listings stopped by a check or the marketplace, questions that hold a listing back, and listings ready for you to approve or send.',
 } as const
 
 /** A link the UI turns into a router Link. */

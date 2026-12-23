@@ -41,8 +41,7 @@ export function AutonomySettings() {
 
       <Fold title="What Kuinn does on its own" testId="autonomy-more">
         <p className="text-small text-ink-2" data-testid="autonomy-approval-detail">
-          In this version a person approves every listing before it is sent to a marketplace. Kuinn writes and checks it, and you
-          decide.
+          A person approves every listing before it is sent to a marketplace. Kuinn writes and checks it.
         </p>
 
         <div role="radiogroup" aria-label="How listings are sent" className="flex flex-col gap-2">

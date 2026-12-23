@@ -28,7 +28,7 @@ describe('AutonomySettings', () => {
     fireEvent.click(more)
     expect(more.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByTestId('autonomy-retry').textContent).toContain('3 automatic tries, then Kuinn stops and asks you.')
-    expect(screen.getByTestId('autonomy-approval-detail').textContent).toContain('a person approves every listing before it is sent')
+    expect(screen.getByTestId('autonomy-approval-detail').textContent).toContain('A person approves every listing before it is sent')
     expect(screen.getByRole('radio', { name: 'Approval mode' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText('Choose what Kuinn fixes')).toBeTruthy()
     expect(screen.getByText('Tell me about tasks by')).toBeTruthy()

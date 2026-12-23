@@ -138,7 +138,7 @@ export const modeWith = (mode: AutoFixMode, enabled: boolean): AutoFixMode => (m
 /** SI11's cap (backend resolution/read.py MAX_CYCLES): automatic tries before it stops and asks. */
 export const AUTO_FIX_TRIES = 3
 
-export const NEVER_GUESSED = 'It never guesses fabric, measurements, origin, tax codes or care. Those always come from you.'
+export const ALWAYS_FROM_YOU = 'Fabric, measurements, origin, tax codes and care always come from you.'
 
 export const AUTONOMY_REASON = {
   scope: 'Choosing what Kuinn fixes on its own is not available yet.',
