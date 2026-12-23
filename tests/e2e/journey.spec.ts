@@ -16,7 +16,7 @@ const SELLER = `A1JRNY${RUN}`
 const TERMINAL = /^(succeeded|partial|failed|cancelled|dead_letter)$/
 
 const nav = (page: Page, name: string) =>
-  page.locator('[data-sidebar="sidebar"]').getByRole('link', { name, exact: true })
+  page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
 
 async function revokeAcme(request: APIRequestContext) {
   const { access_token: token } = await apiLogin(request, USERS.acme.owner)

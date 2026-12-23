@@ -118,7 +118,7 @@ export async function fillStable(page: Page, label: string, value: string) {
 
 /** Settings, Advanced, Uploads: the way a seller reaches their spreadsheets. Never a page load. */
 export async function openUploads(page: Page) {
-  await page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings', exact: true }).click()
   const uploads = page.getByRole('link', { name: 'Uploads', exact: true })
   const advanced = page.getByTestId('settings-advanced')
   await expect(uploads.or(advanced).first()).toBeVisible()

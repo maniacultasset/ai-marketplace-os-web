@@ -163,7 +163,7 @@ test.describe('products', () => {
       const csv = `seller_sku,product_name,category,main_image\n${sku},${title},home_decor_lamps,https://cdn.example.com/pw/${RUN}.jpg\n`
       await page.getByTestId('bulk-next').click()
       await page
-        .getByLabel('CSV file', { exact: true })
+        .getByLabel(/^CSV( or Excel)? file$/)
         .setInputFiles({ name: `pw-${RUN}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
       // The app's own job polling sees the import succeed.
       const succeeded = page.waitForResponse(

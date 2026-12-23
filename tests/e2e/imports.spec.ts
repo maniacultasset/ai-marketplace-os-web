@@ -72,7 +72,7 @@ async function apiHasSku(request: APIRequestContext, token: string, importId: st
 }
 
 const sidebarLink = (page: Page, name: string) =>
-  page.locator('[data-sidebar="sidebar"]').getByRole('link', { name, exact: true })
+  page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
 
 async function uploadFile(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) {
   await page.goto('/imports/new')
