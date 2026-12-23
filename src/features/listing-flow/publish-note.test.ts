@@ -22,6 +22,7 @@ const CATALOG: CatalogCategory[] = [
   { category: 'ethnic_wear_kurta_sets', label: 'Kurta sets', enabled: true, group: 'ethnic', availability: 'draft', marketplaces: [mp('amazon', 'api_validated', false)] },
   { category: 'home_decor_lamps', label: 'Lamps', enabled: true, group: 'home', availability: 'not_available', marketplaces: [mp('amazon', 'unsupported', false)] },
   { category: 'jeans', label: 'Jeans', enabled: true, group: 'bottomwear', availability: 'available', marketplaces: [mp('amazon', 'live_tested', true)] },
+  { category: 'trousers', label: 'Trousers', enabled: true, group: 'bottomwear', availability: 'draft', marketplaces: [mp('amazon', 'unsupported', false), mp('flipkart', 'unsupported', false)] },
 ]
 const open = () => true
 const closed = () => false
@@ -29,6 +30,11 @@ const closed = () => false
 describe('W3C-42 publish note', () => {
   it('says nothing for Amazon T-shirts, kurta or lamps while V1 publishing to Amazon is on', () => {
     for (const c of ['tshirts', 'ethnic_wear_kurta_sets', 'home_decor_lamps', 'jeans']) expect(publishNotes(CATALOG, c, ['amazon'], open)).toEqual({})
+  })
+
+  it('warns up front where Amazon refuses a category that can be drafted, and only for Amazon', () => {
+    expect(publishNotes(CATALOG, 'trousers', ['amazon', 'flipkart'], open)).toEqual({ amazon: 'Draft and score only on Amazon for now' })
+    expect(publishNotes(CATALOG, 'tshirts', ['flipkart'], open)).toEqual({})
   })
 
   it('says "Draft and score only" where publishing to the marketplace is not built and the backend says not publishable', () => {

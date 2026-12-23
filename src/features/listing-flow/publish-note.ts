@@ -5,10 +5,12 @@
  * or skips a publish. Who may publish stays V1's rule plus the deployment's switch (`publishGate`).
  *
  * Today Amazon T-shirts and kurta read `publishable: false` (api_validated) and still publish,
- * because the backend's publish guard is off. So the label shows only where publishing to that
- * marketplace is not built: there "Draft and score only" is true. Where V1 publishing is on it
- * says nothing, so it never contradicts a working Publish button (owner question Q11; the wording
- * lives in one constant).
+ * because the backend's publish guard is off. So where publishing is built the label shows only for
+ * a category Amazon refuses today: one a seller can draft whose Amazon support is `unsupported`
+ * (jeans, trousers, track pants, shorts and skirts, until Amazon's own definition of the type is
+ * stored). For the rest it says nothing, so it never contradicts a working Publish button (owner
+ * question Q11; the wording lives in one constant). Flipkart reads `unsupported` for every category
+ * whatever publishes there, so it proves nothing and stays silent.
  *
  * A brand-wide Amazon pause is not a fact about the category: it stops every category alike, and
  * the pause line on those screens already says so. So a pause adds no category label either;
@@ -24,10 +26,12 @@ export const DRAFT_SCORE_ONLY = 'Draft and score only'
 /**
  * The label for one category on one marketplace (pure), or null. Null when the backend sends no
  * answer (older backend, catalog not read), when it says publishable, or while publishing to the
- * marketplace is open (V1 publishes there whatever the support level says).
+ * marketplace is open and Amazon does not refuse the category (see the header).
  */
 export function publishNote(support: CategorySupport | null, publishOpen: boolean, marketplace: string): string | null {
-  if (!support || support.publishable || publishOpen) return null
+  if (!support || support.publishable) return null
+  const refused = marketplace === 'amazon' && support.supportLevel === 'unsupported' && support.availability !== 'not_available'
+  if (publishOpen && !refused) return null
   return `${DRAFT_SCORE_ONLY} on ${mpName(marketplace)} for now`
 }
 
