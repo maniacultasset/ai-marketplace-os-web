@@ -34,6 +34,12 @@ describe('ManufacturerStep', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/setup/marketplaces' })
   })
 
+  it('speaks to every brand, not only clothing', () => {
+    view()
+    expect(screen.getByText('Marketplaces show the manufacturer on your listings. Add it once for the brand.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/garment/i)
+  })
+
   it('never leaves with an unsaved manufacturer: Continue waits until it is saved or cancelled', () => {
     view()
     fireEvent.click(screen.getByTestId('manufacturer-edit'))

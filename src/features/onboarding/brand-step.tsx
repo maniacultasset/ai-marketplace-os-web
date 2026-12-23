@@ -5,7 +5,7 @@
  * schemas/tenants.py TenantPatch). TenantOut/TenantPatch carry `name`, `tone`, `guidelines` and
  * `glossary` only, so the step asks for just two things:
  *   Brand name   → `name`  (autosaves on blur)
- *   Brand voice  → `tone`  (autosaves on blur; this is what the agent writes in)
+ *   How should your listings sound?  → `tone`  (autosaves on blur; Kuinn writes in this voice)
  * The design's legal name, business type, website, logo and "Read my site" have no API and no V1
  * use, so they are not shown.
  *
@@ -45,6 +45,7 @@ import {
   mapServerErrors,
   NAME_MAX,
   rebase,
+  TONE_LABEL,
   TONE_MAX,
   toDraft,
   validateDraft,
@@ -284,9 +285,9 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
                 </div>
 
                 <LaField
-                  label="Brand voice"
+                  label={TONE_LABEL}
                   htmlFor="brand-voice"
-                  hint={`How listings should sound, for example “warm and plain, no hype”. The agent writes in this voice. ${fieldLength(draft.tone).toLocaleString('en-IN')} of ${TONE_MAX.toLocaleString('en-IN')} characters.`}
+                  hint={`For example “warm and plain, no hype”. Kuinn writes this way. ${fieldLength(draft.tone).toLocaleString('en-IN')} of ${TONE_MAX.toLocaleString('en-IN')} characters.`}
                   error={err('tone')}
                   submitCount={attempts}
                   confirmFix
@@ -359,7 +360,7 @@ function SaveStatus({ state, dirty, canEdit, conflict }: { state: SaveState; dir
       </span>
     )
   if (state.kind === 'saved' && !dirty) return <>Saved automatically · {savedClock(state.at)}</>
-  return <>{dirty ? 'Changes save when you leave a field.' : 'Brand name and brand voice save automatically.'}</>
+  return <>{dirty ? 'Changes save when you leave a field.' : `${FIELD_LABEL.name} and ${FIELD_LABEL.tone.toLowerCase()} save automatically.`}</>
 }
 
 function BrandStepSkeleton() {

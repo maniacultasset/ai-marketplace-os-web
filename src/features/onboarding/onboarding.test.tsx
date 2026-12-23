@@ -89,7 +89,14 @@ describe('ComplianceAside', () => {
     const aside = screen.getByTestId('compliance-aside')
     expect(aside.textContent).toContain('Manufacturer')
     expect(aside.textContent).toContain('set once here')
-    expect(screen.getAllByText('per product')).toHaveLength(2)
+    // Plain text rows: nothing drawn like a tick box that cannot be ticked.
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Manufacturer: Once for the brand',
+      'Country of origin: On each product',
+      'Size, MRP and care: On each product',
+    ])
+    expect(aside.querySelector('li svg, li [aria-hidden]')).toBeNull()
+    expect(view.container.textContent).not.toMatch(/garment/i)
     expect(view.container.querySelectorAll('input, textarea, [aria-disabled="true"], button[disabled]')).toHaveLength(0)
     expect(view.container.textContent).not.toMatch(/can’t be saved|coming soon/i)
   })
