@@ -89,7 +89,7 @@ describe('generateMany', () => {
     const limited = new ApiError({ status: 429, type: 'RATE_LIMITED' as never, message: 'x', details: [], retryAfter: 12 })
     expect(generateErrorMessage(limited)).toBe('The request limit was reached. Try again in 12 s.')
     expect(generateErrorMessage(err(429, 'RATE_LIMITED'))).toBe('The request limit was reached. Try again in a minute.')
-    expect(generateErrorMessage(err(429, 'BUDGET_EXCEEDED'))).toBe('Today’s AI budget is used up. Writing can start again after 5:30 am IST.')
+    expect(generateErrorMessage(err(429, 'BUDGET_EXCEEDED'))).toBe('Today’s budget for writing is spent. Writing can start again after 5:30 am IST.')
     for (const e of [limited, err(429, 'RATE_LIMITED'), err(429, 'BUDGET_EXCEEDED')]) expect(generateErrorMessage(e)).not.toMatch(/too many requests|brand/i)
   })
 })

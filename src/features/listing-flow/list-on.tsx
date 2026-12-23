@@ -18,14 +18,14 @@ import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { toastError } from '@/lib/toast'
 import { useListOn } from './api'
-import { DRAFT_HINT, draftLabel, mpName } from './format'
+import { DRAFT_HINT, draftLabel, mpName, WRITING_BUDGET_TEXT } from './format'
 
 /** One sentence for a refused generate, or null to fall back to the generic error toast. */
 export function generateRefusal(error: unknown): string | null {
   if (!isApiError(error)) return null
   if (error.type === 'LISTING_BUSY') return 'Kuinn is already working on this listing.'
   if (error.type === 'INVALID_STATUS_TRANSITION') return 'This product already has a listing on this marketplace. Open it instead.'
-  if (error.type === 'BUDGET_EXCEEDED') return 'Today’s writing budget is used up. Try again later.'
+  if (error.type === 'BUDGET_EXCEEDED') return WRITING_BUDGET_TEXT
   if (error.status === 422) {
     const { fields } = mapGenerateErrors(error.details)
     return fields.category ?? fields.product ?? fields.instructions ?? null

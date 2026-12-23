@@ -278,7 +278,7 @@ test.describe('add products (p08-p11)', () => {
     await skuField(page).fill(sku)
     await page.getByLabel('Product name').fill('PW guided kurta')
     await page.getByRole('button', { name: /^Category/ }).click()
-    // A dropdown of the categories the agent can list (lamps only because the seed sells one).
+    // A dropdown of the categories Kuinn can list (lamps only because the seed sells one).
     await page.getByTestId('g-category-trigger').click()
     await expect(page.getByRole('option', { name: 'T-shirts' })).toBeVisible()
     await page.getByRole('option', { name: 'Kurta sets' }).click()

@@ -148,7 +148,7 @@ describe('resolution card and Inbox', () => {
   it('paused: a fix is approved, never "approve to send again"', () => {
     const h = resolutionHeadline(fixReady, { marketplace: 'amazon', publishingPaused: true })
     expect(h.title).toBe('Fix ready to approve')
-    expect(`${h.title} ${h.line}`).not.toMatch(/resend|sent again/)
+    expect(`${h.title} ${h.line}`).not.toMatch(/resend|sent again|send again/)
     expect(resolutionHeadline(fixReady, { marketplace: 'amazon' }).title).toBe('Fix ready: approve to send again')
   })
 
