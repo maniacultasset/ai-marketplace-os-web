@@ -108,12 +108,15 @@ export function refreshRefusal(err: unknown): Refusal | null {
  * Amazon). So a finished job is judged only from the read taken after it ended (`outcome`):
  * 'loading' until that read lands, then the view (still no set reads "nothing read"), or
  * 'error' when that read failed (the page shows the load error, so no outcome is claimed).
+ * `before` is the id of the set on the screen when the refresh was asked for: the same id after it
+ * means nothing new was stored, so the page never calls the earlier results refreshed.
  */
 export type RefreshOutcome = CompetitorsView | 'loading' | 'error' | null
 
 export function refreshJobView(
   job: Pick<JobEnvelope, 'status'> | null | undefined,
   outcome?: RefreshOutcome,
+  before?: string | null,
 ): { title: string; tone: 'neutral' | 'success' | 'attention'; working: boolean } | null {
   if (!job) return null
   switch (job.status) {
@@ -125,6 +128,8 @@ export function refreshJobView(
       if (outcome === 'loading') return { title: 'Refresh finished, loading the results…', tone: 'neutral', working: true }
       if (outcome === 'error') return { title: 'Refresh finished', tone: 'neutral', working: false }
       if (outcome?.kind === 'none') return { title: 'Kuinn read nothing this time. The listing needs an item on Amazon first.', tone: 'neutral', working: false }
+      if (before && outcome?.kind === 'set' && outcome.set.id === before)
+        return { title: 'Kuinn read nothing new this time. The earlier results stay below.', tone: 'neutral', working: false }
       return { title: 'Refresh finished', tone: 'success', working: false }
     default:
       return { title: 'The refresh did not finish. The last results stay below.', tone: 'attention', working: false }

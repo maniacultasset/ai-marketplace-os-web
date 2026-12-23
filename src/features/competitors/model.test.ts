@@ -103,5 +103,11 @@ describe('competitors model', () => {
     }
     expect(refreshJobView({ status: 'failed' }, 'loading')).toMatchObject({ working: false, tone: 'attention' })
     expect(refreshJobView({ status: 'running' }, { kind: 'none' })?.working).toBe(true)
+    // The same set after the refresh: nothing new was stored, so it never reads as refreshed.
+    const set = competitorsView(contractExample)
+    if (set.kind !== 'set') throw new Error('the contract example has a set')
+    expect(refreshJobView({ status: 'succeeded' }, set, set.set.id)).toMatchObject({ working: false, tone: 'neutral', title: expect.stringContaining('nothing new') })
+    expect(refreshJobView({ status: 'succeeded' }, set, 'an-earlier-set')).toMatchObject({ tone: 'success', title: 'Refresh finished' })
+    expect(refreshJobView({ status: 'succeeded' }, set, null)).toMatchObject({ tone: 'success' })
   })
 })

@@ -169,17 +169,21 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   // The job whose follow-up read has landed (or failed). Until then a finished job is not judged:
   // onTerminal runs after the render that first shows the job ended, while the read is still old.
   const [settledFor, setSettledFor] = useState<string | null>(null)
+  // The set on the screen when the refresh was asked for.
+  const [before, setBefore] = useState<string | null>(null)
   const poll = useJobPolling(accepted?.job_id, {
     enabled,
     onTerminal: (job) => void invalidate().then(() => setSettledFor(job.job_id)),
   })
 
   const start = () => {
+    const shown = read.data?.comparables?.id ?? null
     refresh.mutate(
       { key: intent.get() },
       {
         onSuccess: (out) => {
           intent.reset()
+          setBefore(shown)
           setAccepted(out)
         },
         onError: (e) => {
@@ -221,7 +225,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const view = read.data ? competitorsView(read.data) : null
   const settled = !!accepted && settledFor === accepted.job_id
   const outcome = !settled ? 'loading' : read.isError ? 'error' : view
-  const jobView = accepted ? refreshJobView(poll.job ?? { status: accepted.status ?? 'queued' }, outcome) : null
+  const jobView = accepted ? refreshJobView(poll.job ?? { status: accepted.status ?? 'queued' }, outcome, before) : null
   const working = refresh.isPending || !!jobView?.working
   const showRefresh = canRefresh && !!view && view.kind !== 'unsupported'
 
