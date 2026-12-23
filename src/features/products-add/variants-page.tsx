@@ -814,7 +814,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
             <p className="mt-3 text-small text-ink-2">Add colours or sizes above to build the matrix.</p>
           )}
           <p className="mt-3 text-small text-ink-3">
-            {rows.length} {rows.length === 1 ? 'variant' : 'variants'} will be created. We never add one you did not list.
+            {rows.length} {rows.length === 1 ? 'variant' : 'variants'} will be created. Kuinn never adds one you did not list.
           </p>
           <CellError id="v-matrix-error" error={errors.form} />
         </LaCard>

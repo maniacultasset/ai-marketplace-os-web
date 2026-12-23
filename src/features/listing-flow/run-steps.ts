@@ -139,7 +139,7 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
     case 'published':
       if (ms === 'live' && liveConfirmed)
         return ORDER.map((s) => ({ id: s, label: stepLabel(s, 'done'), state: 'done' as const, sub: s === 'live' ? `${mp} confirmed it` : undefined }))
-      if (ms === 'live') return upTo('live', 'now', `${mp} reports it live. We can’t confirm it yet`)
+      if (ms === 'live') return upTo('live', 'now', `${mp} reports it live. Kuinn can’t confirm it yet`)
       if (ms === 'partially_live') return upTo('live', 'needs-you', 'Some variants are not live')
       if (ms === 'rejected') return upTo('submit', 'failed', `${mp} rejected it`)
       if (ms === 'inactive' || ms === 'removed') return upTo('live', 'failed', `${mp} reports it ${ms}`)

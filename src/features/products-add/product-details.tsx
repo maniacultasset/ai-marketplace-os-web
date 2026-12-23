@@ -687,7 +687,7 @@ export function ProductDetailsEditor({
       <CardHead title="Edit product details" sub={`SKU ${product.sku} stays the same. ${ID_HINT.sku}`} />
       {session.stale ? (
         <Banner tone="attention" role="status" title="Someone else saved changes">
-          We kept yours on top of theirs. Check them and save again.
+          Kuinn kept yours on top of theirs. Check them and save again.
         </Banner>
       ) : null}
       <form

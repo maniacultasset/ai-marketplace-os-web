@@ -95,7 +95,7 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
         line: `${mp} confirmed ${confirmedWhat(p.variants)} at ${clock(p.confirmedAt)}.`,
       }
     case 'unconfirmed':
-      return { title: `${mp} reports ${title} live`, line: `We can’t confirm it yet: ${p.missing.join(', ')}.` }
+      return { title: `${mp} reports ${title} live`, line: `Kuinn can’t confirm it yet: ${p.missing.join(', ')}.` }
     case 'partial':
       return {
         title: `${title} is only partly live on ${mp}`,
@@ -239,7 +239,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <LaCard data-testid="proof">
-          <h3 className="text-h3 text-ink">{proof.state === 'live' ? 'Proof we hold' : 'What we hold so far'}</h3>
+          <h3 className="text-h3 text-ink">{proof.state === 'live' ? 'Proof it is live' : 'Proof so far'}</h3>
           {subs.isPending || product.isPending ? (
             // One row per proof line (7), term and value, so the list lands without a jump.
             <div className="mt-4 grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-2" aria-hidden>

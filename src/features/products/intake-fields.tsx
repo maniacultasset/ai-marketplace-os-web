@@ -551,7 +551,7 @@ export function SizeChartEditor({
         <p id={unitNoteId} className="-mt-1 flex items-start gap-1.5 text-caption text-ink-2" data-testid="size-chart-unit-note">
           <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
           {pending === 'choose' ? (
-            <span>We couldn’t check the unit on your photo. Choose the unit printed on your size chart before you save.</span>
+            <span>Kuinn couldn’t check the unit on your photo. Choose the unit printed on your size chart before you save.</span>
           ) : value.unitCheck?.line ? (
             <span className="min-w-0 break-words">
               Read from: <q className="font-semibold text-ink">{value.unitCheck.line}</q>. Check it matches your chart, then confirm the unit.

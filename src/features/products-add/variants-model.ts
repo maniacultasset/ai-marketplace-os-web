@@ -277,7 +277,7 @@ function sizeOrder(a: string, b: string): number {
 
 /**
  * The sizes a new matrix starts with: exactly the rows of the style's saved size chart, in its
- * order, or none. Never a stock run (S to XL): the page promises "We never add one you did not list."
+ * order, or none. Never a stock run (S to XL): the page promises "Kuinn never adds one you did not list."
  */
 export function sizesFromChart(chart: { rows: readonly { size: string }[] } | null | undefined): string[] {
   let sizes: string[] = []
