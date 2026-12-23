@@ -49,7 +49,7 @@ export const OVERALL_CHIP: Record<Overall, { status: ChipStatus; label: string }
   ready: { status: 'ready', label: STATUS_WORD.readyToApprove },
   'ready-to-list': { status: 'ready', label: STATUS_WORD.approvedNotSent },
   // Approved on Amazon while Amazon publishing is switched off: nobody can send it, so nothing waits on a person.
-  paused: { status: 'paused', label: 'Publishing paused' },
+  paused: { status: 'paused', label: 'Sending paused' },
   // Several kinds of work, or several failures, at once. One kind has its own word: `overallChip`.
   working: { status: 'working', label: 'In progress' },
   'needs-you': { status: 'needs-you', label: STATUS_WORD.needsYou },

@@ -93,7 +93,7 @@ export function needsYourInfoLabel(l: DisplayFields): string {
 }
 
 /** What every screen says about an approved Amazon listing while Amazon publishing is switched off. */
-export const APPROVED_PAUSED_LABEL = 'Approved · publishing paused'
+export const APPROVED_PAUSED_LABEL = 'Approved · sending paused'
 
 /** Deployment switches that change what a chip may promise (GET /tenants/me capabilities). */
 export interface ChipContext {

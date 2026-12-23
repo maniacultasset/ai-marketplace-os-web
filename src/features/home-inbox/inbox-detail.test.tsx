@@ -81,7 +81,7 @@ function show(issue: Issue) {
 }
 
 /** The badge comes from listing-flow/auto-fix.tsx, which takes the word "Kuinn" in its own change. */
-const REWRITTEN = /Rewritten by (Kuinn|the agent)/
+const REWRITTEN = /Rewritten by Kuinn/
 
 describe('Inbox issue pane', () => {
   it('a health issue reads "Listing health" and opens the health page, never its code', () => {

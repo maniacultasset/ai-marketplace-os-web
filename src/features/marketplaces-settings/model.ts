@@ -63,7 +63,7 @@ export function regionText(account: Pick<MarketplaceAccount, 'marketplace' | 're
 }
 
 export const PUBLISHING_PAUSED_NOTE = (name: string) =>
-  `Publishing to ${name} is paused by Kuinn for now. You can still draft, fix and approve listings; approved listings wait here and nothing is sent.`
+  `Sending to ${name} is paused by Kuinn for now. You can still write, fix and approve listings; approved listings wait here and nothing is sent.`
 
 /**
  * What the seller does next on a connected marketplace (Chrome pass 2: "no next step"). An

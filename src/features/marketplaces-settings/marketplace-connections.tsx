@@ -291,7 +291,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
       ) : connector.notConfigured ? (
         <Banner tone="neutral" title="Coming soon" icon="alert">
           <span data-testid="not-configured">
-            Connecting {m.short} is coming soon. {m.short} drafts open once it is connected.
+            Connecting {m.short} is coming soon. {m.short} listings open once it is connected.
           </span>
         </Banner>
       ) : null}
@@ -377,7 +377,7 @@ function ConnectedNext({ account, name }: { account: NonNullable<Connection['acc
   return (
     <div className="flex flex-col gap-3" data-testid="marketplace-next">
       {next.paused ? (
-        <Banner tone="neutral" icon="clock" role="status" title="Publishing is paused">
+        <Banner tone="neutral" icon="clock" role="status" title="Sending is paused">
           <span className="text-small text-ink-2" data-testid="marketplace-paused">
             {next.paused}
           </span>

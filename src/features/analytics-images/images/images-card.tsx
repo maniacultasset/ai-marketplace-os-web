@@ -452,7 +452,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
   return (
     <Card className="gap-0 py-0" data-testid="product-images">
       <CardHeader className="flex h-12 flex-row items-center justify-between gap-3 border-b py-0 [.border-b]:pb-0">
-        <CardTitle>Images</CardTitle>
+        <CardTitle>Photos</CardTitle>
         {count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
       </CardHeader>
 

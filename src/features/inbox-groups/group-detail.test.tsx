@@ -314,7 +314,7 @@ describe('GroupDetail, one answer for many products', () => {
     ai.paused = true
     setup(group())
     expect(screen.getByTestId('group-redraft').hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(/AI drafting is paused/)).toBeTruthy()
+    expect(screen.getByText(/AI is paused/)).toBeTruthy()
   })
 })
 
@@ -370,8 +370,8 @@ describe('GroupDetail, other scopes', () => {
     await screen.findByTestId('group-redraft-held')
     expect(calls('/listings/{listing_id}/regenerate')).toHaveLength(0)
     expect(screen.getAllByTestId('group-held-row').map((r) => r.textContent)).toEqual([
-      'KTEST-001 · Kurta 1: AI drafting is paused.',
-      'KTEST-002 · Kurta 2: AI drafting is paused.',
+      'KTEST-001 · Kurta 1: AI is paused.',
+      'KTEST-002 · Kurta 2: AI is paused.',
     ])
   })
 

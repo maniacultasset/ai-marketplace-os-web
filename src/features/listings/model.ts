@@ -169,7 +169,9 @@ export function makerHint(eventsNewestFirst: readonly AuditEvent[], meId: string
  * Who wrote the text of the current version. The backend copies `confidence_score` and
  * `generated_by_agent_run_id` into an edited version (listing_edit.py), so the version cannot say;
  * the history can: the newest of an edit and a (re)generation request decides. Generation itself
- * writes no audit event, and the first version is always the agent's. `unknown` while unread.
+ * writes no audit event, so with nothing else the first version is Kuinn's, except for a listing
+ * brought in from the marketplace (`listing.adopted`): its text is the marketplace's. `unknown`
+ * for that one and while unread.
  */
 export function contentAuthor(
   eventsNewestFirst: readonly AuditEvent[] | null | undefined,
@@ -181,8 +183,11 @@ export function contentAuthor(
     if (e.action === 'listing.edited') return 'team'
     if (e.action === 'listing.regenerate_requested' || (e.action === 'listing.rejected' && e.after?.['status'] === 'generating')) return 'agent'
   }
-  return complete ? 'agent' : 'unknown'
+  return complete && !broughtIn(eventsNewestFirst) ? 'agent' : 'unknown'
 }
+
+/** The listing was brought in from the marketplace, so its first text is not Kuinn's. */
+export const broughtIn = (events: readonly AuditEvent[]): boolean => events.some((e) => e.action === 'listing.adopted')
 
 /* ---------------------------------------------------------------------------------------------- */
 /* What the current user can do with one listing                                                   */
@@ -414,7 +419,7 @@ export const ITEM_ERROR_COPY: Partial<Record<ErrorCode, string>> = {
   SUBMISSION_IN_FLIGHT: 'This listing was sent and the marketplace has not answered yet.',
   NOT_IMPLEMENTED: 'Sending to this marketplace is not available yet.',
   NOT_FOUND: 'Not found. It may have been removed.',
-  BUDGET_EXCEEDED: 'Today’s budget for writing is spent. Try again later.',
+  BUDGET_EXCEEDED: 'Today’s budget for writing is spent. Writing can start again after 5:30 am IST.',
   PERMISSION_DENIED: 'Your role can’t do this.',
   VALIDATION_FAILED: 'The marketplace check found blocking issues. Fix them, then approve.',
   AI_CREDIT_EXHAUSTED: 'AI is paused. Your work is saved.',

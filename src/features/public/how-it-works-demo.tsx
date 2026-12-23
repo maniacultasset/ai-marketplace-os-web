@@ -206,7 +206,7 @@ function headerChip(scene: SceneId, beat: number): { status: ChipStatus; label: 
     case 'import':
       return { status: 'draft', label: 'Imported' }
     case 'draft':
-      return beat >= 4 ? { status: 'draft', label: 'Draft ready' } : { status: 'working', label: 'Drafting' }
+      return beat >= 4 ? { status: 'draft', label: 'Draft ready' } : { status: 'working', label: 'Writing' }
     case 'check':
       return beat >= 6 ? { status: 'needs-you', label: 'Needs a fix' } : { status: 'working', label: 'Checking' }
     case 'fix':

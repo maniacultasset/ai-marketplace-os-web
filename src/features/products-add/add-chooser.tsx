@@ -121,7 +121,7 @@ export function AddChooser() {
             ? 'Loading marketplaces…'
             : listOn.length
               ? aiPaused
-                ? `${NOTHING_GOES} AI drafting is paused, so you start the listing once it is back.`
+                ? `${NOTHING_GOES} AI is paused, so you ask for the listing once it is back.`
                 : `Kuinn writes the listing first. ${NOTHING_GOES}`
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }

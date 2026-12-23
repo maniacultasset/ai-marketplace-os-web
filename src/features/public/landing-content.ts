@@ -231,7 +231,7 @@ export const FINAL_CTA = {
   pill: 'Live on Amazon. Flipkart is next.',
   titleLead: 'Stop juggling marketplaces.',
   titleAccent: 'Start scaling revenue.',
-  body: 'Add your catalog once and let Kuinn handle the operational heavy lifting: drafting, rule checks, publishing and fixes. Your team approves every listing before it goes live.',
+  body: 'Add your catalog once and let Kuinn handle the operational heavy lifting: writing, rule checks, publishing and fixes. Your team approves every listing before it goes live.',
   primary: 'Request access',
   secondary: 'Book a demo',
   checks: ['Nothing goes live without your approval', 'Quote-based pricing for your catalog', 'Onboarding with our team', 'We never ask for your marketplace password'],

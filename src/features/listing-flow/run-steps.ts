@@ -133,7 +133,7 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
       return withSub(upTo('approve', 'needs-you', 'Read the warnings, then approve'), 'check', checkSub)
     case 'approved':
       // The done label already says "Approved"; a sub would repeat it. Paused: say why nothing is sent.
-      return upTo('submit', 'todo', publishingPaused ? 'Publishing paused' : undefined)
+      return upTo('submit', 'todo', publishingPaused ? 'Sending paused' : undefined)
     case 'publishing':
       return upTo('submit', 'now', `Sending to ${mp}…`)
     case 'published':

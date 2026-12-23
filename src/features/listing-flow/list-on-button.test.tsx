@@ -26,7 +26,7 @@ describe('ListOnButton', () => {
     view('flipkart')
     const b = screen.getByTestId('list-on-flipkart')
     expect(b.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText('Connecting Flipkart is coming soon. Flipkart drafts open once it is connected.')).toBeTruthy()
+    expect(screen.getByText('Connecting Flipkart is coming soon. Flipkart listings open once it is connected.')).toBeTruthy()
   })
 
   it('a connected Flipkart can be listed', () => {
@@ -55,7 +55,7 @@ describe('ListOnButton', () => {
     s.paused = true
     view('amazon')
     expect(screen.getByTestId('list-on-amazon').getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText(/AI drafting is paused. It starts again once AI is back/)).toBeTruthy()
+    expect(screen.getByText(/AI is paused. Try again once it is back/)).toBeTruthy()
     s.paused = false
   })
 })

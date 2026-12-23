@@ -28,7 +28,7 @@ describe('AiPausedBanner', () => {
   it('shows one calm line while /auth/me says AI is paused', () => {
     me.data = { ai_paused: true }
     wrap(<AiPausedBanner />)
-    expect(screen.getByText('AI drafting is paused. Your work is saved.')).toBeTruthy()
+    expect(screen.getByText('AI is paused. Your work is saved.')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 

@@ -139,7 +139,7 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
     case 'fix_ready': {
       const who = ctx.ownApproval ? 'You can approve it' : 'A teammate who did not make the change approves it'
       return ctx.publishingPaused
-        ? h('Fix ready to approve', `Kuinn changed the text. ${who}. Publishing to Amazon is paused for now, so nothing is sent.`, 'attention')
+        ? h('Fix ready to approve', `Kuinn changed the text. ${who}. Sending to Amazon is paused for now, so nothing is sent.`, 'attention')
         : h('Fix ready: approve to send again', `Kuinn changed the text. ${who}, then it is sent again.`, 'attention')
     }
     case 'needs_you':

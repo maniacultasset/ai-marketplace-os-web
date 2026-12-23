@@ -413,7 +413,7 @@ function TaskDetail({
                 ? ''
                 : fact && refusal
                   ? publishingPaused
-                    ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Publishing to Amazon is paused for now.</>
+                    ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Sending to Amazon is paused for now.</>
                     : <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend /></>
                   : fact
                     ? `${photo ? 'This holds your listing back. ' : ''}Write the listing again after you answer to use it.`
@@ -683,7 +683,7 @@ function ReconnectTask({ task, remaining }: { task: Task; remaining: number }) {
     <>
       <Banner tone="attention" icon="link">
         <span data-testid="reconnect-how">
-          <b>Reconnect the account to close this.</b> Publishing to this marketplace waits until you do. The task closes on its
+          <b>Reconnect the account to close this.</b> Sending to this marketplace waits until you do. The task closes on its
           own once the same seller account is connected again.
         </span>
       </Banner>

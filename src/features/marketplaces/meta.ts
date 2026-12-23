@@ -52,7 +52,7 @@ export function comingSoon(m: Marketplace, connected: readonly Marketplace[] | n
 
 /** The one sentence for a Coming soon marketplace, on every screen. */
 export const comingSoonReason = (m: Marketplace) =>
-  `Publishing to ${MARKETPLACE_META[m].name} is coming soon. Kuinn lists on Amazon for now.`
+  `Sending to ${MARKETPLACE_META[m].name} is coming soon. Kuinn lists on Amazon for now.`
 
 /**
  * Drafts can be started for `m`: allowed before connecting, or the brand has it connected. Never
@@ -67,20 +67,24 @@ export function openForDrafts(ms: readonly Marketplace[], connected: readonly Ma
   return ms.filter((m) => draftOpen(m, connected))
 }
 
-/** When a draft can start: now, once AI drafting is back, or once the product has a category. */
+/** When a draft can start: now, once AI is back, or once the product has a category. */
 export type DraftStart = 'now' | 'ai_paused' | 'no_category'
 
-const DRAFT_START_TEXT: Record<DraftStart, (name: string) => string> = {
-  now: (name) => `${name} is ticked so Kuinn can write a draft now.`,
+const DRAFT_START_TEXT: Record<Exclude<DraftStart, 'now'>, (name: string) => string> = {
   // Nothing starts by itself after a pause or a category: the seller starts the draft.
-  ai_paused: (name) => `${name} is ticked. AI drafting is paused, so start the draft once it is back.`,
-  no_category: (name) => `${name} is ticked. Choose a category after you save, then start the draft.`,
+  ai_paused: (name) => `${name} is ticked. AI is paused, so ask for the listing once it is back.`,
+  no_category: (name) => `${name} is ticked. Choose a category after you save, then ask for the listing.`,
 }
 
-/** Why `m` can be ticked before it is connected, and what is still to do. */
-export const connectLaterText = (m: Marketplace, start: DraftStart = 'now') =>
-  `${DRAFT_START_TEXT[start](MARKETPLACE_META[m].name)} You connect ${MARKETPLACE_META[m].name} before it is sent.`
+/**
+ * A ticked marketplace that is not connected yet, in two short sentences. When writing can't start
+ * now (AI paused, no category), the line also says what the seller must ask for later.
+ */
+export const connectFirstText = (m: Marketplace, start: DraftStart = 'now') =>
+  start === 'now'
+    ? `You can add products before you connect ${MARKETPLACE_META[m].name}. Sending needs a connection.`
+    : `${DRAFT_START_TEXT[start](MARKETPLACE_META[m].name)} You connect ${MARKETPLACE_META[m].name} before it is sent.`
 
 /** Why drafts for `m` can't start yet. */
 export const draftClosedReason = (m: Marketplace) =>
-  `Connecting ${MARKETPLACE_META[m].name} is coming soon. ${MARKETPLACE_META[m].name} drafts open once it is connected.`
+  `Connecting ${MARKETPLACE_META[m].name} is coming soon. ${MARKETPLACE_META[m].name} listings open once it is connected.`

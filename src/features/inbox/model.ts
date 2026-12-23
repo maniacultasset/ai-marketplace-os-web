@@ -348,7 +348,7 @@ export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['mar
   const mp = marketplace ? MARKETPLACE_LABEL[marketplace] : 'The marketplace'
   if (kind === 'permission_decision')
     return `${mp} needs an approval on your seller account for this category. Ask for it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. ${
-      publishingPaused ? `Publishing to ${mp} is paused for now, so the listing waits after that.` : 'Once it is approved, open the listing to send it again.'
+      publishingPaused ? `Sending to ${mp} is paused for now, so the listing waits after that.` : 'Once it is approved, open the listing to send it again.'
     }`
   return `Kuinn doesn’t know this ${marketplace ? `${mp} ` : ''}error yet, so it can’t fix it on its own. Read what ${marketplace ? mp : 'the marketplace'} said, change the product or the listing, then write the listing again.`
 }

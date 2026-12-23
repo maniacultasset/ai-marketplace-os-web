@@ -506,7 +506,7 @@ function WaitingCard({ summary, inboxLink }: { summary: HomeSummary; inboxLink: 
               ) : summary.needs_you.publishing_paused > 0 ? (
                 <p>
                   Nothing needs you right now. {summary.needs_you.publishing_paused} approved{' '}
-                  {summary.needs_you.publishing_paused === 1 ? 'listing waits' : 'listings wait'} while publishing is paused.
+                  {summary.needs_you.publishing_paused === 1 ? 'listing waits' : 'listings wait'} while sending is paused.
                 </p>
               ) : (
                 <p>Nothing needs you right now. New questions from Kuinn appear here.</p>

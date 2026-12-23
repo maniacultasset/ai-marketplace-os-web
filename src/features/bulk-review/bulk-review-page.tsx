@@ -318,7 +318,7 @@ export function BulkReviewPage({
     const g = publishGate(m, amazon, BUILT['listings.publish'])
     return g.publishBuilt
       ? { ok: true, reason: '' }
-      : { ok: false, reason: g.paused ? `Publishing to ${mpName(m)} is paused` : 'Publishing is not available here yet' }
+      : { ok: false, reason: g.paused ? `Sending to ${mpName(m)} is paused` : 'Sending is not available here yet' }
   }
   const approveE = bulkApproveEligibility(selected)
   const publishE = publishable(selected, open)
@@ -462,7 +462,7 @@ export function BulkReviewPage({
         {mayApprove ? <ApprovalRule /> : null}
         {amazon.paused && mayPublish ? (
           <Banner tone="neutral" role="status">
-            Publishing to Amazon is paused for now. Approving keeps listings ready.
+            Sending to Amazon is paused for now. Approving keeps listings ready.
           </Banner>
         ) : null}
         <DataTable<ReviewRow>

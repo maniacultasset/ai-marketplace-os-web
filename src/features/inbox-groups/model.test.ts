@@ -314,7 +314,7 @@ describe('redraft plan', () => {
       null,
       'Still has 3 questions open. Kuinn writes it again when they’re answered.',
       'Kuinn is already writing it.',
-      'AI drafting is paused.',
+      'AI is paused.',
     ])
     expect(heldReason({ blocked: 'other_questions_open', openQuestions: 1 })).toBe('Still has 1 question open. Kuinn writes it again when they’re answered.')
     expect(redraftTargets([{ ...base, listing_id: U(201), redraft: true, sections: ['title'] }, { ...base, listing_id: U(207), redraft: true, sections: [] }])).toEqual([U(201)])

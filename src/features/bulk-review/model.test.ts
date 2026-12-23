@@ -36,11 +36,11 @@ describe('publishable', () => {
 
   it('keeps V1’s rule and skips a marketplace whose publishing is not open', () => {
     const rows = [row('a'), row('b', { marketplace: 'flipkart' }), row('c', { status: 'validated', approved_version_id: null })]
-    const out = publishable(rows, (m) => (m === 'amazon' ? { ok: false, reason: 'Publishing to Amazon is paused' } : { ok: true, reason: '' }))
+    const out = publishable(rows, (m) => (m === 'amazon' ? { ok: false, reason: 'Sending to Amazon is paused' } : { ok: true, reason: '' }))
     expect(out.eligible.map((r) => r.id)).toEqual(['b'])
     expect(out.skipped.map((s) => [s.listing.id, s.reason])).toEqual([
       ['c', 'Not approved'],
-      ['a', 'Publishing to Amazon is paused'],
+      ['a', 'Sending to Amazon is paused'],
     ])
   })
 })

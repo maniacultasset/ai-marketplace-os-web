@@ -55,9 +55,9 @@ describe('AddChooser', () => {
     s.paused = true
     view()
     expect(screen.getByTestId('list-on-connect-later-amazon').textContent).toBe(
-      'Amazon is ticked. AI drafting is paused, so start the draft once it is back. You connect Amazon before it is sent.',
+      'Amazon is ticked. AI is paused, so ask for the listing once it is back. You connect Amazon before it is sent.',
     )
-    expect(screen.getByText('Nothing goes to a marketplace until a person approves. AI drafting is paused, so you start the listing once it is back.')).toBeTruthy()
+    expect(screen.getByText('Nothing goes to a marketplace until a person approves. AI is paused, so you ask for the listing once it is back.')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/draft now|writes the listing first/)
   })
 

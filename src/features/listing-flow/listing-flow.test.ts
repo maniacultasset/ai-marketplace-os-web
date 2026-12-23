@@ -553,6 +553,10 @@ describe('content author', () => {
     expect(contentAuthor([ev('listing.rejected', { status: 'blocked' }), ev('listing.edited')])).toBe('team')
     expect(contentAuthor([ev('listing.approved')], false)).toBe('unknown')
     expect(contentAuthor(undefined)).toBe('unknown')
+    // brought in from Amazon: Kuinn did not write its first text
+    expect(contentAuthor([ev('listing.approved'), ev('listing.adopted')])).toBe('unknown')
+    expect(contentAuthor([ev('listing.edited'), ev('listing.adopted')])).toBe('team')
+    expect(contentAuthor([ev('listing.regenerate_requested'), ev('listing.adopted')])).toBe('agent')
   })
 })
 

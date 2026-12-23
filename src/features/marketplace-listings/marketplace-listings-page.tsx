@@ -3,7 +3,7 @@
  *
  * The latest read of each Amazon listing, including the ones Kuinn did not create, in the server's
  * order and paged with its cursor; filters for in Kuinn, problems and the seller account.
- * "Import listings from Amazon" starts (or rejoins) the catalog import and follows its job; the
+ * "Read my Amazon listings" starts (or rejoins) the catalog import and follows its job; the
  * one-day cooldown reads as a wait, never an error. Each row not yet in Kuinn offers "Bring into
  * Kuinn" (only while adopt is on), which says first what Kuinn will and will not send later; each
  * refusal is named in plain words and a success links to the new Kuinn listing.
@@ -85,7 +85,7 @@ function StateChip({ s }: { s: ListingSnapshot }) {
 /** While Amazon can't be read but the page still shows listings read earlier. */
 const REFRESH_TITLE = 'Reconnect Amazon to refresh this list'
 
-/** "Import listings from Amazon" with the job's progress, the cooldown and every refusal in words. */
+/** "Read my Amazon listings" with the job's progress, the cooldown and every refusal in words. */
 function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null | undefined; /** The page already shows listings read earlier. */ hasRows: boolean }) {
   const keys = useKeys()
   const qc = useQueryClient()
@@ -139,13 +139,13 @@ function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null |
     <LaCard data-testid="import-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-ink">Import listings from Amazon</p>
+          <p className="font-semibold text-ink">Read my Amazon listings</p>
           <p className="mt-1 text-small text-ink-2">Kuinn reads your existing Amazon listings and shows them on this page. Nothing is changed on Amazon.</p>
         </div>
         {reconnect ? null : (
           <Button size="sm" onClick={go} disabled={start.isPending || !!view?.working} data-testid="import-start">
             {start.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-            {view?.working ? 'Import running' : 'Import listings from Amazon'}
+            {view?.working ? 'Reading your listings' : 'Read my Amazon listings'}
           </Button>
         )}
       </div>

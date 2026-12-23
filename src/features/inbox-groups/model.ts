@@ -337,7 +337,7 @@ export const checkOnlyPlan = (listingIds: readonly string[]): RedraftPlanItem[] 
 /** Why a listing waits, in words. */
 export function heldReason(item: Pick<RedraftPlanItem, 'blocked' | 'openQuestions'>): string {
   if (item.blocked === 'busy') return 'Kuinn is already writing it.'
-  if (item.blocked === 'paused') return 'AI drafting is paused.'
+  if (item.blocked === 'paused') return 'AI is paused.'
   const q = item.openQuestions
   const open = q && q > 0 ? `${n(q)} ${q === 1 ? 'question' : 'questions'}` : 'questions'
   return `Still has ${open} open. Kuinn writes it again when they’re answered.`

@@ -54,7 +54,7 @@ describe('tiles', () => {
     const t = needsYouTile(summary({ needs_you: { total: 1, blocked: 0, blocked_without_issue: 0, own_work: 0, waiting_on_account: 0, questions: 0, ready_to_approve: 0, ready_to_publish: 1, publishing_paused: 2, improve: 0 } }))
     expect(t.link).toEqual({ label: 'Send in Products', target: { to: '/products', search: { listing: 'ready_to_publish' } } })
     expect(t.listings).toBeNull()
-    expect(t.aside).toBe('2 listings wait while publishing is paused. The Inbox has 4 open items.')
+    expect(t.aside).toBe('2 listings wait while sending is paused. The Inbox has 4 open items.')
   })
 
   it('a stopped listing with no Inbox row opens Products, never an empty Inbox', () => {
@@ -274,13 +274,13 @@ describe('marketplace cards (client feedback item 6, bullets 1 and 4)', () => {
   it('a paused marketplace says so plainly and shows its approved listings', () => {
     const s = summary()
     const paused = marketCard({ ...s, by_marketplace: [{ ...s.by_marketplace[0]!, ready_to_publish: 3 }, s.by_marketplace[1]!] }, 'amazon')
-    expect(paused.paused).toBe('Publishing is paused by Kuinn for now; approved listings are ready.')
+    expect(paused.paused).toBe('Sending is paused by Kuinn for now; approved listings are ready.')
     const approved = paused.stats.find((x) => x.key === 'approved')!
     expect(approved.label).toBe('3 approved')
     expect(approved.definition).toBe(CARD_DEFINITION.approvedPaused)
     // every approved listing, not only the sendable ones (none are, while paused)
     expect(approved.target).toEqual(at('approved'))
-    expect(marketCard(s, 'amazon').paused).toBe('Publishing is paused by Kuinn for now.')
+    expect(marketCard(s, 'amazon').paused).toBe('Sending is paused by Kuinn for now.')
   })
 
   it('publishing on: the approved count is what a person can publish now', () => {

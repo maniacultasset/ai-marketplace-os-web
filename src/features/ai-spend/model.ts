@@ -93,8 +93,8 @@ export function usedPercent(cap: Pick<AiSpendCap, 'cap_usd' | 'used_usd'>): numb
 
 export const CAP_TEXT = {
   brand: {
-    title: 'Drafting',
-    sub: 'Listing drafts, fixes and bulk drafting. Listing health scans are not in it.',
+    title: 'Writing listings',
+    sub: 'New listings, fixes and bulk runs. Listing health scans are not in it.',
   },
   scans: {
     title: 'Listing health scans',
@@ -109,22 +109,22 @@ export function capStateLine(state: CapState): string {
 }
 
 export const NEXT_GENERATION: Record<NextGeneration, { label: string; line: string; tone: 'success' | 'attention' | 'neutral' }> = {
-  allowed: { label: 'Can start now', line: 'One more listing draft would start now.', tone: 'success' },
+  allowed: { label: 'Can start now', line: 'Kuinn could start one more listing now.', tone: 'success' },
   brand_cap: {
     label: 'Waits for the reset',
-    line: 'Less than one listing draft is left in today’s drafting budget. New drafts start after the reset.',
+    line: 'Today’s writing budget has less than one listing left. New listings start after the reset.',
     tone: 'attention',
   },
   platform_cap: {
     label: 'Waits for the reset',
-    line: 'Kuinn’s shared daily AI limit is reached. New drafts start after the reset.',
+    line: 'Kuinn’s shared daily AI limit is reached. New listings start after the reset.',
     tone: 'attention',
   },
-  paused: { label: 'Paused', line: 'AI drafting is paused. Your work is saved.', tone: 'neutral' },
+  paused: { label: 'Paused', line: 'AI is paused. Your work is saved.', tone: 'neutral' },
 }
 
 export function nextGeneration(v: string): (typeof NEXT_GENERATION)[NextGeneration] {
-  return NEXT_GENERATION[v as NextGeneration] ?? { label: 'Not known', line: 'Kuinn could not say whether a draft would start now.', tone: 'neutral' }
+  return NEXT_GENERATION[v as NextGeneration] ?? { label: 'Not known', line: 'Kuinn could not say whether a listing would start now.', tone: 'neutral' }
 }
 
 /**
@@ -132,9 +132,9 @@ export function nextGeneration(v: string): (typeof NEXT_GENERATION)[NextGenerati
  * Null where the next-draft line already is the whole answer (paused, or a state we don't know).
  */
 export function spendLead(s: Pick<AiSpend, 'next_generation'> & { brand: Pick<AiSpendCap, 'cap_usd' | 'reached'> }, resetTime: string, canDraft: boolean): string | null {
-  if (capState(s.brand) === 'no-cap') return 'No drafting budget is set for today'
-  if (s.next_generation === 'allowed') return canDraft ? 'You can still draft listings today' : 'Listings can still be drafted today'
-  if (s.next_generation === 'brand_cap' || s.next_generation === 'platform_cap') return `Drafting starts again at ${resetTime}`
+  if (capState(s.brand) === 'no-cap') return 'No writing budget is set for today'
+  if (s.next_generation === 'allowed') return canDraft ? 'Kuinn can still write listings for you today' : 'Kuinn can still write listings today'
+  if (s.next_generation === 'brand_cap' || s.next_generation === 'platform_cap') return `Writing starts again at ${resetTime}`
   return null
 }
 
@@ -142,7 +142,7 @@ const FEATURE_LABEL: Record<NonNullable<AiSpendFeatureRow['feature']>, string> =
   creation: 'New listings',
   health_scan: 'Listing health scans',
   fix: 'Fixes',
-  bulk: 'Bulk drafting',
+  bulk: 'Bulk runs',
 }
 
 const AGENT_LABEL: Record<AiSpendAgentRow['agent_name'], string> = {

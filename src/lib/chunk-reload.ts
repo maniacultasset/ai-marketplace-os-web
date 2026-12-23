@@ -2,7 +2,7 @@
  * A tab opened before a deploy asks for the old build's route chunks, which the new deploy no
  * longer serves. The router then cannot load the next screen and the previous one stays on
  * screen under the new URL (prod QA 9 Nov, item 21: /marketplaces still showed Settings >
- * Autonomy). Vite reports that as `vite:preloadError`: load the URL again, once per URL in this
+ * Approvals and auto-fix). Vite reports that as `vite:preloadError`: load the URL again, once per URL in this
  * tab, so a broken deploy can never loop.
  */
 const KEY = 'kuinn:chunk-reload'

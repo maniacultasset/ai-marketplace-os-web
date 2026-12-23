@@ -243,7 +243,7 @@ export function publishCounts(
 }
 
 /** "2 listings approved · publishing paused". */
-export const pausedText = (n: number) => `${n} ${plural(n, 'listing')} approved · publishing paused`
+export const pausedText = (n: number) => `${n} ${plural(n, 'listing')} approved · sending paused`
 
 export interface NeedsYouParts {
   /** Open questions that hold a listing back. */

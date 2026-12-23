@@ -1,5 +1,5 @@
 /**
- * "Add marketplace" / "Send to the agent": start AI generation for products on marketplaces.
+ * "Add marketplace" / "Write listings": start AI generation for products on marketplaces.
  * One POST /listings/generate per product x marketplace (the API takes one item per request), each
  * with its own Idempotency-Key, kept for retries of that same item.
  *

@@ -94,7 +94,7 @@ function NextGenerationChip({ value }: { value: AiSpend['next_generation'] }) {
       data-value={value}
       className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full border px-[9px] text-caption font-semibold whitespace-nowrap', CHIP_TONE[m.tone])}
     >
-      Next draft: {m.label}
+      Next listing: {m.label}
     </span>
   )
 }
@@ -122,7 +122,7 @@ function Today({ spend, canDraft }: { spend: AiSpend; canDraft: boolean }) {
         <CapCard kind="brand" cap={spend.brand} />
         <CapCard kind="scans" cap={spend.scans} note={spend.scan_enabled ? null : 'Listing Health is off for this brand, so no scans run.'} />
         <LaCard data-testid="spend-total" className="min-w-0">
-          <CardHead title="All AI spend today" sub="Drafting and scans together. There is no cap on the sum." />
+          <CardHead title="All AI spend today" sub="Writing and scans together. There is no cap on the sum." />
           <p className="mt-4">
             <Usd value={spend.total.used_usd} className="font-display text-h2 text-ink" />
           </p>
@@ -142,7 +142,7 @@ function DaysTable({ spend }: { spend: AiSpend }) {
         <TableHeader>
           <TableRow>
             <TableHead>Day</TableHead>
-            <TableHead className="text-right">Drafting</TableHead>
+            <TableHead className="text-right">Writing</TableHead>
             <TableHead className="text-right">Scans</TableHead>
             <TableHead className="text-right">Total</TableHead>
           </TableRow>
@@ -194,7 +194,7 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
   if (!enabled)
     return (
       <Page>
-        <NotFound title="AI spend is not on for this brand" description="Your caps still apply to every draft and scan." backTo="/home" backLabel="Go to home" />
+        <NotFound title="AI spend is not on for this brand" description="Your caps still apply to every listing and scan." backTo="/home" backLabel="Go to home" />
       </Page>
     )
   if (!can('analytics:read') || isForbidden(q.error))
@@ -225,7 +225,7 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
         </div>
       ) : isNotImplemented(q.error) ? (
         <LaCard pad="none">
-          <NotAvailableYet title="AI spend is not available yet" description="Your caps still apply to every draft and scan." />
+          <NotAvailableYet title="AI spend is not available yet" description="Your caps still apply to every listing and scan." />
         </LaCard>
       ) : q.error && !q.data ? (
         <LaCard pad="none">
@@ -236,7 +236,7 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
           <Today spend={q.data} canDraft={can('listing:generate')} />
           {isEmptyRange(q.data) ? (
             <LaCard pad="none" data-testid="spend-empty">
-              <EmptyState icon="check" title="No AI spend in this range" description="Nothing was drafted or scanned on these days." />
+              <EmptyState icon="check" title="No AI spend in this range" description="Nothing was written or scanned on these days." />
             </LaCard>
           ) : (
             <>

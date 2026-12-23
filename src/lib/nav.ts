@@ -91,7 +91,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     action: 'product:import',
     placement: 'main',
     keywords: ['new', 'create', 'upload', 'csv', 'bulk', 'import'],
-    description: 'Guided form or bulk spreadsheet',
+    description: 'Guided form or a spreadsheet upload',
     // /products/new is retired (it redirects to /add/guided). /imports/new is the Imports area's upload.
     activeFor: ['/imports/new'],
   },

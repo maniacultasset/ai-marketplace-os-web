@@ -219,9 +219,9 @@ line; screens that still use an older word change when they are next worked on.
 Pending, the owner decides. Keep today's words until then: the score band names (Healthy, Needs work, At risk,
 Critical) and the coverage line ("Based on X% of the checks").
 
-Not renamed yet, so use them as they are: "Publishing to {marketplace} is paused" (one phrase on Home, Marketplaces,
-Review and bulk review, so it changes everywhere at once), "AI drafting is paused" and "Drafting" for a server run of
-many listings. A spreadsheet row is "imported", never "added": a row with a known SKU updates that product.
+"Sending to {marketplace} is paused" and "Sending paused" are the only words for a marketplace Kuinn has switched off.
+"AI is paused" is the only phrase for the AI pause. A server run of many listings is "writing", never "drafting".
+A spreadsheet row is "imported", never "added": a row with a known SKU updates that product.
 
 ## Components
 

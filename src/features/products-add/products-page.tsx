@@ -710,9 +710,9 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
       />
 
       {batchId ? (
-        <section ref={batchRef} tabIndex={-1} aria-label="Drafts from your selection" className="mb-6 min-w-0 outline-none" data-testid="products-batch">
+        <section ref={batchRef} tabIndex={-1} aria-label="Listings from your selection" className="mb-6 min-w-0 outline-none" data-testid="products-batch">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-h3 text-ink">Drafts from your selection</h2>
+            <h2 className="text-h3 text-ink">Listings from your selection</h2>
             <Button variant="ghost" size="sm" onClick={() => setFilters({ batch: undefined })} data-testid="products-batch-close">
               Close
             </Button>
@@ -882,7 +882,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                 Add marketplace
               </Button>
             ) : (
-              <UnavailableButton size="sm" reason="Your role can’t start drafts. An owner or operator can.">
+              <UnavailableButton size="sm" reason="Your role can’t ask for a listing. An owner or operator can.">
                 Add marketplace
               </UnavailableButton>
             )}

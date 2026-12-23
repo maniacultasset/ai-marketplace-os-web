@@ -140,7 +140,7 @@ describe('AiSpendPage', () => {
     expect(screen.getByTestId('spend-total').textContent).toContain('$0.54')
     expect(screen.getByTestId('next-generation').textContent).toContain('Can start now')
     // A reviewer cannot start a draft, so the first line does not say "you can".
-    expect(screen.getByTestId('spend-lead').textContent).toBe('Listings can still be drafted today')
+    expect(screen.getByTestId('spend-lead').textContent).toBe('Kuinn can still write listings today')
     const details = within(brand).getByText(/^See the details/).closest('details')!
     expect(details.open).toBe(false)
     expect(details.textContent).toContain('Set aside for work in progress')
@@ -158,8 +158,8 @@ describe('AiSpendPage', () => {
   it('takes the next-draft chip from next_generation, not from reached', async () => {
     setup({ 'GET /analytics/ai-spend': () => json(200, spend({ next_generation: 'brand_cap' })) })
     expect((await screen.findByTestId('next-generation')).textContent).toContain('Waits for the reset')
-    expect(screen.getByTestId('next-generation-line').textContent).toContain('Less than one listing draft is left')
-    expect(screen.getByTestId('spend-lead').textContent).toBe('Drafting starts again at 5:30 am')
+    expect(screen.getByTestId('next-generation-line').textContent).toContain('less than one listing left')
+    expect(screen.getByTestId('spend-lead').textContent).toBe('Writing starts again at 5:30 am')
     expect(screen.getByTestId('cap-brand').getAttribute('data-state')).toBe('open')
   })
 

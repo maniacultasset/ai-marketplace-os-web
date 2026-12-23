@@ -112,7 +112,8 @@ import {
   type SectionId,
   type SectionState,
 } from './guided-model'
-import { connectFirstText, serializeListOn, useConnectedMarketplaces } from './list-on'
+import { serializeListOn, useConnectedMarketplaces } from './list-on'
+import { connectFirstText } from '@/features/marketplaces/meta'
 import { CategorySuggest } from './category-suggest'
 import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'

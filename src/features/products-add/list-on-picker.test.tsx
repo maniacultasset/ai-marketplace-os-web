@@ -21,14 +21,14 @@ describe('draftOpen', () => {
     expect(draftOpen('flipkart', [])).toBe(false)
     expect(draftOpen('flipkart', null)).toBe(false)
     expect(draftOpen('flipkart', ['flipkart'])).toBe(true)
-    expect(draftClosedReason('flipkart')).toBe('Connecting Flipkart is coming soon. Flipkart drafts open once it is connected.')
+    expect(draftClosedReason('flipkart')).toBe('Connecting Flipkart is coming soon. Flipkart listings open once it is connected.')
   })
   it('Flipkart reads Coming soon until the brand has it connected; Amazon never does', () => {
     expect(comingSoon('flipkart', [])).toBe(true)
     expect(comingSoon('flipkart', null)).toBe(true)
     expect(comingSoon('flipkart', ['flipkart'])).toBe(false)
     expect(comingSoon('amazon', [])).toBe(false)
-    expect(comingSoonReason('flipkart')).toBe('Publishing to Flipkart is coming soon. Kuinn lists on Amazon for now.')
+    expect(comingSoonReason('flipkart')).toBe('Sending to Flipkart is coming soon. Kuinn lists on Amazon for now.')
   })
 })
 

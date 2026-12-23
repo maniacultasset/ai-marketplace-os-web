@@ -206,7 +206,7 @@ describe('marketplace card numbers (client feedback item 6)', () => {
     const s = summary()
     view({ ...s, by_marketplace: [{ ...s.by_marketplace[0]!, ready_to_publish: 2 }, s.by_marketplace[1]!] })
     const amazon = screen.getByTestId('home-mp-amazon')
-    expect(within(amazon).getByTestId('mp-paused').textContent).toBe('Publishing is paused by Kuinn for now; approved listings are ready.')
+    expect(within(amazon).getByTestId('mp-paused').textContent).toBe('Sending is paused by Kuinn for now; approved listings are ready.')
     expect(href(within(amazon).getByTestId('mp-stat-approved'))).toBe('/products?listing=approved&marketplace=amazon')
     expect(within(screen.getByTestId('home-mp-flipkart')).queryByTestId('mp-paused')).toBeNull()
   })

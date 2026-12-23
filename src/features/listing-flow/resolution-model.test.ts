@@ -56,7 +56,7 @@ describe('resolutionHeadline: one calm line per state', () => {
     const h = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true })
     expect(h.line).toBe('Kuinn changed the text. You can approve it, then it is sent again.')
     const paused = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true, publishingPaused: true })
-    expect(paused.line).toBe('Kuinn changed the text. You can approve it. Publishing to Amazon is paused for now, so nothing is sent.')
+    expect(paused.line).toBe('Kuinn changed the text. You can approve it. Sending to Amazon is paused for now, so nothing is sent.')
   })
 
   it('needs_you', () => {

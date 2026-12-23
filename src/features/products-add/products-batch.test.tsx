@@ -168,7 +168,7 @@ describe('Add marketplace for a selection', () => {
     fireEvent.click(start)
     fireEvent.click(start)
     const progress = await screen.findByTestId('batch-progress')
-    expect(progress.textContent).toContain('Drafting 1 of 2')
+    expect(progress.textContent).toContain('Writing 1 of 2')
     expect(sent(calls, '/listings/generate/batch').map((c) => c.body)).toEqual([{ product_ids: ['p1', 'p2', 'p3'], marketplaces: ['amazon'] }])
     expect(sent(calls, '/listings/generate')).toEqual([])
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -179,7 +179,7 @@ describe('Add marketplace for a selection', () => {
 
   it('shows the run again after a reload, and Close takes it off the page only', async () => {
     const { calls, user } = setup({ search: { batch: RUN, q: 'A' }, routes: { [`GET /batches/${RUN}`]: () => json(200, run('succeeded', { drafted: 2 })) } })
-    expect((await screen.findByTestId('batch-progress')).textContent).toContain('2 drafts ready for review')
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('2 listings ready for review')
     await user.click(screen.getByTestId('products-batch-close'))
     expect(screen.queryByTestId('products-batch')).toBeNull()
     expect(urlSearch()).toEqual({ q: 'A' })

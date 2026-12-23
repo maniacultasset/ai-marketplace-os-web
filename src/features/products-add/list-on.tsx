@@ -11,7 +11,7 @@ import { ComingSoon, MARKETPLACES, MarketplaceTile, ROADMAP, RoadmapFoldChip, Un
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
-import { connectLaterText, draftClosedReason, draftOpen, DRAFTS_BEFORE_CONNECT, MARKETPLACE_META, type DraftStart } from '@/features/marketplaces/meta'
+import { connectFirstText, draftClosedReason, draftOpen, DRAFTS_BEFORE_CONNECT } from '@/features/marketplaces/meta'
 import { cn } from '@/lib/utils'
 import { ADAPTER_MARKETPLACES, type Marketplace } from './catalog-model'
 
@@ -65,13 +65,6 @@ const ROADMAP_NAMES = MARKETPLACES.filter((m) => !m.supported)
   .map((m) => m.short)
   .join(', ')
   .replace(/, ([^,]+)$/, ' and $1')
-
-/**
- * A ticked marketplace that is not connected yet, in two short sentences. When writing can't start
- * now (AI paused, no category), the longer line stays: it says what the seller must start later.
- */
-export const connectFirstText = (m: Marketplace, start: DraftStart = 'now') =>
-  start === 'now' ? `You can add products before you connect ${MARKETPLACE_META[m].name}. Sending needs a connection.` : connectLaterText(m, start)
 
 export function ListOnPicker({
   value,

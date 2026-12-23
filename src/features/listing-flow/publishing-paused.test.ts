@@ -39,7 +39,7 @@ const row = (over: Partial<Listing>): Listing =>
 describe('listing chip while Amazon publishing is paused', () => {
   it('an approved Amazon listing says Approved · publishing paused, never Approved, not sent', () => {
     expect(listingChip(row({}), PAUSED)).toEqual({ status: 'paused', label: APPROVED_PAUSED_LABEL })
-    expect(APPROVED_PAUSED_LABEL).toBe('Approved · publishing paused')
+    expect(APPROVED_PAUSED_LABEL).toBe('Approved · sending paused')
   })
 
   it('publishing on, another marketplace, or another status: the chip is unchanged', () => {
@@ -55,7 +55,7 @@ describe('Products list and product overview card', () => {
   it('a product whose Amazon listing is approved is Publishing paused, in In progress, not Needs you', () => {
     const o = overallStatus([row({})], PAUSED)
     expect(o).toBe('paused')
-    expect(OVERALL_CHIP[o]).toEqual({ status: 'paused', label: 'Publishing paused' })
+    expect(OVERALL_CHIP[o]).toEqual({ status: 'paused', label: 'Sending paused' })
     expect(bucketOf(o)).toBe('progress')
     expect(cellChip(row({}), PAUSED).label).toBe(APPROVED_PAUSED_LABEL)
   })
@@ -83,7 +83,7 @@ describe('Home', () => {
       { tasks: { n: 0, more: false }, issues: { n: 0, more: false }, approve: 0, publish: 0, paused: 2, snapshotComplete: true },
       1000,
     )
-    expect(t).toMatchObject({ value: '0', caption: 'Nothing needs you right now.', aside: '2 listings approved · publishing paused.' })
+    expect(t).toMatchObject({ value: '0', caption: 'Nothing needs you right now.', aside: '2 listings approved · sending paused.' })
     expect(t.caption).not.toMatch(/publish/i)
   })
 
@@ -123,7 +123,7 @@ describe('agent run screen', () => {
 
   it('the send step of an approved listing says publishing is paused', () => {
     const steps = runSteps({ job: null, listing: row({}), publishingPaused: true })
-    expect(steps.find((s) => s.id === 'submit')).toMatchObject({ state: 'todo', sub: 'Publishing paused' })
+    expect(steps.find((s) => s.id === 'submit')).toMatchObject({ state: 'todo', sub: 'Sending paused' })
     expect(runSteps({ job: null, listing: row({}) }).find((s) => s.id === 'submit')?.sub).toBeUndefined()
   })
 })

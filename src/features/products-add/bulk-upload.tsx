@@ -1008,15 +1008,15 @@ function CheckAndSend({
           runBatch
             ? runView?.done
               ? runView.outcome === 'stopped'
-                ? 'Drafting stopped before the end. The rest waits until someone starts it again.'
+                ? 'Writing stopped before the end. The rest waits until someone starts it again.'
                 : runView.failed > 0
                   ? runView.drafted > 0
-                    ? 'Drafting finished. Review the drafts, or fix the failed rows and retry them.'
-                    : 'Drafting finished. No drafts were made. Fix the failed rows and retry them.'
+                    ? 'Writing finished. Review the listings, or fix the failed rows and retry them.'
+                    : 'Writing finished. No listings were written. Fix the failed rows and retry them.'
                   : runView.drafted > 0
-                    ? 'Drafting finished. Review the drafts.'
-                    : 'Drafting finished. No drafts were made.'
-              : 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
+                    ? 'Writing finished. Review the listings.'
+                    : 'Writing finished. No listings were written.'
+              : 'Writing runs on the server. You can leave this page; come back here to see where it is.'
             : done
             ? `${planProducts} ${planProducts === 1 ? 'product' : 'products'} ready for Kuinn to write${
                 sendable.length > planProducts && listOn.length ? ` (${sendable.length - planProducts} already written there)` : ''

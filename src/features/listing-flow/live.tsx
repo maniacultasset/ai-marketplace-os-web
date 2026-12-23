@@ -26,7 +26,7 @@ import { HealthLink } from '@/features/listing-health/health-link'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
-import { contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
+import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { NOT_BUYABLE_NEXT } from '@/lib/listing-chip'
@@ -405,19 +405,17 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   const approved = history.rows.find((e) => e.action === 'listing.approved')
   const edits = history.rows.filter((e) => e.action === 'listing.edited').length
   const regen = history.rows.filter((e) => e.action === 'listing.regenerate_requested' || (e.action === 'listing.rejected' && e.after?.['status'] === 'generating')).length
-  const author = contentAuthor(history.rows, !history.hasNextPage)
+  // An unread or half-read history proves no writer, so the line then names none.
+  const author = history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage)
+  const adopted = broughtIn(history.rows)
+  const firstText = adopted ? `The first text came from your ${mpName(listing.marketplace)} listing` : !history.error && !history.hasNextPage ? 'Kuinn wrote the first draft' : null
+  const byTeam = 'Your team made the last change to this text'
   const items: { text: string; tone: DotTone }[] = []
-  if (c)
-    items.push({
-      tone: 'ok',
-      text:
-        author === 'agent'
-          ? `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
-          : author === 'team'
-            ? 'Kuinn wrote the first draft. Your team made the last change to this text'
-            : 'Kuinn wrote the first draft',
-    })
-  if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `Chose ${plural(c.keywords.search_terms.length, 'search term')}` })
+  let writer = firstText
+  if (author === 'team') writer = firstText ? `${firstText}. ${byTeam}` : byTeam
+  else if (author === 'agent' && c && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
+  if (c && writer) items.push({ tone: 'ok', text: writer })
+  if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `${adopted ? 'Has' : 'Chose'} ${plural(c.keywords.search_terms.length, 'search term')}` })
   if (v && v.listing_version_id === listing.current_version_id)
     items.push(
       v.passed

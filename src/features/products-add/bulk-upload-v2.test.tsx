@@ -190,8 +190,8 @@ describe('Bulk upload, V2 on', () => {
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     const progress = await screen.findByTestId('batch-progress')
     expect(progress.getAttribute('data-outcome')).toBe('running')
-    expect(progress.textContent).toContain('Drafting 120 of 200…')
-    expect(screen.getByRole('progressbar', { name: 'Drafting progress' }).getAttribute('aria-valuenow')).toBe('60')
+    expect(progress.textContent).toContain('Writing 120 of 200…')
+    expect(screen.getByRole('progressbar', { name: 'Writing progress' }).getAttribute('aria-valuenow')).toBe('60')
     expect(screen.queryByTestId('failed-rows')).toBeNull()
     expect(screen.queryByTestId('bulk-send')).toBeNull()
   })
@@ -204,17 +204,17 @@ describe('Bulk upload, V2 on', () => {
     )
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     const text = (await screen.findByTestId('batch-progress')).textContent
-    expect(text).toContain('No drafts were made')
-    expect(text).toContain('Not drafted')
+    expect(text).toContain('No listings were written')
+    expect(text).toContain('Not written')
     expect(text).toContain('Check the category on the product.')
     // The next step after the fix; this run has no retry button, so the line does not mention one.
     expect(text).toContain('select the product on the Products page and choose Add marketplace.')
     expect(text).not.toContain('Trying this run again')
     expect(screen.queryByTestId('retry-failed')).toBeNull()
     expect(text).toContain('200need attention')
-    expect(text).toContain('0needed no draft')
+    expect(text).toContain('0needed no new listing')
     expect(text).not.toContain('Done')
-    expect(await screen.findByText('Drafting finished. No drafts were made.')).toBeTruthy()
+    expect(await screen.findByText('Writing finished. No listings were written.')).toBeTruthy()
     expect(screen.queryByTestId('batch-review-drafts')).toBeNull()
   })
 
@@ -225,7 +225,7 @@ describe('Bulk upload, V2 on', () => {
     )
     serve((path) => (path === '/batches/{batch_id}' ? ok(batch('running', { drafted: 10, queued: 190 })) : undefined))
     renderBulk({ importId: IMPORT, jobId: JOB })
-    expect((await screen.findByTestId('batch-progress')).textContent).toContain('Drafting 10 of 200…')
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('Writing 10 of 200…')
     localStorage.clear()
   })
 
@@ -244,7 +244,7 @@ describe('Bulk upload, V2 on', () => {
     URL.createObjectURL = vi.fn(() => 'blob:x')
     URL.revokeObjectURL = vi.fn()
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
-    expect((await screen.findByTestId('batch-progress')).textContent).toContain('180 drafted, 20 need attention')
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('180 written, 20 need attention')
     const rows = await screen.findAllByTestId('failed-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain('KS-5')
@@ -267,8 +267,8 @@ describe('Bulk upload, V2 on', () => {
       return undefined
     })
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
-    expect((await screen.findByTestId('batch-progress')).textContent).toContain('199 drafted, 1 needs attention')
-    await waitFor(() => expect(screen.getByText(/Drafting finished\. Review the drafts, or fix the failed rows/)).toBeTruthy())
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('199 written, 1 needs attention')
+    await waitFor(() => expect(screen.getByText(/Writing finished\. Review the listings, or fix the failed rows/)).toBeTruthy())
   })
 
   it('a run stopped with no failed row offers to draft the rest, and never reads as finished', async () => {
@@ -278,18 +278,18 @@ describe('Bulk upload, V2 on', () => {
     )
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     const progress = await screen.findByTestId('batch-progress')
-    expect(progress.textContent).toContain('Stopped after 90 drafts')
+    expect(progress.textContent).toContain('Stopped after 90 listings')
     expect(progress.textContent).toContain('110waiting')
     expect(screen.queryByTestId('failed-rows')).toBeNull()
     expect(screen.queryByText(/This also moves/)).toBeNull()
-    expect(screen.getByRole('progressbar', { name: 'Drafting progress' }).firstElementChild!.className).not.toContain('bg-success')
-    expect(screen.getByText('Drafting stopped before the end. The rest waits until someone starts it again.')).toBeTruthy()
-    expect(screen.queryByText(/Drafting finished/)).toBeNull()
+    expect(screen.getByRole('progressbar', { name: 'Writing progress' }).firstElementChild!.className).not.toContain('bg-success')
+    expect(screen.getByText('Writing stopped before the end. The rest waits until someone starts it again.')).toBeTruthy()
+    expect(screen.queryByText(/Writing finished/)).toBeNull()
 
     const reads = () => get.mock.calls.filter((c) => c[0] === '/batches/{batch_id}').length
     const before = reads()
     const rest = screen.getByTestId('draft-remaining')
-    expect(rest.textContent).toBe('Draft the remaining 110')
+    expect(rest.textContent).toBe('Write the remaining 110')
     await userEvent.click(rest)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     const [path, init] = post.mock.calls[0] as [string, { params: { path: { batch_id: string }; header: Record<string, string> } }]
@@ -307,7 +307,7 @@ describe('Bulk upload, V2 on', () => {
       return undefined
     })
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
-    expect((await screen.findByTestId('draft-remaining')).textContent).toBe('Draft the remaining 108')
+    expect((await screen.findByTestId('draft-remaining')).textContent).toBe('Write the remaining 108')
     expect(screen.getByText('This also moves the 2 failed rows below back to waiting, so they leave this list. Fix them first if you can, and download the CSV to keep the reasons.')).toBeTruthy()
     expect(await screen.findAllByTestId('failed-row')).toHaveLength(2)
     expect(screen.queryByTestId('retry-failed')).toBeNull()
@@ -337,7 +337,7 @@ describe('Bulk upload, V2 on', () => {
     expect(screen.getByTestId('failed-csv')).toBeTruthy()
 
     await userEvent.click(rest)
-    await waitFor(() => expect(screen.getByTestId('draft-remaining').textContent).toBe('Draft the remaining 110'))
+    await waitFor(() => expect(screen.getByTestId('draft-remaining').textContent).toBe('Write the remaining 110'))
     expect(screen.queryByTestId('failed-rows')).toBeNull()
     expect(screen.queryByText(/This also moves/)).toBeNull()
     // The reason stays on the page: the click did nothing because the allowance has not reset.
@@ -351,7 +351,7 @@ describe('Bulk upload, V2 on', () => {
     post.mockImplementation(() => Promise.resolve({ data: undefined, error: body, response: new Response(JSON.stringify(body), { status: 429 }) }))
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
     await userEvent.click(await screen.findByTestId('draft-remaining'))
-    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('The remaining rows were not sent')
+    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('The remaining rows were not started')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByTestId('draft-remaining')).toBeTruthy()
   })
@@ -370,7 +370,7 @@ describe('Bulk upload, V2 on', () => {
   it('without the blocked count (an older backend) the drafts link still opens All', async () => {
     serve((path) => (path === '/batches/{batch_id}' ? ok(batch('succeeded', { drafted: 200 })) : undefined))
     renderBulk({ importId: IMPORT, jobId: JOB, batchId: BATCH })
-    expect((await screen.findByTestId('batch-progress')).textContent).toContain('200 drafts ready for review')
+    expect((await screen.findByTestId('batch-progress')).textContent).toContain('200 listings ready for review')
     expect(screen.getByTestId('batch-review-drafts').getAttribute('href')).toBe('/listings/bulk?status=all')
     expect(screen.queryByTestId('batch-blocked-drafts')).toBeNull()
   })

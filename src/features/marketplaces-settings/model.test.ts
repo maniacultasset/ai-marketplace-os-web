@@ -188,7 +188,7 @@ describe('regionText (Chrome pass 2: Region read "—")', () => {
 describe('connectedNext (Chrome pass 2: no paused note, no next step)', () => {
   it('says publishing is paused while the kill switch is off, and the next step', () => {
     const next = connectedNext({ status: 'active', publishing_enabled: false }, 'Amazon')
-    expect(next?.paused).toMatch(/^Publishing to Amazon is paused by Kuinn for now\./)
+    expect(next?.paused).toMatch(/^Sending to Amazon is paused by Kuinn for now\./)
     expect(next?.paused).toContain('nothing is sent')
     expect(next?.text).toContain('“Write for Amazon”')
     expect(next?.text).toContain('Nothing goes to Amazon until you approve')

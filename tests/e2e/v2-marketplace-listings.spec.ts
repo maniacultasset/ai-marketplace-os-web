@@ -84,7 +84,7 @@ test.describe('V2 listings on Amazon', V2, () => {
     await expect(page.getByTestId('import-card')).toHaveCount(0)
   })
 
-  test('Import listings from Amazon starts a job and shows it, or says calmly why not', async ({ page }) => {
+  test('Read my Amazon listings starts a job and shows it, or says calmly why not', async ({ page }) => {
     test.setTimeout(240_000)
     test.skip(!FAKE_MARKETPLACE_URL, 'E2E_FAKE_MARKETPLACE_URL is not set')
     let picked: { owner: string; token: string } | null = null
@@ -127,7 +127,7 @@ test.describe('V2 listings on Amazon', V2, () => {
     await expect(card.getByTestId('import-job')).toBeVisible()
     const status = await waitForJob(page.request, picked!.token, job_id, 180_000)
     // The job ended: the button is back, and the list reads again.
-    await expect(card.getByTestId('import-start')).toHaveText('Import listings from Amazon', { timeout: 30_000 })
+    await expect(card.getByTestId('import-start')).toHaveText('Read my Amazon listings', { timeout: 30_000 })
     const snaps = await page.request.get('/api/v1/listing-health/snapshots?limit=1', { headers: auth(picked!.token) })
     const any = ((await snaps.json()) as PageBody<unknown>).data.length > 0
     if (status === 'succeeded' && any) await expect(page.getByTestId('live-state').first()).toBeVisible()

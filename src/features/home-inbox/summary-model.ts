@@ -107,7 +107,7 @@ export function needsYouTile(s: HomeSummary): SummaryTile & { inbox: boolean; li
   const asides: string[] = []
   if (y.improve) asides.push(`${n(y.improve)} more ${plural(y.improve, 'question')} would improve a listing.`)
   if (y.own_work) asides.push(`${wait(y.own_work)} for someone else to approve, since you made or edited ${y.own_work === 1 ? 'it' : 'them'}.`)
-  if (y.publishing_paused) asides.push(`${wait(y.publishing_paused)} while publishing is paused.`)
+  if (y.publishing_paused) asides.push(`${wait(y.publishing_paused)} while sending is paused.`)
   if (y.waiting_on_account) asides.push(`${wait(y.waiting_on_account)} for the marketplace to be connected.`)
   // B16: the Inbox's own number, named as the Inbox names it, so the two screens reconcile.
   const box = s.inbox?.open_items ?? 0
@@ -310,12 +310,12 @@ export const CARD_DEFINITION = {
   working: 'Being written or sent, or sent and waiting for this marketplace to confirm. Nothing to do.',
   approve: 'Written and checked with no blocking issue. A person approves next.',
   approved: 'Approved and ready to send to this marketplace.',
-  approvedPaused: 'Approved and ready. They wait here while publishing is paused.',
+  approvedPaused: 'Approved and ready. They wait here while sending is paused.',
   fix: 'Listings stopped by a check, a failed step or the marketplace, including ones that wait on your answer to a question.',
   all: 'Every listing on this marketplace, in any state.',
 } as const
 
-export const PUBLISHING_PAUSED = 'Publishing is paused by Kuinn for now'
+export const PUBLISHING_PAUSED = 'Sending is paused by Kuinn for now'
 
 /** One number on a marketplace card: its words, what it counts and the list behind it. */
 export interface CardStat {

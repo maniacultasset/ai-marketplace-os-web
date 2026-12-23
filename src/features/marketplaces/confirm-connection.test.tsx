@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const PAUSED = 'Publishing to Amazon is paused for now. Approving keeps the listing ready.'
+const PAUSED = 'Sending to Amazon is paused for now. Approving keeps the listing ready.'
 const s = vi.hoisted(() => ({
   tenant: undefined as undefined | { capabilities?: { amazon_publishing_enabled: boolean } },
   account: { publishing_enabled: true as boolean },

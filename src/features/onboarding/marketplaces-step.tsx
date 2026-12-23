@@ -301,7 +301,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
         </dl>
       ) : notConfigured ? (
         <Banner tone="neutral" icon="clock" title="Coming soon" role="status">
-          Connecting {info.name} is coming soon. {info.name} drafts open once it is connected.
+          Connecting {info.name} is coming soon. {info.name} listings open once it is connected.
         </Banner>
       ) : (
         <div className="flex flex-col items-start gap-3">

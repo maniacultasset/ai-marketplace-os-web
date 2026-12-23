@@ -39,7 +39,7 @@ test.describe('V2 AI spend', V2, () => {
     expect((await api.json()).error.type).toBe('NOT_IMPLEMENTED')
   })
 
-  test('7 days: Next draft and the day rows follow GET /analytics/ai-spend', async ({ page }) => {
+  test('7 days: Next listing and the day rows follow GET /analytics/ai-spend', async ({ page }) => {
     const { token, caps } = await session(page.request, USERS.acme.owner)
     test.skip(caps.ai_spend_view_enabled !== true, 'ai_spend_view_enabled is off for this brand')
     const res = await page.request.get('/api/v1/analytics/ai-spend', { headers: auth(token) })

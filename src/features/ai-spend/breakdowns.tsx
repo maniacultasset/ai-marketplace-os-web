@@ -62,7 +62,7 @@ function AgentTable({ spend }: { spend: AiSpend }) {
             <TableRow>
               <TableHead>Part of Kuinn</TableHead>
               <TableHead className="text-right">Calls</TableHead>
-              <TableHead className="text-right">Drafting</TableHead>
+              <TableHead className="text-right">Writing</TableHead>
               <TableHead className="text-right">Scans</TableHead>
             </TableRow>
           </TableHeader>

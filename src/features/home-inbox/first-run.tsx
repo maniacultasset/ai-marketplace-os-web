@@ -206,14 +206,14 @@ const needsCategory = (saved: Saved | null) => saved?.kind === 'one' && saved.ne
 /** The header names the same one next step as the primary button, and never a draft that cannot start now. */
 function nextStepLine({ saved, canAdd, canStart, aiPaused, othersLeft }: NextStep & { saved: Saved | null; othersLeft: boolean }): string {
   const others = othersLeft ? ' The other steps are needed before it is sent.' : ''
-  const once = aiPaused ? ' once AI drafting is back' : ''
+  const once = aiPaused ? ' once AI is back' : ''
   if (needsCategory(saved)) {
     const first = canAdd ? 'Choose a category first.' : 'An owner or operator chooses a category first.'
-    return `${first} ${aiPaused ? '' : 'Then '}Kuinn can write the draft${once}.${others}`
+    return `${first} ${aiPaused ? '' : 'Then '}Kuinn can write the listing${once}.${others}`
   }
   if (saved) {
-    const draft = saved.kind === 'many' ? 'a draft' : 'the draft'
-    return `${canStart ? `Start ${draft}` : `An owner or operator starts ${draft}`}${once}. Kuinn writes the listing.${others}`
+    const listing = saved.kind === 'many' ? 'a listing' : 'the listing'
+    return `${canStart ? `Ask for ${listing}` : `An owner or operator asks for ${listing}`}${once}. Kuinn writes it.${others}`
   }
   return `${canAdd ? 'Add your first product.' : 'An owner or operator adds the first product.'} Kuinn writes the listing${once}.${others}`
 }
@@ -226,14 +226,14 @@ function DraftNext({ saved, canAdd, canStart, aiPaused }: NextStep & { saved: Sa
   let label = open
   // Choosing a category works while AI is paused; starting a draft does not.
   if (noCategory) label = canAdd ? `${open} and choose its category` : open
-  else if (canStart && !aiPaused) label = `${open} and start the ${one ? 'draft' : 'drafts'}`
-  let paused = canStart ? 'Start the draft once it is back.' : 'An owner or operator can start the draft once it is back.'
+  else if (canStart && !aiPaused) label = `${open} and ask for the ${one ? 'listing' : 'listings'}`
+  let paused = canStart ? 'Ask for the listing once it is back.' : 'An owner or operator can ask for the listing once it is back.'
   if (noCategory) paused = canAdd ? 'You can still choose the category.' : 'An owner or operator can still choose the category.'
   return (
     <LaCard emphasis="selected" pad="sm" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-next">
       <div className="min-w-0">
-        <p className="font-semibold text-ink">{!one ? 'Your products are saved but have no draft yet.' : noCategory ? 'Your product is saved but has no category yet.' : 'Your product is saved but has no draft yet.'}</p>
-        {aiPaused ? <p className="mt-0.5 text-small text-ink-2">AI drafting is paused. {paused}</p> : null}
+        <p className="font-semibold text-ink">{!one ? 'Your products are saved but have no listing yet.' : noCategory ? 'Your product is saved but has no category yet.' : 'Your product is saved but has no listing yet.'}</p>
+        {aiPaused ? <p className="mt-0.5 text-small text-ink-2">AI is paused. {paused}</p> : null}
       </div>
       <Button asChild className="max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:text-center max-sm:whitespace-normal">
         {one ? (

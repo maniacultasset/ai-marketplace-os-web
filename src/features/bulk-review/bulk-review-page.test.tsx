@@ -168,7 +168,7 @@ describe('BulkReviewPage', () => {
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
     await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
     expect(screen.queryByTestId('bulk-publish')).toBeNull()
-    expect(screen.getByText('Publishing to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
+    expect(screen.getByText('Sending to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
   })
 
   it('says the brand could not be read instead of "not on" when the brand read fails', () => {
@@ -295,7 +295,7 @@ describe('BulkReviewPage', () => {
       s.rows = approved()
       renderPage('approved')
       await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
-      expect(screen.getByText('Publishing to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
+      expect(screen.getByText('Sending to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
       expect(within(table()).queryAllByTestId('publish-note-amazon')).toEqual([])
     })
   })
