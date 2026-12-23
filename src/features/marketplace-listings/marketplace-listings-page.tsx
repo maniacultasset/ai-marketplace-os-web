@@ -324,9 +324,9 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const kuinnHealth = useKuinnHealth(!recent.isPending && list.rows.some((s) => s.in_kuinn && !known.has(s.id)))
   const canCheck = useScanSelectedShown() && !checks.hidden
   const [selection, setSelection] = useState<RowSelectionState>({})
-  /** The selection being asked for (its size), then the listings whose checks the result lists. */
+  /** The selection being asked for (its size), then the rows as they were asked for: a check can replace the read it was asked of. */
   const [asking, setAsking] = useState<number | null>(null)
-  const [batch, setBatch] = useState<{ ids: ReadonlySet<string>; names: Map<string, string> } | null>(null)
+  const [batch, setBatch] = useState<ReadonlyMap<string, ListingSnapshot> | null>(null)
   const batchRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (batch) batchRef.current?.focus()
@@ -366,7 +366,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
 
   const inKuinn = (s: ListingSnapshot) => s.in_kuinn || adopt.adopted.has(s.id)
 
-  const batchItems = batch ? checks.items.filter((i) => batch.ids.has(i.targetId)) : []
+  const batchItems = batch ? checks.items.filter((i) => batch.has(i.targetId)) : []
   const checkSelected = async (rows: ListingSnapshot[]) => {
     if (asking !== null || scanCapLine(rows.length, 'snapshot')) return
     setBatch(null)
@@ -376,7 +376,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
     // Refused: the selection stays, so nobody has to choose again.
     if (!started) return
     setSelection({})
-    setBatch({ ids: new Set(rows.map((r) => r.id)), names: new Map(rows.map((r) => [r.id, rowName(r)])) })
+    setBatch(new Map(rows.map((r) => [r.id, r])))
   }
   // Another list of rows: a selection made on the old one is dropped, never checked unseen.
   const filter: OnMarketplaceListingsSearch = (patch) => {
@@ -462,10 +462,10 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
             <ScanResult
               kind="snapshot"
               items={batchItems}
-              names={batch.names}
+              names={new Map([...batch].map(([id, r]) => [id, rowName(r)]))}
               focusRef={batchRef}
               onClose={() => setBatch(null)}
-              link={(it, name) => <BatchName item={it} name={name} snapshot={list.rows.find((r) => r.id === it.targetId)} />}
+              link={(it, name) => <BatchName item={it} name={name} snapshot={batch.get(it.targetId)} />}
             />
           ) : null}
           {checks.error ? (

@@ -278,6 +278,33 @@ describe('from the list', () => {
     expect(posts(calls)).toHaveLength(1)
   })
 
+  it('keeps the report links of a finished selection when a check replaced the read, or the filter changed', async () => {
+    let done = false
+    const { user } = setup(<Harness />, {
+      // The check of a published Kuinn listing reads it again: s2 becomes s2b, and s2 leaves the list.
+      'GET /listing-health/snapshots': (c) =>
+        json(200, page(c.query.includes('suppressed=true') ? [] : [snap('s1'), snap(done ? 's2b' : 's2', { in_kuinn: true, listing_id: 'l2', title: 'Kurta two' })])),
+      'POST /listing-health/scans': () => json(202, { data: [scan('r1', 's1'), scan('r2', 's2')] }),
+      'GET /listing-health/scans/r1': () => json(200, scan('r1', 's1', 'succeeded')),
+      'GET /listing-health/scans/r2': () => {
+        done = true
+        return json(200, scan('r2', 's2b', 'succeeded'))
+      },
+    })
+    const t = await table()
+    await user.click(await within(t).findByRole('checkbox', { name: 'Select Kurta s1' }))
+    await user.click(within(t).getByRole('checkbox', { name: 'Select Kurta two' }))
+    await user.click(await screen.findByTestId('check-selected'))
+    const hrefs = () => within(screen.getByTestId('scan-items')).queryAllByTestId('see-report').map((a) => a.getAttribute('href'))
+    const both = ['/marketplace-listings/s1', '/listings/l2/health']
+    await waitFor(() => expect(screen.getByTestId('scan-headline').textContent).toContain('2 checked'), { timeout: 15_000 })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(hrefs()).toEqual(both)
+    await user.click(screen.getByRole('radio', { name: 'Suppressed only' }))
+    await screen.findAllByText('Nothing matches')
+    expect(hrefs()).toEqual(both)
+  })
+
   it('keeps the selection when the check is refused', async () => {
     const { user } = setup(<Harness />, { 'POST /listing-health/scans': () => envelope(429, 'BUDGET_EXCEEDED', 'm') })
     const t = await table()
