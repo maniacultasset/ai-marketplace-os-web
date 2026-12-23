@@ -6,6 +6,7 @@ import { BulkUpload } from '@/features/products-add/bulk-upload'
 import { parseListOn } from '@/features/products-add/list-on'
 
 const searchSchema = z.object({
+  /** Marketplaces chosen on /add ("amazon,flipkart", or "none"); absent: the default. */
   on: z.string().optional().catch(undefined),
   /** Set after upload: the import being checked (step 3). */
   import: z.string().uuid().optional().catch(undefined),

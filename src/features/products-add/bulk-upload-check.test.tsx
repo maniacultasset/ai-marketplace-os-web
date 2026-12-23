@@ -84,7 +84,7 @@ function renderBulk(props: { importId: string | null; jobId: string | null; list
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <BulkUpload listOn={props.listOn ?? []} importId={props.importId} jobId={props.jobId} />
+        <BulkUpload listOn={props.listOn ?? null} importId={props.importId} jobId={props.jobId} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -167,5 +167,17 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
     await waitFor(() => expect(amazon.getAttribute('data-state')).toBe('checked'))
     await userEvent.click(amazon)
     await waitFor(() => expect(amazon.getAttribute('data-state')).toBe('unchecked'))
+  })
+
+  it('with nothing connected and no choice, Amazon is ticked; "none" from the Add screen stays unticked', async () => {
+    serve({ connected: [] }).release()
+    renderBulk({ importId: IMPORT, jobId: JOB })
+    const amazon = await screen.findByRole('checkbox', { name: 'Amazon (not connected)' })
+    await waitFor(() => expect(amazon.getAttribute('data-state')).toBe('checked'))
+    cleanup()
+    renderBulk({ importId: IMPORT, jobId: JOB, listOn: [] })
+    const kept = await screen.findByRole('checkbox', { name: 'Amazon (not connected)' })
+    expect(kept.getAttribute('data-state')).toBe('unchecked')
+    expect(screen.getByTestId('bulk-send').textContent).toBe('Choose where to list')
   })
 })

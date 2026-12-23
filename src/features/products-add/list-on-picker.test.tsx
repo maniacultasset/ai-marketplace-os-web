@@ -83,6 +83,35 @@ describe('ListOnPicker', () => {
   })
 })
 
+describe('ListOnPicker: ticked before it is connected', () => {
+  const line = 'Amazon is ticked so Kuinn can write a draft now. You connect Amazon before it is sent.'
+  it('says why, only while the marketplace is ticked and not connected', () => {
+    picker([], ['amazon'])
+    expect(screen.getByTestId('list-on-connect-later-amazon').textContent).toBe(line)
+    cleanup()
+    picker([], [])
+    expect(screen.queryByText(line)).toBeNull()
+    cleanup()
+    picker(['amazon'], ['amazon'])
+    expect(screen.queryByText(line)).toBeNull()
+  })
+
+  it('says nothing about the connection when the accounts could not be read', () => {
+    render(
+      <TooltipProvider>
+        <ListOnPicker value={['amazon']} onChange={vi.fn()} connected={[]} connectedUnknown />
+      </TooltipProvider>,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Amazon' })).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/not connected|You connect/)
+  })
+
+  it('names the roadmap marketplaces as the chips do, never "coming soon"', () => {
+    picker(['amazon'], ['amazon'])
+    expect(screen.getByText('Kuinn writes a listing for each marketplace you tick. Myntra, AJIO, Meesho and Nykaa are on the roadmap.')).toBeTruthy()
+  })
+})
+
 describe('openForDrafts and firstListable', () => {
   it('drops Flipkart from a choice while it is not connected', () => {
     expect(openForDrafts(['amazon', 'flipkart'], ['amazon'])).toEqual(['amazon'])

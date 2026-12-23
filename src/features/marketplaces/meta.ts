@@ -67,6 +67,10 @@ export function openForDrafts(ms: readonly Marketplace[], connected: readonly Ma
   return ms.filter((m) => draftOpen(m, connected))
 }
 
+/** Why `m` can be ticked before it is connected, and what is still to do. */
+export const connectLaterText = (m: Marketplace) =>
+  `${MARKETPLACE_META[m].name} is ticked so Kuinn can write a draft now. You connect ${MARKETPLACE_META[m].name} before it is sent.`
+
 /** Why drafts for `m` can't start yet. */
 export const draftClosedReason = (m: Marketplace) =>
   `Connecting ${MARKETPLACE_META[m].name} is coming soon. ${MARKETPLACE_META[m].name} drafts open once it is connected.`

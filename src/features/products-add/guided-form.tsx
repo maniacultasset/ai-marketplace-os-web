@@ -67,6 +67,7 @@ import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/fl
 import { CategorySelect } from '@/features/products/category-select'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
+import { connectLaterText } from '@/features/marketplaces/meta'
 import { invalidateListingWork } from '@/features/listings/api'
 import { tenantName, useMe, useSession } from '@/lib/auth'
 import { AudienceSelect, BrandField } from '@/features/products/audience-fields'
@@ -102,7 +103,7 @@ import {
   type SectionId,
   type SectionState,
 } from './guided-model'
-import { serializeListOn } from './list-on'
+import { serializeListOn, useConnectedMarketplaces } from './list-on'
 import { CategorySuggest } from './category-suggest'
 import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'
@@ -199,7 +200,16 @@ async function skuTaken(sku: string): Promise<SkuAvailability | null> {
   }
 }
 
-export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketplace[]; startAt?: SectionId }) {
+export function GuidedForm({
+  listOn,
+  listOnPending = false,
+  startAt = 'identity',
+}: {
+  listOn: Marketplace[]
+  /** The default marketplaces are still being read: saving waits, so a product never misses its draft. */
+  listOnPending?: boolean
+  startAt?: SectionId
+}) {
   const navigate = useNavigate()
   const keys = useKeys()
   const qc = useQueryClient()
@@ -415,6 +425,9 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
   const catalogItem = values.category.trim() ? catalogItems?.find((c) => c.category === values.category.trim()) : undefined
   const categoryMapping = catalogItem ? mappingText(catalogItem, listOn) : null
   const categoryUnmapped = catalogItem ? unmappedText(catalogItem, listOn) : null
+  // Ticked by default before it is connected: said here too, for a seller who came straight from Home.
+  const accounts = useConnectedMarketplaces()
+  const connectLater = accounts.connected && !accounts.error ? listOn.filter((m) => !accounts.connected!.includes(m)) : []
   // W3C-42: the backend's publishable for the ticked marketplaces, as a calm label only.
   const publishOpen = usePublishOpen()
   const categoryPublish = Object.values(publishNotes(catalogItems, values.category, listOn, publishOpen))
@@ -664,7 +677,7 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
   const isPending = busy !== null
   const nextSection = SECTIONS[idx + 1]
   const phaseLabel = phase ? PHASE_LABEL(phase) : null
-  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : listOn.length && !aiPaused ? 'Send to agent now' : 'Save product'
+  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : (listOn.length || listOnPending) && !aiPaused ? 'Send to agent now' : 'Save product'
 
   // Phones: the section list scrolls sideways; keep the current one in view. 'nearest' never moves the page.
   // Desktop: the form pane scrolls on its own; a new section starts at its top.
@@ -1181,7 +1194,9 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
             )}
             <LaCard pad="sm">
               <h3 className="text-h3 text-ink">Ready to list on</h3>
-              {listOn.length ? (
+              {listOnPending ? (
+                <Skeleton className="mt-3 h-7 w-32" aria-label="Loading marketplaces" />
+              ) : listOn.length ? (
                 <ul className="mt-3 flex flex-col gap-2.5">
                   {listOn.map((m) => (
                     <li key={m} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-small">
@@ -1200,6 +1215,14 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
                   </Link>
                 </p>
               )}
+              {connectLater.map((m) => (
+                <p key={m} className="mt-3 text-small text-ink-2" data-testid={`guided-connect-later-${m}`}>
+                  {connectLaterText(m)}{' '}
+                  <Link to="/add" className="font-semibold text-brand hover:underline">
+                    Change marketplaces
+                  </Link>
+                </p>
+              ))}
               {needSummary ? (
                 <div className="mt-3 border-t border-line pt-3" data-testid="needs-summary">
                   <p className="text-small font-semibold text-attention-ink">{needSummary}</p>
@@ -1238,7 +1261,9 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
               ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
               : savedAt
                 ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
-                : 'Nothing is saved yet.'
+                : listOnPending
+                  ? 'Loading marketplaces…'
+                  : 'Nothing is saved yet.'
         }
       >
         <Button
@@ -1257,12 +1282,12 @@ export function GuidedForm({ listOn, startAt = 'identity' }: { listOn: Marketpla
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
-          <Button variant="secondary" disabled={isPending} onClick={() => void onNext()} data-testid="guided-next">
+          <Button variant="secondary" disabled={isPending || listOnPending} onClick={() => void onNext()} data-testid="guided-next">
             {busy === 'next' ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {busy === 'next' ? (phaseLabel ?? 'Saving product…') : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending} onClick={() => void onSend()} data-testid="guided-send">
+        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} data-testid="guided-send">
           {busy === 'send' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>

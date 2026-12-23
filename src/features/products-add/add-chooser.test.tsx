@@ -4,8 +4,9 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+const s = vi.hoisted(() => ({ amazon: true }))
 vi.mock('@/features/marketplaces/api', () => ({
-  useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: { status: 'active' }, flipkart: null } }, error: null }),
+  useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: s.amazon ? { status: 'active' } : null, flipkart: null } }, error: null }),
 }))
 
 const { AddChooser } = await import('./add-chooser')
@@ -13,6 +14,7 @@ const { AddChooser } = await import('./add-chooser')
 afterEach(() => {
   cleanup()
   navigate.mockReset()
+  s.amazon = true
 })
 
 const view = () =>
@@ -35,6 +37,25 @@ describe('AddChooser', () => {
     fireEvent.click(screen.getByTestId('route-photos'))
     fireEvent.click(screen.getByTestId('add-continue'))
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
+  })
+
+  it('a brand with nothing connected starts with Amazon ticked, so its first product gets a draft', () => {
+    s.amazon = false
+    view()
+    expect(screen.getByRole('checkbox', { name: 'Amazon (not connected)' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('list-on-connect-later-amazon')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('add-continue'))
+    expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+  })
+
+  it('an untick is kept: the link says none, and the bar says no listing is written', () => {
+    s.amazon = false
+    view()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Amazon (not connected)' }))
+    expect(screen.getByText('No marketplace ticked: the product is saved, no listing is written.')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('route-bulk'))
+    fireEvent.click(screen.getByTestId('add-continue'))
+    expect(navigate).toHaveBeenCalledWith({ to: '/add/bulk', search: { on: 'none' } })
   })
 
   it('arrow keys move both ways through the routes', () => {

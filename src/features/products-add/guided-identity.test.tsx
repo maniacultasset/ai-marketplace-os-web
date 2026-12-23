@@ -34,12 +34,12 @@ vi.mock('@/api/client', async (orig) => ({
 
 const { GuidedForm } = await import('./guided-form')
 
-function setup(listOn: ('amazon' | 'flipkart')[]) {
+function setup(listOn: ('amazon' | 'flipkart')[], pending = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <GuidedForm listOn={listOn} />
+        <GuidedForm listOn={listOn} listOnPending={pending} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -105,5 +105,19 @@ describe('Guided form identity: required marks and the barcode', () => {
     expect(screen.getByRole('radio', { name: 'Yes, it is approved' })).toHaveProperty('checked', false)
     expect(screen.getByText(/Amazon will not create the listing without a barcode or an approved exemption/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /How to get a GTIN exemption/ })).toBeTruthy()
+  })
+})
+
+describe('Guided form: the default marketplaces', () => {
+  it('waits for them before it can save, so a product is never saved without its draft', () => {
+    setup([], true)
+    const send = screen.getByTestId('guided-send') as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    expect(send.textContent).toBe('Send to agent now')
+    expect(screen.getByText('Loading marketplaces…')).toBeTruthy()
+    expect(screen.queryByText(/No marketplace chosen/)).toBeNull()
+    cleanup()
+    setup(['amazon'])
+    expect((screen.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false)
   })
 })

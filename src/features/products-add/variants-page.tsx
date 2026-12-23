@@ -497,7 +497,7 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
 
 /* ---------------------------------------------------------------------------------------------- */
 
-function ProductPicker({ listOn }: { listOn: Marketplace[] }) {
+function ProductPicker({ listOn }: { listOn: Marketplace[] | null }) {
   const on = serializeListOn(listOn)
   const navigate = useNavigate()
   const all = useAllProducts()
@@ -518,7 +518,9 @@ function ProductPicker({ listOn }: { listOn: Marketplace[] }) {
             description="Save a product with the guided form first."
             actions={
               <Button size="sm" asChild>
-                <Link to="/add/guided">Open the guided form</Link>
+                <Link to="/add/guided" search={on ? { on } : {}}>
+                  Open the guided form
+                </Link>
               </Button>
             }
             compact
@@ -549,18 +551,21 @@ function ProductPicker({ listOn }: { listOn: Marketplace[] }) {
 
 const PREVIEW_ROWS = 4
 
-/** `listOn` is the p08 "List on" choice, carried through to the check-and-send step. */
-export function VariantsPage({ productId, listOn = [] }: { productId: string | null; listOn?: Marketplace[] }) {
+/**
+ * `listOn` is the p08 "List on" choice, carried through to the check-and-send step; null when no
+ * choice was made (opened from the product page), so that step applies its default.
+ */
+export function VariantsPage({ productId, listOn = null }: { productId: string | null; listOn?: Marketplace[] | null }) {
   if (!productId) return <ProductPicker listOn={listOn} />
   return <VariantsEditor productId={productId} listOn={listOn} />
 }
 
-function VariantsEditor({ productId, listOn }: { productId: string; listOn: Marketplace[] }) {
+function VariantsEditor({ productId, listOn }: { productId: string; listOn: Marketplace[] | null }) {
   const on = serializeListOn(listOn)
   const { connected } = useConnectedMarketplaces()
   // Amazon is a target when the add flow chose it; opened from the product page (no `?on=`),
   // when the tenant's Amazon account is connected, as the product page's "Sell on" works it out.
-  const amazon = listOn.length ? listOn.includes('amazon') : !!connected?.includes('amazon')
+  const amazon = listOn ? listOn.includes('amazon') : !!connected?.includes('amazon')
   const navigate = useNavigate()
   const q = useProduct(productId)
   const all = useAllProducts()

@@ -13,7 +13,7 @@ import { Banner, CONCEPT_ICON, FooterBar, IconTile, type IconSource } from '@/co
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { Marketplace } from './catalog-model'
-import { ListOnPicker, serializeListOn, useConnectedMarketplaces } from './list-on'
+import { defaultListOn, ListOnPicker, serializeListOn, useConnectedMarketplaces } from './list-on'
 
 type RouteId = 'guided' | 'bulk' | 'photos'
 
@@ -58,10 +58,10 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
 export function AddChooser() {
   const navigate = useNavigate()
   const [route, setRoute] = useState<RouteId>('guided')
-  const { connected } = useConnectedMarketplaces()
-  // Connected marketplaces are pre-selected until the person changes the choice.
+  const { connected, error: accountsError } = useConnectedMarketplaces()
+  // The default is ticked until the person changes the choice; unticking all is kept (`on=none`).
   const [picked, setListOn] = useState<Marketplace[] | null>(null)
-  const listOn = picked ?? connected
+  const listOn = picked ?? (connected ? defaultListOn(connected) : null)
   const loadingMarketplaces = listOn === null
 
   const onKey = (e: KeyboardEvent) => {
@@ -74,7 +74,7 @@ export function AddChooser() {
   }
 
   const go = () => {
-    const on = serializeListOn(listOn ?? [])
+    const on = serializeListOn(listOn)
     if (route === 'bulk') void navigate({ to: '/add/bulk', search: on ? { on } : {} })
     else void navigate({ to: '/add/guided', search: { ...(on ? { on } : {}), ...(route === 'photos' ? { start: 'photos' as const } : {}) } })
   }
@@ -93,9 +93,17 @@ export function AddChooser() {
             ? 'Rows are matched by seller SKU. A row whose SKU already exists updates that product instead of adding a second one.'
             : 'Each product needs its own seller SKU. A SKU that already exists is refused; the form links you to that product instead.'}
         </Banner>
-        <ListOnPicker className="mt-6" value={listOn ?? []} onChange={setListOn} connected={connected} />
+        <ListOnPicker className="mt-6" value={listOn ?? []} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} />
       </Page>
-      <FooterBar status={loadingMarketplaces ? 'Loading marketplaces…' : 'Nothing is submitted yet. The agent prepares a draft first.'}>
+      <FooterBar
+        status={
+          loadingMarketplaces
+            ? 'Loading marketplaces…'
+            : listOn.length
+              ? 'Nothing is sent yet. Kuinn writes a draft first.'
+              : 'No marketplace ticked: the product is saved, no listing is written.'
+        }
+      >
         <Button onClick={go} disabled={loadingMarketplaces} data-testid="add-continue">
           Continue
         </Button>

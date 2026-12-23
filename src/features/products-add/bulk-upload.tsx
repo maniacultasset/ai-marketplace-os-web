@@ -65,7 +65,7 @@ import type { Marketplace } from './catalog-model'
 import { analyzeCsv, csvSkuRows, isUsedMatch, matchCopy, parseCsv, type ColumnMatch, type HeaderAnalysis } from './csv-header'
 import { csvSkuFindings, csvSkus, repeatedSkus, useTakenSkus, type CsvSkuRow } from './sku-batch'
 import { acceptedSummary, generateMany, planGenerate, type ItemOutcome } from './generate'
-import { ListOnPicker, serializeListOn, useConnectedMarketplaces } from './list-on'
+import { defaultListOn, ListOnPicker, serializeListOn, useConnectedMarketplaces } from './list-on'
 import { NeedsPhotosCard } from './needs-photos-card'
 import { ColumnMapReview } from '@/features/assist/column-map-review'
 import {
@@ -159,7 +159,7 @@ function ColumnTable({ analysis, sheetPhotos }: { analysis: HeaderAnalysis; shee
 /* Steps 1 and 2                                                                                   */
 /* ---------------------------------------------------------------------------------------------- */
 
-function UploadSteps({ listOn }: { listOn: Marketplace[] }) {
+function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
   const navigate = useNavigate()
   const history = useImportHistory()
   const intent = useIntentKey()
@@ -693,7 +693,8 @@ function CheckAndSend({
   jobId: string | null
   /** V2: the server-side drafting run of this import, from the URL. */
   batchId: string | null
-  listOn: Marketplace[]
+  /** The choice carried in `on`; null when none was made. */
+  listOn: Marketplace[] | null
 }) {
   const keys = useKeys()
   const navigate = useNavigate()
@@ -717,12 +718,11 @@ function CheckAndSend({
   const importedRows = useImportRowsAll(importId, 'imported', done)
   const products = useAllProducts()
   const listings = useAllListings()
-  const { connected } = useConnectedMarketplaces()
-  // The picker says "Pre-selected from your connected marketplaces": without a choice carried in
-  // `on` (a reload, or nothing ticked before the upload) the connected ones are ticked until the
-  // seller changes them, as on the Add screen.
-  const [picked, setListOn] = useState<Marketplace[] | null>(initialListOn.length ? initialListOn : null)
-  const listOn = picked ?? connected ?? []
+  const { connected, error: accountsError } = useConnectedMarketplaces()
+  // Without a choice carried in `on` the default is ticked until the seller changes it, as on the
+  // Add screen. `on=none` is a choice: it stays unticked.
+  const [picked, setListOn] = useState<Marketplace[] | null>(initialListOn)
+  const listOn = picked ?? (connected ? defaultListOn(connected) : [])
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null)
   const [results, setResults] = useState<ItemOutcome[] | null>(null)
 
@@ -959,7 +959,7 @@ function CheckAndSend({
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} /> : null}
+        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} /> : null}
 
         {runBatch ? (
           <BatchProgress
@@ -1059,7 +1059,8 @@ export function BulkUpload({
   jobId,
   batchId = null,
 }: {
-  listOn: Marketplace[]
+  /** The choice carried in `on`; null when none was made. */
+  listOn: Marketplace[] | null
   importId: string | null
   jobId: string | null
   batchId?: string | null
