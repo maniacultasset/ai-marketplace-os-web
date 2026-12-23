@@ -161,6 +161,27 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('button', { name: /approve|publish/i })).toBeNull()
   })
 
+  it('opens with one sentence that leads to the first fix, and Fix with Kuinn right under the score', async () => {
+    setup()
+    const sentence = await screen.findByTestId('health-sentence')
+    // Two issues reach Medium; the Low one is an idea and is not counted.
+    expect(sentence.textContent).toBe('2 things to fix. Start with the first.')
+    expect(within(sentence).getByRole('link').getAttribute('href')).toBe('#health-fixes')
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(screen.getAllByTestId('score-summary')[0]!, screen.getByTestId('fix-panel'))).toBe(true)
+    expect(before(screen.getByTestId('fix-panel'), screen.getByTestId('dimension-T'))).toBe(true)
+    expect(before(screen.getByTestId('fix-panel'), screen.getByTestId('fix-list'))).toBe(true)
+  })
+
+  it('leaves the sentence to the Critical banner, which sends the seller to the Inbox when Kuinn cannot fix it', async () => {
+    const noFix = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['A01'], fix: null } : i)) }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', noFix, { band: 'critical' })) })
+    const needs = await screen.findByTestId('critical-needs-you')
+    expect(needs.textContent).toBe('This one needs you. Open the Inbox')
+    expect(within(needs).getByRole('link').getAttribute('href')).toBe('/inbox')
+    expect(screen.queryByTestId('health-sentence')).toBeNull()
+  })
+
   it('says when it was scanned and how the score moved, beside the score', async () => {
     setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1', { score_change: 8 }), summary('s0', { score_change: -40 })])) })
     const line = await screen.findByTestId('scanned-at')

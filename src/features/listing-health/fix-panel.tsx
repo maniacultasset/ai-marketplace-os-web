@@ -386,7 +386,7 @@ export function FixPanel({
       <div className="mt-4 flex flex-col gap-4">
         {notAvailable ? (
           <Calm title="Fixes are not available yet" testId="fix-not-available">
-            <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
+            <p>The fix list below is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
           quiet ? (

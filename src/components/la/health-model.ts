@@ -375,6 +375,14 @@ export function notMeasuredText(item: string): string {
   return t ? t[0]!.toUpperCase() + t.slice(1) : t
 }
 
+/**
+ * Whether Fix with Kuinn rewrites this issue: every check on it is about the title, the description
+ * and bullets, or the search words (backend listing_health/fix_routes.py `FIX_ROUTES`). An attribute
+ * is asked of the seller, or changed by them, and a compliance check is never rewritten, whatever
+ * the issue's `fix` or `effort` says. An issue without a `fix` can still be one Kuinn rewrites.
+ */
+export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids'>) => issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id))
+
 /** Effort 1-3 (2.6): who does the work. */
 export function effortText(effort: number): string {
   if (effort <= 1) return 'Kuinn can fix this now'
