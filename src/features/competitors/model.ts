@@ -24,7 +24,7 @@ export const CANNOT_MEASURE: Record<CannotMeasure, string> = {
   reviews: 'Reviews are never read.',
   ratings: 'Ratings are never read.',
   product_type: 'Amazon did not give a product type.',
-  sales_rank: 'Amazon did not give a sales rank.',
+  sales_rank: 'No sales rank in this category.',
   price: 'Amazon did not give a price.',
   currency: 'A price was in another currency, so it is not compared.',
   too_few_prices: 'Too few prices to place your price among them.',

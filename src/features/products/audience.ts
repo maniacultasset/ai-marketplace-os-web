@@ -22,7 +22,7 @@ export const GENDER_LABEL: Record<Gender, string> = {
   baby: 'Baby',
 }
 
-export const AUDIENCE_HINT = 'Who it is for. Amazon needs it to list kurta sets and T-shirts.'
+export const AUDIENCE_HINT = 'Who it is for. Amazon needs it to list clothing.'
 export const BRAND_HINT = 'Leave it on the brand profile unless this product sells under another of your brand names.'
 
 /** The backend sends the field (SI8 or later). */

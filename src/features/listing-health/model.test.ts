@@ -52,6 +52,11 @@ describe('scanForListing', () => {
     expect(at('v2', 'needs_review')).toBe('s1') // edited after publishing: the draft is what is reviewed
     expect(scanForListing([...scans].reverse(), { current_version_id: 'v2', status: 'published' })?.id).toBe('s1')
   })
+  it('after a reviewer turns a fix down, a new scan of the live listing is not hidden behind the rejected version’s', () => {
+    const pick = (status_reason: string) => scanForListing(scans, { current_version_id: 'v2', status: 'blocked', status_reason })?.id
+    expect(pick('rejected')).toBe('s3')
+    expect(pick('validation_errors')).toBe('s1')
+  })
 })
 
 describe('fixStepView', () => {
