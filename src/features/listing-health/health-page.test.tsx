@@ -4,7 +4,7 @@
  * (nothing to fix, not available yet) and a fix's four safety checks.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -698,6 +698,25 @@ describe('HealthPage', () => {
       expect(await screen.findByTestId('fix-panel')).toBeTruthy()
       expect(screen.queryByTestId('past-report')).toBeNull()
       expect(screen.queryByTestId('critical-banner')).toBeNull()
+    })
+
+    it('going back through the history follows the latest again: a newer scan never turns it into a past report', async () => {
+      const { user, calls } = setup({
+        'GET /listing-health/scans': [() => json(200, page([summary('s1'), old('s0')])), () => json(200, page([summary('s2', { created_at: '2026-12-09T11:00:00Z' }), summary('s1'), old('s0')]))],
+        'GET /listing-health/scans/s0': () => json(200, scan('s0', critical, { listing_version_id: 'v0' })),
+        'GET /listing-health/scans/s2': () => json(200, scan('s2', report, { created_at: '2026-12-09T11:00:00Z' })),
+      })
+      await user.click(await screen.findByTestId('open-report'))
+      expect(await screen.findByTestId('critical-banner')).toBeTruthy()
+      // The one row to open now is the latest report.
+      await user.click(screen.getByTestId('open-report'))
+      expect(await screen.findByTestId('fix-panel')).toBeTruthy()
+      // A monitoring scan or the re-score of a fix lands.
+      await act(() => queryClient.invalidateQueries())
+      await waitFor(() => expect(within(screen.getByTestId('health-history')).getAllByTestId('open-report')).toHaveLength(2))
+      expect(screen.getByTestId('fix-panel')).toBeTruthy()
+      expect(screen.queryByTestId('past-report')).toBeNull()
+      expect(calls.some((c) => c.path === '/listing-health/scans/s2')).toBe(true)
     })
 
     it('a past report that is gone says so and still leads back', async () => {

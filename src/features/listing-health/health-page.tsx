@@ -381,9 +381,12 @@ export function HealthPage({
     if (unfollow) onScanId?.(null)
   }, [unfollow, activeId, onScanId])
 
-  /** Another report in place: move to its start, since the history sits below it. */
+  /**
+   * Another report in place: move to its start, since the history sits below it. The current one is
+   * never pinned by its id, or a newer scan would turn it into a past report.
+   */
   const show = (id: string | null) => {
-    setOpenId(id)
+    setOpenId(id === currentId ? null : id)
     reportRef.current?.focus({ preventScroll: true })
     reportRef.current?.scrollIntoView?.({ block: 'start' })
   }
