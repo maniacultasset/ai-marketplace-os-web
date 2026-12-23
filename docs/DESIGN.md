@@ -188,7 +188,10 @@ line; screens that still use an older word change when they are next worked on.
 | Kuinn | Whoever does the work: reads, writes, checks, sends | the agent, the AI, the system, the engine |
 | Write, Write again | Making a listing's text, and making it anew | generate, regenerate, draft (as a verb) |
 | Send to {marketplace} | Putting an approved listing on a marketplace | publish, submit, push |
-| Needs you · N to fix | A listing that waits for the seller, with its one headline number | needs your info, action required, open issues |
+| Needs you · N to fix | A listing that waits for the seller, with its one headline number. Any other number on the listing carries its own noun ("2 checks", "8 open issues") | needs your info, action required, open issues |
+| Has warnings | A listing that passed its checks with warnings to read before approving | needs review |
+| Blocks a listing, Improves a listing | What an open Inbox item holds back; first on its card. What Kuinn has says so instead ("Kuinn is fixing"), and a listing buyers cannot find or buy says "Needs you", never "optional" | error, warning |
+| Missing: {field} | The title of a missing fact. Other issues: the kind of problem, then the field ("Photo problem: Image 1") | the error code in words |
 | Checks | What Kuinn looks at before a listing is sent | quality gates, validation, rules engine |
 | Health score | The 0 to 100 score of a listing | quality score, draft score, readiness |
 | Photos | Product pictures | images, media, assets |
@@ -198,7 +201,9 @@ line; screens that still use an older word change when they are next worked on.
 
 - **Helper text is 12 words or fewer**: one line that says what the seller does or gets.
 - **No code, id, field path, UTC time or release name** in text a seller reads. A marketplace's name comes from data,
-  never a fixed "Amazon". The seller's own SKU and a reference id for support are fine.
+  never a fixed "Amazon". The seller's own SKU and a reference id for support are fine. Codes our support asks for sit
+  in a closed "Details for support" line on their card (`components/la/support-details.tsx`). MRP, SKU, HSN and GST are
+  always in capitals.
 - **Say only what is true.** No waiting time, email or result the product does not deliver.
 
 Pending, the owner decides. Keep today's words until then: the score band names (Healthy, Needs work, At risk,
@@ -225,6 +230,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `Stepper`, `ProgressBar`, `ProgressRing` | `la/progress` | Use the stepper only for real sequences (setup, bulk). The ring is 56px with a 7px stroke and shows "3/4". |
 | `DataTable` | `components/data-table` | Raised md container, 38px sunken header (sticky), quiet rows (hairline, `bg-sunken` hover), rows 48 or `density="tall"` 68, `bg-brand-bg` selection. `renderCard` turns rows into cards below 1024px (required for catalog tables). `bulkBar` renders a `BulkBar` (sticky, raised lg, floating) while rows are selected. |
 | `FooterBar` | `la/footer-bar` | Pinned footer for setup, guided and bulk screens: save state on the left, Back and the primary action on the right. `statusRow` (Review only) gives the text its own full row above the buttons below lg. |
+| `OptionalGroup` | `features/products-add/optional-group` | The guided form's optional fields behind one line that says why they can wait. It opens by itself on a value, an error, or a field a chosen marketplace needs, and an error inside keeps it open. |
 | Toast | `lib/toast` | 360px wide, radius 12, raised lg. Success toasts auto-dismiss after 6s, error toasts after 10s. Toasts sit above pinned footer bars (`--toast-clear`). |
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
@@ -388,8 +394,10 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15; a missing barcode or price instead gets one working button to
   the field on the product, never a disabled answer box),
   "Choose category" on issues (p16), and the Notifications and Audit log settings.
-- **"Join waitlist" disabled, plus a Not available chip:** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
-  waitlist API does not exist, so the waitlist cannot capture interest yet.
+- **"Join waitlist" disabled, reading "On the roadmap":** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
+  waitlist API does not exist, so the waitlist cannot capture interest yet. On Marketplaces, set-up step 3 and
+  `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
+  rows. It opens by itself when one of them is the selected row.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the
   only mode with a one-line explanation), "Change in Settings" on p13, Kuinn's confidence when the API returns none,
   and "Live" without `marketplace_state: live`.

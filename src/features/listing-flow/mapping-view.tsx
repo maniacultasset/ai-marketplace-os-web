@@ -2,7 +2,7 @@
  * 18 Mapping and validation (/listings/$listingId/mapping), drawn on the listing's real
  * marketplace (Amazon or Flipkart; Myntra is not in the API, C-5). Reads (use-listing-checks.ts):
  * the listing, its latest validation, the adapter preview and the rules. The mapping table is
- * mapping.ts; the gates are gates.ts. "Needs human input" opens the Inbox
+ * mapping.ts; the gates are gates.ts. "Needs you" opens the Inbox
  * (issues view), where its open issues are; answering there is not in the API yet.
  */
 import { Link } from '@tanstack/react-router'
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { recallJob } from '@/features/listings/job-memory'
 import type { ListingDetail } from '@/features/listings/model'
-import { listingChip } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo } from '@/lib/listing-chip'
 import { useChipContext } from './publishing'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -85,10 +85,15 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
         title={checks.product.data ? `${checks.product.data.title} on ${mp}` : checks.product.isPending ? null : `Product on ${mp}`}
         sub={`Category: ${categoryLabel(category)}`}
         right={
-          needs.length ? (
-            <StatusChip status="blocked">Blocked · {needs.length} needs you</StatusChip>
+          // The listing's one headline, with the server's count. This page's own findings are never counted beside it.
+          needs.length && !needsYourInfo(listing) ? (
+            <StatusChip status="needs-you" data-testid="mapping-chip">
+              Needs you
+            </StatusChip>
           ) : (
-            <StatusChip status={chip.status}>{chip.label}</StatusChip>
+            <StatusChip status={chip.status} data-testid="mapping-chip">
+              {chip.label}
+            </StatusChip>
           )
         }
       />
@@ -167,7 +172,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
           </LaCard>
           {needs.length || previewNeeds.length ? (
             <LaCard emphasis="attention" data-testid="needs-input">
-              <b className="text-ink">Needs human input</b>
+              <b className="text-ink">Needs you</b>
               {needs.length ? (
                 <>
                   <p className="mt-1 text-small text-attention-ink">

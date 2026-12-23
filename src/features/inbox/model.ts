@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { isApiError, isNotFound } from '@/api/errors'
 import type { ErrorCode, Schema } from '@/api/types'
 import type { IssuesFilters, IssueStatus, Marketplace, TaskStatus } from '@/lib/query-keys'
-import { withoutApiText } from '@/lib/seller-text'
+import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
 export type Issue = Schema<'IssueOut'>
 export type Task = Schema<'TaskOut'>
@@ -110,7 +110,7 @@ export const ERROR_CODES = [
 
 /** `BANNED_TERM` → "Banned term"; `PRICE_ABOVE_MRP` → "Price above MRP". */
 export function humanizeCode(code: string): string {
-  const ACRONYM: Record<string, string> = { mrp: 'MRP', sku: 'SKU', api: 'API', ai: 'AI', json: 'JSON', oauth: 'OAuth' }
+  const ACRONYM: Record<string, string> = { mrp: 'MRP', sku: 'SKU', hsn: 'HSN', gst: 'GST', api: 'API', ai: 'AI', json: 'JSON', oauth: 'OAuth' }
   const words = code.toLowerCase().split('_').filter(Boolean)
   if (words.length === 0) return code
   return words
@@ -212,15 +212,25 @@ const num = (c: InboxCount) => `${c.n.toLocaleString('en-IN')}${c.more ? '+' : '
 const many = (c: InboxCount, one: string, several: string) => `${num(c)} ${c.n === 1 && !c.more ? one : several}`
 
 /**
- * "21 open items: 19 questions, 2 issues without a question". Says what All counts, so it never
- * reads as the Issues tab's number (which also has the issues a question stands for). Null at zero.
+ * "19 questions to answer, 2 other things to fix. The ones that block a listing come first." Says
+ * what All counts, so it never reads as the All issues tab's number (which also has the issues a
+ * question stands for). `blockingFirst`: the open list on screen has rows that block a listing and
+ * rows that do not (`blockingComeFirst`), so the order is said only when it is true. Null at zero.
  */
-export function inboxCaption(c: InboxCountsView | null): string | null {
+export function inboxCaption(c: InboxCountsView | null, blockingFirst: boolean): string | null {
   if (!c || (c.open.n === 0 && !c.open.more)) return null
   const parts: string[] = []
-  if (c.questions.n || c.questions.more) parts.push(many(c.questions, 'question', 'questions'))
-  if (c.alone.n || c.alone.more) parts.push(many(c.alone, 'issue without a question', 'issues without a question'))
-  return `${many(c.open, 'open item', 'open items')}: ${parts.join(', ')}`
+  const asked = c.questions.n > 0 || c.questions.more
+  if (asked) parts.push(`${many(c.questions, 'question', 'questions')} to answer`)
+  if (c.alone.n || c.alone.more) parts.push(many(c.alone, `${asked ? 'other ' : ''}thing to fix`, `${asked ? 'other ' : ''}things to fix`))
+  const order = blockingFirst ? ' The ones that block a listing come first.' : ''
+  return `${parts.join(', ')}.${order}`
+}
+
+/** "Includes 2 that a question covers": why All issues is more than the things to fix. Null at zero. */
+export function coveredLine(c: InboxCountsView | null): string | null {
+  const covered = c ? c.issues.n - c.alone.n : 0
+  return covered > 0 ? `Includes ${covered.toLocaleString('en-IN')} that a question covers` : null
 }
 
 /** The sidebar badge from the Inbox numbers: the All count, "99+" past 99, null at zero or unknown. */
@@ -274,7 +284,7 @@ export function isAutoFix(i: Pick<Issue, 'status' | 'resolution'>): boolean {
 
 /** The sentence to lead with: the plain-language version when the backend has one. */
 export function issueHeadline(issue: Pick<Issue, 'message' | 'plain_message'>): string {
-  return withoutApiText(issue.plain_message?.trim() || issue.message)
+  return withAcronyms(withoutApiText(issue.plain_message?.trim() || issue.message))
 }
 
 /** TaskOut.suggestions is `list[Any]`: show scalars as text, skip objects we cannot render honestly. */

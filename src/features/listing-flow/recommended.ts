@@ -74,3 +74,11 @@ export function recommendedHelp(key: string): string {
 export function addOnProductLink(productId: string, key: string) {
   return { to: '/products/$productId' as const, params: { productId }, search: { edit: key } }
 }
+
+/** The folded row on Review that holds the recommended attributes that are not set. */
+export const RECOMMENDED_ID = 'section-attributes-recommended'
+
+/** Opens that row, for a link that points at it ("See 5 recommended"). */
+export function openRecommended() {
+  document.getElementById(RECOMMENDED_ID)?.setAttribute('open', '')
+}

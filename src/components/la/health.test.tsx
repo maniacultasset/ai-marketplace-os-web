@@ -17,10 +17,13 @@ import {
   noChangeNeeded,
   notMeasuredText,
   percentText,
+  recommendationText,
   scoreSentence,
   scoreText,
   SEVERITY_META,
   toNumber,
+  sellerPlace,
+  whoText,
   type CheckResult,
   type HealthReport,
 } from './health-model'
@@ -172,6 +175,15 @@ describe('CompliancePanel', () => {
       expect(m.line).not.toMatch(/not block/)
       expect(m.lineNoChecks ?? '').not.toMatch(/not block/)
     }
+  })
+
+  it('says no more than that problems were found while the Critical banner says the listing is blocked', () => {
+    const { rerender } = render(<CompliancePanel critical compliance={{ state: 'issues', coverage: '0.8', checks: ['C01', 'C02'] }} />)
+    expect(screen.getByTestId('compliance-panel').textContent).toContain('Compliance problems found. See each check below. Kept apart')
+    expect(screen.getByTestId('compliance-panel').textContent).not.toContain('Review screen')
+    // The other states keep their own line.
+    rerender(<CompliancePanel critical compliance={{ state: 'blocked', coverage: '0.8', checks: ['C01'] }} />)
+    expect(screen.getByTestId('compliance-panel').textContent).toContain('A verified problem blocks this listing until it is fixed.')
   })
 
   it('does not point at a check list when the report lists no checks', () => {
@@ -363,6 +375,42 @@ describe('IssueCard', () => {
     expect(card.textContent).toContain('Confirmed violation')
     expect(card.textContent).toContain(issue.recommendation)
     expect(screen.getByRole('article', { name: `Fix 1: ${issue.recommendation}` })).toBeTruthy()
+  })
+
+  it('drops a check code it can name, and writes MRP in capitals', () => {
+    expect(recommendationText('Fix what fails A01: mrp is required to list the item for sale on Amazon.')).toBe('MRP is required to list the item for sale on Amazon.')
+    expect(recommendationText('Fix what fails A01: Required attribute fabric_type is missing')).toBe('Required attribute fabric type is missing')
+    // A code with no name here stays, and other text is not touched.
+    expect(recommendationText('Fix what fails Z99: something')).toBe('Fix what fails Z99: something')
+    expect(recommendationText('Use the main keyword in the first bullet')).toBe('Use the main keyword in the first bullet')
+  })
+
+  it('says Kuinn can fix it only when Fix with Kuinn rewrites it, and else sends the seller to the Inbox', () => {
+    const base = { ...blocked.issues![0]!, root_cause: null, effort: 1 }
+    const mrp = { ...base, check_ids: ['A01'], recommendation: 'Fix what fails A01: mrp is required.' }
+    render(<IssueCard issue={mrp} position={1} where={<a href="/inbox">Open the Inbox</a>} />)
+    const card = screen.getByRole('article', { name: 'Fix 1: MRP is required.' })
+    expect(card.textContent).toContain('Needs an answer from you · Open the Inbox')
+    expect(card.textContent).not.toContain('Kuinn can fix this now')
+    // The engine can name a field on a problem Fix with Kuinn never rewrites, and none on one it does.
+    expect(whoText({ ...base, check_ids: ['A03'] })).toBe('Needs you')
+    expect(whoText({ ...base, check_ids: ['C03'] })).toBe('Needs you')
+    expect(whoText({ ...base, check_ids: ['T03', 'K01'] })).toBe('Kuinn can fix this now')
+  })
+
+  it('sends the seller to the Inbox only when the scan put the issue there, else to where they can act', () => {
+    const base = { ...blocked.issues![0]!, root_cause: null, effort: 1, severity: 'critical' as const }
+    const fact = { ...base, check_ids: ['A01'] }
+    expect(sellerPlace(fact, 'manual')).toBe('inbox')
+    expect(sellerPlace({ ...fact, severity: 'high' }, 'bulk')).toBe('inbox')
+    // Medium never reaches the Inbox, and neither does a scan nobody asked for.
+    expect(sellerPlace({ ...fact, severity: 'medium' }, 'manual')).toBe('product')
+    for (const reason of ['creation_gate', 'monitor', 'fix_verify']) expect(sellerPlace(fact, reason)).toBe('product')
+    expect(sellerPlace({ ...base, check_ids: ['C03'] }, 'monitor')).toBe('review')
+    // The marketplace status is never put in the Inbox by a scan.
+    expect(sellerPlace({ ...base, check_ids: ['C01'] }, 'manual')).toBe('review')
+    // Fix with Kuinn is the way.
+    expect(sellerPlace({ ...base, check_ids: ['T03'] }, 'manual')).toBeNull()
   })
 
   it('names the field a fix touches', () => {

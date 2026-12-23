@@ -1,8 +1,8 @@
 /**
  * The listing's section cards on Review (client feedback 14 and 16; rules in sections-model.ts).
  * One card per section: Title, Key features, Description, Search terms and Attributes. Each card
- * has its own limit counter, the marketplace's rules for it (GET /listings/{id}/requirements), its
- * own errors beside the field they name (the checks' findings and a 422 refusal, while editing
+ * has its own limit counter, the marketplace's rules for it (GET /listings/{id}/requirements; one
+ * closed line, open while editing and when the section has something to fix), its own errors beside the field they name (the checks' findings and a 422 refusal, while editing
  * too), its own Save (PATCH /listings/{id}/content: no AI runs, and the edit is locked) and its own
  * "Regenerate this section" (POST /listings/{id}/regenerate with `sections`: the agent rewrites
  * only this section into a new version that waits for approval). A locked section says "Locked:
@@ -28,7 +28,7 @@ import { codePoints } from '@/lib/validation'
 import { cn } from '@/lib/utils'
 import { mpName, sellerFinding } from './format'
 import type { ErrorItem } from './gates'
-import { addOnProductLink, isRecommendation, recommendedHelp } from './recommended'
+import { addOnProductLink, isRecommendation, recommendedHelp, RECOMMENDED_ID } from './recommended'
 import { BULLET_MAX } from './review-model'
 import {
   allowedText,
@@ -211,7 +211,8 @@ function fieldNotes(findings: readonly ErrorItem[], refusal: Refusal | null) {
   const placed = new Set<string>()
   const notes = (key: string, testId?: string) => {
     placed.add(key)
-    const mine = findings.filter((f) => fieldKey(f.field) === key)
+    // A missing recommended attribute says so on its own folded row: never a second time here.
+    const mine = findings.filter((f) => fieldKey(f.field) === key && !isRecommendation(f))
     const refused = refusal && fieldKey(refusal.path) === key ? refusal : null
     if (!mine.length && !refused) return null
     return (
@@ -230,20 +231,44 @@ function fieldNotes(findings: readonly ErrorItem[], refusal: Refusal | null) {
   return { notes, placed }
 }
 
+const SUMMARY = 'focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink'
+
+/** The one closed line the marketplace's rules sit behind, on every card. `open` opens it by itself. */
+function RulesFold({ section, mp, open, children }: { section: Section; mp: string; open: boolean; children: ReactNode }) {
+  return (
+    <details className="mt-3 border-t border-line pt-1 text-caption text-ink-3" open={open} data-testid={`section-${section}-rules`}>
+      <summary className={SUMMARY}>
+        What {mp} allows<span className="sr-only"> in {SECTION_LABEL[section].toLowerCase()}</span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+const RulesLoading = () => (
+  <div className="mt-3 border-t border-line pt-2" aria-hidden>
+    <Skeleton className="h-3 w-56 max-w-full" />
+  </div>
+)
+
 /** The marketplace's rules for a section, in small plain lines. */
-function RulesNote({ section, requirements, mp }: { section: Exclude<Section, 'attributes'>; requirements: ListingRequirements | null | undefined; mp: string }) {
+function RulesNote({
+  section,
+  requirements,
+  mp,
+  open: unfolded,
+}: {
+  section: Exclude<Section, 'attributes'>
+  requirements: ListingRequirements | null | undefined
+  mp: string
+  open: boolean
+}) {
   const [open, setOpen] = useState<number | null>(null)
-  if (requirements === undefined)
-    return (
-      <div className="mt-3 border-t border-line pt-2" aria-hidden>
-        <Skeleton className="h-3 w-56 max-w-full" />
-      </div>
-    )
+  if (requirements === undefined) return <RulesLoading />
   const view = sectionRules(section, requirements)
   if (!view.lines.length && !view.banned.length) return null
   return (
-    <div className="mt-3 border-t border-line pt-2 text-caption text-ink-3" data-testid={`section-${section}-rules`}>
-      <p className="font-semibold text-ink-2">{mp} asks for</p>
+    <RulesFold section={section} mp={mp} open={unfolded}>
       <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 p-0">
         {view.lines.map((l, i) => (
           <li key={i}>{l}</li>
@@ -265,7 +290,7 @@ function RulesNote({ section, requirements, mp }: { section: Exclude<Section, 'a
           )
         })}
       </ul>
-    </div>
+    </RulesFold>
   )
 }
 
@@ -303,7 +328,8 @@ function SectionShell({
   onCancel: () => void
   onSave: () => void
   saveDisabled?: boolean
-  rules?: ReactNode
+  /** The marketplace's rules; `open` while editing, or when this section has something to fix. */
+  rules?: (open: boolean) => ReactNode
   children: ReactNode
   editor: ReactNode
 }) {
@@ -321,6 +347,7 @@ function SectionShell({
         ? { show: true, enabled: false, reason: 'Unlock it first. Your edit is kept until you do.' }
         : regenerateState
   const rest = findings.filter((f) => sectionOf(f.field) === section && !placed.has(fieldKey(f.field) ?? ''))
+  const toFix = !!warning || !!actions.refusal || findings.some((f) => sectionOf(f.field) === section && !isRecommendation(f))
   const refusal = actions.refusal && !placed.has(fieldKey(actions.refusal.path) ?? '') ? actions.refusal : null
   return (
     <LaCard pad="sm" aria-labelledby={headingId} id={`section-${section}`} className="scroll-mt-20 md:scroll-mt-4" data-testid={`section-${section}`}>
@@ -366,7 +393,7 @@ function SectionShell({
         </ul>
       ) : null}
       {refusal ? <RefusalLine refusal={refusal} className="mt-2" /> : null}
-      {rules}
+      {rules?.(editing || toFix)}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {editing ? (
           <>
@@ -454,7 +481,7 @@ function TitleCard(props: Shared) {
         if (validateTitle(value)) return
         actions.save(sectionPatch(listing.content!, { section: 'title', title: value }), close)
       }}
-      rules={<RulesNote section="title" requirements={requirements} mp={mp} />}
+      rules={(open) => <RulesNote section="title" requirements={requirements} mp={mp} open={open} />}
       editor={
         <>
           <label htmlFor={id} className="sr-only">
@@ -525,7 +552,7 @@ function BulletsCard(props: Shared) {
         if (v.list || Object.keys(v.items).length) return
         actions.save(sectionPatch(listing.content!, { section: 'bullets', bullets: rows }), close)
       }}
-      rules={<RulesNote section="bullets" requirements={requirements} mp={mp} />}
+      rules={(open) => <RulesNote section="bullets" requirements={requirements} mp={mp} open={open} />}
       editor={
         <div className="flex flex-col gap-2">
           {rows.map((b, i) => {
@@ -637,7 +664,7 @@ function DescriptionCard(props: Shared) {
         if (validateDescription(value)) return
         actions.save(sectionPatch(listing.content!, { section: 'description', description: value }), close)
       }}
-      rules={<RulesNote section="description" requirements={requirements} mp={mp} />}
+      rules={(open) => <RulesNote section="description" requirements={requirements} mp={mp} open={open} />}
       editor={
         <>
           <label htmlFor={id} className="sr-only">
@@ -722,7 +749,7 @@ function KeywordsCard(props: Shared) {
         if (validateTerms(searchTerms) || validateTerms(hiddenTerms)) return
         actions.save(sectionPatch(listing.content!, { section: 'keywords', searchTerms, hiddenTerms }), close)
       }}
-      rules={<RulesNote section="keywords" requirements={requirements} mp={mp} />}
+      rules={(open) => <RulesNote section="keywords" requirements={requirements} mp={mp} open={open} />}
       editor={
         <div className="flex flex-col gap-3">
           <div>
@@ -838,7 +865,14 @@ function AttributesCard(props: Shared) {
   const missingRequired = required.filter((a) => !(a.key in attributes)).length
   const editing = draft !== null
 
-  /** One attribute row: label with its level, the value (or its input), allowed values, notes. */
+  const missing = (r: (typeof rows)[number]) => r.value === undefined
+  const needed = (r: (typeof rows)[number]) => r.requirement?.level === 'required' || r.requirement?.level === 'conditional'
+  const about = (k: string) => props.findings.filter((f) => fieldKey(f.field) === `attributes.${k}`)
+  /** Not set, not needed for approval, nothing wrong with it: folded into one row. A needed one never is. */
+  const optional = (r: (typeof rows)[number]) =>
+    missing(r) && !needed(r) && about(r.key).every(isRecommendation) && (r.requirement?.level === 'recommended' || about(r.key).length > 0)
+
+  /** One attribute row: label with its level, the value (or its input), what is allowed, notes. */
   const row = (r: (typeof rows)[number], i: number) => {
     const k = r.key
     const req = r.requirement
@@ -851,7 +885,8 @@ function AttributesCard(props: Shared) {
     const err = tried ? parsed[k]?.error : undefined
     const refused = !!actions.refusal && fieldKey(actions.refusal.path) === `attributes.${k}`
     const listId = `${id}-allowed`
-    const recommended = props.findings.some((f) => fieldKey(f.field) === `attributes.${k}` && isRecommendation(f))
+    // The rule beside the value only while it helps: editing, something to fix, or a needed value to add.
+    const ruled = editing || refused || about(k).some((f) => !isRecommendation(f)) || (!present && needed(r))
     return (
       <div key={k} className="grid gap-1 border-b border-line py-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-start sm:gap-3" data-testid={`section-attributes-row-${k}`}>
         <div className={cn('flex flex-wrap items-center gap-1.5 text-small text-ink-2', canEdit && 'pt-2')}>
@@ -905,7 +940,7 @@ function AttributesCard(props: Shared) {
           ) : (
             <p className="m-0 text-small text-ink-3">
               Not set.{' '}
-              {req?.level === 'recommended' || recommended ? recommendedHelp(k) : `Add it on the product page, then check again.`}{' '}
+              {optional(r) ? recommendedHelp(k) : `Add it on the product page, then check again.`}{' '}
               <Link
                 {...addOnProductLink(listing.product_id, k)}
                 className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline"
@@ -916,13 +951,28 @@ function AttributesCard(props: Shared) {
             </p>
           )}
           {canEdit ? <FieldError id={fieldHintId(id)}>{err}</FieldError> : null}
-          {allowed ? <p className="mt-0.5 text-caption text-ink-3">Allowed: {allowed}.</p> : null}
-          {req?.max_length && present ? <p className="mt-0.5 text-caption text-ink-3">Up to {fmt(req.max_length)} characters.</p> : null}
+          {ruled && allowed ? <p className="mt-0.5 text-caption text-ink-3">Allowed: {allowed}.</p> : null}
+          {ruled && req?.max_length && present ? <p className="mt-0.5 text-caption text-ink-3">Up to {fmt(req.max_length)} characters.</p> : null}
           {notes(`attributes.${k}`, `section-attributes-notes-${k}`)}
         </div>
       </div>
     )
   }
+
+  const shown = rows.filter((r) => !optional(r))
+  const folded = rows.filter(optional)
+  const list = (
+    <>
+      {shown.map(row)}
+      {folded.length ? (
+        <details id={RECOMMENDED_ID} className="scroll-mt-20 py-1 text-small md:scroll-mt-4" data-testid={RECOMMENDED_ID}>
+          <summary className={SUMMARY}>{folded.length} recommended to add (optional)</summary>
+          {folded.map((r, i) => row(r, shown.length + i))}
+        </details>
+      ) : null}
+    </>
+  )
+  const ruled = rows.filter((r) => allowedText(r.requirement))
 
   return (
     <SectionShell
@@ -947,27 +997,39 @@ function AttributesCard(props: Shared) {
         for (const k of touched) next[k] = parsed[k]!.value as AttributeValue
         actions.save(sectionPatch(canonical, { section: 'attributes', attributes: next }), close)
       }}
-      rules={
+      // Never opens by itself: while editing, or with something to fix, each row carries its own rule.
+      rules={() =>
         requirements === undefined ? (
-          <div className="mt-3 border-t border-line pt-2" aria-hidden>
-            <Skeleton className="h-3 w-56 max-w-full" />
-          </div>
-        ) : required.length ? (
-          <p className="mt-3 border-t border-line pt-2 text-caption text-ink-3" data-testid="section-attributes-rules">
-            {mp} needs {required.map((a) => attributeLabel(a.key).toLowerCase()).join(', ')} for this category.
-          </p>
+          <RulesLoading />
+        ) : required.length || ruled.length ? (
+          <RulesFold section="attributes" mp={mp} open={false}>
+            {required.length ? (
+              <p>
+                {mp} needs {required.map((a) => attributeLabel(a.key).toLowerCase()).join(', ')} for this category.
+              </p>
+            ) : null}
+            {ruled.length ? (
+              <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 p-0">
+                {ruled.map((r) => (
+                  <li key={r.key} className="break-words">
+                    {attributeLabel(r.key)}: {allowedText(r.requirement)}.
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </RulesFold>
         ) : null
       }
       editor={
         <div className="flex flex-col">
-          {rows.map(row)}
+          {list}
           {fromProduct.size ? <p className="mt-2 text-caption text-ink-3">Values from your product are changed on the product page.</p> : null}
         </div>
       }
     >
       {rows.length ? (
         <div className="flex flex-col" data-testid="section-attributes-value">
-          {rows.map(row)}
+          {list}
         </div>
       ) : (
         <p className="text-small text-ink-2">No attributes yet.</p>

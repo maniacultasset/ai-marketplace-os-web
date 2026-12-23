@@ -147,6 +147,12 @@ export function recommendedText(ms: readonly Marketplace[]): string | null {
   return `Recommended for ${ms.map((m) => NAME[m]).join(' and ')}.`
 }
 
+/** The ticked marketplaces that will not take the category without the attribute `key`. */
+export function attrNeededBy(key: string, req: Requirements | null | undefined, sellOn: readonly Marketplace[]): Marketplace[] {
+  if (!req) return []
+  return ORDER.filter((m) => sellOn.includes(m) && ((req[m] ?? []).includes(key) || req.levels?.[m]?.[key] === 'required'))
+}
+
 /** "Required for Amazon"; null when no ticked marketplace needs it. */
 export function requiredText(ms: readonly Marketplace[]): string | null {
   if (!ms.length) return null

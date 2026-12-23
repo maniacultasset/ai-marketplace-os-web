@@ -128,6 +128,7 @@ test.describe('setup wizard', () => {
 
     await loginAs(page, USERS.bharat.owner, '/setup/marketplaces')
     await expect(page.getByRole('heading', { name: 'Where do you sell?' })).toBeVisible()
+    await page.getByRole('button', { name: /^4 more on the roadmap/ }).click()
     for (const id of ['myntra', 'ajio', 'meesho', 'nykaa']) {
       await expect(page.getByTestId(`setup-mp-${id}`).getByRole('button', { name: 'Join waitlist' })).toHaveAttribute('aria-disabled', 'true')
     }

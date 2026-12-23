@@ -7,7 +7,7 @@
  * shown as Coming soon, not choosable, until the brand has it connected (marketplaces/meta
  * `draftOpen`). The default comes from the brand's connected accounts (GET /marketplaces/accounts).
  */
-import { ComingSoon, MARKETPLACES, MarketplaceTile, ROADMAP, UnavailableHint } from '@/components/la'
+import { ComingSoon, MARKETPLACES, MarketplaceTile, ROADMAP, RoadmapFoldChip, UnavailableHint } from '@/components/la'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
@@ -73,6 +73,7 @@ export function ListOnPicker({
   connectedUnknown = false,
   aiPaused = false,
   notes,
+  foldRoadmap = false,
   className,
 }: {
   value: readonly Marketplace[]
@@ -84,29 +85,29 @@ export function ListOnPicker({
   aiPaused?: boolean
   /** W3C-42: a calm label per marketplace (listing-flow/publish-note); it never disables a choice. */
   notes?: Partial<Record<string, string>>
+  /** The four roadmap marketplaces as one closed chip (the Add page); the line under the choices still names them. */
+  foldRoadmap?: boolean
   className?: string
 }) {
   const connectLater = connected && !connectedUnknown ? ADAPTER_MARKETPLACES.filter((m) => value.includes(m) && draftOpen(m, connected) && !connected.includes(m)) : []
+  // All four read "On the roadmap", as on the landing page and every other screen (prod QA 9 Nov).
+  const roadmapChips = MARKETPLACES.filter((m) => !m.supported).map((m) => (
+    <UnavailableHint key={m.id} reason={`${m.name}: ${ROADMAP.reason}`}>
+      <span
+        className="flex h-11 items-center gap-2.5 rounded-control border border-dashed border-line-strong pr-3 pl-2 font-medium text-ink-3"
+        data-testid={`list-on-roadmap-${m.id}`}
+      >
+        <MarketplaceTile id={m.id} size="sm" />
+        {m.short}
+        <ComingSoon>{ROADMAP.label}</ComingSoon>
+      </span>
+    </UnavailableHint>
+  ))
   return (
     <fieldset className={className} aria-busy={connected === null ? true : undefined}>
       <legend className="font-display text-h3 text-ink">Sell on</legend>
       <div className="mt-3 flex flex-wrap gap-2.5">
-        {MARKETPLACES.map((m) => {
-          if (!m.supported) {
-            // All four read "On the roadmap", as on the landing page and every other screen (prod QA 9 Nov).
-            return (
-              <UnavailableHint key={m.id} reason={`${m.name}: ${ROADMAP.reason}`}>
-                <span
-                  className="flex h-11 items-center gap-2.5 rounded-control border border-dashed border-line-strong pr-3 pl-2 font-medium text-ink-3"
-                  data-testid={`list-on-roadmap-${m.id}`}
-                >
-                  <MarketplaceTile id={m.id} size="sm" />
-                  {m.short}
-                  <ComingSoon>{ROADMAP.label}</ComingSoon>
-                </span>
-              </UnavailableHint>
-            )
-          }
+        {MARKETPLACES.filter((m) => m.supported).map((m) => {
           // Accounts still loading: pre-selection is not known yet, so the choice waits for it.
           if (connected === null) return <Skeleton key={m.id} className="h-11 w-36 rounded-control" />
           const id = m.id as Marketplace
@@ -144,6 +145,7 @@ export function ListOnPicker({
             </label>
           )
         })}
+        {foldRoadmap ? <RoadmapFoldChip>{roadmapChips}</RoadmapFoldChip> : roadmapChips}
       </div>
       {notes && Object.keys(notes).length ? (
         <ul className="mt-2 flex flex-col gap-0.5" data-testid="list-on-notes">

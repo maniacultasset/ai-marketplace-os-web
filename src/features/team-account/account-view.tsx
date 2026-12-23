@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { Icon, IconGlyph, IconTile } from '@/components/la/icons'
+import { SupportDetails } from '@/components/la/support-details'
 import { useState, type ReactNode } from 'react'
 import { isApiError } from '@/api/errors'
 import { ErrorState } from '@/components/states/error-state'
@@ -17,33 +18,6 @@ import { logout, switchTenant, tenantName, useMe } from '@/lib/auth'
 import { useCan } from '@/lib/permissions'
 import { toastError } from '@/lib/toast'
 import { initials, ROLE_INFO } from './roles'
-
-function CopyValue({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <code className="truncate font-mono text-xs text-foreground/80" title={value}>
-        {value}
-      </code>
-      <button
-        type="button"
-        aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
-        className="-my-2 inline-flex size-10 tactile shrink-0 items-center md:size-8 justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground active:bg-pressed active:shadow-pressed focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-        onClick={() =>
-          void navigator.clipboard
-            ?.writeText(value)
-            .then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            })
-            .catch(() => undefined)
-        }
-      >
-        {copied ? <Icon name="check" size={14} className="text-success" /> : <Icon name="copy" size={14} />}
-      </button>
-    </span>
-  )
-}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -119,13 +93,14 @@ function ProfileCard() {
             <span className="text-[0.8125rem] text-muted-foreground">{role.summary}</span>
           </span>
         </Field>
-        <Field label="User ID">
-          <CopyValue value={me.user_id} label="user ID" />
-        </Field>
-        <Field label="Brand ID">
-          <CopyValue value={me.tenant_id} label="brand ID" />
-        </Field>
       </dl>
+      <SupportDetails
+        className="border-t px-5 py-2"
+        rows={[
+          { label: 'User ID', value: me.user_id, copy: 'user ID', testId: 'account-user-id' },
+          { label: 'Brand ID', value: me.tenant_id, copy: 'brand ID', testId: 'account-brand-id' },
+        ]}
+      />
     </Card>
   )
 }

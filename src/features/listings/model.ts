@@ -52,7 +52,7 @@ export const STATUS_META: Record<ListingStatus, { label: string; tone: Tone; hin
   created: { label: 'Draft', tone: 'muted', hint: 'No content yet. Generate it to start.' },
   generating: { label: 'Generating', tone: 'brand', hint: 'AI is writing this listing.' },
   validated: { label: 'Ready to approve', tone: 'brand', hint: 'Passed every check. A reviewer can approve it.' },
-  needs_review: { label: 'Needs review', tone: 'warning', hint: 'Passed with warnings. Read them before approving.' },
+  needs_review: { label: 'Has warnings', tone: 'warning', hint: 'Passed with warnings. Read them before approving.' },
   approved: { label: 'Approved', tone: 'success', hint: 'Approved. It can be published.' },
   publishing: { label: 'Publishing', tone: 'brand', hint: 'Being sent to the marketplace.' },
   published: { label: 'Published', tone: 'success', hint: 'Sent to the marketplace.' },
@@ -369,7 +369,7 @@ export function approveEligibility<T extends BulkRow>(rows: readonly T[]): Eligi
       out.skipped.push({ listing: r, reason: 'Already approved' })
     else if (!REVIEWABLE.has(r.status)) out.skipped.push({ listing: r, reason: STATUS_META[r.status].label })
     else if (multi && r.status !== 'validated')
-      out.skipped.push({ listing: r, reason: 'Needs review: approve it on its own' })
+      out.skipped.push({ listing: r, reason: 'With warnings: approve it on its own' })
     else out.eligible.push(r)
   }
   return out
@@ -398,7 +398,7 @@ export const publishItems = (rows: readonly BulkRow[]): PublishItem[] =>
 export const ITEM_ERROR_COPY: Partial<Record<ErrorCode, string>> = {
   MAKER_CHECKER_VIOLATION: 'You generated or edited this version, so someone else must approve it.',
   STALE_VERSION: 'The listing changed or its checks are out of date. Open it, run checks, and try again.',
-  BULK_APPROVE_REQUIRES_VALIDATED: 'It needs review. Approve it on its own after reading the warnings.',
+  BULK_APPROVE_REQUIRES_VALIDATED: 'It has warnings. Read them, then approve it on its own.',
   INVALID_STATUS_TRANSITION: 'Its current status doesn’t allow this.',
   LISTING_BUSY: 'It is generating or publishing right now.',
   LISTING_PAUSED: 'The listing is paused.',

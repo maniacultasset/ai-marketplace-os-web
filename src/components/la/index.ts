@@ -48,4 +48,5 @@ export { CHIP_META, Glyph, StatusChip, TagChip, type ChipStatus } from './status
 export { RouteTabs, Segmented, type RouteTab, type SegmentOption } from './tabs'
 export { ComingSoon, NOT_YET, RoadmapChip, UnavailableButton, UnavailableHint, WaitlistButton } from './unavailable'
 export { ROADMAP } from './roadmap'
+export { RoadmapFoldChip, RoadmapFoldItem } from './roadmap-fold'
 export { CONCEPT_ICON } from './concept-icons'

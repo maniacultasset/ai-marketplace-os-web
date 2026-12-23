@@ -32,7 +32,6 @@ import {
   issueHeadline,
   MARKETPLACE_LABEL,
   suggestionTexts,
-  TASK_KIND_LABEL,
   TASK_STATUS_LABEL,
   type Issue,
   type Task,
@@ -69,7 +68,7 @@ import { answerApprovalLine, useOwnerMayApproveOwn } from '@/features/team-accou
 import { AccountTask } from './account-task'
 import { useListingIssues, useProductsById, type ProductsById, type ProductSummary } from './api'
 import { Ago, CodeBlock, FixTrail, KeyValues } from './parts'
-import { withoutApiText } from '@/lib/seller-text'
+import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
 /** The sentence the brief asks for, shown next to the disabled answer controls. */
 export const ANSWER_SOON = 'Answering from here is coming soon.'
@@ -354,7 +353,7 @@ function TaskDetail({
         {position ? <span className="text-caption text-ink-3">{position}</span> : null}
         <div className="mt-0.5 flex flex-wrap items-start gap-x-3 gap-y-1">
           <h2 className="font-display text-[22px] leading-7 font-bold text-ink lg:text-[28px] lg:leading-[34px]" data-testid="task-question">
-            {task.question}
+            {withAcronyms(task.question)}
           </h2>
           {!open && outcome?.kind !== 'closed' ? (
             <StatusChip status={shown.status === 'cancelled' ? 'not-listed' : 'live'}>{outcome ? 'Answered' : TASK_STATUS_LABEL[shown.status]}</StatusChip>
@@ -387,7 +386,6 @@ function TaskDetail({
                 product ? `${product.sku} · ${product.title}` : task.product_id ? 'One product' : null,
                 // An account task's target is an internal path (account.error_review): not shown.
                 fact ? factLabel(fact) : account ? 'Your marketplace account' : fieldLabel(task.target_path),
-                TASK_KIND_LABEL[task.kind],
               ]
                 .filter(Boolean)
                 .join(' · ')}

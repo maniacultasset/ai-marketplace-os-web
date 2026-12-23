@@ -9,6 +9,7 @@ import {
   eventText,
   fixStepView,
   fixUnavailable,
+  healthSentence,
   earlierStops,
   latestRound,
   noChangeView,
@@ -363,5 +364,24 @@ describe('noChangeView: the fix list and the fix panel say the same thing', () =
     expect(v.title).toBe('No content change needed')
     expect(v.head).toContain('not a full pass')
     expect(v.panel).toContain('not a full pass')
+  })
+})
+
+describe('healthSentence', () => {
+  const base = { past: false, critical: false, issues: [], quiet: null, complianceState: 'clear' }
+  const of = (over: Partial<Parameters<typeof healthSentence>[0]>) => healthSentence({ ...base, ...over })?.text ?? null
+
+  it('counts what reaches Medium, and calls a clean report done only when it is', () => {
+    expect(of({ issues: [{ severity: 'high' }, { severity: 'medium' }, { severity: 'low' }] })).toBe('2 things to fix.')
+    expect(of({ issues: [{ severity: 'medium' }] })).toBe('1 thing to fix.')
+    expect(of({ issues: [{ severity: 'low' }] })).toBe('No change needed.')
+    expect(of({ complianceState: 'issues' })).toBe('No text change needed. Check the compliance problems on this page.')
+    expect(of({ quiet: noChangeView('coverage', true), complianceState: 'unknown' })).toBe('Nothing to fix yet.')
+    expect(of({ quiet: noChangeView('compliance', true), complianceState: 'unknown' })).toBe('Not graded yet.')
+  })
+
+  it('stays quiet on a Critical or a past report', () => {
+    expect(of({ critical: true, issues: [{ severity: 'critical' }] })).toBeNull()
+    expect(of({ past: true, issues: [{ severity: 'medium' }] })).toBeNull()
   })
 })

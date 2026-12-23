@@ -8,6 +8,7 @@
  * Confirm is `PATCH /products/{id} {confirm_attributes: [key]}`; reject is `{attributes: {key: null}}`.
  */
 import type { Schema } from '@/api/types'
+import { withAcronyms } from '@/lib/seller-text'
 import { imageLabel } from '@/features/analytics-images/images/report'
 
 export type PhotoFact = Schema<'PhotoFactOut'>
@@ -53,7 +54,7 @@ export function factLabel(key: string): string {
   const known = LABEL[key]
   if (known) return known
   const words = key.replace(/_/g, ' ').trim()
-  return words ? words.charAt(0).toLocaleUpperCase('en') + words.slice(1) : key
+  return words ? withAcronyms(words.charAt(0).toLocaleUpperCase('en') + words.slice(1)) : key
 }
 
 /** "v-neck" → "V-neck", true → "Yes". Values stay as the backend wrote them otherwise. */

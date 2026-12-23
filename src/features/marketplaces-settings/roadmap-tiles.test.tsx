@@ -52,6 +52,7 @@ const { MarketplacesStep } = await import('@/features/onboarding/marketplaces-st
 afterEach(cleanup)
 
 const ROADMAP_IDS = ['myntra', 'ajio', 'meesho', 'nykaa'] as const
+const fold = () => screen.getByRole('button', { name: '4 more on the roadmap: Myntra, AJIO, Meesho, Nykaa Fashion' })
 
 describe('roadmap tiles never show Connect (MKT-11)', () => {
   it('on the Marketplaces page: only Amazon and Flipkart have rows that can connect', () => {
@@ -60,6 +61,11 @@ describe('roadmap tiles never show Connect (MKT-11)', () => {
         <MarketplaceConnections onSelect={vi.fn()} />
       </TooltipProvider>,
     )
+    // One closed line, whatever comes back for them; it opens to the four rows, and closes again.
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('On the roadmap')).toBeNull()
+    fireEvent.click(fold())
+    expect(within(screen.getByRole('list', { name: 'On the roadmap' })).getAllByRole('listitem')).toHaveLength(4)
     for (const id of ROADMAP_IDS) {
       const row = screen.getByTestId(`marketplace-row-${id}`)
       expect(row.textContent).toContain('On the roadmap')
@@ -76,6 +82,8 @@ describe('roadmap tiles never show Connect (MKT-11)', () => {
         <MarketplacesStep />
       </TooltipProvider>,
     )
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(fold())
     for (const id of ROADMAP_IDS) {
       const row = screen.getByTestId(`setup-mp-${id}`)
       expect(row.textContent).toContain('On the roadmap')
@@ -94,5 +102,9 @@ describe('roadmap tiles never show Connect (MKT-11)', () => {
       expect(within(detail).queryByRole('button', { name: /connect/i })).toBeNull()
       expect(screen.queryByTestId('setup-connect')).toBeNull()
     }
+    // Closing the line keeps the choice and its detail.
+    fireEvent.click(fold())
+    expect(screen.queryByTestId('setup-mp-nykaa')).toBeNull()
+    expect(screen.getByTestId('setup-mp-detail').textContent).toContain('Nykaa Fashion')
   })
 })

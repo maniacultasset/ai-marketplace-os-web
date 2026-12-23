@@ -7,8 +7,8 @@
  *                                 callback lands on /marketplaces/connected, which confirms it.
  *                                 501 = OAuth not configured on this server.
  * Only Amazon and Flipkart exist in the API; Flipkart reads "Coming soon" with no Connect while
- * publishing there is not open. Myntra, AJIO, Meesho and Nykaa Fashion read "On the roadmap" with a
- * disabled "Join waitlist" (no waitlist API). Pickup locations, shipping defaults, listing permissions and
+ * publishing there is not open. Myntra, AJIO, Meesho and Nykaa Fashion sit in one closed row
+ * (la/roadmap-fold) and read "On the roadmap" with a disabled "Join waitlist" (no waitlist API). Pickup locations, shipping defaults, listing permissions and
  * brand-authorisation upload have no API: shown disabled, or left out where showing a value would
  * mislead (listing permissions).
  * "Finish setup" needs one `active` account (hi-fi behaviour), then goes to Home.
@@ -21,9 +21,10 @@ import { isNotImplemented } from '@/api/errors'
 import { Banner } from '@/components/la/banner'
 import { LaCard } from '@/components/la/cards'
 import { Icon } from '@/components/la/icons'
-import { MARKETPLACES, MarketplaceTile, type MarketplaceId, type MarketplaceInfo } from '@/components/la/marketplace'
+import { hasAdapter, MARKETPLACES, MarketplaceTile, type MarketplaceId, type MarketplaceInfo } from '@/components/la/marketplace'
 import { StatusChip, TagChip } from '@/components/la/status-chip'
 import { ROADMAP } from '@/components/la/roadmap'
+import { RoadmapFoldItem } from '@/components/la/roadmap-fold'
 import { ComingSoon, NOT_YET, UnavailableButton, WaitlistButton } from '@/components/la/unavailable'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
@@ -61,6 +62,17 @@ export function MarketplacesStep() {
       ? `You can start on ${active.map((a) => MARKETPLACES.find((m) => m.id === a.marketplace)!.name).join(' and ')} now.`
       : 'Connect at least one marketplace to finish setup. You can also skip and do it later.'
 
+  const row = (m: MarketplaceInfo) => (
+    <MarketplaceRow
+      key={m.id}
+      info={m}
+      account={m.supported && live ? live[m.id as Marketplace] : null}
+      loading={m.supported && !live}
+      selected={shown === m.id}
+      onSelect={() => setSelected(m.id)}
+    />
+  )
+
   return (
     <>
       <SetupBody step={2}>
@@ -76,16 +88,8 @@ export function MarketplacesStep() {
               </LaCard>
             ) : (
               <ul aria-label="Marketplaces" className="flex flex-col gap-2.5">
-                {MARKETPLACES.map((m) => (
-                  <MarketplaceRow
-                    key={m.id}
-                    info={m}
-                    account={m.supported && live ? live[m.id as Marketplace] : null}
-                    loading={m.supported && !live}
-                    selected={shown === m.id}
-                    onSelect={() => setSelected(m.id)}
-                  />
-                ))}
+                {MARKETPLACES.filter((m) => m.supported).map(row)}
+                <RoadmapFoldItem holdsSelected={!hasAdapter(shown)}>{MARKETPLACES.filter((m) => !m.supported).map(row)}</RoadmapFoldItem>
               </ul>
             )}
             <ApprovalRule className="mt-2" />

@@ -31,7 +31,7 @@ const BY_STATUS: Record<Exclude<ListingStatus, 'published'>, ChipView> = {
   created: { status: 'draft', label: 'Draft' },
   generating: { status: 'working', label: 'Working' },
   validated: { status: 'ready', label: 'Ready to approve' },
-  needs_review: { status: 'needs-you', label: 'Needs review' },
+  needs_review: { status: 'needs-you', label: 'Has warnings' },
   approved: { status: 'ready', label: 'Ready to list' },
   publishing: { status: 'working', label: 'Submitting' },
   blocked: { status: 'blocked', label: 'Blocked' },
@@ -56,10 +56,13 @@ export function needsYourInfo(l: DisplayFields): boolean {
   return l.display_state === 'needs_you'
 }
 
-/** "Needs your info · 6": the count is the open blocking issues on the current version. */
+/**
+ * The one headline of a listing that waits for the seller: "Needs you · 6 to fix". The count is
+ * the server's (the open blocking issues on the current version); no screen counts its own.
+ */
 export function needsYourInfoLabel(l: DisplayFields): string {
   const n = l.needs_you_count ?? 0
-  return n > 0 ? `Needs your info · ${n}` : 'Needs your info'
+  return n > 0 ? `Needs you · ${n} to fix` : 'Needs you'
 }
 
 /** What every screen says about an approved Amazon listing while Amazon publishing is switched off. */

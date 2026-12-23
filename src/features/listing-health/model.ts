@@ -160,6 +160,27 @@ export function noChangeView(
   return null
 }
 
+/**
+ * The page's first sentence, from the report itself and never from the band alone: a good band can
+ * still have something to fix. `link` is the rest of a sentence about the fix list: the page links it there.
+ * Null when Critical (the banner says it) and on a past report. Low issues are ideas, not counted.
+ */
+export function healthSentence(input: {
+  past: boolean
+  critical: boolean
+  issues: readonly { severity: string }[]
+  /** `noChangeView`: the report is not graded, or compliance was not measured. */
+  quiet: { title: string } | null
+  complianceState: string
+}): { text: string; link: string | null } | null {
+  if (input.past || input.critical) return null
+  const n = input.issues.filter((i) => i.severity === 'critical' || i.severity === 'high' || i.severity === 'medium').length
+  if (n) return n === 1 ? { text: '1 thing to fix.', link: 'See it below.' } : { text: `${n} things to fix.`, link: 'Start with the first.' }
+  if (input.quiet) return { text: `${input.quiet.title}.`, link: null }
+  if (input.complianceState !== 'clear') return { text: 'No text change needed. Check the compliance problems on this page.', link: null }
+  return { text: 'No change needed.', link: null }
+}
+
 /** The change-state stepper (2.7): proposed → validated → approved → published → verified live. */
 export const FIX_STEPS: readonly { state: FixState; label: string }[] = [
   { state: 'proposed', label: 'Proposed' },

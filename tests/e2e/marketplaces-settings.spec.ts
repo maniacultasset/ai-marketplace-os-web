@@ -14,6 +14,9 @@ test.describe('marketplaces: p04 list and detail', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Marketplaces' })).toBeVisible()
     await expect(page.getByTestId('marketplace-card-amazon')).toBeVisible()
     await expect(page.getByTestId('marketplace-card-flipkart')).toBeVisible()
+    // The four sit in one closed line that names them; one click opens today's rows.
+    await expect(page.getByTestId('marketplace-row-myntra')).toHaveCount(0)
+    await page.getByRole('button', { name: '4 more on the roadmap: Myntra, AJIO, Meesho, Nykaa Fashion' }).click()
 
     for (const [id, name] of [
       ['myntra', 'Myntra'],
@@ -25,8 +28,8 @@ test.describe('marketplaces: p04 list and detail', () => {
       const join = row.getByRole('button', { name: `Join waitlist for ${name}` })
       await expect(join).toHaveAttribute('aria-disabled', 'true')
       // The reason is the accessible description, and a click calls nothing.
-      await expect(join).toHaveAccessibleDescription(/not supported yet/)
-      await join.click()
+      await expect(join).toHaveAccessibleDescription(/On the roadmap, with no date yet/)
+      await join.click({ force: true }) // it is aria-disabled: Playwright would wait for it to be enabled
       await expect(page).toHaveURL(/\/marketplaces/)
     }
     await expect(page.getByRole('button', { name: /^Connect (Myntra|AJIO|Meesho|Nykaa)/ })).toHaveCount(0)

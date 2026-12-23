@@ -71,6 +71,26 @@ describe('AddChooser', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/add/bulk', search: { on: 'none' } })
   })
 
+  it('folds the four roadmap marketplaces into one chip that opens to all of them', () => {
+    view()
+    const chip = screen.getByRole('button', { name: '4 more on the roadmap' })
+    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('list-on-roadmap-myntra')).toBeNull()
+    expect(screen.getByTestId('list-on-closed-flipkart')).toBeTruthy()
+    expect(screen.getByText(/Myntra, AJIO, Meesho and Nykaa are on the roadmap\./)).toBeTruthy()
+    fireEvent.click(chip)
+    for (const id of ['myntra', 'ajio', 'meesho', 'nykaa']) expect(screen.getByTestId(`list-on-roadmap-${id}`).textContent).toContain('On the roadmap')
+  })
+
+  it('says the SKU rule under the chosen card only, and ties it to that choice', () => {
+    view()
+    const rule = () => document.getElementById(screen.getByRole('radio', { checked: true }).getAttribute('aria-describedby')!)!.textContent
+    expect(rule()).toBe('Each product needs its own SKU. A SKU in use is refused.')
+    fireEvent.click(screen.getByTestId('route-bulk'))
+    expect(rule()).toBe('A row whose SKU you already have updates that product.')
+    expect(screen.getAllByTestId('route-sku-rule')).toHaveLength(1)
+  })
+
   it('arrow keys move both ways through the routes', () => {
     view()
     const group = screen.getByRole('radiogroup')

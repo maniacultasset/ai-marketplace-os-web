@@ -45,7 +45,14 @@ import {
   rawMarketplaceText,
   sentenceCase,
   summarizeListings,
-  taskMeta,
+  itemKind,
+  itemLead,
+  itemStake,
+  fieldBesideTitle,
+  issueStake,
+  issueTitle,
+  rowHeadings,
+  blockingComeFirst,
   visibleItems,
 } from './model'
 
@@ -247,10 +254,54 @@ describe('photo questions on Home (never blocking)', () => {
     expect(t).toEqual({ value: '0', caption: 'Nothing blocks your listings.', note: undefined, aside: '1 photo question. Answer to improve the listing.' })
   })
 
-  it('a photo question row says what answering does; other rows keep their kind', () => {
-    expect(taskMeta(q(1))).toBe('Answer to improve the listing')
-    expect(taskMeta(q(1, { image_id: null }))).toBe('Missing fact')
-    expect(taskMeta(reconnect)).toBe('Reconnect account')
+  const lead = (task: Task, linked: Issue[] = []) => itemLead({ kind: 'task', id: task.id, at: task.created_at, task }, linked)
+
+  it('a row starts with what it holds back: a photo question improves, any other question blocks', () => {
+    expect(lead(q(1))).toBe('Improves a listing')
+    expect(lead(q(1, { image_id: null }))).toBe('Blocks a listing')
+    expect(lead(reconnect)).toBe('Blocks a listing')
+  })
+
+  it('an issue row says it blocks, or that Kuinn has it', () => {
+    const i = (over: Partial<Issue>) => ({ id: U(5), status: 'open', severity: 'error', source: 'rules_engine', error_code: 'FIELD_TOO_LONG', marketplace: 'amazon', ...over }) as Issue
+    const of = (over: Partial<Issue>) => itemLead({ kind: 'issue', id: U(5), at: '', issue: i(over) })
+    expect(of({})).toBe('Blocks a listing')
+    expect(of({ severity: 'warning' })).toBe('Improves a listing')
+    expect(of({ lane: 'seller' } as Partial<Issue>)).toBe('Blocks a listing')
+    expect(of({ lane: 'auto_repair' } as Partial<Issue>)).toBe('Kuinn is fixing')
+    // Kuinn is not held back by these, but a hidden or unbuyable listing is never "optional".
+    expect(issueStake(i({ source: 'monitor', error_code: 'LISTING_SUPPRESSED' }))).toBe('live')
+    expect(issueStake(i({ source: 'monitor', error_code: 'LISTING_NOT_BUYABLE', severity: 'warning' }))).toBe('live')
+    expect(issueStake(i({ source: 'health', error_code: 'HEALTH_CONTENT_WEAK', severity: 'warning' }))).toBe('improves')
+  })
+
+  it('a heading opens each run of rows, in the order they came, and "optional" is said only when it is true', () => {
+    const first = 'Do these first: they block a listing'
+    const optional = 'Optional: these improve a listing'
+    expect(rowHeadings(['blocks', 'blocks', 'improves', 'improves'])).toEqual([first, null, optional, null])
+    // What Kuinn has is not the seller's to do, and a hidden listing is not optional.
+    expect(rowHeadings(['blocks', 'kuinn', 'live', 'improves', 'done'])).toEqual([
+      first,
+      'Kuinn is working on these: nothing to do yet',
+      'Look at these next: a listing has a serious problem',
+      optional,
+      'Done just now',
+    ])
+    expect(rowHeadings(['live', 'improves'])).toEqual(['Look at these first: a listing has a serious problem', optional])
+    expect(rowHeadings([])).toEqual([])
+  })
+
+  it('says the blocking ones come first only over a list with both kinds', () => {
+    expect(blockingComeFirst(['blocks', 'improves'])).toBe(true)
+    expect(blockingComeFirst(['improves', 'improves'])).toBe(false)
+    expect(blockingComeFirst(['blocks', 'kuinn'])).toBe(false)
+    expect(blockingComeFirst(['blocks', 'done'])).toBe(false)
+  })
+
+  it('an error Kuinn or our team has comes after the ones the seller can act on', () => {
+    const issue = (n: number, over: Partial<Issue>) => ({ id: U(n), status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', last_seen_at: `2026-10-0${n}T09:30:00Z`, ...over }) as Issue
+    const rows = mergeInbox([], [issue(5, { severity: 'warning' }), issue(4, { source: 'monitor' }), issue(3, { lane: 'ai_field' }), issue(2, { lane: 'staff' }), issue(1, { lane: 'seller' })])
+    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'kuinn', 'kuinn', 'live', 'improves'])
   })
 
   it('the Inbox lists photo questions after errors and before warnings', () => {
@@ -262,7 +313,7 @@ describe('photo questions on Home (never blocking)', () => {
   it('the API marking a photo question blocking wins', () => {
     const blocking = { ...q(1), blocking: true } as Task
     expect(splitTasks([blocking], false).blocking.n).toBe(1)
-    expect(taskMeta(blocking)).toBe('Missing fact')
+    expect(lead(blocking)).toBe('Blocks a listing')
   })
 })
 
@@ -289,18 +340,18 @@ describe('marketplace cards', () => {
     })
   })
   it('names the one listing to fix and links its product (prod QA 9 Nov, item 22)', () => {
-    const one = { listings: 1, live: 0, partly: 0, working: 0, problem: 1, firstProblem: { productId: 'p1', label: 'Needs your info · 6' } }
+    const one = { listings: 1, live: 0, partly: 0, working: 0, problem: 1, firstProblem: { productId: 'p1', label: 'Needs you · 6 to fix' } }
     expect(marketplaceCard({ status: 'active' }, one, true)).toEqual({
       chip: { status: 'not-listed', label: 'None live yet' },
       sub: '',
       action: null,
-      problem: { productId: 'p1', label: 'Needs your info · 6', text: '1 to fix: Needs your info · 6' },
+      problem: { productId: 'p1', label: 'Needs you · 6 to fix', text: '1 listing: Needs you · 6 to fix' },
     })
     const s = summarizeListings(
       [{ product_id: 'p1', marketplace: 'amazon', status: 'blocked', status_reason: 'validation_errors', marketplace_state: 'not_submitted', display_state: 'needs_you', needs_you_count: 6 }],
       true,
     )
-    expect(s.byMarketplace.amazon.firstProblem).toEqual({ productId: 'p1', label: 'Needs your info · 6' })
+    expect(s.byMarketplace.amazon.firstProblem).toEqual({ productId: 'p1', label: 'Needs you · 6 to fix' })
     expect(problemLabel({ status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted' })).toBe('Publishing failed')
     expect(problemLabel({ status: 'published', marketplace_state: 'rejected' })).toBe('Rejected by the marketplace')
   })
@@ -334,26 +385,29 @@ describe('first run', () => {
     expect(brandProfileDone({ tone: null, guidelines: ['No slang'] })).toBe(true)
   })
   const base = { brandDone: true, manufacturerDone: false, activeAccounts: 1, approverDone: false, hasProducts: false }
-  it('every step comes from a real read and is counted; the first open step is Next', () => {
+  it('every step comes from a real read; the product is the one Next, and the brand profile is not counted', () => {
     const steps = setupSteps(base)
     expect(steps.map((s) => [s.id, s.state, s.chip])).toEqual([
       ['brand', 'done', 'Done'],
-      ['manufacturer', 'next', 'Next'],
+      ['manufacturer', 'todo', 'To do'],
       ['marketplace', 'done', 'Done'],
       ['approver', 'todo', 'To do'],
-      ['product', 'todo', 'To do'],
+      ['product', 'next', 'Next'],
     ])
-    expect(setupProgress(steps)).toEqual({ done: 2, total: 5, line: '3 steps left' })
+    expect(setupProgress(steps)).toEqual({ done: 1, total: 4, line: '3 steps left' })
+    const open = setupSteps({ ...base, brandDone: false })
+    expect(open[0]).toMatchObject({ state: 'todo', chip: 'Optional' })
+    expect(setupProgress(open)).toEqual(setupProgress(steps))
+    expect(setupSteps({ ...base, hasProducts: true }).some((s) => s.state === 'next')).toBe(false)
   })
   it('a teammate who can approve is its own step', () => {
     const steps = setupSteps({ ...base, manufacturerDone: true })
-    expect(steps.find((s) => s.id === 'approver')).toMatchObject({ label: 'Add a teammate who approves', state: 'next' })
+    expect(steps.find((s) => s.id === 'approver')).toMatchObject({ label: 'Add a teammate who approves', state: 'todo' })
     expect(setupProgress(setupSteps({ ...base, manufacturerDone: true, approverDone: true, hasProducts: true })).line).toBe('All done')
   })
-  it('marketplace step reads To do, Next and Done like the others, never a count', () => {
+  it('marketplace step reads To do and Done like the others, never a count', () => {
     const steps = setupSteps({ ...base, manufacturerDone: true, activeAccounts: 0 })
-    expect(steps[2]).toMatchObject({ state: 'next', chip: 'Next' })
-    expect(setupSteps({ ...base, activeAccounts: 0 })[2]).toMatchObject({ state: 'todo', chip: 'To do' })
+    expect(steps[2]).toMatchObject({ state: 'todo', chip: 'To do' })
     expect(setupSteps({ ...base, activeAccounts: 2 })[2]).toMatchObject({ state: 'done', chip: 'Done' })
     expect(setupProgress(steps).line).toBe('3 steps left')
   })
@@ -712,8 +766,29 @@ describe('QA 2026-11-09: one problem, one item', () => {
   it('a photo question with an open error behind it holds the listing back', () => {
     expect(splitTasks([photoTask], false, [linkedError])).toEqual({ blocking: { n: 1, more: false }, improve: { n: 0, more: false } })
     expect(splitTasks([photoTask], false, [])).toEqual({ blocking: { n: 0, more: false }, improve: { n: 1, more: false } })
-    expect(taskMeta(photoTask, [linkedError])).not.toBe('Answer to improve the listing')
-    expect(taskMeta(photoTask, [{ ...linkedError, status: 'resolved' }])).toBe('Answer to improve the listing')
+    const row = { kind: 'task' as const, id: photoTask.id, at: photoTask.created_at, task: photoTask }
+    expect(itemStake(row, [linkedError])).toBe('blocks')
+    expect(itemStake(row, [{ ...linkedError, status: 'resolved' }])).toBe('improves')
+  })
+
+  it('a title says what kind of problem it is and the field, in plain words', () => {
+    const t = (over: Partial<Issue>) => issueTitle(issue(5, '2026-11-08T10:00:00Z', { source: 'schema', field_path: 'listing', ...over }))
+    expect(t({ error_code: 'MISSING_ATTRIBUTE', error_class: 'missing_data', field_path: 'attributes.sleeve_length' })).toBe('Missing: Sleeve length')
+    expect(t({ error_code: 'MISSING_ATTRIBUTE', error_class: 'missing_data', field_path: 'facts.mrp' })).toBe('Missing: MRP')
+    expect(t({ error_code: 'REQUIRED_FIELD_MISSING', error_class: 'missing_data' })).toBe('Missing information')
+    expect(t({ error_code: 'IMAGE_NON_COMPLIANT', error_class: 'media_error', field_path: 'images[0]' })).toBe('Photo problem: Image 1')
+    expect(t({ error_code: 'VALUE_NOT_ALLOWED', error_class: 'invalid_value', field_path: 'attributes.color' })).toBe('Value not accepted: Color')
+    expect(t({ error_code: 'IDENTIFIER_INVALID', error_class: 'identifier_error', field_path: 'facts.identifier' })).toBe('Barcode problem')
+    // Where the class would mislead or say less, the code has its own words.
+    expect(t({ error_code: 'SKU_CONFLICT', error_class: 'identifier_error' })).toBe('SKU already in use')
+    expect(t({ error_code: 'FIELD_TOO_LONG', error_class: 'content_error', field_path: 'content.title' })).toBe('Too long: Title')
+    expect(t({ error_code: 'LISTING_SUPPRESSED', error_class: 'compliance_error', source: 'monitor' })).toBe('Hidden from search')
+    expect(t({ error_code: 'HEALTH_CONTENT_WEAK', error_class: 'content_error', source: 'health', field_path: 'content.title' })).toBe('Listing health')
+    // No class from the API: the code in words.
+    expect(t({ error_code: 'VALUE_NOT_ALLOWED', error_class: undefined as never })).toBe('Value not allowed')
+    // The line under a title names the field only when the title does not.
+    expect(fieldBesideTitle({ error_code: 'HEALTH_CONTENT_WEAK', source: 'health', field_path: 'content.title' })).toBe('Title')
+    expect(fieldBesideTitle({ error_code: 'FIELD_TOO_LONG', field_path: 'content.title' })).toBeNull()
   })
 
   it('issue text for sellers: product first, plain field and kind, no internal path', () => {
