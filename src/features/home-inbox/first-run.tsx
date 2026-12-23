@@ -2,14 +2,15 @@
  * 05 Home, first run: shown while the brand has no listings. The checklist comes from the API:
  *   Brand profile               GET /tenants/me (tone, guidelines or glossary saved)
  *   Brand manufacturer          GET /brand-profile (default_manufacturer set)
- *   Connect a marketplace       GET /marketplaces/accounts (active accounts, of the 2 the API supports)
+ *   Connect a marketplace       GET /marketplaces/accounts (at least one active account)
  *   Add a teammate who approves GET /members (someone else can approve: maker-checker); opens Invite on /team
  *     For an owner who works alone, or once owner approval is on (ADR-0031), the step is "Choose who
  *     approves": it opens the setting on Settings, with Invite as a second way, and is done once
  *     the setting is on or someone else can approve.
  *   Add your first product      GET /products?limit=1
  * The route cards open the V1 add screens (guided form, its photo-first start, bulk spreadsheet),
- * with the brand's connected marketplaces chosen.
+ * with the default marketplaces chosen (`defaultListOn`: the connected ones, else those that allow a
+ * draft before connecting), so the first product always gets a draft.
  */
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
@@ -24,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useBrandProfile } from '@/features/brand/api'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { useBrandManufacturer } from '@/features/products/api'
-import { serializeListOn } from '@/features/products-add/list-on'
+import { defaultListOn, serializeListOn } from '@/features/products-add/list-on'
 import { OWNER_APPROVAL_HASH, useApproverState } from '@/features/team-account/approver'
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -88,7 +89,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
   const setupDone = !loading && !failed && !approverUnknown && steps.every((s) => s.id === 'product' || s.state === 'done')
   const canAdd = can('product:import')
   const selected = ROUTES.find((r) => r.id === route)!
-  const on = serializeListOn(connected)
+  const on = serializeListOn(defaultListOn(connected))
   const go = () => {
     if (route === 'bulk') void navigate({ to: '/add/bulk', search: on ? { on } : {} })
     else void navigate({ to: '/add/guided', search: { ...(on ? { on } : {}), ...(route === 'photos' ? { start: 'photos' as const } : {}) } })

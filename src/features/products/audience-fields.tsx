@@ -22,6 +22,7 @@ export function AudienceSelect({
   className,
   source,
   needed,
+  quiet,
 }: ChipProps & {
   id: string
   value: Gender | ''
@@ -38,7 +39,7 @@ export function AudienceSelect({
       htmlFor={id}
       hint={AUDIENCE_HINT}
       error={error}
-      {...chipFor(!!value, { source, needed }, false, error)}
+      {...chipFor(!!value, { source, needed, quiet }, false, error)}
       submitCount={submitCount}
       confirmFix
       className={className}

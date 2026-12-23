@@ -1,27 +1,56 @@
 /**
- * "List on" (hi-fi p08): which marketplaces the agent drafts for after a product is added.
- * Carried between the add screens in the `on` search param ("amazon,flipkart").
+ * "List on" (hi-fi p08): which marketplaces Kuinn writes a listing for after a product is added.
+ * Carried between the add screens in the `on` search param ("amazon,flipkart"), which has three
+ * states: a list, `none` (the seller unticked them all, which is kept) and absent (no choice was
+ * made, so `defaultListOn` applies).
  * Only API marketplaces can be chosen; the other four read "On the roadmap", disabled with the reason. Flipkart is
  * shown as Coming soon, not choosable, until the brand has it connected (marketplaces/meta
- * `draftOpen`). Pre-selection comes from the brand's connected accounts (GET /marketplaces/accounts).
+ * `draftOpen`). The default comes from the brand's connected accounts (GET /marketplaces/accounts).
  */
 import { ComingSoon, MARKETPLACES, MarketplaceTile, ROADMAP, UnavailableHint } from '@/components/la'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
-import { draftClosedReason, draftOpen } from '@/features/marketplaces/meta'
+import { connectLaterText, draftClosedReason, draftOpen, DRAFTS_BEFORE_CONNECT } from '@/features/marketplaces/meta'
 import { cn } from '@/lib/utils'
 import { ADAPTER_MARKETPLACES, type Marketplace } from './catalog-model'
 
-export function parseListOn(raw: string | undefined | null): Marketplace[] {
-  if (!raw) return []
+/** `on=none`: every marketplace was unticked on purpose. */
+const NONE = 'none'
+
+/** The choice carried in `on`: a list, `[]` when all were unticked, null when no choice was made. */
+export function parseListOn(raw: string | undefined | null): Marketplace[] | null {
+  if (!raw) return null
   const want = raw.split(',').map((s) => s.trim())
-  return ADAPTER_MARKETPLACES.filter((m) => want.includes(m))
+  const known = ADAPTER_MARKETPLACES.filter((m) => want.includes(m))
+  return known.length || want.includes(NONE) ? known : null
 }
 
-export function serializeListOn(ms: readonly Marketplace[]): string | undefined {
-  const kept = ADAPTER_MARKETPLACES.filter((m) => ms.includes(m))
-  return kept.length ? kept.join(',') : undefined
+/** The `on` value for a choice; undefined (left out of the link) while no choice was made. */
+export function serializeListOn(ms: readonly Marketplace[] | null | undefined): string | undefined {
+  if (!ms) return undefined
+  if (!ms.length) return NONE
+  return ADAPTER_MARKETPLACES.filter((m) => ms.includes(m)).join(',') || undefined
+}
+
+/**
+ * The marketplaces ticked before the seller chooses: the connected ones, or, when nothing is
+ * connected yet, those that allow a draft before connecting. So a new brand's first product always
+ * gets a draft. A tick spends nothing: a draft starts only when the seller presses the button.
+ */
+export function defaultListOn(connected: readonly Marketplace[]): Marketplace[] {
+  return connected.length ? [...connected] : ADAPTER_MARKETPLACES.filter((m) => DRAFTS_BEFORE_CONNECT[m])
+}
+
+/**
+ * The choice an add screen works with: the one carried in `on`, else the default once the accounts
+ * are read. `pending` until then: a save must wait, or the product would be saved with no draft.
+ */
+export function useListOnChoice(raw: string | undefined | null): { listOn: Marketplace[]; pending: boolean } {
+  const choice = parseListOn(raw)
+  const { connected } = useConnectedMarketplaces()
+  const listOn = choice ?? (connected ? defaultListOn(connected) : null)
+  return { listOn: listOn ?? [], pending: listOn === null }
 }
 
 /** Marketplaces with a live (non-revoked) account; null while the accounts are loading. */
@@ -31,20 +60,33 @@ export function useConnectedMarketplaces(): { connected: Marketplace[] | null; e
   return { connected: ADAPTER_MARKETPLACES.filter((m) => q.data.live[m]?.status === 'active'), error: null }
 }
 
+/** "Myntra, AJIO, Meesho and Nykaa": every marketplace the picker shows as on the roadmap. */
+const ROADMAP_NAMES = MARKETPLACES.filter((m) => !m.supported)
+  .map((m) => m.short)
+  .join(', ')
+  .replace(/, ([^,]+)$/, ' and $1')
+
 export function ListOnPicker({
   value,
   onChange,
   connected,
+  connectedUnknown = false,
+  aiPaused = false,
   notes,
   className,
 }: {
   value: readonly Marketplace[]
   onChange: (v: Marketplace[]) => void
   connected: readonly Marketplace[] | null
+  /** The accounts could not be read: nothing is said about what is connected. */
+  connectedUnknown?: boolean
+  /** AI drafting is paused: the line under the choices never says a draft can be written now. */
+  aiPaused?: boolean
   /** W3C-42: a calm label per marketplace (listing-flow/publish-note); it never disables a choice. */
   notes?: Partial<Record<string, string>>
   className?: string
 }) {
+  const connectLater = connected && !connectedUnknown ? ADAPTER_MARKETPLACES.filter((m) => value.includes(m) && draftOpen(m, connected) && !connected.includes(m)) : []
   return (
     <fieldset className={className} aria-busy={connected === null ? true : undefined}>
       <legend className="font-display text-h3 text-ink">Sell on</legend>
@@ -80,7 +122,7 @@ export function ListOnPicker({
             )
           }
           const on = value.includes(id)
-          const notConnected = connected !== null && !connected.includes(id)
+          const notConnected = !connectedUnknown && !connected.includes(id)
           return (
             <label
               key={m.id}
@@ -112,9 +154,16 @@ export function ListOnPicker({
           ))}
         </ul>
       ) : null}
+      {/* Announced when a tick adds it: the live region is always there. */}
+      <div aria-live="polite">
+        {connectLater.map((m) => (
+          <p key={m} className="mt-2 text-small text-ink-2" data-testid={`list-on-connect-later-${m}`}>
+            {connectLaterText(m, aiPaused ? 'ai_paused' : 'now')}
+          </p>
+        ))}
+      </div>
       <p className="mt-2 text-caption text-ink-3">
-        Pre-selected from your connected marketplaces. A draft can be prepared before you connect; sending it needs a connection.
-        Meesho is coming soon. Myntra, AJIO and Nykaa are not available yet.
+        Kuinn writes a listing for each marketplace you tick. {ROADMAP_NAMES} are on the roadmap.
       </p>
     </fieldset>
   )

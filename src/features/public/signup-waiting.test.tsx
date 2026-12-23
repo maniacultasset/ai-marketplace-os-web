@@ -65,6 +65,20 @@ describe('the password waiting screens', () => {
     vi.unstubAllGlobals()
   })
 
+  it('says "Request access" everywhere: a person checks the request, and nothing promises a time or an email', () => {
+    mount(<SignupPage />, {})
+    expect(screen.getByRole('heading', { level: 1, name: 'Request access' })).toBeTruthy()
+    expect(screen.getByTestId('signup-submit').textContent).toBe('Send request')
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1A person on our team checks your request.',
+      '2Come back any time and check it with this email and password.',
+      '3Once approved, you sign in to your trial workspace and add your first product.',
+    ])
+    expect(document.getElementById('password-hint')!.textContent).toBe('Write it down. Kuinn support can reset it (support@kuinn.in).')
+    expect(screen.getByRole('link', { name: 'support@kuinn.in' }).getAttribute('href')).toMatch(/^mailto:support@kuinn\.in/)
+    expect(document.body.textContent).not.toMatch(/create (your )?account|we will email|within \d/i)
+  })
+
   it('after sending: polls with the handle, never re-sends the password, then continues to sign in', async () => {
     const { calls, user } = mount(<SignupPage />, {
       'POST /signup': () => json(202, { request_id: 'r1', status: 'pending', status_handle: HANDLE }),

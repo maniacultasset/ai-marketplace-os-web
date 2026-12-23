@@ -11,6 +11,8 @@
  */
 import type { Schema } from '@/api/types'
 import { approveEligibility, type ActionState, type ApproveItem, type Listing, type RejectReason } from '@/features/listings/model'
+import { priceGiven, priceQuestion, type PriceQuestion } from '@/features/products/price-question'
+import type { ResolutionAction } from './resolution-model'
 import { codePoints, CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
 
 type BatchResult = Schema<'BatchResult'>
@@ -152,4 +154,48 @@ export function reviewApproveState(
   if (!serverDecides && !historySettled) return { show: true, enabled: false, reason: 'Checking who worked on this version…' }
   if (fixesPending) return { show: true, enabled: false, reason: 'Checking what Kuinn fixed…' }
   return approve
+}
+
+/**
+ * The reason beside an Approve button that is off: the button's own (its hint never shows on a
+ * phone). Null while Approve is on or hidden, and for the short "Checking…" waits.
+ */
+export function approveOffReason(approve: ActionState): string | null {
+  if (!approve.show || approve.enabled || !approve.reason) return null
+  return /^Checking .*…$/.test(approve.reason) ? null : approve.reason
+}
+
+type QuestionRow = Pick<Schema<'TaskOut'>, 'id' | 'kind' | 'product_id' | 'target_path' | 'question'>
+
+/**
+ * Where an `answer` step goes: straight to the price field when the open question is the MRP or the
+ * selling price, else the Inbox. `given`: every question is a price the product has by now, so the
+ * next step is to generate the listing again. A question not among the loaded rows opens the Inbox.
+ */
+export function answerStep(
+  taskIds: readonly string[],
+  open: readonly QuestionRow[],
+  product: Parameters<typeof priceGiven>[1],
+): { given: true } | { given: false; taskId: string | null; price: PriceQuestion | null } {
+  const rows = taskIds.map((id) => ({ id, task: open.find((t) => t.id === id) }))
+  const left = rows.filter((r) => !r.task || !priceGiven(r.task, product))
+  if (rows.length && !left.length) return { given: true }
+  const prices = left.flatMap((r) => (r.task ? (priceQuestion(r.task) ?? []) : []))
+  // MRP first, as on the form: the selling price is checked against it.
+  const price = prices.find((p) => p.field === 'mrp') ?? prices[0] ?? null
+  return { given: false, taskId: left[0]?.id ?? null, price }
+}
+
+/**
+ * The next step beside that reason: what "What Kuinn did" offers, else the question the listing
+ * waits on. Only for a listing that is stuck; an approved or published one waits for nothing.
+ */
+export function approveOffAction(
+  status: Listing['status'],
+  action: ResolutionAction | undefined,
+  questions: readonly { id: string }[],
+): ResolutionAction | null {
+  if (status !== 'blocked' && status !== 'failed') return null
+  if (action && action.kind !== 'none') return action
+  return questions[0] ? { kind: 'answer', taskId: questions[0].id } : null
 }

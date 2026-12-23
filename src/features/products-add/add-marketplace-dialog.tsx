@@ -16,6 +16,7 @@ import { invalidateListingWork } from '@/features/listings/api'
 import { openForDrafts } from '@/features/marketplaces/meta'
 import { useKeys } from '@/lib/query-keys'
 import type { Listing, Marketplace, Product } from './catalog-model'
+import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { ListOnPicker, useConnectedMarketplaces } from './list-on'
 import {
   acceptedSummary,
@@ -51,7 +52,7 @@ export function AddMarketplaceDialog({
   const [chosen, setChosen] = useState<Marketplace[]>(() => [...(initial ?? [])])
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null)
   const [results, setResults] = useState<ItemOutcome[] | null>(null)
-  const { connected } = useConnectedMarketplaces()
+  const { connected, error: accountsError } = useConnectedMarketplaces()
   const contentRef = useRef<HTMLDivElement>(null)
   // Only marketplaces drafts can start for: a Flipkart preset is dropped while Flipkart is not
   // connected, because the picker hides its checkbox and it could not be unticked.
@@ -63,6 +64,7 @@ export function AddMarketplaceDialog({
   const photosNeeded = only ? neededForApproval(viewGaps(only.photo_views, only.size_chart_check, draftable)) : []
   // W3C-42: for one product, the backend's publishable per marketplace as a calm label.
   const publishNotes = usePublishNotes(only?.category, draftable)
+  const aiPaused = useAiPaused()
 
   const run = async (items: readonly GenerateItem[]) => {
     setSending({ done: 0, total: items.length })
@@ -167,7 +169,7 @@ export function AddMarketplaceDialog({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <ListOnPicker value={draftable} onChange={setChosen} connected={connected} notes={publishNotes} />
+            <ListOnPicker value={draftable} onChange={setChosen} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} notes={publishNotes} />
             <div className="rounded-banner border border-line bg-subtle px-4 py-3 text-small text-ink-2" aria-live="polite">
               {draftable.length === 0 ? (
                 'Choose at least one marketplace.'

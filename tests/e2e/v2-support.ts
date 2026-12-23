@@ -49,8 +49,9 @@ export interface Listing {
  * A fresh product and its Amazon draft (stub AI), made through the API as listing-flow.spec does.
  * Kurta sets, as the backend's listing_health.sh: the seeded category with a current Amazon
  * template and evaluation definitions (other categories end a scan `failed`). No price is sent.
+ * `facts` replaces product fields (undefined leaves one out).
  */
-export async function makeListing(request: APIRequestContext, token: string, label = 'V2') {
+export async function makeListing(request: APIRequestContext, token: string, label = 'V2', facts: Record<string, unknown> = {}) {
   const sku = `E2E-${label}-${RUN}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
   const title = `E2E ${label} ${sku}`
   const p = await request.post('/api/v1/products', {
@@ -62,6 +63,7 @@ export async function makeListing(request: APIRequestContext, token: string, lab
       gender: 'women',
       identifier_exemption: true,
       attributes: { color: 'blue', fabric_type: 'cotton', style: 'Straight' },
+      ...facts,
     },
   })
   expect(p.status(), await p.text()).toBe(201)

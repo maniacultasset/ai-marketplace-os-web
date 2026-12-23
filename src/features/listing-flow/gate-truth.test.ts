@@ -103,7 +103,7 @@ describe('gateDetailsLabel', () => {
 })
 
 describe('blockingQuestions (B15)', () => {
-  const task = (over: object = {}) => ({ id: 't1', product_id: 'p1', status: 'open' as const, question: 'What is the colour?', blocking: true, ...over })
+  const task = (over: object = {}) => ({ id: 't1', kind: 'missing_fact' as const, target_path: 'facts.attributes.color', product_id: 'p1', status: 'open' as const, question: 'What is the colour?', blocking: true, ...over })
   const blocked = { status: 'blocked', status_reason: 'human_task_open', product_id: 'p1' } as const
 
   it('names the open questions of this product while the listing waits on one', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptySizeRow } from '@/features/products/intake-model'
-import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, missingCritical, reviveGuided, sectionStates, toProductCreate, validateGuided } from './guided-model'
+import { missingNeeds, type Requirements } from '@/features/products/needs'
+import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
 
 const filled = () => ({ ...emptyGuided(), sku: 'FSH-TEE-001', title: 'Relaxed Cotton Tee', category: 'tshirts' })
 
@@ -60,13 +61,14 @@ describe('guided form', () => {
   it('reports completeness per section', () => {
     const s = sectionStates({ ...filled(), attrs: { fabric_type: 'Jersey' } })
     expect(s.identity).toEqual({ kind: 'done' })
-    expect(s.fabric).toEqual({ kind: 'missing', count: 1 })
+    expect(s.fabric).toEqual({ kind: 'done' })
     expect(s.price).toEqual({ kind: 'missing', count: 1 })
-    expect(s.care).toEqual({ kind: 'missing', count: 2 })
+    // No marketplace asks for wash or iron care, so an empty one is not counted.
+    expect(s.care).toEqual({ kind: 'todo' })
     expect(s.size).toEqual({ kind: 'todo' })
     // SI12: the Front photo is required too.
     expect(s.media).toEqual({ kind: 'missing', count: 1 })
-    expect(missingCritical({ ...filled(), attrs: { fabric_type: 'Jersey' } })).toEqual(['Front photo', 'Fabric composition', 'MRP', 'Wash care', 'Iron care'])
+    expect(missingCritical({ ...filled(), attrs: { fabric_type: 'Jersey' } })).toEqual(['Front photo', 'MRP'])
     expect(missingCritical({ ...filled(), attrs: { fabric_type: 'Jersey' } }, { brandManufacturer: null, hasMain: true, imageCount: 1 })).not.toContain('Front photo')
     // No brand default and no own manufacturer: the manufacturer is missing too.
     const ctx = { brandManufacturer: false, hasMain: true, imageCount: 1 }
@@ -92,6 +94,56 @@ describe('guided form', () => {
     expect(manufacturerGiven(emptyGuided(), false)).toBe(false)
     expect(manufacturerGiven(emptyGuided(), true)).toBe(true)
     expect(manufacturerGiven(emptyGuided(), null)).toBe(true)
+  })
+
+  it('lists what a listing still needs once, with who needs it, and counts the sections from the same list', () => {
+    const ctx = { brandManufacturer: true, hasMain: true, imageCount: 1, amazon: true }
+    const need = (id: string, label: string, by: ('amazon' | 'flipkart')[]) => ({ field: { id, label, keys: [] }, by, text: '' }) as never
+    const list = stillNeeded(emptyGuided(), ctx, [need('hsn_code', 'HSN code', ['flipkart']), need('mrp', 'MRP', ['amazon']), need('package_size', 'Package size', ['flipkart'])], ['amazon', 'flipkart'])
+    expect(list.map((m) => [m.label, m.by.join()])).toEqual([
+      ['Barcode', 'amazon'],
+      ['MRP', 'amazon,flipkart'],
+      ['Package size', 'amazon,flipkart'],
+      ['Package weight', 'amazon'],
+      ['HSN code', 'flipkart'],
+    ])
+    const states = sectionStates(emptyGuided(), ctx, {}, list)
+    expect(states.shipping).toEqual({ kind: 'missing', count: 3 })
+    expect(states.identity).toEqual({ kind: 'missing', count: 1 })
+    // An approved exemption answers the barcode; with Flipkart alone nobody asks for it here.
+    expect(stillNeeded({ ...emptyGuided(), barcode: { ...emptyGuided().barcode, exempt: true } }, ctx, [], ['amazon'])[0]?.label).toBe('MRP')
+    expect(stillNeeded(emptyGuided(), { ...ctx, amazon: false }, [], ['flipkart']).map((m) => m.key)).not.toContain('identifier')
+  })
+
+  it('asks for the fabric type only when the category does: a T-shirt, never a lamp', () => {
+    const ctx = { brandManufacturer: true, hasMain: true, imageCount: 1, amazon: true }
+    const req = (category: string, amazon: string[]) => ({ category, amazon, flipkart: [], levels: { amazon: {}, flipkart: {} }, photo_views: [] }) as unknown as Requirements
+    const labels = (r: Requirements) =>
+      stillNeeded(emptyGuided(), ctx, missingNeeds(r, ['amazon'], { fabric_type: false, color: false, product_size: false }), ['amazon']).map((m) => [m.label, m.by.join()])
+    expect(labels(req('tshirts', ['color', 'fabric_type']))).toContainEqual(['Fabric type', 'amazon'])
+    const lamp = labels(req('home_decor_lamps', ['color', 'product_dimensions']))
+    expect(lamp).toContainEqual(['Product size', 'amazon'])
+    expect(lamp.map(([l]) => l)).not.toContain('Fabric type')
+  })
+
+  it('says everything is filled only when nothing can be added to the list', () => {
+    const open = { answered: true, photosNeeded: 0 }
+    const card = (over: object, missing: unknown[] = [], on: ('amazon' | 'flipkart')[] = ['amazon'], ctx = open) => needsCard({ ...filled(), ...over }, missing, on, ctx)
+    expect(card({})).toEqual({ kind: 'done', title: 'All the needed details are filled', text: 'You can change them any time.' })
+    expect(card({}, [], ['amazon'], { answered: true, photosNeeded: 1 })).toMatchObject({ kind: 'photos', text: 'Some photos are still needed.' })
+    // No answer for the category yet, no category, or no marketplace: the list can still grow.
+    expect(card({}, [], ['amazon'], { answered: false, photosNeeded: 0 })).toMatchObject({ kind: 'so_far', text: 'Your category can add more.' })
+    expect(card({ category: '', kuinnSuggests: true })).toMatchObject({ kind: 'so_far', text: 'Your category can add more.' })
+    expect(card({}, [], [])).toMatchObject({ kind: 'so_far', text: 'Each marketplace can ask for more.' })
+    expect(card({ sku: '' })).toMatchObject({ kind: 'so_far', text: 'Add the name, SKU and category to save.' })
+    expect(card({}, [1])).toMatchObject({ kind: 'list', text: 'You can save without it and add it later.' })
+    expect(card({ category: '' }, [1, 2]).text).toBe('You can save without them and add them later. Your category can add more.')
+  })
+
+  it('titles the list from the data', () => {
+    expect(stillNeededTitle(8, ['amazon'])).toBe('To list on Amazon, Kuinn will also need 8 things')
+    expect(stillNeededTitle(1, ['flipkart', 'amazon'])).toBe('To list on Amazon and Flipkart, Kuinn will also need 1 thing')
+    expect(stillNeededTitle(2, [])).toBe('To list this product, Kuinn will also need 2 things')
   })
 
   it('makes the packed box critical when Amazon is ticked (item 15)', () => {
@@ -254,7 +306,6 @@ describe('section marks (browser findings)', () => {
   })
   it('a composition row with a percent and no fibre is incomplete', () => {
     const v = { ...filled(), attrs: { fabric_type: 'Cotton' }, composition: [{ fibre: 'Cotton', percent: '95' }, { fibre: '', percent: '5' }] }
-    expect(missingCritical(v, ctx)).toContain('Fabric composition')
     expect(sectionStates(v, ctx).fabric).not.toEqual({ kind: 'done' })
     expect(validateGuided(v)['composition.rows.1.fibre']).toBeDefined()
     expect(toProductCreate({ ...v, composition: [{ fibre: 'Cotton', percent: '100' }] }).attributes?.fiber_composition).toBe('100% Cotton')

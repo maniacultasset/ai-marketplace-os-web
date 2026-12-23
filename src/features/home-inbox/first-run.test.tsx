@@ -13,14 +13,14 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
 }))
 
-const s = vi.hoisted(() => ({ approver: 'alone' as string, manufacturer: null as unknown, flipkart: false, selfApproval: false }))
+const s = vi.hoisted(() => ({ approver: 'alone' as string, manufacturer: null as unknown, amazon: true, flipkart: false, selfApproval: false }))
 const ok = <T,>(data: T) => ({ data, isPending: false, isError: false })
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
 vi.mock('@/features/brand/api', () => ({ useBrandProfile: () => ok({ data: { tone: 'Warm', guidelines: [], glossary: {}, owner_self_approval: s.selfApproval } }) }))
 vi.mock('@/features/products/api', () => ({ useBrandManufacturer: () => ok({ data: { default_manufacturer: s.manufacturer } }) }))
 vi.mock('@/features/marketplaces/api', () => ({
   useCurrentMarketplaceAccounts: () =>
-    ok({ live: { amazon: { status: 'active' }, flipkart: s.flipkart ? { status: 'active' } : null } }),
+    ok({ live: { amazon: s.amazon ? { status: 'active' } : null, flipkart: s.flipkart ? { status: 'active' } : null } }),
 }))
 vi.mock('@/features/team-account/approver', () => ({ useApproverState: () => s.approver, OWNER_APPROVAL_HASH: 'owner-approval' }))
 vi.mock('./api', () => ({ useHasProducts: () => ok(false) }))
@@ -44,6 +44,15 @@ describe('FirstRun', () => {
     view()
     fireEvent.click(screen.getByTestId('first-run-add'))
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+  })
+
+  it('with nothing connected it still carries Amazon, so the first product gets a draft', () => {
+    s.amazon = false
+    view()
+    expect(screen.getByTestId('setup-marketplace').textContent).not.toContain('of 2')
+    fireEvent.click(screen.getByTestId('first-run-add'))
+    expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+    s.amazon = true
   })
 
   it('"Photos and basics" is live and opens the guided form on its photos', () => {

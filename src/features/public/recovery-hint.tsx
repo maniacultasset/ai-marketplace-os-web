@@ -14,7 +14,7 @@ export function RecoveryHint({ who }: { who: 'member' | 'new-owner' }) {
   if (who === 'new-owner')
     return (
       <>
-        Use the eye to check what you typed. Write it down somewhere safe. Kuinn support can reset it if you forget ({mail}).
+        Write it down. Kuinn support can reset it ({mail}).
       </>
     )
   return (

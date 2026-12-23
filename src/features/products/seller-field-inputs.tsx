@@ -26,6 +26,7 @@ export function HsnField({
   submitCount,
   source,
   needed,
+  quiet,
 }: ChipProps & {
   id: string
   value: string
@@ -37,7 +38,7 @@ export function HsnField({
   submitCount?: number
 }) {
   const filled = value.trim() !== ''
-  const chip = chipFor(filled, { source: suggested && filled ? { kind: 'suggested' } : source, needed }, false, error)
+  const chip = chipFor(filled, { source: suggested && filled ? { kind: 'suggested' } : source, needed, quiet }, false, error)
   return (
     <LaField
       label="HSN code"
@@ -151,6 +152,7 @@ export function PackageFields({
   source,
   neededSize,
   neededWeight,
+  quiet,
   category,
   className,
   kind = 'package',
@@ -165,6 +167,8 @@ export function PackageFields({
   source?: Source | null
   neededSize?: string
   neededWeight?: string
+  /** As on `ChipProps`: quiet marks beside the labels instead of amber boxes. */
+  quiet?: boolean
   /** The product's category, for the plausibility warning. */
   category?: string | null
   className?: string
@@ -176,8 +180,8 @@ export function PackageFields({
   const sizeError = errors[kind] ?? DIMS.map((d) => errors[`${kind}.${d}`]).find(Boolean)
   const weightError = errors[`${kind}.weight`]
   const set = (k: Dim | 'weight', v: string) => onChange({ ...value, [k]: v })
-  const sizeChip = chipFor(DIMS.some((d) => value[d].trim() !== ''), { source, needed: neededSize }, false, sizeError)
-  const weightChip = chipFor(packageHasWeight(value), { source, needed: neededWeight }, false, weightError)
+  const sizeChip = chipFor(DIMS.some((d) => value[d].trim() !== ''), { source, needed: neededSize, quiet }, false, sizeError)
+  const weightChip = chipFor(packageHasWeight(value), { source, needed: neededWeight, quiet }, false, weightError)
   return (
     <div className={cn('grid gap-x-5 gap-y-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]', className)}>
       <LaField
@@ -255,6 +259,7 @@ export function CountryField({
   hint,
   source,
   needed,
+  quiet,
 }: ChipProps & {
   id: string
   value: string
@@ -284,7 +289,7 @@ export function CountryField({
       htmlFor={id}
       error={error}
       hint={hint ?? 'Where it was made, as on the label.'}
-      {...chipFor(filled, { source, needed }, false, error)}
+      {...chipFor(filled, { source, needed, quiet }, false, error)}
       submitCount={submitCount}
       confirmFix
     >

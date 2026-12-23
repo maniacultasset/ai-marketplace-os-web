@@ -29,6 +29,11 @@ describe('field sources (SI12)', () => {
 
   it('puts a Needed chip on an empty field and marks it as needing input', () => {
     expect(chipFor(false, { needed: 'Flipkart needs this' })).toEqual({ source: { kind: 'needed', detail: 'Flipkart needs this' }, needsInput: true })
+    // The guided form: a quiet mark beside the label, never an amber box or a bare "Needed".
+    expect(chipFor(false, { needed: 'Needed for Amazon', quiet: true }, true)).toMatchObject({ source: undefined, needsInput: false, required: 'Needed for Amazon' })
+    expect(chipFor(false, { quiet: true }, true)).toMatchObject({ needsInput: false })
+    expect('required' in chipFor(false, { quiet: true }, true)).toBe(false)
+    expect(chipFor(false, {}, true).needsInput).toBe(true)
     expect(chipFor(true, { needed: 'Flipkart needs this' })).toEqual({ source: { kind: 'you' }, needsInput: false })
     expect(chipFor(true, { source: { kind: 'sheet' } })).toEqual({ source: { kind: 'sheet' }, needsInput: false })
     expect(chipFor(true, { source: null })).toEqual({ source: undefined, needsInput: false })

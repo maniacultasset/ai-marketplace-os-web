@@ -639,11 +639,14 @@ export function PasswordRules({
   value,
   email,
   displayName,
+  firstPassword = false,
 }: {
   id: string
   value: string
   email: string
   displayName?: string | null
+  /** A new account has no earlier passwords, so the rule about them is left out. */
+  firstPassword?: boolean
 }) {
   const broken = new Set(checkPassword(value, { email, displayName }))
   const empty = value.length === 0
@@ -684,7 +687,7 @@ export function PasswordRules({
           )
         })}
       </ul>
-      {SERVER_RULES.map((r) => (
+      {(firstPassword ? [] : SERVER_RULES).map((r) => (
         <p key={r} className="mt-2 flex items-start gap-2 border-t border-line pt-2 text-caption text-ink-3">
           <Info aria-hidden className="mt-px size-4 shrink-0" />
           <span>{r}. Checked when you save.</span>

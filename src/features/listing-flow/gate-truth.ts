@@ -51,6 +51,8 @@ export function gateTotals(gates: readonly GateResult[]): { blocking: number; wa
   return { blocking, warnings }
 }
 
+type BlockingTask = Pick<Task, 'id' | 'kind' | 'product_id' | 'target_path' | 'status' | 'question' | 'blocking'>
+
 /**
  * The open questions that keep this listing blocked (`blocked/human_task_open`): the product's
  * open tasks, a non-blocking one (a photo question) left out. Empty for any other status, and
@@ -58,8 +60,8 @@ export function gateTotals(gates: readonly GateResult[]): { blocking: number; wa
  */
 export function blockingQuestions(
   listing: Pick<Listing, 'status' | 'status_reason' | 'product_id'>,
-  tasks: readonly Pick<Task, 'id' | 'product_id' | 'status' | 'question' | 'blocking'>[] | undefined,
-): Pick<Task, 'id' | 'question'>[] {
+  tasks: readonly BlockingTask[] | undefined,
+): BlockingTask[] {
   if (listing.status !== 'blocked' || listing.status_reason !== 'human_task_open' || !tasks) return []
   return tasks.filter((t) => t.product_id === listing.product_id && t.status === 'open' && t.blocking !== false)
 }

@@ -43,6 +43,7 @@ export function LaField({
   source,
   required,
   critical,
+  criticalText = 'critical fact',
   needsInput,
   hintAction,
   submitCount,
@@ -59,6 +60,8 @@ export function LaField({
   required?: boolean | string
   /** Critical fact (star mark): never filled by the agent. */
   critical?: boolean
+  /** What the star says to a screen reader. */
+  criticalText?: string
   /** Attention state ("Needed"): the value is missing and blocks a listing. */
   needsInput?: boolean
   /** Inline action on the hint line, e.g. a 22px "Confirm" button. */
@@ -149,7 +152,7 @@ export function LaField({
           <IconGlyph icon={CONCEPT_ICON.critical} size={14} className="mr-1 inline-block -translate-y-px align-middle text-attention" />
         ) : null}
         {label}
-        {critical ? <span className="sr-only"> (critical fact)</span> : null}
+        {critical ? <span className="sr-only"> ({criticalText})</span> : null}
         {requiredText ? <RequiredMark text={requiredText} /> : null}
       </label>
       <div

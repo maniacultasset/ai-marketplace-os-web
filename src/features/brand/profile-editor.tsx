@@ -45,6 +45,7 @@ import {
   rebase,
   takeField,
   toDraft,
+  TONE_LABEL,
   TONE_MAX,
   validateDraft,
   valuesOf,
@@ -279,7 +280,7 @@ export function ProfileEditor({
       <Card className="gap-0 py-0">
         <div className="space-y-1 px-5 pt-5">
           <h2 className="text-[0.9375rem] font-semibold tracking-tight">Voice</h2>
-          <p className="text-sm text-muted-foreground">How every listing sounds: your answers, tone, guidelines and glossary.</p>
+          <p className="text-sm text-muted-foreground">How every listing sounds: your answers, your own words, guidelines and glossary.</p>
         </div>
 
         {brandVoice ? <div className="border-b px-5 pt-4 pb-5">{brandVoice}</div> : null}
@@ -287,8 +288,8 @@ export function ProfileEditor({
         <section className="px-5 pt-4 pb-5">
           <FieldBlock
             id="brand-tone"
-            label={FIELD_LABEL.tone}
-            hint="How the brand sounds, in a few sentences."
+            label={TONE_LABEL}
+            hint="A few plain sentences. Kuinn writes this way."
             error={errors.tone}
             changedByOthers={changedByOthers('tone')}
             counter={canEdit ? { value: fieldLength(draft.tone), max: TONE_MAX } : undefined}
@@ -309,7 +310,7 @@ export function ProfileEditor({
                 onBlur={() => touch('tone')}
               />
             ) : (
-              <ReadText value={t.tone} empty="No tone set." />
+              <ReadText value={t.tone} empty="Not answered yet." />
             )}
           </FieldBlock>
         </section>

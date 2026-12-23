@@ -123,6 +123,15 @@ export function neededText(ms: readonly Marketplace[]): string | null {
   return `${ms.map((m) => NAME[m]).join(' and ')} need this`
 }
 
+/** "Amazon", "Amazon and Flipkart", in a fixed order. */
+export const marketplaceNames = (ms: readonly Marketplace[]) =>
+  ORDER.filter((m) => ms.includes(m))
+    .map((m) => NAME[m])
+    .join(' and ')
+
+/** The guided form's mark beside an empty field: "Needed for Amazon"; undefined when nobody needs it. */
+export const neededForText = (ms: readonly Marketplace[]): string | undefined => (marketplaceNames(ms) ? `Needed for ${marketplaceNames(ms)}` : undefined)
+
 /**
  * Client feedback item 10: the ticked marketplaces whose category template recommends `key`
  * (`levels`: `recommended`). Recommended never means needed: approval does not wait for it.

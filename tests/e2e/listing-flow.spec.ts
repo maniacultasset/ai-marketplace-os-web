@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, loginAs, recordPosts, test, USERS } from './fixtures'
 
 /**
  * Listing flow (hi-fi p12 Agent run, p13 Review and approve, p14 Live confirmation, p18 Mapping
@@ -61,6 +61,7 @@ test.describe('listing flow', () => {
   })
 
   test('generate from the run lane opens a new run with an Idempotency-Key', async ({ page }) => {
+    const bodies = await recordPosts(page, '/listings/generate')
     const { access_token } = await loginAs(page, USERS.acme.operator, '/home')
     const product = await createProduct(page.request, access_token)
     // Start on Flipkart through the API (the UI keeps Flipkart drafts closed until it is connected),
@@ -71,7 +72,9 @@ test.describe('listing flow', () => {
     await page.getByTestId('list-on-amazon').click()
     const sent = await req
     expect(sent.headers()['idempotency-key']).toBeTruthy()
-    expect(sent.postDataJSON()).toMatchObject({ product_id: product.id, marketplace: 'amazon', force_regenerate: false })
+    const posted = await bodies()
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ product_id: product.id, marketplace: 'amazon', force_regenerate: false })
     await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/)
     await expect(page).not.toHaveURL(new RegExp(job_id))
   })
@@ -101,6 +104,7 @@ test.describe('listing flow', () => {
     const detail = await (await page.request.get(`/api/v1/listings/${listing_id}`, { headers: auth(owner.access_token) })).json()
     test.skip(!['validated', 'needs_review'].includes(detail.status), `listing is ${detail.status}`)
 
+    const bodies = await recordPosts(page, '/listings/approve')
     await loginAs(page, USERS.acme.reviewer, `/listings/${listing_id}/review`)
     await page.getByTestId('send-back').click()
     await page.getByRole('combobox', { name: 'Reason' }).click()
@@ -110,7 +114,9 @@ test.describe('listing flow', () => {
     await page.getByTestId('send-back-submit').click()
     const sent = await req
     expect(sent.headers()['idempotency-key']).toBeTruthy()
-    expect(sent.postDataJSON()).toMatchObject({
+    const posted = await bodies()
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({
       items: [{ listing_id, decision: 'reject', reason_code: 'off_brand_voice', feedback: 'Use a warmer tone in the first bullet.', regenerate: true }],
     })
     await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/)

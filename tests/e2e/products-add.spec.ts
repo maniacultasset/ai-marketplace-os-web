@@ -3,8 +3,9 @@
  * /add, /add/guided, /add/variants and /add/bulk. Every assertion reads the API too, so the
  * screen is proven to show real data, never invented numbers.
  */
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { capabilities } from './v2-support'
 
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -31,6 +32,13 @@ async function walk<T>(request: APIRequestContext, token: string, path: string, 
   } while (cursor)
   return all
 }
+
+/** By role, not label text: the label also shows a "Required" mark that is not part of the field's name. */
+const skuField = (page: Page) => page.getByRole('textbox', { name: 'SKU', exact: true })
+
+/** The bulk upload's file input, once the page has read the brand's switches: it takes Excel too with listing health on. */
+const bulkFile = (page: Page, caps: Record<string, boolean>) =>
+  page.getByLabel(caps.listing_health_enabled ? 'CSV or Excel file' : 'CSV file', { exact: true })
 
 test.describe('products table (p07)', () => {
   test('counts come from the API and sum to All', async ({ page }) => {
@@ -132,6 +140,17 @@ test.describe('product detail (p17)', () => {
     const editor = page.getByTestId('product-editor')
     await expect(editor).toBeVisible()
     const save = page.getByTestId('product-save')
+    // Nothing to save, nothing to press. The one thing the editor fills in itself is the category's
+    // HSN code: it says that saving confirms it, and without it Save is off again.
+    const detail = await page.request.get(`/api/v1/products/${style!.id}`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })
+    const p = (await detail.json()) as { hsn_code?: string | null; suggestions?: { hsn_code?: { value?: string | null } | null } | null }
+    const hsn = p.hsn_code ? null : p.suggestions?.hsn_code?.value
+    if (hsn) {
+      await expect(editor.getByLabel('HSN code')).toHaveValue(hsn)
+      await expect(editor.getByText('Saving confirms the suggested HSN code')).toBeVisible()
+      await expect(save).toBeEnabled()
+      await editor.getByLabel('HSN code').fill('')
+    }
     await expect(save).toBeDisabled()
     // The category is fixed once the product has a listing (PATCH refuses it), open before.
     const listings = await walk<{ id: string }>(page.request, tokens.access_token, '/listings', { product_id: style!.id })
@@ -179,7 +198,7 @@ test.describe('add products (p08-p11)', () => {
   test('the old single-product form is retired: /products/new opens the guided form', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/products/new')
     await expect(page).toHaveURL(/\/add\/guided$/)
-    await expect(page.getByLabel('SKU', { exact: true })).toBeVisible()
+    await expect(skuField(page)).toBeVisible()
   })
 
   test('reviewer cannot open the add screens', async ({ page }) => {
@@ -190,7 +209,7 @@ test.describe('add products (p08-p11)', () => {
   test('guided form creates the product with only the filled attributes, then opens variants', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.operator, '/add/guided')
     const sku = `PW-G-${RUN}`
-    await page.getByLabel('SKU', { exact: true }).fill(sku)
+    await skuField(page).fill(sku)
     await page.getByLabel('Product name').fill('PW guided kurta')
     await page.getByRole('button', { name: /^Category/ }).click()
     // A dropdown of the categories the agent can list (lamps only because the seed sells one).
@@ -216,14 +235,22 @@ test.describe('add products (p08-p11)', () => {
 
   test('guided form shows a SKU conflict on the field', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/add/guided')
-    await page.getByLabel('SKU', { exact: true }).fill('KURTA-001')
+    await skuField(page).fill('KURTA-001')
     await page.getByLabel('Product name').fill('Duplicate')
     await page.getByRole('button', { name: /^Category/ }).click()
     await page.getByTestId('g-category-trigger').click()
     await page.getByRole('option', { name: 'Kurta sets' }).click()
     await page.getByRole('button', { name: /^Variants/ }).click()
+    let creates = 0
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/v1/products') && r.method() === 'POST') creates += 1
+    })
     await page.getByTestId('guided-next').click()
-    await expect(page.getByText('This SKU already exists in this brand.')).toBeVisible()
+    // Caught before anything is sent: back on the SKU itself, with the product that has it.
+    await expect(skuField(page)).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByRole('alert').filter({ hasText: 'KURTA-001 is already used by' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open the product that uses it' })).toBeVisible()
+    expect(creates).toBe(0)
   })
 
   test('variants are saved as a family CSV through POST /products/bulk', async ({ page }) => {
@@ -264,28 +291,40 @@ test.describe('add products (p08-p11)', () => {
   })
 
   test('bulk upload lists every column before upload and refuses an unknown one client-side', async ({ page }) => {
-    await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const { access_token } = await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const caps = await capabilities(page.request, access_token)
     await page.getByTestId('bulk-next').click()
     let posted = 0
     page.on('request', (r) => {
       if (r.url().endsWith('/api/v1/products/bulk')) posted += 1
     })
-    await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+    const matched = page.waitForResponse((r) => r.url().endsWith('/api/v1/imports/column-maps') && r.request().method() === 'POST' && r.status() !== 401)
+    await bulkFile(page, caps).setInputFiles({
       name: 'bad.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('seller_sku,product_name,category,Wash\nA,B,kurtas,x\n'),
     })
     const table = page.getByRole('table', { name: 'Column matching' })
-    await expect(table.getByRole('row', { name: /Wash/ })).toContainText('Unknown')
+    for (const name of ['seller_sku', 'product_name', 'category', 'Wash']) await expect(table.getByRole('cell', { name, exact: true }).first()).toBeVisible()
+    // The backend matches the headers. When it looks further than exact names the seller answers for
+    // each unmatched column; else the read-only table calls it Unknown. The file waits either way.
+    const res = await matched
+    const map = (res.ok() ? await res.json() : null) as { status: string; mappings: { method: string }[] } | null
+    const review = !!map && (map.status === 'mapping' || map.mappings.some((m) => ['ai', 'alias', 'fuzzy'].includes(m.method)))
+    const wash = table.getByRole('row', { name: /Wash/ })
+    if (review) await expect(wash).toHaveAttribute('data-review', 'true')
+    else await expect(wash).toContainText('Unknown')
+    await expect(page.getByTestId('bulk-upload')).toHaveText(review ? 'Check the columns first' : 'Fix the columns first')
     await expect(page.getByTestId('bulk-upload')).toBeDisabled()
     expect(posted).toBe(0)
   })
 
   test('bulk upload takes style_number and fabric_composition, warns about photo links and lists products that need photos', async ({ page }) => {
-    await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const { access_token } = await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const caps = await capabilities(page.request, access_token)
     await page.getByTestId('bulk-next').click()
     const sku = `PW-BP-${RUN}`
-    await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+    await bulkFile(page, caps).setInputFiles({
       name: 'photos.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
@@ -295,9 +334,11 @@ test.describe('add products (p08-p11)', () => {
     const table = page.getByRole('table', { name: 'Column matching' })
     await expect(table.getByRole('row', { name: /style_number/ })).toContainText('OK')
     await expect(table.getByRole('row', { name: /fabric_composition/ })).toContainText('OK')
-    await expect(table.getByRole('row', { name: /main_image/ })).toContainText('Not used')
+    // Photo links are downloaded only with sheet photos on; the screen says which it is.
+    const photos = caps.sheet_photos_enabled
+    await expect(table.getByRole('row', { name: /main_image/ })).toContainText(photos ? 'OK' : 'Not used')
     await expect(page.getByText('1 row has photo links')).toBeVisible()
-    await expect(page.getByTestId('photo-link-note').first()).toContainText('a bad link still fails the row')
+    await expect(page.getByTestId('photo-link-note').first()).toContainText(photos ? 'A link that is not https fails its row' : 'a bad link still fails the row')
     await expect(page.getByTestId('link-problems')).toHaveCount(0)
     const accepted = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk') && r.request().method() === 'POST' && r.status() !== 401)
     await page.getByTestId('bulk-upload').click()
@@ -311,10 +352,11 @@ test.describe('add products (p08-p11)', () => {
   })
 
   test('bulk upload: check step reads the import report and its rows', async ({ page }) => {
-    await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const { access_token } = await loginAs(page, USERS.acme.operator, '/add/bulk')
+    const caps = await capabilities(page.request, access_token)
     await page.getByTestId('bulk-next').click()
     const sku = `PW-B-${RUN}`
-    await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+    await bulkFile(page, caps).setInputFiles({
       name: 'ok.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(`seller_sku,product_name,category\n${sku},PW bulk kurta,kurtas\n`),

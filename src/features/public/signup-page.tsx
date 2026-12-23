@@ -42,6 +42,8 @@ import { TimeAgo } from '@/features/signup-admin/time'
 import { useCountdown } from '@/features/signup-admin/use-countdown'
 import { useGoogleEnabled } from '@/features/google/api'
 import { GoogleEntry } from '@/features/google/google-button'
+import { PasswordRules } from '@/features/mfa/components'
+import { checkPassword } from '@/features/mfa/password-rules'
 import { isCoarsePointer } from '@/lib/pointer'
 import { filterInput, FORM_VALIDATION_MODE, phoneChars } from '@/lib/validation'
 import { AsideLink, AuthColumn, AuthFrame, FormAlert } from './auth-frame'
@@ -70,10 +72,16 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
     ...FORM_VALIDATION_MODE,
   })
   const { errors, submitCount } = form.formState
+  const [password, email, ownerName] = form.watch(['password', 'email', 'owner_name'])
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null)
     const body = toSignupBody(values)
+    // The server's rules, checked here first: a refused password used to name them one at a time.
+    if (checkPassword(body.password, { email: body.email, displayName: body.owner_name }).length) {
+      form.setError('password', { message: 'Meet every rule in the list.' }, { shouldFocus: true })
+      return
+    }
     try {
       const out = await create.mutateAsync(body)
       const handle = out.status_handle ?? null
@@ -109,7 +117,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
           ) : (
             <>
               <div>
-                <h1 className="text-h1 text-ink">Create your account</h1>
+                <h1 className="text-h1 text-ink">Request access</h1>
                 <p className="mt-2 text-body text-ink-2">List once. Sell on every marketplace.</p>
               </div>
               {formError ? (
@@ -119,7 +127,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                   message={`${formError.message}${locked ? ` Try again in ${countdown.left} s.` : ''}`}
                 />
               ) : null}
-              <GoogleEntry intent="signup" returnTo="/home" divider="or sign up with email" />
+              <GoogleEntry intent="signup" returnTo="/home" divider="or request access with email" />
               <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="signup-card">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <LaField label="Brand name" htmlFor="brand_name" error={errors.brand_name?.message} submitCount={submitCount} confirmFix>
@@ -173,10 +181,17 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                     autoComplete="new-password"
                     placeholder={`At least ${PASSWORD_MIN} characters`}
                     aria-invalid={!!errors.password}
-                    aria-describedby={fieldHintId('password')}
+                    aria-describedby={`${fieldHintId('password')} signup-password-rules`}
                     {...form.register('password')}
                   />
                 </LaField>
+                {password ? (
+                  <PasswordRules id="signup-password-rules" value={password} email={email} displayName={ownerName} firstPassword />
+                ) : (
+                  <p id="signup-password-rules" className="-mt-2 text-small text-ink-2">
+                    Use a capital letter, a small letter, a number, and a symbol or space.
+                  </p>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <LaField label={<Optional>Phone</Optional>} htmlFor="phone" error={errors.phone?.message} submitCount={submitCount} confirmFix>
                     <Input
@@ -244,7 +259,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                 </div>
                 <Button type="submit" size="lg" className="w-full" disabled={submitting || locked} data-testid="signup-submit">
                   {submitting ? <Spinner data-icon="inline-start" /> : null}
-                  {locked ? `Try again in ${countdown.left} s` : submitting ? 'Sending request…' : 'Create account'}
+                  {locked ? `Try again in ${countdown.left} s` : submitting ? 'Sending request…' : 'Send request'}
                 </Button>
               </form>
               <p className="text-small text-ink-2">
@@ -272,7 +287,10 @@ function Optional({ children }: { children: ReactNode }) {
   )
 }
 
-/** Replaces the design's email-code card: there are no emails, a person reviews every request. */
+/**
+ * Replaces the design's email-code card: a person reviews every request. It promises no waiting time
+ * and no email.
+ */
 function HowAccessWorks() {
   return (
     <LaCard pad="sm" className="mt-2">
@@ -282,9 +300,9 @@ function HowAccessWorks() {
       </div>
       <ol className="mt-3.5 flex flex-col gap-2.5 text-small text-ink-2">
         {[
-          'We don’t send an email code. A person on our team reviews every request instead.',
-          'Check where your request stands any time with the email and password you choose here.',
-          'Once approved, your brand gets a trial workspace and you sign in as its owner.',
+          'A person on our team checks your request.',
+          'Come back any time and check it with this email and password.',
+          'Once approved, you sign in to your trial workspace and add your first product.',
         ].map((t, i) => (
           <li key={t} className="flex gap-3">
             <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--tile-brand-line)] bg-[var(--tile-brand-bg)] text-caption font-bold text-[var(--tile-brand-fg)] shadow-raised-sm">

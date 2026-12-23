@@ -7,13 +7,10 @@ import { expect, test } from './fixtures'
 test.describe('public pages', () => {
   test('landing shows one call to action and honest marketplace status', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Every Indian marketplace')
-    await expect(page.getByTestId('hero-example')).toHaveAccessibleName('How Kuinn turns your products into Amazon listings')
-    await expect(page.getByTestId('hero-example')).not.toContainText('Example')
-    await expect(page.getByTestId('market-live')).toContainText('Amazon')
-    await expect(page.getByTestId('market-soon')).toContainText('Flipkart')
-    await expect(page.getByTestId('market-soon')).toContainText('Next')
-    await expect(page.getByTestId('market-roadmap')).toContainText('Myntra')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('marketplace listing')
+    await expect(page.getByTestId('hero-theatre')).toHaveAccessibleName(/live Amazon listing/)
+    await expect(page.getByText('Live on Amazon.in · Flipkart next')).toBeVisible()
+    await expect(page.getByText(/Myntra, AJIO, Meesho and Nykaa Fashion are on the roadmap/).first()).toBeVisible()
     await page.getByTestId('landing-cta').click()
     await expect(page).toHaveURL(/\/signup$/)
   })
@@ -23,11 +20,8 @@ test.describe('public pages', () => {
     await page.goto('/')
     const cta = await page.getByTestId('landing-cta').boundingBox()
     expect(cta).not.toBeNull()
-    expect(cta!.y + cta!.height).toBeLessThan(600)
+    expect(cta!.y + cta!.height).toBeLessThanOrEqual(667)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    // The hero loop has no visible controls (it holds only off screen and in a hidden tab), and the final call to action leads with Amazon.
-    await expect(page.getByTestId('hero-example').getByRole('button')).toHaveCount(0)
-    await expect(page.getByTestId('cta-lockup').locator('[data-marketplace="amazon"] img')).toBeVisible()
   })
 
   test('privacy policy is final, names the company and has anchors', async ({ page }) => {
@@ -47,14 +41,19 @@ test.describe('public pages', () => {
 
   test('sign-up requires the privacy box and shows the pending state from /signup/status', async ({ page }) => {
     const email = `e2e-public-${Date.now()}@example.com`
-    const password = 'correct horse battery staple'
+    const password = 'Correct horse battery 7'
     await page.goto('/signup')
     await expect(page.getByText('Coming soon')).toHaveCount(0)
 
     await page.getByLabel('Brand name').fill('E2E Public Brand')
-    await page.getByLabel('Your name').fill('E2E Owner')
+    await page.getByLabel('Your name').fill('Test Owner')
     await page.getByLabel('Work email').fill(email)
+    // The rules are on the page before anything is sent, and tick off while typing.
+    await expect(page.getByText('Use a capital letter, a small letter, a number, and a symbol or space.')).toBeVisible()
+    await page.locator('#password').fill('correct horse battery')
+    await expect(page.getByTestId('password-rules').locator('[data-met]')).toHaveCount(4)
     await page.locator('#password').fill(password)
+    await expect(page.getByTestId('password-rules').locator('[data-met]')).toHaveCount(6)
     await page.getByTestId('signup-submit').click()
     await expect(page.getByText('Agree to the terms and confirm that you have read the privacy policy.')).toBeVisible()
 

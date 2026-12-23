@@ -29,7 +29,7 @@ export function ManufacturerStep() {
         <SetupColumns
           main={
             <div className="flex flex-col gap-4">
-              <SetupHeading title="Who makes your products?" sub="Marketplaces show the manufacturer on every garment listing. Add it once for the brand." />
+              <SetupHeading title="Who makes your products?" sub="Marketplaces show the manufacturer on your listings. Add it once for the brand." />
               <BrandManufacturer onEditingChange={setEditing} />
             </div>
           }

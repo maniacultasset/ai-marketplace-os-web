@@ -1,10 +1,11 @@
 import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { makeListing, watchApi } from './v2-support'
 
 /**
  * Home (/home), Inbox (/inbox) and Issue detail (/issues/:id) against the live backend and demo
  * seed. Every number the UI shows is checked against the same API reads it is computed from. The
- * seed may hold no listings, tasks or issues, so data-dependent checks accept the empty states.
- * Nothing is mutated (dismiss is checked at the contract level only).
+ * seed has no open questions or issues, so `beforeAll` drafts products with facts left out (stub AI,
+ * needs the job worker); no test answers or dismisses anything.
  */
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
@@ -26,6 +27,87 @@ async function getAll<T>(request: import('@playwright/test').APIRequestContext, 
   }
   return { rows, complete: false }
 }
+
+interface OpenTask {
+  id: string
+  kind: string
+  blocking: boolean
+  question: string
+  reason: string
+  product_id?: string | null
+  target_path?: string | null
+  expected_answer?: { kind?: string } | null
+}
+interface OpenIssue { id: string; listing_id: string; severity: string; human_task_id?: string | null }
+interface HomeSummary {
+  needs_you: { total: number; blocked: number; questions: number }
+  inbox: { open_items: number; questions: number; issues: number }
+  needs_you_items: {
+    kind: 'blocked' | 'question' | 'approve' | 'publish'
+    task_id?: string | null
+    issue_id?: string | null
+    listing_id?: string | null
+    product_id?: string | null
+    product_sku?: string | null
+    product_title?: string | null
+  }[]
+}
+interface InboxGroups {
+  enabled: boolean
+  more: boolean
+  total_items: number
+  groups: { key: string; count: number; members_more: boolean; members: { task_id?: string | null; issue_id?: string | null; issue_ids?: string[] }[] }[]
+}
+
+/** Every open question and issue, and the Inbox's items: an issue linked to an open question shows once, as the question. */
+async function openWork(request: import('@playwright/test').APIRequestContext, token: string) {
+  const t = await getAll<OpenTask>(request, token, '/api/v1/tasks', 50)
+  const i = await getAll<OpenIssue>(request, token, '/api/v1/issues', 50)
+  expect(t.complete && i.complete).toBe(true)
+  const ids = new Set(t.rows.map((x) => x.id))
+  const alone = i.rows.filter((x) => !x.human_task_id || !ids.has(x.human_task_id))
+  return { tasks: t.rows, issues: i.rows, keys: [...t.rows.map((x) => `task:${x.id}`), ...alone.map((x) => `issue:${x.id}`)] }
+}
+
+async function homeSummary(request: import('@playwright/test').APIRequestContext, token: string) {
+  const res = await request.get('/api/v1/home/summary', { headers: auth(token) })
+  expect(res.ok()).toBe(true)
+  return (await res.json()) as HomeSummary
+}
+
+async function inboxGroups(request: import('@playwright/test').APIRequestContext, token: string) {
+  const res = await request.get('/api/v1/inbox/groups?view=all', { headers: auth(token) })
+  expect(res.ok()).toBe(true)
+  return (await res.json()) as InboxGroups
+}
+
+/**
+ * Open work for Acme: the same questions on two products (groups), and one question no other
+ * product has (a single item). Only what is missing is made, so a retry or a used database keeps
+ * its single item single.
+ */
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(240_000)
+  const { access_token } = await apiLogin(request, USERS.acme.owner)
+  const draftWithout = (left: 'color' | 'fabric_type' | null) =>
+    makeListing(request, access_token, 'INBOX', {
+      gender: undefined,
+      identifier_exemption: undefined,
+      attributes: { color: 'blue', fabric_type: 'cotton', ...(left ? { [left]: undefined } : {}) },
+    })
+
+  const { tasks } = await openWork(request, access_token)
+  const asked = (target: string) => tasks.filter((t) => t.target_path === target).length
+  if (['facts.attributes.style', 'facts.identifier', 'facts.mrp'].some((t) => asked(t) < 2)) {
+    await draftWithout(null)
+    await draftWithout(null)
+  }
+  for (const fact of ['color', 'fabric_type'] as const) {
+    const { enabled, groups } = await inboxGroups(request, access_token)
+    if (!enabled || groups.some((g) => g.count === 1)) break
+    await draftWithout(fact)
+  }
+})
 
 test.describe('home', () => {
   test('first run or dashboard follows GET /listings, and Live counts only marketplace-confirmed listings', async ({ page }) => {
@@ -53,24 +135,39 @@ test.describe('home', () => {
 
   test('Needs you and "Waiting for you" match open tasks and issues', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.owner)
-    const [l, t, i] = await Promise.all([
-      page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) }),
-      page.request.get('/api/v1/tasks?limit=50', { headers: auth(access_token) }),
-      page.request.get('/api/v1/issues?limit=50', { headers: auth(access_token) }),
-    ])
+    const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })
     test.skip(((await l.json()) as PageBody<unknown>).data.length === 0, 'first run: no dashboard tiles')
-    const tasks = (await t.json()) as PageBody<unknown>
-    const issues = (await i.json()) as PageBody<unknown>
-    const n = tasks.data.length + issues.data.length
+    const open = await openWork(page.request, access_token)
+    const s = await homeSummary(page.request, access_token)
+    const items = s.needs_you_items
+    expect(items.length).toBeGreaterThan(0)
+
+    // The summary Home reads is the open work itself: its counts, and the rows it picks (five at most).
+    expect(s.inbox.open_items).toBe(open.keys.length)
+    expect(s.needs_you.questions).toBe(open.tasks.filter((t) => t.blocking).length)
+    expect(items).toHaveLength(Math.min(5, s.needs_you.total))
+    for (const i of items) {
+      if (i.kind === 'question') expect(open.tasks.find((t) => t.id === i.task_id)?.blocking).toBe(true)
+      if (i.issue_id) expect(open.issues.find((x) => x.id === i.issue_id)).toMatchObject({ listing_id: i.listing_id, severity: 'error' })
+    }
 
     await loginAs(page, USERS.acme.owner, '/home')
+    await expect(page.getByTestId('tile-needs-value')).toHaveText(s.needs_you.total.toLocaleString('en-IN'))
+    // The Inbox's own number, so the two screens reconcile.
+    const n = open.keys.length
+    await expect(page.getByTestId('tile-needs-aside')).toContainText(`The Inbox has ${n.toLocaleString('en-IN')} open ${n === 1 ? 'item' : 'items'}.`)
     const card = page.getByTestId('waiting-card')
-    if (n === 0) await expect(card.getByTestId('waiting-empty')).toBeVisible()
-    else {
-      await expect(card.getByTestId('waiting-title')).toHaveCount(Math.min(3, n))
-      const more = tasks.page.has_more || issues.page.has_more
-      await expect(card.getByTestId('waiting-view-all')).toHaveText(`View all ${n}${more ? '+' : ''}`)
+    await expect(card.getByTestId('waiting-title')).toHaveCount(items.length)
+    // Each row names its product and opens its own question, issue, listing or product.
+    for (const [k, i] of items.entries()) {
+      const name = i.product_title?.trim() || i.product_sku
+      if (name) await expect(card.getByTestId('waiting-title').nth(k)).toHaveText(name)
+      const id = i.task_id ?? i.issue_id ?? (i.kind === 'blocked' ? i.product_id : i.listing_id)
+      await expect(card.getByTestId('waiting-action').nth(k)).toHaveAttribute('href', new RegExp(id!))
     }
+    const all = card.getByTestId('waiting-view-all')
+    if (s.needs_you.blocked + s.needs_you.questions > 0) await expect(all).toHaveAttribute('href', '/inbox')
+    else await expect(all).toHaveCount(0)
   })
 
   test('unsupported marketplaces are honest: On the roadmap, waitlist disabled', async ({ page }) => {
@@ -103,24 +200,64 @@ test.describe('home', () => {
 test.describe('inbox', () => {
   test('counts match GET /home/summary inbox and the list matches GET /tasks and GET /issues', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.owner)
-    const [t, i, s] = await Promise.all([
-      page.request.get('/api/v1/tasks?limit=50', { headers: auth(access_token) }),
-      page.request.get('/api/v1/issues?limit=50', { headers: auth(access_token) }),
-      page.request.get('/api/v1/home/summary', { headers: auth(access_token) }),
-    ])
-    const tasks = (await t.json()) as PageBody<{ id: string }>
-    const issues = (await i.json()) as PageBody<{ human_task_id?: string | null }>
-    const { inbox } = (await s.json()) as { inbox: { open_items: number } }
-    // An issue linked to an open question shows once, as the question.
-    const ids = new Set(tasks.data.map((x) => x.id))
-    const shown = tasks.data.length + issues.data.filter((x) => !x.human_task_id || !ids.has(x.human_task_id)).length
+    const open = await openWork(page.request, access_token)
+    const { inbox } = await homeSummary(page.request, access_token)
+    expect(inbox).toMatchObject({ open_items: open.keys.length, questions: open.tasks.length, issues: open.issues.length })
+    expect(inbox.open_items).toBeGreaterThan(0)
+    const grouped = await inboxGroups(page.request, access_token)
 
     await loginAs(page, USERS.acme.owner, '/inbox')
     await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible()
     // B28: the exact count at any volume, the same number the sidebar badge reads.
     await expect(page.getByTestId('inbox-open-count')).toHaveText(`${inbox.open_items.toLocaleString('en-IN')} open`)
-    if (inbox.open_items === 0) await expect(page.getByTestId('inbox-empty')).toBeVisible()
-    else await expect(page.getByTestId('inbox-item')).toHaveCount(shown)
+    const cards = page.getByTestId('inbox-list').locator('[data-item]')
+    const shown = () => cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-item')!))
+
+    if (!grouped.enabled) {
+      // One row per open item, a page at a time.
+      const more = page.getByTestId('inbox-list').getByRole('button', { name: 'Load more' })
+      await expect(cards.first()).toBeVisible()
+      while (await more.isVisible()) {
+        const before = await cards.count()
+        await more.click()
+        await expect.poll(() => cards.count()).toBeGreaterThan(before)
+      }
+      await expect.poll(async () => (await shown()).sort()).toEqual([...open.keys].sort())
+      return
+    }
+
+    // G1: identical items are one card with their count; a group of one is its item. The groups hold
+    // every open item exactly once (the read lists 300 groups, 1,000 rows of each, and says `more`).
+    const memberKeys = grouped.groups.flatMap((g) =>
+      g.members.flatMap((m) => (m.task_id ? [`task:${m.task_id}`] : (m.issue_ids?.length ? m.issue_ids : [m.issue_id]).map((id) => `issue:${id}`))),
+    )
+    expect(grouped.total_items).toBe(open.keys.length)
+    // beforeAll made both, so neither kind of card goes unchecked.
+    expect(grouped.groups.some((g) => g.count > 1)).toBe(true)
+    expect(grouped.groups.some((g) => g.count === 1), 'no item stands alone: seed the backend again').toBe(true)
+    if (grouped.more || grouped.groups.some((g) => g.members_more)) expect(open.keys).toEqual(expect.arrayContaining(memberKeys))
+    else expect([...memberKeys].sort()).toEqual([...open.keys].sort())
+    const expected = grouped.groups.map((g) => {
+      const [m] = g.members
+      return g.count > 1 ? `group:${g.key}` : m!.task_id ? `task:${m!.task_id}` : `issue:${m!.issue_id}`
+    })
+    await expect(cards).toHaveCount(expected.length)
+    expect(await shown()).toEqual(expected)
+    const many = grouped.groups.filter((g) => g.count > 1)
+    await expect(page.getByTestId('inbox-item')).toHaveCount(grouped.groups.length - many.length)
+    const counts = await page.getByTestId('inbox-group').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-count'))))
+    expect(counts).toEqual(many.map((g) => g.count))
+    if (grouped.more) await expect(page.getByTestId('inbox-groups-more')).toBeVisible()
+    else expect(counts.reduce((x, c) => x + c, grouped.groups.length - many.length)).toBe(inbox.open_items)
+  })
+
+  test('a brand with nothing open sees the empty Inbox', async ({ page }) => {
+    const { access_token } = await apiLogin(page.request, USERS.bharat.owner)
+    const { inbox } = await homeSummary(page.request, access_token)
+    test.skip(inbox.open_items > 0, 'Bharat Home has open work on this database')
+    await loginAs(page, USERS.bharat.owner, '/inbox')
+    await expect(page.getByTestId('inbox-open-count')).toHaveText('0 open')
+    await expect(page.getByTestId('inbox-empty')).toBeVisible()
   })
 
   test('views and statuses live in the URL and query the API', async ({ page }) => {
@@ -147,31 +284,94 @@ test.describe('inbox', () => {
     await expect(page.getByTestId('inbox-list').getByRole('radio', { name: /All/, checked: true })).toBeVisible()
   })
 
-  test('a question shows its reason, and answering is honestly disabled', async ({ page }) => {
+  test('a question shows its reason and only the actions its kind takes; opening one answers nothing', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.owner)
-    const res = await page.request.get('/api/v1/tasks?limit=1', { headers: auth(access_token) })
-    const task = ((await res.json()) as PageBody<{ id: string; kind: string; question: string; reason: string }>).data[0]
-    test.skip(!task, 'the demo seed has no open tasks')
-
-    await loginAs(page, USERS.acme.owner, `/inbox?item=task:${task!.id}`)
-    const detail = page.getByTestId('task-detail')
-    await expect(detail.getByTestId('task-question')).toHaveText(task!.question)
-    await expect(detail.getByTestId('task-reason')).toHaveText(task!.reason)
-    if (task!.kind === 'reconnect_account') {
-      // The only task kind the backend creates: it closes on reconnect, so no answer controls.
-      await expect(detail.getByTestId('reconnect-how')).toBeVisible()
-      await expect(detail.getByTestId('task-reconnect')).toBeVisible()
-      await expect(detail.getByTestId('task-confirm')).toHaveCount(0)
-    } else if (task!.kind === 'marketplace_error_review' || task!.kind === 'permission_decision') {
-      // A refused publish's account task takes no answer: the marketplace's words and real links.
-      await expect(detail.getByTestId('account-task')).toBeVisible()
-      await expect(detail.getByTestId('account-task-help')).toBeVisible()
-      await expect(detail.getByRole('radio')).toHaveCount(0)
-      await expect(detail.getByTestId('task-confirm')).toHaveCount(0)
-    } else {
-      await expect(detail.getByTestId('answer-soon')).toContainText('Answering from here is coming soon.')
-      await expect(detail.getByTestId('task-confirm')).toHaveAttribute('aria-disabled', 'true')
+    const { tasks } = await openWork(page.request, access_token)
+    // The same kind can open different cards, by what it asks for: one task of each is opened.
+    const cardOf = (t: OpenTask) => {
+      const fact = t.kind === 'missing_fact' || t.kind === 'conflicting_facts'
+      if (fact && t.product_id && /^facts\.(attributes\.[a-z0-9_]{1,64}|gender|hsn_code|country_of_origin)$/.test(t.target_path ?? ''))
+        return `answer:${t.expected_answer?.kind}`
+      if (t.kind === 'reconnect_account' || t.kind === 'category_review') return t.kind
+      if (t.kind === 'marketplace_error_review' || t.kind === 'permission_decision') return 'account'
+      if (t.product_id && /^(variants\[[^\]]+\]\.)?facts\.identifier$/.test(t.target_path ?? '')) return 'identifier'
+      if (t.product_id && t.kind === 'image_replacement') return t.kind
+      if (t.product_id && (t.target_path === 'facts.mrp' || t.target_path === 'facts.selling_price')) return 'price'
+      return 'soon'
     }
+    const byCard = new Map(tasks.map((t) => [cardOf(t), t]))
+    // The three cards beforeAll's products open; the others are checked when the brand has one.
+    expect([...byCard.keys()]).toEqual(expect.arrayContaining(['answer:text', 'identifier', 'price']))
+
+    await loginAs(page, USERS.acme.owner, '/inbox')
+    const sent = watchApi(page, /^\/tasks\/[^/]+\/(answer|close)$/)
+    for (const [card, task] of byCard) {
+      await test.step(card, async () => {
+        await page.goto(`/inbox?item=task:${task.id}`)
+        const detail = page.getByTestId('task-detail')
+        await expect(detail).toHaveAttribute('data-task-id', task.id)
+        await expect(detail.getByTestId('task-question')).toHaveText(task.question)
+        // A photo task's codes are put into words, so its text is not the API's.
+        if (card === 'image_replacement') await expect(detail.getByTestId('task-reason')).not.toBeEmpty()
+        else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason)
+
+        const answer = detail.getByRole('region', { name: 'Your answer' })
+        if (card.startsWith('answer:')) {
+          await expect(answer).toHaveAttribute('data-answer-kind', task.expected_answer!.kind!)
+          const save = answer.getByRole('button', { name: 'Save answer' })
+          if (card === 'answer:acknowledge') {
+            await expect(answer.getByRole('button', { name: 'Got it' })).toBeEnabled()
+          } else {
+            await expect(answer.getByRole('button', { name: 'Skip this question' })).toBeEnabled()
+            if (card === 'answer:multi_enum') {
+              // More than one value cannot be sent from here yet, and the card says so.
+              await expect(answer.getByTestId('answer-read-only')).toBeVisible()
+              await expect(save).toHaveCount(0)
+            } else {
+              const choice = card === 'answer:enum' || card === 'answer:boolean'
+              await expect(answer.getByRole(choice ? 'radio' : 'textbox').first()).toBeEnabled()
+              // Save with no answer is refused on the screen, not sent.
+              await save.click()
+              await expect(answer.getByRole('alert')).toBeVisible()
+            }
+          }
+        } else {
+          await expect(answer).toHaveCount(0)
+        }
+
+        // "Coming soon" is only for a question no screen here can answer, and its button stays off.
+        if (card === 'soon') {
+          await expect(detail.getByTestId('answer-soon')).toContainText('Answering from here is coming soon.')
+          await expect(detail.getByTestId('task-confirm')).toHaveAttribute('aria-disabled', 'true')
+          return
+        }
+        await expect(detail.getByTestId('answer-soon')).toHaveCount(0)
+        await expect(detail.getByTestId('task-confirm')).toHaveCount(0)
+        if (card === 'identifier') {
+          await expect(detail.getByTestId('identifier-how')).toBeVisible()
+          await expect(detail.getByTestId('task-add-barcode')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
+        } else if (card === 'price') {
+          // The price is typed on the product, so the one button goes there.
+          await expect(detail.getByTestId('price-how')).toBeVisible()
+          await expect(detail.getByTestId('task-add-price')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
+        } else if (card === 'image_replacement') {
+          await expect(detail.getByTestId('image-task-how')).toBeVisible()
+          await expect(detail.getByTestId('task-open-photos')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}\\?tab=media`))
+        } else if (card === 'category_review') {
+          await expect(detail.getByTestId('task-open-product')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
+        } else if (card === 'reconnect_account') {
+          // It closes on reconnect, so no answer controls.
+          await expect(detail.getByTestId('reconnect-how')).toBeVisible()
+          await expect(detail.getByTestId('task-reconnect')).toBeVisible()
+        } else if (card === 'account') {
+          // A refused publish's account task takes no answer: the marketplace's words and real links.
+          await expect(detail.getByTestId('account-task')).toBeVisible()
+          await expect(detail.getByTestId('account-task-help')).toBeVisible()
+          await expect(detail.getByRole('radio')).toHaveCount(0)
+        }
+      })
+    }
+    expect(sent).toEqual([])
   })
 
   test('mobile: list first, item with a back link (15b)', async ({ page }) => {
@@ -179,12 +379,11 @@ test.describe('inbox', () => {
     await loginAs(page, USERS.acme.owner, '/inbox')
     await expect(page.getByTestId('inbox-list')).toBeVisible()
     await expect(page.getByTestId('inbox-detail')).toBeHidden()
-    const first = page.getByTestId('inbox-item').first()
-    if (await first.count()) {
-      await first.click()
-      await expect(page.getByTestId('inbox-list')).toBeHidden()
-      await expect(page.getByTestId('inbox-detail')).toBeVisible()
-    }
+    // The first card, a single item or a group of identical ones.
+    const first = page.getByTestId('inbox-list').locator('[data-item]').first()
+    await first.click()
+    await expect(page.getByTestId('inbox-list')).toBeHidden()
+    await expect(page.getByTestId('inbox-detail')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
   })
 
@@ -206,24 +405,21 @@ test.describe('inbox', () => {
 
   test('dismiss is offered to a reviewer on open warnings only, never to an operator', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.reviewer)
-    const res = await page.request.get('/api/v1/issues?limit=50', { headers: auth(access_token) })
-    const body = (await res.json()) as PageBody<{ id: string; severity: string }>
-    const warning = body.data.find((i) => i.severity === 'warning')
-    const error = body.data.find((i) => i.severity === 'error')
-    test.skip(!warning && !error, 'the demo seed has no open issues')
+    // An issue behind an open question opens as that question, never as its own item.
+    const { issues, keys } = await openWork(page.request, access_token)
+    const own = issues.filter((i) => keys.includes(`issue:${i.id}`))
+    const warning = own.find((i) => i.severity === 'warning')
+    const error = own.find((i) => i.severity === 'error')
+    expect(warning && error).toBeTruthy()
 
-    if (warning) {
-      await loginAs(page, USERS.acme.reviewer, `/inbox?item=issue:${warning.id}`)
-      await expect(page.getByTestId('issue-pane').getByTestId('issue-dismiss')).toBeVisible()
-      await loginAs(page, USERS.acme.operator, `/inbox?item=issue:${warning.id}`)
-      await expect(page.getByTestId('issue-pane')).toBeVisible()
-      await expect(page.getByTestId('issue-dismiss')).toHaveCount(0)
-    }
-    if (error) {
-      await loginAs(page, USERS.acme.reviewer, `/inbox?item=issue:${error.id}`)
-      await expect(page.getByTestId('issue-pane')).toBeVisible()
-      await expect(page.getByTestId('issue-dismiss')).toHaveCount(0)
-    }
+    await loginAs(page, USERS.acme.reviewer, `/inbox?item=issue:${warning!.id}`)
+    await expect(page.getByTestId('issue-pane').getByTestId('issue-dismiss')).toBeVisible()
+    await loginAs(page, USERS.acme.operator, `/inbox?item=issue:${warning!.id}`)
+    await expect(page.getByTestId('issue-pane')).toBeVisible()
+    await expect(page.getByTestId('issue-dismiss')).toHaveCount(0)
+    await loginAs(page, USERS.acme.reviewer, `/inbox?item=issue:${error!.id}`)
+    await expect(page.getByTestId('issue-pane')).toBeVisible()
+    await expect(page.getByTestId('issue-dismiss')).toHaveCount(0)
   })
 
   test('sidebar badge matches the Inbox count from GET /home/summary on any page', async ({ page }) => {

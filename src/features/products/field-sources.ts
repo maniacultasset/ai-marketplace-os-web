@@ -76,9 +76,27 @@ export function editingSource(saved: Source | undefined, unchanged: boolean, fil
 export interface ChipProps {
   source?: Source | null
   needed?: string
+  /**
+   * The guided form: an empty field is not a warning. `needed` shows as the quiet mark beside the
+   * label, with no amber box or chip, and the star says in words that only the seller can fill it.
+   */
+  quiet?: boolean
 }
 
-export function chipFor(filled: boolean, { source, needed }: ChipProps, critical?: boolean, error?: unknown): { source: Source | undefined; needsInput: boolean } {
+/** What the star means, for a screen reader, on a form with `quiet` marks. */
+export const ONLY_YOU = 'only you can give this'
+
+export function chipFor(
+  filled: boolean,
+  { source, needed, quiet }: ChipProps,
+  critical?: boolean,
+  error?: unknown,
+): { source: Source | undefined; needsInput: boolean; required?: string; criticalText?: string } {
+  if (quiet) {
+    const own = source !== undefined ? (source ?? undefined) : filled ? ({ kind: 'you' } as const) : undefined
+    // Left out, not undefined, so a caller's own `required` ("Needed to save") stays.
+    return { source: own, needsInput: false, criticalText: ONLY_YOU, ...(!filled && needed ? { required: needed } : {}) }
+  }
   const shown: Source | undefined =
     !filled && needed ? { kind: 'needed', detail: needed } : source !== undefined ? (source ?? undefined) : filled ? { kind: 'you' } : undefined
   return { source: shown, needsInput: !filled && !error && (!!needed || !!critical) }

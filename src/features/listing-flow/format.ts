@@ -39,6 +39,7 @@ const FIELD_NAME: Record<string, string> = {
   identifier: 'Barcode',
   'facts.gender': 'Gender',
   'facts.brand_name': 'Brand name',
+  mrp: 'MRP',
 }
 
 /**

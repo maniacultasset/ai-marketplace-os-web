@@ -13,6 +13,7 @@ import { StatusChip, TagChip } from '@/components/la/status-chip'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { GtinExemptionHelp } from '@/features/products/gtin-exemption'
+import { priceEditLink, type PriceQuestion } from '@/features/products/price-question'
 import { cn } from '@/lib/utils'
 import { RewrittenBadge } from './auto-fix'
 import { clock, mpName } from './format'
@@ -131,7 +132,7 @@ function StepBody({ step, marketplace, current }: { step: ResolutionStep; market
         <Section title="What needs you" testId="resolution-needs-you">
           {step.needsYou.map((f, i) => (
             <Line key={`${f.fieldPath}:${i}`} field={f.field} fieldPath={f.fieldPath}>
-              Answer the question about this in your Inbox.
+              {/(?:^|\.)(?:mrp|selling_price)$/.test(f.fieldPath) ? 'Set it on the product.' : 'Answer the question about this in your Inbox.'}
             </Line>
           ))}
         </Section>
@@ -176,24 +177,38 @@ function LaneChip({ failure, marketplace }: { failure: StepFailure; marketplace:
 /**
  * The next step as a link: an Inbox question or marketplace step, the review to change it, or the
  * product's barcode choice. `productId` is the product the listing is for, null when the person
- * may not edit it (the barcode link is then left out).
+ * may not edit it (the barcode link is then left out). `inline` is the same step as a quiet text
+ * link, for Review's bottom bar.
  */
 export function ResolutionActionLink({
   action,
   listingId,
   marketplace,
   productId = null,
+  inline = false,
+  price = null,
 }: {
   action: ResolutionAction
   listingId: string
   marketplace: string
   productId?: string | null
+  inline?: boolean
+  /** The open question is this price: the step opens its field in the product editor (Review). */
+  price?: PriceQuestion | null
 }) {
   const mp = mpName(marketplace)
+  const look = (variant: 'primary' | 'secondary') => (inline ? 'link' : variant)
+  const testId = (id: string) => (inline ? 'approve-off-link' : id)
   switch (action.kind) {
     case 'answer':
+      if (price && productId)
+        return (
+          <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-answer')}>
+            <Link {...priceEditLink(price)}>{price.label}</Link>
+          </Button>
+        )
       return (
-        <Button size="sm" asChild data-testid="resolution-answer">
+        <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-answer')}>
           <Link to="/inbox" search={action.taskId ? { item: `task:${action.taskId}` } : { view: 'questions' }}>
             Answer the question
           </Link>
@@ -201,7 +216,7 @@ export function ResolutionActionLink({
       )
     case 'marketplace':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-marketplace">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-marketplace')}>
           <Link to="/inbox" search={action.taskId ? { item: `task:${action.taskId}` } : { view: 'questions' }}>
             See the {mp} step
           </Link>
@@ -209,7 +224,7 @@ export function ResolutionActionLink({
       )
     case 'change':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-change">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Open the review
           </Link>
@@ -217,7 +232,7 @@ export function ResolutionActionLink({
       )
     case 'approve':
       return (
-        <Button size="sm" asChild data-testid="resolution-review">
+        <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-review')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Review the fix
           </Link>
@@ -225,7 +240,7 @@ export function ResolutionActionLink({
       )
     case 'regenerate':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-change">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Open the review
           </Link>
@@ -235,14 +250,14 @@ export function ResolutionActionLink({
       return (
         <span className="flex flex-col items-start gap-2">
           {productId ? (
-            <Button size="sm" variant="secondary" asChild>
-              <Link to="/products/$productId" params={{ productId }} search={{ edit: 'barcode' }} data-testid="resolution-edit-identifier">
+            <Button size="sm" variant={look('secondary')} asChild>
+              <Link to="/products/$productId" params={{ productId }} search={{ edit: 'barcode' }} data-testid={testId('resolution-edit-identifier')}>
                 Fix the barcode or exemption
               </Link>
             </Button>
           ) : null}
           {/* Amazon's own page on applying, for a product with no barcode and no exemption yet. */}
-          {marketplace === 'amazon' ? <GtinExemptionHelp testId="resolution-exemption-help" /> : null}
+          {marketplace === 'amazon' && !inline ? <GtinExemptionHelp testId="resolution-exemption-help" /> : null}
         </span>
       )
     case 'none':

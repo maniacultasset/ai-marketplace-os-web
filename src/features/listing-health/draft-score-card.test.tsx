@@ -10,6 +10,7 @@ import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
 import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import report from '@/test/fixtures/health-report.json'
+import critical from '@/test/fixtures/health-report-critical.json'
 import type { ListingStatus } from '@/features/listings/model'
 
 vi.hoisted(() => {
@@ -71,6 +72,17 @@ describe('DraftScoreCard', () => {
     expect(card.textContent).not.toContain('earlier version')
     expect(screen.getByTestId('scanned-at').textContent).toMatch(/^Scanned [^·]+$/)
     expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
+  })
+
+  it('a critical draft says the fact and links to health, with no second instruction', async () => {
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s2', 'v2')])),
+      'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report: critical }),
+    })
+    const card = await screen.findByTestId('draft-score-card')
+    expect(card.textContent).toContain('A verified problem blocks this listing.')
+    expect(card.textContent).not.toContain('to see it first')
+    expect(screen.getAllByTestId('open-health')).toHaveLength(1)
   })
 
   it('reads Not enough data, with no number, when the overall band is low coverage', async () => {

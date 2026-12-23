@@ -24,9 +24,13 @@ export const TERM_MAX = 100
 export const PROFILE_FIELDS = ['name', 'tone', 'guidelines', 'glossary'] as const
 export type ProfileField = (typeof PROFILE_FIELDS)[number]
 
+/** The label of the `tone` box, the same on setup step 1 and Settings > Brand profile. */
+export const TONE_LABEL = 'How should your listings sound? (optional)'
+
+/** Field names that also read well inside a sentence ("You both changed how your listings sound"). */
 export const FIELD_LABEL: Record<ProfileField, string> = {
   name: 'Brand name',
-  tone: 'Tone of voice',
+  tone: 'How your listings sound',
   guidelines: 'Guidelines',
   glossary: 'Glossary',
 }
@@ -151,7 +155,7 @@ function issue(schema: z.ZodType<string>, value: string): string | undefined {
 const BRAND_NAME = orgName('the brand name', NAME_MAX)
 /** Only the length and blank checks, for a name already saved (never block a stored value). */
 const BRAND_NAME_STORED = freeText('the brand name', NAME_MAX, { required: true })
-const TONE = freeText('the brand voice', TONE_MAX)
+const TONE = freeText('this text', TONE_MAX)
 const GUIDELINE = freeText('the guideline', GUIDELINE_MAX)
 const AVOID = freeText('the term to avoid', TERM_MAX, { required: true })
 const USE = freeText('the term to use instead', TERM_MAX, { required: true })

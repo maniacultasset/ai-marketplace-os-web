@@ -164,7 +164,6 @@ export function GoogleReturnPage({ search }: { search: { handle?: string; error?
         <DetailsForm
           details={view.details}
           bind={ticket!.bind}
-          intent={intent}
           onSent={(status) => showStatus(status, true)}
           onFail={fail}
         />
@@ -274,7 +273,7 @@ function ErrorView({ reason, message, reference, intent }: { reason: GoogleError
     >
       <AuthCard size="sm" testId="google-error">
         <StepHeader title={copy.title} introId={introId} focus icon={<IconTile icon={copy.icon} tone={copy.tone} size="lg" />}>
-          {message ?? (signup && reason === 'failed' ? 'Try again, or sign up with your email.' : copy.body)}
+          {message ?? (signup && reason === 'failed' ? 'Try again, or request access with your email.' : copy.body)}
         </StepHeader>
         {reference ? <FormAlert tone="info" message="If this keeps happening, contact support with this reference." reference={reference} /> : null}
         <div className="flex flex-col gap-3">
@@ -289,7 +288,7 @@ function ErrorView({ reason, message, reference, intent }: { reason: GoogleError
           ) : (
             <Button asChild size="lg" variant={retry ? 'secondary' : 'primary'} className="w-full">
               <Link to={signup ? '/signup' : '/login'} data-testid="google-error-login">
-                {signup ? 'Sign up with email' : 'Sign in with email'}
+                {signup ? 'Request access with email' : 'Sign in with email'}
               </Link>
             </Button>
           )}
@@ -439,13 +438,11 @@ function toFields(v: DetailsValues): GoogleSignupFields {
 function DetailsForm({
   details,
   bind,
-  intent,
   onSent,
   onFail,
 }: {
   details: GoogleDetails
   bind: string
-  intent: GoogleIntent
   onSent: (status: SignupStatusOut) => void
   onFail: (e: unknown) => void
 }) {
@@ -499,9 +496,7 @@ function DetailsForm({
       <div className="grid flex-1 lg:grid-cols-2">
         <AuthColumn>
           <div>
-            <h1 className="text-[24px] leading-[30px] font-bold tracking-[-0.02em] text-ink sm:text-h1">
-              {intent === 'signup' ? 'Create your account' : 'Request access'}
-            </h1>
+            <h1 className="text-[24px] leading-[30px] font-bold tracking-[-0.02em] text-ink sm:text-h1">Request access</h1>
             <p className="mt-2 text-body text-pretty text-ink-2">Google confirmed your email. Add your brand, and we’ll take it from there.</p>
           </div>
           {formError ? (
@@ -683,9 +678,9 @@ function GoogleNextSteps() {
       </div>
       <ol className="mt-3.5 flex flex-col gap-2.5 text-small text-ink-2">
         {[
-          'A person on our team reviews every request.',
-          'The page you land on after sending updates by itself when there is a decision. No password to remember.',
-          'Once approved, you sign in with Google and set up a 6-digit login code from an authenticator app.',
+          'A person on our team checks your request.',
+          'Come back any time and check it with the same Google account.',
+          'Once approved, you sign in with Google, set up a login code in an authenticator app, and add your first product.',
         ].map((t, i) => (
           <li key={t} className="flex gap-3">
             <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--tile-brand-line)] bg-[var(--tile-brand-bg)] text-caption font-bold text-[var(--tile-brand-fg)] shadow-raised-sm">

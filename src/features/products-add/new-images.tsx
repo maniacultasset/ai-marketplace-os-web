@@ -1,7 +1,7 @@
 /**
  * Images for a product that is not saved yet (guided form, "Images" section).
  *
- * SI12: Front (required), Back, Close-up and Size chart are tiles, each its own drop zone that
+ * SI12: Front (needed to list, not to save), Back, Close-up and Size chart are tiles, each its own drop zone that
  * sends its slot and role; other photos sit under "More photos", collapsed. Feedback 7: with the
  * category's checklist, the tiles and their levels (required, recommended, optional) come from it.
  *
@@ -36,8 +36,10 @@ import {
   recommendedGaps,
   requirementFor,
   tilesFor,
+  viewNeededBy,
   type PhotoViewRule,
 } from '@/features/analytics-images/images/photo-views'
+import { neededForText } from '@/features/products/needs'
 import type { Schema } from '@/api/types'
 import { filledViews, type PendingImage, type PendingStage } from './new-images-model'
 import { cn } from '@/lib/utils'
@@ -116,12 +118,13 @@ export function NewProductImages({
               onRemove={img && img.stage.kind !== 'uploading' ? () => onRemove(img.localId) : undefined}
               disabled={locked}
               showLevel={checklist}
+              neededText={neededForText(viewNeededBy(def.id, views, sellOn ?? [])) ?? null}
               />
             </Fragment>
           )
         })}
       </PhotoSlotGrid>
-      {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} /> : null}
+      {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} requiredWord="Needed before approval" /> : null}
       {tiles.map((def) => {
         const img = inTile(def.id)
         return img?.stage.kind === 'failed' ? (

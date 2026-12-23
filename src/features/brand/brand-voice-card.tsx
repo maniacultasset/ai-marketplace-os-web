@@ -14,7 +14,8 @@
  * like a stale voice: the latest is loaded and the answers are kept.
  *
  * `variant="section"`: a section inside the Brand page's Voice card. `variant="setup"`: a card in
- * setup step 1 with "Do this later", which folds it to one line (it stays on the Brand page).
+ * setup step 1 with "Do this later", which folds it to one line (it stays on the Brand page). Its
+ * button is secondary there too: the step's one primary button is "Save and continue".
  */
 import { useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
@@ -119,7 +120,7 @@ export function BrandVoiceCard({ canEdit, variant = 'section' }: { canEdit: bool
       </p>
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant={variant === 'setup' ? 'primary' : 'secondary'} onClick={() => start()} data-testid="voice-start">
+          <Button type="button" variant="secondary" onClick={() => start()} data-testid="voice-start">
             Answer the questions
           </Button>
           {variant === 'setup' ? (

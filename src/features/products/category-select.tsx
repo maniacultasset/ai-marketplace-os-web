@@ -163,8 +163,8 @@ export function CategorySelect({
   error?: string
   hint?: ReactNode
   submitCount?: number
-  /** False while the seller lets Kuinn suggest the category (SI14). */
-  required?: boolean
+  /** False while the seller lets Kuinn suggest the category (SI14); a string replaces the word. */
+  required?: boolean | string
   disabled?: boolean
   /** The backend's categories (`GET /catalog/categories`); null or absent: the built-in list. */
   catalog?: readonly CatalogCategory[] | null
@@ -186,7 +186,7 @@ export function CategorySelect({
       needsInput={unmapped && !error}
       source={current ? { kind: 'you' } : undefined}
       submitCount={submitCount}
-      required={required && !showNote}
+      required={showNote ? false : required}
       confirmFix
     >
       <CategoryCombobox

@@ -139,9 +139,9 @@ describe('/auth/google', () => {
     ticket('signup')
     setup({}, { error: 'failed' })
     expect(await screen.findByRole('heading', { name: 'Couldn’t sign you in with Google' })).toBeTruthy()
-    expect(screen.getByText('Try again, or sign up with your email.')).toBeTruthy()
+    expect(screen.getByText('Try again, or request access with your email.')).toBeTruthy()
     const email = screen.getByTestId('google-error-login')
-    expect(email.textContent).toBe('Sign up with email')
+    expect(email.textContent).toBe('Request access with email')
     expect(email.getAttribute('href')).toBe('/signup')
   })
 
@@ -302,7 +302,11 @@ describe('/auth/google', () => {
       'POST /signup/google': () => json(202, PENDING),
     })
     await screen.findByTestId('google-details')
-    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Request access' })).toBeTruthy()
+    expect(screen.getByTestId('google-details-submit').textContent).toBe('Send request')
+    // The next steps fit Google: no password, no waiting time and no email promise.
+    expect(screen.getByText('Come back any time and check it with the same Google account.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/create (your )?account|we will email|within \d/i)
     // The email is shown as text, not a field: Google verified it and it cannot change.
     expect(screen.getByTestId('google-email').textContent).toBe(EMAIL)
     expect(screen.queryByLabelText('Email')).toBeNull()
