@@ -139,6 +139,20 @@ describe('InvitePage', () => {
     await waitFor(() => expect(screen.queryByText('Meet every rule in the list.')).toBeNull())
   })
 
+  it('new account: filling in the name first shows no error on the passwords', async () => {
+    open(`/invite#token=${TOKEN}`)
+    api.lookupOnce.mockResolvedValue(preview('new'))
+    render(<InvitePage />)
+    await screen.findByTestId('invite-new-form')
+    const name = screen.getByLabelText('Your name')
+    fireEvent.focus(name)
+    fireEvent.change(name, { target: { value: 'Asha Rao' } })
+    fireEvent.blur(name)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(screen.getByLabelText('Password').getAttribute('aria-invalid')).toBe('false')
+    expect(screen.getByLabelText('Type it again').getAttribute('aria-invalid')).toBe('false')
+  })
+
   it('new account: a 401 means a Google sign-up for this email is waiting for review', async () => {
     open(`/invite#token=${TOKEN}`)
     api.lookupOnce.mockResolvedValue(preview('new'))
