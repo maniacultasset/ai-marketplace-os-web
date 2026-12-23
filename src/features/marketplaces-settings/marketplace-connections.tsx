@@ -359,7 +359,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
             {canConnect
               ? connector.notConfigured
                 ? `Connecting ${m.short} becomes possible once it is configured on this server.`
-                : `Select Connect, approve access on ${m.short}, and you come back here. Approved listings can then be published to ${m.short}.`
+                : `Select Connect, approve access on ${m.short}, and you come back here. Approved listings can then be sent to ${m.short}.`
               : `An owner or admin can connect ${m.short}.`}
           </p>}
         </div>

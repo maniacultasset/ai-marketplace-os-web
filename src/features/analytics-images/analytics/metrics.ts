@@ -107,10 +107,10 @@ export interface MetricDef {
 }
 
 export const METRICS: readonly MetricDef[] = [
-  { id: 'generated', label: 'Listings generated', kind: 'count', help: 'New listing versions generated in the period.' },
+  { id: 'generated', label: 'Listings written', kind: 'count', help: 'New listing versions written in the period.' },
   { id: 'approval', label: 'Approval rate', kind: 'rate', help: 'Approvals out of all review decisions.' },
   { id: 'validation', label: 'Passed first time', kind: 'rate', help: 'Listings that passed every rule on their first check.' },
-  { id: 'publish', label: 'Publish success', kind: 'rate', help: 'Publish attempts the marketplace accepted.' },
+  { id: 'publish', label: 'Accepted when sent', kind: 'rate', help: 'Tries at sending that the marketplace accepted.' },
 ]
 
 type MetricSource = Pick<

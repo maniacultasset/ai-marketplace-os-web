@@ -122,7 +122,7 @@ export function AutoFixSetting() {
       </ul>
       <p className="mt-4 text-caption text-ink-3">
         {enabled
-          ? 'A data fix is checked again, or sent again after a failed submission, without asking you. '
+          ? 'A data fix is checked again, or sent again after sending failed, without asking you. '
           : 'Each data fix waits on the listing until you apply it; then Kuinn checks again or sends it again. '}
         A change to the title, bullets or description becomes a new version that a person approves. {NEVER_GUESSED}
       </p>

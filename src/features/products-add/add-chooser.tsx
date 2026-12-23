@@ -31,6 +31,9 @@ const ROUTES: readonly RouteDef[] = [
   { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from the photos, and you confirm.' },
 ]
 
+/** Beside every step that only writes: what the seller fears does not happen here. */
+const NOTHING_GOES = 'Nothing goes to a marketplace until a person approves.'
+
 const LIVE: readonly RouteId[] = ROUTES.map((r) => r.id)
 
 /** The SKU rule of the chosen way, as a caption under its card. */
@@ -118,8 +121,8 @@ export function AddChooser() {
             ? 'Loading marketplaces…'
             : listOn.length
               ? aiPaused
-                ? 'Nothing is sent yet. AI drafting is paused, so you start the draft once it is back.'
-                : 'Nothing is sent yet. Kuinn writes a draft first.'
+                ? `${NOTHING_GOES} AI drafting is paused, so you start the listing once it is back.`
+                : `Kuinn writes the listing first. ${NOTHING_GOES}`
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }
       >

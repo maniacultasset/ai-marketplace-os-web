@@ -278,7 +278,7 @@ function TrendCard({
           <TabsList aria-label="Trend metric" className="max-w-full overflow-x-auto">
             {METRICS.map((m) => (
               <TabsTrigger key={m.id} value={m.id} className="px-2 text-caption">
-                {m.id === 'generated' ? 'Generated' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'Passed first time' : 'Publish'}
+                {m.id === 'generated' ? 'Written' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'Passed first time' : 'Accepted'}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -468,7 +468,7 @@ function ColumnTooltip({
       <div className="mt-0.5 flex items-center gap-1.5 text-body">
         <span className="size-2 rounded-sm bg-brand" aria-hidden />
         <span className="font-semibold tabular-nums">{value == null ? '—' : formatMetric(metric.kind, value)}</span>
-        <span className="text-ink-2">{metric.kind === 'count' ? 'generated' : metric.label.toLowerCase()}</span>
+        <span className="text-ink-2">{metric.kind === 'count' ? 'written' : metric.label.toLowerCase()}</span>
       </div>
       {fraction ? (
         <div className="mt-0.5 text-caption text-ink-3 tabular-nums">
@@ -503,7 +503,7 @@ function OutcomesCard({ summary }: { summary: AnalyticsSummary }) {
     },
     {
       id: 'publish',
-      label: 'Publish attempts',
+      label: 'Tries at sending',
       good: c?.publish_succeeded ?? 0,
       bad: c?.publish_failed ?? 0,
       goodLabel: 'accepted',
@@ -585,7 +585,7 @@ function MarketplaceCard({ rows }: { rows: MarketplaceBreakdown[] }) {
   const rateCols: { id: Exclude<MetricId, 'generated'>; label: string }[] = [
     { id: 'approval', label: 'Approval' },
     { id: 'validation', label: 'Passed first time' },
-    { id: 'publish', label: 'Publish success' },
+    { id: 'publish', label: 'Accepted when sent' },
   ]
   return (
     <Card className="gap-0 py-0" data-testid="by-marketplace">
@@ -597,7 +597,7 @@ function MarketplaceCard({ rows }: { rows: MarketplaceBreakdown[] }) {
           <thead className="border-b border-line bg-sunken text-caption text-ink-3">
             <tr>
               <th scope="col" className="h-9 pl-5 text-left font-semibold">Marketplace</th>
-              <th scope="col" className="h-9 px-3 text-right font-semibold">Generated</th>
+              <th scope="col" className="h-9 px-3 text-right font-semibold">Written</th>
               {rateCols.map((c) => (
                 <th key={c.id} scope="col" className="h-9 px-3 text-left font-semibold last:pr-5">
                   {c.label}
@@ -654,7 +654,7 @@ function EmptyDashboard({ preset, onPreset }: { preset: RangePreset; onPreset: (
       <EmptyState
         icon={CONCEPT_ICON.reports}
         title={`No listing activity in ${PRESET_LABEL[preset].long}`}
-        description="Metrics appear once listings are generated, reviewed, checked against rules or published. Start from a product in your catalog."
+        description="Metrics appear once listings are written, reviewed, checked against rules or sent. Start from a product in your catalog."
         className="py-16"
         actions={
           <>

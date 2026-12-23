@@ -124,7 +124,7 @@ export function answerApprovalLine({ ownApproval, resend }: { ownApproval: boole
 export function approvalsNote(ownerSelfApproval: boolean): string {
   return ownerSelfApproval
     ? 'Owner approval is on: an owner can approve their own listings, and each one is recorded. Reviewers never approve their own work.'
-    : 'Approvals need a second person: the person who generated or edited a listing cannot approve it.'
+    : 'Approvals need a second person: the person who asked for or edited a listing cannot approve it.'
 }
 
 /** Whether this brand has a second person who can approve, or lets its owner approve alone. */

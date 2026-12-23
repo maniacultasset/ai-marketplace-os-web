@@ -81,7 +81,7 @@ export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   ai_correction: 'Rewritten by Kuinn',
   human_answer: 'Answered by a person',
   human_edit: 'Fixed by an edit',
-  regenerated: 'Cleared by regeneration',
+  regenerated: 'Cleared by writing the listing again',
   revalidated_clean: 'Passed a re-check',
   marketplace_cleared: 'Cleared by the marketplace',
   accepted_warning: 'Warning accepted',
@@ -350,7 +350,7 @@ export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['mar
     return `${mp} needs an approval on your seller account for this category. Ask for it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. ${
       publishingPaused ? `Publishing to ${mp} is paused for now, so the listing waits after that.` : 'Once it is approved, open the listing to send it again.'
     }`
-  return `Kuinn doesn’t know this ${marketplace ? `${mp} ` : ''}error yet, so it can’t fix it on its own. Read what ${marketplace ? mp : 'the marketplace'} said, change the product or the listing, then generate it again.`
+  return `Kuinn doesn’t know this ${marketplace ? `${mp} ` : ''}error yet, so it can’t fix it on its own. Read what ${marketplace ? mp : 'the marketplace'} said, change the product or the listing, then write the listing again.`
 }
 
 /**

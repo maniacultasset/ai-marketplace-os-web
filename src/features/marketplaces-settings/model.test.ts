@@ -190,8 +190,8 @@ describe('connectedNext (Chrome pass 2: no paused note, no next step)', () => {
     const next = connectedNext({ status: 'active', publishing_enabled: false }, 'Amazon')
     expect(next?.paused).toMatch(/^Publishing to Amazon is paused by Kuinn for now\./)
     expect(next?.paused).toContain('nothing is sent')
-    expect(next?.text).toContain('“Draft for Amazon”')
-    expect(next?.text).toContain('nothing is sent until you approve')
+    expect(next?.text).toContain('“Write for Amazon”')
+    expect(next?.text).toContain('Nothing goes to Amazon until you approve')
   })
   it('has no paused note when publishing is on', () => {
     expect(connectedNext({ status: 'active', publishing_enabled: true }, 'Amazon')?.paused).toBeNull()

@@ -177,7 +177,7 @@ test.describe('products', () => {
       await page.getByTestId('bulk-upload').click()
       await expect(page).toHaveURL(/\/add\/bulk\?import=[0-9a-f-]{36}/)
       await succeeded
-      await expect(page.getByText('Sending opens once the import has run.')).toHaveCount(0)
+      await expect(page.getByText('Kuinn can write the listings once every row is checked.')).toHaveCount(0)
     }
     await upload(`PW lamp ${RUN} v1`)
     // Cache the detail page (staleTime 30s), all in-app so the cache survives.

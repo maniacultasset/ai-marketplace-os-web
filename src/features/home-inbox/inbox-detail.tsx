@@ -405,7 +405,7 @@ function TaskDetail({
               : task.kind === 'category_review'
                 ? 'Drafts can start once the category is chosen.'
                 : identifier
-                ? 'This holds your listing back. Regenerate the listing after you add it.'
+                ? 'This holds your listing back. Write the listing again after you add it.'
                 : price
                 ? open ? <PriceResume task={task} price={price} blocking={blocking} /> : ''
                 : task.kind === 'reconnect_account'
@@ -415,8 +415,8 @@ function TaskDetail({
                     ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Publishing to Amazon is paused for now.</>
                     : <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend /></>
                   : fact
-                    ? `${photo ? 'This holds your listing back. ' : ''}Regenerate the listing after you answer to use it.`
-                    : 'Regenerate the listing once this is done.'}
+                    ? `${photo ? 'This holds your listing back. ' : ''}Write the listing again after you answer to use it.`
+                    : 'Write the listing again once this is done.'}
         </p>
       </LaCard>
 
@@ -503,7 +503,7 @@ function ImageTask({ productId, photoFixes, remaining }: { productId: string; ph
       <Banner tone="attention" icon="image">
         <span data-testid="image-task-how">
           <b>{photoFixes ? 'Fix or replace the photo on the product’s Photos tab.' : 'Replace the photo on the product’s Photos tab.'}</b>{' '}
-          {photoFixes ? 'Make white background can fix the background for you. ' : ''}Then regenerate the listing so it uses the new
+          {photoFixes ? 'Make white background can fix the background for you. ' : ''}Then write the listing again so it uses the new
           photo. This question closes once the new version passes the photo checks.
         </span>
       </Banner>
@@ -585,11 +585,11 @@ function usePriceGiven(task: Task) {
 function PriceResume({ task, price, blocking }: { task: Task; price: PriceQuestion; blocking: boolean }) {
   const { pending, given } = usePriceGiven(task)
   const canEdit = useCan()(OP_ACTION['PATCH /products/{product_id}'])
-  if (given) return blocking ? 'This holds your listing back until it is regenerated.' : null
+  if (given) return blocking ? 'This holds your listing back until it is written again.' : null
   const held = blocking ? 'This holds your listing back. ' : ''
   // Someone who can't set the price has nothing to regenerate yet.
   if (pending || !canEdit) return held
-  return `${held}Regenerate the listing after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
+  return `${held}Write the listing again after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
 }
 
 /**
@@ -612,8 +612,8 @@ function PriceTask({ task, price, remaining }: { task: Task; price: PriceQuestio
             <>
               <b>{price.name.replace(/^the/, 'The')} is saved.</b>{' '}
               {can('listing:regenerate')
-                ? 'Regenerate the listing to use it.'
-                : 'An owner, operator or reviewer regenerates the listing to use it.'}
+                ? 'Write the listing again to use it.'
+                : 'An owner, operator or reviewer asks Kuinn to write the listing again to use it.'}
             </>
           ) : (
             <>

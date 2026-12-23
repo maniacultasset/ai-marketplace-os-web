@@ -44,15 +44,15 @@ describe('tiles', () => {
   it('needs you splits the work and links to the Inbox and to Products', () => {
     const t = needsYouTile(summary())
     expect(t.value).toBe('4')
-    expect(t.caption).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to publish')
+    expect(t.caption).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to send')
     expect(t.link).toEqual({ label: 'Open Inbox', target: { to: '/inbox' } })
     expect(t.listings).toEqual({ label: 'Approve in Products', target: { to: '/products', search: { listing: 'ready_to_approve' } } })
     expect(t.aside).toBe('2 more questions would improve a listing. The Inbox has 4 open items.')
   })
 
-  it('with only listings to publish, the main link goes to Products', () => {
+  it('with only listings to send, the main link goes to Products', () => {
     const t = needsYouTile(summary({ needs_you: { total: 1, blocked: 0, blocked_without_issue: 0, own_work: 0, waiting_on_account: 0, questions: 0, ready_to_approve: 0, ready_to_publish: 1, publishing_paused: 2, improve: 0 } }))
-    expect(t.link).toEqual({ label: 'Publish in Products', target: { to: '/products', search: { listing: 'ready_to_publish' } } })
+    expect(t.link).toEqual({ label: 'Send in Products', target: { to: '/products', search: { listing: 'ready_to_publish' } } })
     expect(t.listings).toBeNull()
     expect(t.aside).toBe('2 listings wait while publishing is paused. The Inbox has 4 open items.')
   })
@@ -206,7 +206,7 @@ describe('a tile and the list it opens agree', () => {
     listing(b, { marketplace: 'flipkart', status: 'generating' }),
     listing(c, { status: 'published', marketplace_state: 'processing' }),
     listing(c, { marketplace: 'flipkart', status: 'approved' }),
-    // approved on Amazon while Amazon publishing is paused: in no "to publish" count
+    // approved on Amazon while Amazon publishing is paused: in no "to send" count
     listing(d, { status: 'approved' }),
     listing(e, { status: 'validated', display_state: 'needs_you', needs_you_count: 2 }),
     listing(e, { marketplace: 'flipkart', status: 'needs_review' }),
@@ -246,7 +246,7 @@ describe('a tile and the list it opens agree', () => {
     expect(shown(target(t.link)).has(d.id)).toBe(false)
   })
 
-  it('stopped, to approve and to publish open their own listings', () => {
+  it('stopped, to approve and to send open their own listings', () => {
     expect(shown({ listing: 'problem' })).toEqual(new Set([a.id, e.id, f.id]))
     expect(shown({ listing: 'ready_to_approve' })).toEqual(new Set([e.id]))
     // Flipkart's approved listing can be sent; Amazon's waits while publishing is paused
@@ -263,7 +263,7 @@ describe('marketplace cards (client feedback item 6, bullets 1 and 4)', () => {
     expect(amazon.chip).toEqual({ status: 'live', label: '2 live', definition: CARD_DEFINITION.live, target: at('fully_live') })
     expect(amazon.stats.map((x) => [x.key, x.label, x.target])).toEqual([
       ['partly', '1 partly live', at('partly_live')],
-      ['working', '1 processing', at('in_progress')],
+      ['working', '1 in progress', at('in_progress')],
       ['approve', '1 to approve', at('ready_to_approve')],
     ])
     expect(amazon.stats.every((x) => x.definition.length > 0)).toBe(true)
@@ -286,7 +286,7 @@ describe('marketplace cards (client feedback item 6, bullets 1 and 4)', () => {
   it('publishing on: the approved count is what a person can publish now', () => {
     const flipkart = marketCard(summary(), 'flipkart')
     expect(flipkart.paused).toBeNull()
-    expect(flipkart.stats.find((x) => x.key === 'approved')).toMatchObject({ label: '1 ready to publish', target: at('ready_to_publish', 'flipkart') })
+    expect(flipkart.stats.find((x) => x.key === 'approved')).toMatchObject({ label: '1 ready to send', target: at('ready_to_publish', 'flipkart') })
   })
 
   it('several listings to fix link to all of them', () => {

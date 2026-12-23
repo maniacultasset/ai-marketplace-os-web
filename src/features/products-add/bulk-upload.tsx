@@ -1,11 +1,11 @@
 /**
- * Upload a spreadsheet (hi-fi p11, bulk upload) in three steps: Template → Upload → Check and send.
+ * Upload a spreadsheet (hi-fi p11, bulk upload) in three steps: Template → Upload → Check and add.
  *
  * Real calls:
  *   POST /products/bulk (multipart `file`, Idempotency-Key per chosen file)  → import + job
  *   GET  /jobs/{job_id} (polling), GET /imports/{id}, GET /imports/{id}/rows   → the check step
- *   POST /listings/generate per imported style/standalone x marketplace        → "Send N to the agent"
- * The import itself never starts generation (backend: T67), so sending is a separate, explicit step.
+ *   POST /listings/generate per imported style/standalone x marketplace        → "Write listings for N products"
+ * The import itself never starts generation (backend: T67), so asking Kuinn to write is a separate, explicit step.
  *
  * Column matching: with SI14 column maps (features/assist/column-map.ts) the backend matches each
  * header (exact, known name, close match, or Kuinn for leftovers) and the seller confirms every
@@ -18,7 +18,7 @@
  *   - the dropzone also takes .xlsx: POST /imports/sheet-read turns the chosen sheet into CSV text so
  *     the columns are matched as for a CSV (a sheet picker when the workbook has 2+), and the upload
  *     sends the XLSX with its `sheet`;
- *   - "Send to the agent" drafts on the server (POST /imports/{import_id}/draft): the batch id rides
+ *   - "Write listings for N products" drafts on the server (POST /imports/{import_id}/draft): the batch id rides
  *     in the URL (`batch`), so progress resumes after a reload and the run goes on with the tab
  *     closed; a partial run lists each failed row with its reason and next step, as a CSV too, and
  *     retries only those rows (features/bulk-draft).
@@ -99,7 +99,7 @@ function sheetProblem(e: unknown): string {
 
 const rowsLabel = (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'row' : 'rows'}`
 
-const STEPS = [{ label: 'Template' }, { label: 'Upload' }, { label: 'Check and send' }] as const
+const STEPS = [{ label: 'Template' }, { label: 'Upload' }, { label: 'Check and add' }] as const
 
 /** Header analysis of the file uploaded from this tab, and the column map the upload used, kept for its check step. */
 const analyses = new Map<string, { name: string; analysis: HeaderAnalysis; map?: { map: ColumnMap; answers: Answers } }>()
@@ -541,7 +541,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
           </Banner>
         ) : null}
       </Page>
-      <FooterBar status={step === 0 ? 'Already have a filled file? Go straight to upload.' : 'Nothing is sent to a marketplace from here. You check the result first.'}>
+      <FooterBar status={step === 0 ? 'Already have a filled file? Go straight to upload.' : 'This adds products only. Nothing goes to a marketplace from here.'}>
         {step === 1 ? (
           <Button variant="ghost" onClick={() => setStep(0)} disabled={upload.isPending}>
             Back
@@ -828,7 +828,7 @@ function CheckAndSend({
             ))}
           </div>
         </Page>
-        <FooterBar status="Sending opens once the import has run.">
+        <FooterBar status="Kuinn can write the listings once every row is checked.">
           <Button variant="ghost" asChild>
             <Link to="/products">Cancel</Link>
           </Button>
@@ -880,7 +880,7 @@ function CheckAndSend({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="bulk-counts">
-          <Tile pending={!done} value={r?.imported ?? 0} caption="rows imported, ready for the agent" tone="success" />
+          <Tile pending={!done} value={r?.imported ?? 0} caption="rows added, ready for Kuinn" tone="success" />
           <Tile pending={!rowCounts} value={needValue} caption="need a fix" tone={needValue ? 'attention' : undefined} />
           <Tile pending={!rowCounts} value={failedRows.isError && !failedList ? '–' : duplicates} caption="repeat a SKU in the file" />
           {usedMap ? (
@@ -928,7 +928,7 @@ function CheckAndSend({
             ) : failedRows.error ? (
               <ErrorState error={failedRows.error} compact onRetry={() => void failedRows.refetch()} />
             ) : failedRows.data.rows.length === 0 ? (
-              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Every row was imported.</p>
+              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Every row was added.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-small" aria-label="Rows that need you">
@@ -944,7 +944,7 @@ function CheckAndSend({
                       <tr key={row.row_number} className="h-[46px] border-t border-line align-middle">
                         <td className="px-4 tabular-nums">{row.row_number}</td>
                         <td className="px-2">{row.sku ?? <span className="text-ink-3">No SKU</span>}</td>
-                        <td className="px-4 text-ink">{rowProblems(row.errors).map((e) => plainRowError(e)).join(' ') || 'Not imported'}</td>
+                        <td className="px-4 text-ink">{rowProblems(row.errors).map((e) => plainRowError(e)).join(' ') || 'Not added'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -987,8 +987,8 @@ function CheckAndSend({
         {results ? (
           <div className="mt-4 flex flex-col gap-3">
             {accepted ? (
-              <Banner tone="success" role="status" title={`${accepted} ${accepted === 1 ? 'draft' : 'drafts'} queued`}>
-                {acceptedSummary(results ?? []) ?? 'The agent drafts each listing.'} A person approves every one before it is sent.
+              <Banner tone="success" role="status" title={`${accepted} ${accepted === 1 ? 'listing' : 'listings'} queued`}>
+                {acceptedSummary(results ?? []) ?? 'Kuinn writes each listing.'} A person approves every one before it is sent.
               </Banner>
             ) : null}
             {failedSends.length ? (
@@ -1018,10 +1018,10 @@ function CheckAndSend({
                     : 'Drafting finished. No drafts were made.'
               : 'Drafting runs on the server. You can leave this page; come back here to see where it is.'
             : done
-            ? `${planProducts} ${planProducts === 1 ? 'product goes' : 'products go'} to the agent${
-                sendable.length > planProducts && listOn.length ? ` (${sendable.length - planProducts} already drafted there)` : ''
-              }. ${rowsLabel(r?.failed ?? 0)} ${r?.failed === 1 ? 'waits' : 'wait'} for you.`
-            : 'Sending opens once the import has run.'
+            ? `${planProducts} ${planProducts === 1 ? 'product' : 'products'} ready for Kuinn to write${
+                sendable.length > planProducts && listOn.length ? ` (${sendable.length - planProducts} already written there)` : ''
+              }. Nothing goes to a marketplace until a person approves. ${rowsLabel(r?.failed ?? 0)} ${r?.failed === 1 ? 'waits' : 'wait'} for you.`
+            : 'Kuinn can write the listings once every row is checked.'
         }
       >
         {results || runBatch ? (
@@ -1034,9 +1034,9 @@ function CheckAndSend({
           </Button>
         )}
         {results || runBatch ? null : !can('listing:generate') ? (
-          <UnavailableButton reason="Your role can’t start drafts. An owner or operator can.">Send to the agent</UnavailableButton>
+          <UnavailableButton reason="Your role can’t ask for a listing. An owner or operator can.">Write listings</UnavailableButton>
         ) : aiPaused ? (
-          <UnavailableButton reason={AI_PAUSED_REASON} data-testid="bulk-send">Send to the agent</UnavailableButton>
+          <UnavailableButton reason={AI_PAUSED_REASON} data-testid="bulk-send">Write listings</UnavailableButton>
         ) : (
           <Button
             className="min-w-44"
@@ -1046,10 +1046,10 @@ function CheckAndSend({
           >
             {sending || importDraft.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {sending
-              ? `Starting drafts ${sending.done}/${sending.total}…`
+              ? `Starting listings ${sending.done}/${sending.total}…`
               : listOn.length === 0
                 ? 'Choose where to list'
-                : `Send ${planProducts} to the agent`}
+                : `Write listings for ${planProducts} ${planProducts === 1 ? 'product' : 'products'}`}
           </Button>
         )}
       </FooterBar>

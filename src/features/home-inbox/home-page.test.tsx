@@ -114,7 +114,7 @@ describe('Home from the summary', () => {
     for (const id of ['tile-live', 'tile-working', 'tile-needs']) {
       expect(screen.getByTestId(`${id}-definition`).getAttribute('aria-label')).toMatch(/^What this counts: /)
     }
-    expect(screen.getByTestId('tile-needs-caption').textContent).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to publish')
+    expect(screen.getByTestId('tile-needs-caption').textContent).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to send')
   })
 
   it('each waiting row names the product, the issue and the action, and opens the right place', () => {
@@ -191,7 +191,7 @@ describe('marketplace card numbers (client feedback item 6)', () => {
     expect(href(within(amazon).getByTestId('mp-stat-partly'))).toBe('/products?listing=partly_live&marketplace=amazon')
     const working = within(amazon).getByTestId('mp-stat-working')
     expect(href(working)).toBe('/products?listing=in_progress&marketplace=amazon')
-    expect(working.textContent).toMatch(/^1 processing\. Being written or sent/)
+    expect(working.textContent).toMatch(/^1 in progress\. Being written or sent/)
     expect(href(within(amazon).getByTestId('mp-stat-approve'))).toBe('/products?listing=ready_to_approve&marketplace=amazon')
   })
 

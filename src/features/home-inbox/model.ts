@@ -354,7 +354,7 @@ export function needsYouCaption(p: NeedsYouParts): string {
   // Only questions seen on the loaded page: "0+ questions" would say nothing true.
   if (p.tasks.n) out.push(`${fmtCount(p.tasks)} ${plural(p.tasks.n, 'question')}`)
   if (p.approve) out.push(`${p.approve} ${plural(p.approve, 'listing')} to approve`)
-  if (p.publish) out.push(`${p.publish} ${plural(p.publish, 'listing')} to publish`)
+  if (p.publish) out.push(`${p.publish} ${plural(p.publish, 'listing')} to send`)
   if (p.issues.n || p.issues.more) out.push(`${fmtCount(p.issues)} ${plural(p.issues.n, 'issue')}`)
   if (out.length) return out.join(', ')
   return p.improve?.n ? 'Nothing blocks your listings.' : 'Nothing needs you right now.'
@@ -656,7 +656,7 @@ export function issueChip(i: Pick<Issue, 'status' | 'severity'> & LaneFields, ct
 }
 
 export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
-  auto_retry: 'Temporary. The same submission can be retried as is.',
+  auto_retry: 'Temporary. The same listing can be sent again as it is.',
   ai_correct: 'Content needs a correction, then a new approval.',
   user_action: 'Needs a person. Retrying alone will not fix it.',
   system_failure: 'Our system failed. Nothing is wrong with your listing.',
@@ -815,7 +815,7 @@ const OUTCOME_TEXT: Record<Submission['outcome'], { tone: TimelineEntry['tone'];
   accepted: { tone: 'ok', text: 'Accepted by the marketplace.' },
   partially_accepted: { tone: 'need', text: 'Partly accepted. Some fields were refused.' },
   rejected: { tone: 'bad', text: 'Rejected by the marketplace.' },
-  error: { tone: 'bad', text: 'The submission failed.' },
+  error: { tone: 'bad', text: 'Sending failed.' },
   live: { tone: 'ok', text: 'Confirmed live.' },
   superseded: { tone: 'neutral', text: 'Replaced by a newer submission.' },
 }

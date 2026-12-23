@@ -96,7 +96,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
         <StatusHead
           tile={<IconTile icon="check" tone="ok" size="lg" />}
           title={`${m.name} connected`}
-          description={publishingPaused ? AMAZON_PUBLISHING_PAUSED_TEXT : `Approved listings can now be published to ${m.short}.`}
+          description={publishingPaused ? AMAZON_PUBLISHING_PAUSED_TEXT : `Approved listings can now be sent to ${m.short}.`}
         />
         <dl className="mx-6 divide-y border-t text-sm sm:mx-8">
           <Row label="Marketplace">

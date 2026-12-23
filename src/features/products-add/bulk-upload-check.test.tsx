@@ -151,7 +151,7 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
     const { release } = serve()
     renderBulk({ importId: IMPORT, jobId: JOB })
     await screen.findByTestId('bulk-counts')
-    await waitFor(() => expect(tile('rows imported, ready for the agent').textContent).toContain('1'))
+    await waitFor(() => expect(tile('rows added, ready for Kuinn').textContent).toContain('1'))
     // The rows have not answered: no number is shown that would change once they do.
     expect(tile('need a fix').textContent).toBe('need a fix')
     expect(tile('repeat a SKU in the file').textContent).toBe('repeat a SKU in the file')

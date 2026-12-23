@@ -76,7 +76,7 @@ export function connectedNext(account: Pick<MarketplaceAccount, 'status' | 'publ
   if (account.status !== 'active') return null
   return {
     paused: account.publishing_enabled === false ? PUBLISHING_PAUSED_NOTE(name) : null,
-    text: `Next: add a product, or open one and choose “Draft for ${name}”. Kuinn writes the listing and checks it; nothing is sent until you approve.`,
+    text: `Next: add a product, or open one and choose “Write for ${name}”. Kuinn writes the listing and checks it. Nothing goes to ${name} until you approve.`,
   }
 }
 

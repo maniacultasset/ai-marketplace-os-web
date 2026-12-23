@@ -45,7 +45,7 @@ export function AutonomySettings() {
           decide.
         </p>
 
-        <div role="radiogroup" aria-label="Submission mode" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label="How listings are sent" className="flex flex-col gap-2">
           <div
             role="radio"
             tabIndex={0}

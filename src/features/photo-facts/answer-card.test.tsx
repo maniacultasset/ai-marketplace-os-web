@@ -223,7 +223,7 @@ describe('AnswerCard, other kinds', () => {
 describe('AnswerResult', () => {
   it('says what was saved and the next step', () => {
     render(<AnswerResult outcome={{ kind: 'answered', task: task({ status: 'applied' }), body: { value: 'maroon' } }} />)
-    expect(screen.getByTestId('answer-result').textContent).toMatch(/Colour is now Maroon\. Regenerate the listing to use your answer\./)
+    expect(screen.getByTestId('answer-result').textContent).toMatch(/Colour is now Maroon\. Write the listing again to use your answer\./)
     expect(screen.getByTestId('task-open-product').getAttribute('href')).toBe('/products/$productId')
   })
   it('puts the Regenerate control first after an answer (prod demo 9 Nov)', () => {

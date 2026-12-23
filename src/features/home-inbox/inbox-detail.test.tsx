@@ -190,7 +190,7 @@ describe('Inbox image replacement task', () => {
     expect(screen.getByTestId('task-detail').textContent).not.toContain('coming soon')
     const how = screen.getByTestId('image-task-how').textContent ?? ''
     expect(how.includes('Make white background')).toBe(photoFixes === true)
-    expect(how).toContain('regenerate the listing')
+    expect(how).toContain('write the listing again')
   })
 
   it('words a stored reason with raw check codes for the seller (prod demo 9 Nov)', () => {
@@ -286,7 +286,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(pane).not.toContain('Missing fact')
     expect(screen.getByTestId('task-reason').textContent).toContain(`The marketplace needs the ${said} to list this product`)
     expect(pane).not.toMatch(/\bmrp\b/)
-    expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
+    expect(pane).toContain('This holds your listing back. Write the listing again after you add it.')
   })
 
   const mrpTask = () => mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.', blocking: true })
@@ -306,8 +306,8 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
   it('a price already saved: says so, and Regenerate is the main button', () => {
     productRead.value = { isPending: false, data: { mrp: '1999.00' } }
     showTask(mrpTask())
-    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. Regenerate the listing to use it.')
-    expect(screen.getByTestId('task-resume').textContent).toContain('This holds your listing back until it is regenerated.')
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. Write the listing again to use it.')
+    expect(screen.getByTestId('task-resume').textContent).toContain('This holds your listing back until it is written again.')
     expect(screen.getByTestId('task-detail').textContent).not.toContain('after you add it')
     const regenerate = screen.getByTestId('answer-regenerate')
     expect(regenerate.dataset.variant).toBe('primary')
@@ -321,7 +321,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     role.can = () => false
     productRead.value = { isPending: false, data: { mrp: '1999.00' } }
     showTask(mrpTask())
-    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. An owner, operator or reviewer regenerates the listing to use it.')
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. An owner, operator or reviewer asks Kuinn to write the listing again to use it.')
     expect(screen.getByTestId('task-open-product')).toBeTruthy()
   })
 
@@ -337,7 +337,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     showTask(mrpTask())
     expect(screen.getByTestId('price-task-loading')).toBeTruthy()
     expect(screen.queryByTestId('task-add-price')).toBeNull()
-    expect(screen.getByTestId('task-resume').textContent).not.toContain('Regenerate')
+    expect(screen.getByTestId('task-resume').textContent).not.toMatch(/regenerate|write the listing again/i)
   })
 
   it('tells a reviewer in plain sight who sets the price, with no grey button and no Regenerate yet', () => {
@@ -365,7 +365,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.getByTestId('answer-soon')).toBeTruthy()
     expect(screen.queryByTestId('task-add-price')).toBeNull()
     const line = screen.getByTestId('task-resume').textContent
-    expect(line).toContain('Regenerate the listing once this is done.')
+    expect(line).toContain('Write the listing again once this is done.')
     expect(line).not.toContain('resumes')
   })
 

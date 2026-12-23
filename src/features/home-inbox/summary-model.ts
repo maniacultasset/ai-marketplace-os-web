@@ -94,7 +94,7 @@ export function needsYouCaption(y: HomeSummary['needs_you']): string {
   if (y.blocked) out.push(`${n(y.blocked)} blocked ${plural(y.blocked, 'listing')}`)
   if (y.questions) out.push(`${n(y.questions)} blocking ${plural(y.questions, 'question')}`)
   if (y.ready_to_approve) out.push(`${n(y.ready_to_approve)} to approve`)
-  if (y.ready_to_publish) out.push(`${n(y.ready_to_publish)} to publish`)
+  if (y.ready_to_publish) out.push(`${n(y.ready_to_publish)} to send`)
   if (out.length) return out.join(', ')
   return y.improve ? 'Nothing blocks your listings.' : 'Nothing needs you right now.'
 }
@@ -118,7 +118,7 @@ export function needsYouTile(s: HomeSummary): SummaryTile & { inbox: boolean; li
   const products: { label: string; target: Target }[] = []
   if (y.blocked_without_issue) products.push({ label: 'See stopped listings', target: listingTarget('problem') })
   if (y.ready_to_approve) products.push({ label: 'Approve in Products', target: listingTarget('ready_to_approve') })
-  if (y.ready_to_publish) products.push({ label: 'Publish in Products', target: listingTarget('ready_to_publish') })
+  if (y.ready_to_publish) products.push({ label: 'Send in Products', target: listingTarget('ready_to_publish') })
   const inboxLink = { label: 'Open Inbox', target: { to: '/inbox' } as Target }
   return {
     value: n(y.total),
@@ -376,9 +376,9 @@ export function marketCard(s: HomeSummary, m: Marketplace, soon: { reason: strin
   const publishing = status?.publishing_enabled !== false
   const approved = c?.ready_to_publish ?? 0
   stat('partly', t.partly, 'partly live', CARD_DEFINITION.partly, 'partly_live')
-  stat('working', t.working, 'processing', CARD_DEFINITION.working, 'in_progress')
+  stat('working', t.working, 'in progress', CARD_DEFINITION.working, 'in_progress')
   stat('approve', c?.ready_to_approve ?? 0, 'to approve', CARD_DEFINITION.approve, 'ready_to_approve')
-  stat('approved', approved, publishing ? 'ready to publish' : 'approved', publishing ? CARD_DEFINITION.approved : CARD_DEFINITION.approvedPaused, publishing ? 'ready_to_publish' : 'approved')
+  stat('approved', approved, publishing ? 'ready to send' : 'approved', publishing ? CARD_DEFINITION.approved : CARD_DEFINITION.approvedPaused, publishing ? 'ready_to_publish' : 'approved')
   // One listing to fix: name it and open its product; more: the count opens all of them.
   const one = t.problem === 1 && t.firstProblem ? t.firstProblem : null
   // B16: "listings to fix", not "to fix": the card counts listings, Home's tile counts work.

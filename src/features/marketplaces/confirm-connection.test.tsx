@@ -54,7 +54,7 @@ describe('connect success (tenant capabilities)', () => {
     s.tenant = { capabilities: { amazon_publishing_enabled: false } }
     render(<ConfirmConnection urlPending="h1" />)
     expect(success()).toContain(PAUSED)
-    expect(success()).not.toMatch(/can now be published/)
+    expect(success()).not.toMatch(/can now be sent/)
   })
 
   it('reads the account switch too, before the tenant read lands', () => {
@@ -66,6 +66,6 @@ describe('connect success (tenant capabilities)', () => {
   it('keeps the publish line while Amazon publishing is on', () => {
     s.tenant = { capabilities: { amazon_publishing_enabled: true } }
     render(<ConfirmConnection urlPending="h1" />)
-    expect(success()).toContain('Approved listings can now be published to Amazon.')
+    expect(success()).toContain('Approved listings can now be sent to Amazon.')
   })
 })
