@@ -168,7 +168,10 @@ repo). Put these in `.env.local` or the environment:
 | `E2E_RESET_RATE_LIMITS` | no | `0` skips the rate-limit reset |
 | `E2E_MFA_SLOW` | no | `1` runs the login-code spec's 10-minute step-up test |
 
-The backend's job worker must be running for the import specs.
+The backend's job worker must be running for the import, listing flow, products and Inbox specs, with
+the stub AI engine for the ones that draft. `home-inbox.spec.ts` drafts its own products, so it needs
+no other spec to run first; `INBOX_GROUPS_ENABLED=true` covers the grouped Inbox (off, it checks one
+row per item).
 
 `tests/e2e/mfa.spec.ts` (login codes, DPP-1) needs `E2E_BACKEND_DIR`: it creates its own tenant and
 users through the backend's staff CLI and never touches the seed users. It probes the API's
