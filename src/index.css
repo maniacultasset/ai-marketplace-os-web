@@ -446,11 +446,12 @@
        changes and scroll restores stay instant: no global smooth scrolling. */
     scroll-padding-top: calc(var(--topbar-h) + var(--banner-h, 0px) + 16px);
   }
-  /* A pinned bottom bar (FooterBar, StickyActions) covers the last ~80px of the viewport: keep a
+  /* A pinned bottom bar (FooterBar, StickyActions) covers the last ~80px of the viewport (~130px on a
+     phone when its buttons go under its text): keep a
      focused or scrolled-to control clear of it instead of hidden underneath (e.g. "Add attribute"
      on a phone). */
   html:has([data-slot='footer-bar']) {
-    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
   }
   /* From 768px the shell's <main> and the split panes are the scroll containers: same rule there. */
   @media (width >= 48rem) {

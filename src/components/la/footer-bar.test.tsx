@@ -18,6 +18,8 @@ describe('FooterBar', () => {
   it('keeps the status beside the buttons by default (Add, set-up)', () => {
     const { status, root } = bar()
     expect(status.className).toContain('flex-1')
+    // On a phone three buttons go under the status and never squeeze it to one word a line.
+    expect(status.className).toContain('basis-36')
     expect(status.className).not.toContain('basis-full')
     expect(root.hasAttribute('data-status-row')).toBe(false)
   })
