@@ -485,6 +485,16 @@ export function healthBasis(h: Pick<ListingHealth, 'score' | 'band' | 'coverage'
   return parts.filter(Boolean).join(', ') || null
 }
 
+/**
+ * Why a Critical row needs a person, when the server counts blocking issues on the listing: "1 problem
+ * blocks this listing". Null without a count: the score alone never stops an approval, so it never says so.
+ */
+export function criticalReason(h: Pick<ListingHealth, 'band'>, l: Parameters<typeof needsYourInfo>[0] | undefined): string | null {
+  const n = l && needsYourInfo(l) ? (l.needs_you_count ?? 0) : 0
+  if (h.band !== 'critical' || n === 0) return null
+  return n === 1 ? '1 problem blocks this listing' : `${n} problems block this listing`
+}
+
 export interface RowHealth {
   health: ListingHealth
   marketplace: Marketplace
@@ -535,8 +545,8 @@ export function filterByHealth<R extends Pick<CatalogRow, 'listings'>>(rows: rea
 /** Health order: lowest score first or highest first. Ungraded scans follow the scored rows, and rows with no scan come last, either way. */
 export type HealthSort = 'health_asc' | 'health_desc'
 export const HEALTH_SORTS: readonly { value: HealthSort; label: string }[] = [
-  { value: 'health_asc', label: 'Health: lowest first' },
-  { value: 'health_desc', label: 'Health: highest first' },
+  { value: 'health_asc', label: 'Health score: lowest first' },
+  { value: 'health_desc', label: 'Health score: highest first' },
 ]
 
 /** Stable: rows that tie keep their list order (newest first). No sort keeps the list as it came. */

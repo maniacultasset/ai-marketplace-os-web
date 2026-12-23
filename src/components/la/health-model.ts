@@ -4,8 +4,8 @@
  * into plain words, glyphs and tones. Nothing here scores, ranks or re-sorts.
  *
  * Scoring rules the words follow (tech lead plan 2.4): bands Healthy >= 80, Needs work 60-79,
- * At risk < 60, Critical on any hard gate; Compliance & Status apart (Clear, Issues, Serious problem); a
- * score is never shown without its coverage and confidence; Low confidence shows it as Provisional.
+ * At risk < 60, Critical on any hard gate; the marketplace status and rules apart (Clear, Issues, Serious problem); a
+ * score is never shown without its coverage and confidence; Low confidence shows it as a Rough score.
  * Missing data is unknown, never zero and never a pass (owner-approved 10 Dec): low coverage reads
  * "Not enough data" and a compliance state with no check run reads "Not measured yet", both neutral.
  * A value this build does not know yet reads neutrally through `lookup`, so no screen crashes on it.
@@ -29,7 +29,7 @@ export type EvidenceItem = Schema<'EvidenceItem'>
  * `pnpm gen:api` regenerates schema.d.ts with this value (the union then collapses to the schema's).
  */
 export const LOW_COVERAGE_BAND = 'insufficient_data' as const
-/** Compliance & Status when no C check could run (owner-approved 10 Dec). Same TODO as above. */
+/** The status and rules state when no C check could run (owner-approved 10 Dec). Same TODO as above. */
 export const COMPLIANCE_UNKNOWN = 'unknown' as const
 
 // The overall band is the wider one (the contract adds the value there); the content band is a subset.
@@ -125,7 +125,7 @@ export const LOW_COVERAGE = 0.6
  * Why a report is ungraded, read in the engine's order (`scoring.overall`), so the words say the
  * real cause:
  * - `coverage`: no content check was scored, or the content coverage is under `LOW_COVERAGE`.
- * - `compliance`: the content was scored on enough checks, but Compliance & Status could not be
+ * - `compliance`: the content was scored on enough checks, but the status and rules could not be
  *   measured, so the listing is not graded yet (the engine never calls it Healthy then).
  * - `unknown_band`: an overall band this build does not know.
  * Null when the report has a real score band.
@@ -153,7 +153,7 @@ export function ungradedReason(report: GradeInput | null | undefined): UngradedR
 }
 
 /**
- * When only Compliance & Status is unmeasured, the content score was measured on enough checks, so
+ * When only the status and rules are unmeasured, the content score was measured on enough checks, so
  * its number stays on the ring (in a neutral tone, never a band colour). Open for the owner: set
  * false to hide it as for a thin scan.
  */
@@ -165,11 +165,11 @@ export function scoreShown(band: Band, reason?: UngradedReason | null): boolean 
 }
 
 export const COMPLIANCE_UNGRADED_LINE =
-  'Compliance & Status could not be measured, so Kuinn does not grade this listing yet. The content score is measured; scan again once marketplace data is in.'
+  'Kuinn could not check the marketplace status and rules, so it does not grade this listing yet. The health score is measured; scan again once marketplace data is in.'
 
 /** `lineNoChecks` replaces `line` when the report lists no checks, so the text never points at an empty list. */
 export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lineNoChecks?: string }> = {
-  clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
+  clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open problem with its status or the marketplace rules.' },
   // "Issues" can still sit beside a listing that is blocked elsewhere (a V1 gate such as a missing
   // barcode), so this line never says the listing is not blocked; the Review screen owns that answer.
   // Under the Critical banner, which already says what to fix first, `complianceLine` drops it.
@@ -177,8 +177,8 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
     label: 'Issues',
     glyph: '▲',
     tone: 'attention',
-    line: 'Compliance problems found. See each check below; the Review screen shows whether the listing is blocked.',
-    lineNoChecks: 'Compliance problems found. The Review screen shows whether the listing is blocked.',
+    line: 'Status or rule problems found. See each check below; the Review screen shows whether the listing is blocked.',
+    lineNoChecks: 'Status or rule problems found. The Review screen shows whether the listing is blocked.',
   },
   // The server's `blocked` means that a compliance check failed as a hard gate. The score stops no
   // approval, so the words say what was found, never "Blocked" (StatusChip's word for a listing that
@@ -196,23 +196,23 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
     label: 'Not measured yet',
     glyph: '○',
     tone: 'neutral',
-    line: 'No compliance or status check could run on this scan, so this is not a pass.',
+    line: 'No status or rule check could run on this scan, so this is not a pass.',
   },
 }
 
 /** The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above says what to fix first. */
 export function complianceLine(state: ComplianceState, { hasChecks, critical }: { hasChecks: boolean; critical: boolean }): string {
-  if (critical && state === 'issues') return hasChecks ? 'Compliance problems found. See each check below.' : 'Compliance problems found.'
+  if (critical && state === 'issues') return hasChecks ? 'Status or rule problems found. See each check below.' : 'Status or rule problems found.'
   const meta = complianceMeta(state)
   return !hasChecks && meta.lineNoChecks ? meta.lineNoChecks : meta.line
 }
 
-const COMPLIANCE_FALLBACK = { ...UNKNOWN_META, line: 'Kuinn could not read this compliance state, so this is not a pass.' }
+const COMPLIANCE_FALLBACK = { ...UNKNOWN_META, line: 'Kuinn could not read this state, so this is not a pass.' }
 
 export const complianceMeta = (state: string | null | undefined): Meta & { line: string; lineNoChecks?: string } =>
   lookup(COMPLIANCE_META, state, COMPLIANCE_FALLBACK)
 
-/** Compliance & Status could not be measured (state `unknown`, or one this build does not know). */
+/** The status and rules could not be measured (state `unknown`, or one this build does not know). */
 export const complianceUnmeasured = (state: string | null | undefined) =>
   state === COMPLIANCE_UNKNOWN || !Object.hasOwn(COMPLIANCE_META, state ?? '')
 
@@ -224,10 +224,13 @@ export const CONFIDENCE_WORD: Record<Confidence, string> = {
 
 export const confidenceWord = (c: string | null | undefined) => lookup<string>(CONFIDENCE_WORD, c, 'Unknown')
 
-/** Low confidence: the score is shown as Provisional and the page asks for a re-scan (2.4). */
+/** The word for a low-confidence score. */
+export const ROUGH_SCORE = 'Rough score'
+
+/** Low confidence: the score is shown as a Rough score and the page asks for a re-scan (2.4). */
 export const isProvisional = (confidence: Confidence | null | undefined) => confidence === 'low'
 
-export const PROVISIONAL_LINE = 'Provisional: scan again or add the missing facts for a firm score. Kuinn never fills a gap with a guess.'
+export const PROVISIONAL_LINE = `${ROUGH_SCORE}: scan again or add the missing facts for a firm one.`
 
 export const COVERAGE_REASON: Record<CoverageNote['reason'], string> = {
   no_data: 'No data yet',
@@ -240,18 +243,18 @@ export const COVERAGE_REASON: Record<CoverageNote['reason'], string> = {
 
 export const coverageReason = (r: string | null | undefined) => lookup<string>(COVERAGE_REASON, r, 'Not counted')
 
-/** The dimension names the seller reads (2.5). C is Compliance & Status, shown in its own panel. */
+/** The dimension names the seller reads (2.5). C is the marketplace status and rules, shown in its own panel. */
 export const DIMENSION_NAME: Record<DimensionResult['dimension'], string> = {
   T: 'Title',
   S: 'Description',
   A: 'Attributes and catalog',
   K: 'Search relevance',
-  C: 'Compliance and status',
+  C: 'Marketplace status and rules',
 }
 
 export const dimensionName = (d: string) => lookup<string>(DIMENSION_NAME, d, d)
 
-/** The Content Quality dimensions, in the plan's order. */
+/** The content dimensions the health score is made of, in the plan's order. */
 export const CONTENT_DIMENSIONS = ['T', 'S', 'A', 'K'] as const
 
 /** The content dimensions in the report, in the plan's fixed order (a display order, not a ranking). */
@@ -378,8 +381,8 @@ export const severityMeta = (s: string | null | undefined): Meta => lookup(SEVER
 
 /** Each label leads to a different action (2.5 C findings). */
 export const ISSUE_LABEL: Record<HealthIssue['label'], string> = {
-  confirmed_violation: 'Confirmed violation',
-  suspected_policy: 'Suspected policy issue',
+  confirmed_violation: 'Breaks a marketplace rule',
+  suspected_policy: 'May break a marketplace rule',
   content_quality: 'Content quality',
   technical: 'Technical issue',
   unknown: 'Unknown: no data',
@@ -396,10 +399,13 @@ export const ROOT_CAUSE: Record<NonNullable<HealthIssue['root_cause']>, string> 
 export const issueLabel = (l: string | null | undefined) => lookup<string>(ISSUE_LABEL, l, 'Issue')
 export const rootCauseText = (r: string | null | undefined) => lookup<string | null>(ROOT_CAUSE, r, null)
 
-/** A "not measured" item as a sentence-case line ("images (V3)" → "Images: not scored in V2"). */
+/** Photos are out of scope in this version. */
+export const NOT_SCORED_YET = 'Not scored yet'
+
+/** A "not measured" item as a sentence-case line ("images (V3)" → "Photos: not scored yet"). */
 export function notMeasuredText(item: string): string {
   const t = item.trim()
-  if (/^images?\b/i.test(t)) return 'Images: not scored in V2'
+  if (/^images?\b/i.test(t)) return `Photos: ${NOT_SCORED_YET.toLowerCase()}`
   return t ? t[0]!.toUpperCase() + t.slice(1) : t
 }
 
@@ -469,8 +475,8 @@ export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'co
   const s = scoreText(q.score)
   const head =
     s === null || !scoreShown(q.band, reason)
-      ? 'Content Quality not scored'
-      : `Content Quality ${s} out of 100${isProvisional(q.confidence) ? ', provisional' : ''}`
+      ? 'No health score'
+      : `Health score ${s} out of 100${isProvisional(q.confidence) ? ', a rough score' : ''}`
   return `${head}. ${bandMeta(q.band).label}. ${coverageText(q.coverage)} ${confidenceWord(q.confidence)} confidence.`
 }
 

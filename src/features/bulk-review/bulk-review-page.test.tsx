@@ -246,16 +246,16 @@ describe('BulkReviewPage', () => {
     ]
     renderPage()
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
-    expect(within(table()).getByRole('columnheader', { name: 'Health' })).toBeTruthy()
+    expect(within(table()).getByRole('columnheader', { name: 'Health score' })).toBeTruthy()
     const [risk, thin] = within(table()).getAllByTestId('health-cell')
     // The score is followed by what it rests on (a score never shows without coverage and confidence).
-    expect(risk!.textContent).toMatch(/^55.*At risk.*Provisional64% of checks, Low confidence$/)
+    expect(risk!.textContent).toMatch(/^55.*At risk.*Rough score64% of checks, Low confidence$/)
     // No number under an ungraded band, and never 0 for a listing with no scan.
     expect(thin!.textContent).toContain('Not enough data')
     expect(thin!.textContent).not.toContain('30')
     expect(within(table()).getAllByText('Not scanned')).toHaveLength(1)
     const cards = screen.getAllByTestId('card-health')
-    expect(cards.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Health55.*At risk/), expect.stringContaining('Not enough data'), 'HealthNot scanned'])
+    expect(cards.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Health score55.*At risk/), expect.stringContaining('Not enough data'), 'Health scoreNot scanned'])
   })
 
   describe('W3C-42: publishable as a calm label', () => {

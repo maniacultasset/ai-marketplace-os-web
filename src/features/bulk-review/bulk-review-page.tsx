@@ -52,7 +52,7 @@ import { fetchListingsPage, usePublishListings, useReviewListings } from '@/feat
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
-import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
+import { criticalReason, healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -99,7 +99,7 @@ const columns = col.columns([
     ),
   }),
   col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
-  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
     id: 'open',
@@ -133,18 +133,20 @@ function RowChip({ row }: { row: ReviewRow }) {
 
 /**
  * The listing's newest health scan, as the Products list shows it: the score beside its band,
- * Provisional on low confidence, what the score rests on in one small line, no number under an
+ * Rough score on low confidence, what blocks a Critical listing, what the score rests on in one small line, no number under an
  * ungraded band, "Not scanned" without a scan.
  */
-function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
+function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health' | 'display_state' | 'needs_you_count'> }) {
   const h = row.latest_health
   if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
   const basis = healthBasis(h)
+  const blocks = criticalReason(h, row)
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="health-cell">
       {isGradedHealth(h) ? <b className="text-small font-semibold text-ink tabular-nums">{scoreText(h.score)}</b> : null}
       <BandChip band={(h.band ?? 'unknown') as Band} />
       {isProvisional(h.confidence) ? <ProvisionalTag /> : null}
+      {blocks ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink">{blocks}</small> : null}
       {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2">{basis}</small> : null}
     </span>
   )
@@ -161,7 +163,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
         </p>
         <PublishNote category={row.category} marketplace={row.marketplace} />
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
-          <span className="shrink-0">Health</span>
+          <span className="shrink-0">Health score</span>
           <RowHealth row={row} />
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">

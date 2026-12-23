@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bucketCounts,
+  criticalReason,
   bucketOf,
   buildCatalog,
   filterCatalog,
@@ -97,6 +98,17 @@ describe('overallStatus', () => {
     expect(overallStatus([listing('p', { status: 'blocked' }), listing('p', { marketplace: 'flipkart', status: 'validated' })])).toBe('needs-you')
     expect(overallStatus([listing('p', { status: 'needs_review' }), listing('p', { marketplace: 'flipkart', status: 'validated' })])).toBe('needs-you')
     expect(overallStatus([listing('p', { status: 'validated' }), listing('p', { marketplace: 'flipkart', status: 'generating' })])).toBe('ready')
+  })
+})
+
+describe('criticalReason', () => {
+  it('names the count only when the server counts blocking issues on a Critical listing', () => {
+    const waits = { display_state: 'needs_you', needs_you_count: 1 } as const
+    expect(criticalReason({ band: 'critical' }, waits)).toBe('1 problem blocks this listing')
+    expect(criticalReason({ band: 'critical' }, { ...waits, needs_you_count: 3 })).toBe('3 problems block this listing')
+    // The score alone blocks nothing, and another band says nothing about blocking.
+    expect(criticalReason({ band: 'critical' }, { display_state: 'ready_to_approve', needs_you_count: 0 })).toBeNull()
+    expect(criticalReason({ band: 'at_risk' }, waits)).toBeNull()
   })
 })
 

@@ -1,8 +1,8 @@
 /**
  * Listing health page, /listings/$listingId/health (V2 Week 1, FE-W1-05; flows in
- * docs/V2-W1-FLOWS.md). Critical banner, one sentence with the Content Quality score (its coverage
- * and confidence), Fix with Kuinn, Compliance & Status apart, the dimensions, the fixes in the
- * server's order and the history. Behind GET /tenants/me `capabilities.listing_health_enabled`.
+ * docs/V2-W1-FLOWS.md). Critical banner, one sentence with the Health score (its coverage
+ * and confidence), Fix with Kuinn, the marketplace status and rules apart, the four parts (closed), the
+ * fixes in the server's order and the history (closed). Behind GET /tenants/me `capabilities.listing_health_enabled`.
  *
  * Week 2 adds a link to the listing's keywords (capabilities.keywords_enabled) and the change
  * timeline (capabilities.monitoring_enabled), each hidden while its switch is off.
@@ -332,7 +332,7 @@ export function HealthReportView({
             results={report.dimensions?.find((d) => d.dimension === 'C')?.checks ?? []}
           />
           <LaCard>
-            <CardHead title="Not measured" sub="Left out of the score, so it never reads as a zero. Images are not scored in V2." />
+            <CardHead title="Not measured" sub="Left out of the score. Photos are not scored yet." />
             {report.not_measured?.length ? (
               <ul className="mt-3 flex flex-col gap-1 text-small text-ink-2" aria-label="Not measured">
                 {report.not_measured.map((m) => (
@@ -562,7 +562,7 @@ export function HealthPage({
                 <EmptyState
                   icon="activity"
                   title="Not scanned yet"
-                  description="A scan scores the content, checks compliance and status, and lists what to fix first."
+                  description="A scan gives a health score, checks the marketplace status and rules, and lists what to fix first."
                   actions={slot === 'empty' ? scanButton : undefined}
                 />
               </LaCard>

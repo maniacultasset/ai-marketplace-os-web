@@ -126,7 +126,7 @@ describe('HealthPage', () => {
 
   it('V2 Week 2: no keywords link and no timeline (and no timeline read) while their switches are off', async () => {
     const { calls } = setup()
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     expect(screen.queryByTestId('open-keywords')).toBeNull()
     expect(screen.queryByTestId('monitoring-timeline')).toBeNull()
     expect(calls.some((c) => c.path.startsWith('/monitoring') || c.path.startsWith('/keywords'))).toBe(false)
@@ -142,14 +142,14 @@ describe('HealthPage', () => {
 
   it('V2 Week 4: no competitors link (and no competitors read) while competitors are off', async () => {
     const { calls } = setup()
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     expect(screen.queryByTestId('open-competitors')).toBeNull()
     expect(calls.some((c) => c.path.startsWith('/competitors'))).toBe(false)
   })
 
   it('shows the report: score with coverage and confidence, compliance apart, dimensions and the fixes in the server order', async () => {
     setup()
-    expect(await screen.findByRole('img', { name: /Content Quality 73 out of 100\. Needs work/ })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /Health score 73 out of 100\. Needs work/ })).toBeTruthy()
     expect(screen.getAllByTestId('coverage-confidence')[0]!.textContent).toContain('Based on 100% of the checks.')
     expect(within(screen.getByTestId('compliance-panel')).getByText('Clear')).toBeTruthy()
     expect(screen.getAllByRole('meter')).toHaveLength(4)
@@ -236,7 +236,7 @@ describe('HealthPage', () => {
     const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/scans')
     expect(post?.body).toEqual({ targets: [{ listing_id: 'l1' }] })
     expect(await screen.findByTestId('scan-running')).toBeTruthy()
-    await waitFor(() => expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy(), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByRole('img', { name: /Health score 73/ })).toBeTruthy(), { timeout: 4000 })
   })
 
   it('says calmly when Kuinn could not read the listing', async () => {
@@ -244,7 +244,7 @@ describe('HealthPage', () => {
       'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued' })] }),
       'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'unavailable', score: null, band: null })),
     })
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     await user.click(screen.getByTestId('scan-now'))
     expect(await screen.findByTestId('scan-unavailable')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -292,7 +292,7 @@ describe('HealthPage', () => {
 
   it('Fix with Kuinn: while listing_health_fixes_enabled is false, not available yet shows up front with no button, and nothing is sent', async () => {
     const { calls } = setup({}, { fixes: false })
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     expect((await screen.findByTestId('fix-not-available')).textContent).toContain('Fixes are not available yet')
     expect(screen.queryByTestId('fix-with-kuinn')).toBeNull()
     expect(screen.queryByTestId('fix-no-change')).toBeNull()
@@ -388,7 +388,7 @@ describe('HealthPage', () => {
     expect(within(status).getByRole('list', { name: 'Progress' })).toBeTruthy()
     const checks = await screen.findByRole('list', { name: 'Safety checks' })
     expect(checks.children).toHaveLength(4)
-    expect(within(screen.getByTestId('check-marketplace')).getByText('Not marketplace-validated')).toBeTruthy()
+    expect(within(screen.getByTestId('check-marketplace')).getByText('Not checked with the marketplace')).toBeTruthy()
     expect(screen.getByText('T03 rose from 40 to 90')).toBeTruthy()
     expect(screen.getByTestId('fix-open-review').textContent).toContain('Open Review to approve')
     const changed = screen.getByRole('list', { name: 'Changed fields' })
@@ -471,9 +471,9 @@ describe('HealthPage', () => {
     const history = await screen.findByTestId('health-history')
     const rows = within(history).getAllByTestId('scan-score-line')
     expect(rows[1]!.textContent).toContain('Overall:')
-    expect(rows[1]!.textContent).toContain('Content score 85')
-    expect(rows[1]!.textContent).toContain('Provisional')
-    expect(rows[0]!.textContent).not.toContain('Provisional')
+    expect(rows[1]!.textContent).toContain('Health score 85')
+    expect(rows[1]!.textContent).toContain('Rough score')
+    expect(rows[0]!.textContent).not.toContain('Rough score')
   })
 
   it('a thin scan (overall Not enough data, compliance unknown) never reads Healthy, Clear or "no change needed"', async () => {
@@ -488,7 +488,7 @@ describe('HealthPage', () => {
       'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'insufficient_data', score: '100', coverage: '0.09', confidence: 'low' })])),
       'GET /listing-health/scans/s1': () => json(200, scan('s1', thin)),
     })
-    const ring = await screen.findByRole('img', { name: /^Content Quality not scored\. Not enough data\./ })
+    const ring = await screen.findByRole('img', { name: /^No health score\. Not enough data\./ })
     expect(ring.textContent).toBe('–')
     const panel = screen.getByTestId('compliance-panel')
     expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Not measured yet')
@@ -505,7 +505,7 @@ describe('HealthPage', () => {
     // The history line says it too, without a number.
     const line = within(screen.getByTestId('health-history')).getByTestId('scan-score-line')
     expect(line.textContent).toContain('Not enough data')
-    expect(line.textContent).not.toContain('Content score')
+    expect(line.textContent).not.toContain('Health score')
   })
 
   it('compliance unknown under a real band (Needs work) says no content change, not a full pass, in the list and the fix panel', async () => {
@@ -513,11 +513,11 @@ describe('HealthPage', () => {
     const body = { ...report, overall: 'needs_work', compliance_status: { state: 'unknown', coverage: '0', checks: [] }, issues: [] }
     setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', body)) })
     const fixList = await screen.findByTestId('fix-list')
-    expect(fixList.textContent).toContain('No content change needed')
+    expect(fixList.textContent).toContain('No text change needed')
     expect(fixList.textContent).toContain('not a full pass')
     expect(screen.getByTestId('compliance-chip').textContent).toContain('Not measured yet')
     const panel = await screen.findByTestId('fix-compliance-unmeasured')
-    expect(panel.textContent).toContain('No content change needed')
+    expect(panel.textContent).toContain('No text change needed')
     expect(panel.textContent).toContain('not a full pass')
     expect(screen.queryByTestId('fix-no-change')).toBeNull()
   })
@@ -533,7 +533,7 @@ describe('HealthPage', () => {
         score: '88.0',
         coverage: '0.95',
         confidence: 'medium',
-        confidence_reasons: ['Compliance & Status was not measured: no compliance check could be scored', 'Based on 95% of the checks'],
+        confidence_reasons: ['the marketplace status and rules was not measured: no compliance check could be scored', 'Based on 95% of the checks'],
       },
       compliance_status: { state: 'unknown', coverage: '0', checks: ['C01', 'C02', 'C03', 'C04', 'C05'] },
       issues: [],
@@ -544,10 +544,10 @@ describe('HealthPage', () => {
     })
     const summaryCard = await screen.findByTestId('score-summary')
     // The measured content number stays, in a neutral tone, under the Not enough data chip.
-    const ring = within(summaryCard).getByRole('img', { name: /^Content Quality 88 out of 100\. Not enough data\./ })
+    const ring = within(summaryCard).getByRole('img', { name: /^Health score 88 out of 100\. Not enough data\./ })
     expect(ring.textContent).toContain('88')
     expect(within(summaryCard).getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
-    expect(within(summaryCard).getByTestId('compliance-ungraded-line').textContent).toContain('Compliance & Status could not be measured')
+    expect(within(summaryCard).getByTestId('compliance-ungraded-line').textContent).toContain('Kuinn could not check the marketplace status and rules')
     expect(within(summaryCard).queryByTestId('low-coverage-line')).toBeNull()
     expect(summaryCard.textContent).not.toContain('could check too little')
     expect(screen.queryByText('Healthy')).toBeNull()
@@ -615,7 +615,7 @@ describe('HealthPage', () => {
       'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
       'GET /listing-health/scans/s9': () => json(200, summary('s9', { status: 'failed', score: null, band: null, error_code })),
     })
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     await user.click(screen.getByTestId('scan-now'))
     const banner = await screen.findByTestId('scan-failed')
     expect(banner.textContent).toContain(text)
@@ -632,7 +632,7 @@ describe('HealthPage', () => {
           { 'Retry-After': '7200' },
         ),
     })
-    await screen.findByRole('img', { name: /Content Quality 73/ })
+    await screen.findByRole('img', { name: /Health score 73/ })
     await user.click(screen.getByTestId('scan-now'))
     const calm = await screen.findByTestId('scan-start-calm')
     expect(calm.textContent).toContain('scan budget for this brand is used up')
@@ -672,7 +672,7 @@ describe('HealthPage', () => {
         'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
         'GET /listing-health/scans/s9': [() => json(200, summary('s9', { status: 'running', score: null, band: null })), () => json(200, scan('s9', report))],
       })
-      await screen.findByRole('img', { name: /Content Quality 73/ })
+      await screen.findByRole('img', { name: /Health score 73/ })
       expect(urlScan).not.toHaveBeenCalled()
       await user.click(screen.getByTestId('scan-now'))
       await waitFor(() => expect(urlScan.mock.calls).toEqual([['s9']]))
@@ -689,7 +689,7 @@ describe('HealthPage', () => {
       )
       expect(await screen.findByTestId('scan-running')).toBeTruthy()
       expect(screen.queryByTestId('not-scanned')).toBeNull()
-      await waitFor(() => expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy(), { timeout: 4000 })
+      await waitFor(() => expect(screen.getByRole('img', { name: /Health score 73/ })).toBeTruthy(), { timeout: 4000 })
       expect(calls.some((c) => c.method === 'POST')).toBe(false)
     })
 
@@ -700,7 +700,7 @@ describe('HealthPage', () => {
       ['older than the newest report', () => json(200, scan('s9', critical, { created_at: '2026-12-01T10:00:00Z' }))],
     ])('an id in the URL that is %s changes nothing on the page and leaves the URL', async (_, handler) => {
       const { urlScan } = setup({ 'GET /listing-health/scans/s9': handler }, { scanId: 's9' })
-      expect(await screen.findByRole('img', { name: /Content Quality 73/ })).toBeTruthy()
+      expect(await screen.findByRole('img', { name: /Health score 73/ })).toBeTruthy()
       await waitFor(() => expect(urlScan).toHaveBeenLastCalledWith(null))
       expect(screen.queryByTestId('critical-banner')).toBeNull()
       expect(screen.queryByTestId('scan-running')).toBeNull()
@@ -776,7 +776,7 @@ describe('HealthPage', () => {
       expect(screen.queryByTestId('open-report')).toBeNull()
       await user.click(button)
       expect((await screen.findByText(/Couldn’t load older scans/)).getAttribute('role')).toBe('alert')
-      expect(screen.getByRole('img', { name: /Content Quality 73/ })).toBeTruthy()
+      expect(screen.getByRole('img', { name: /Health score 73/ })).toBeTruthy()
       await user.click(screen.getByTestId('older-scans'))
       expect(await screen.findByTestId('open-report')).toBeTruthy()
       expect(screen.queryByTestId('older-scans')).toBeNull()

@@ -3,7 +3,7 @@
  * status, open issues and last activity. Data: ./catalog.ts (GET /products, /listings, /issues).
  * Search and the filters run over the loaded catalog (the API has no product search or facets);
  * the counts in the segmented filter are computed from the same rows, so they sum to All.
- * V2 (FE-06): while Listing Health is on, a Health column, a band filter and a health sort, all
+ * V2 (FE-06): while Listing Health is on, a Health score column, a band filter and a health sort, all
  * read from each listing's `latest_health` (catalog-model `rowHealth`). Off: none of them, and a
  * `?health=` or `?sort=` in the URL is ignored.
  */
@@ -61,6 +61,7 @@ import {
   bucketCounts,
   categoriesOf,
   cellChip,
+  criticalReason,
   buildCatalog,
   filterByHealth,
   filterCatalog,
@@ -190,19 +191,21 @@ function MarketCell({ row, id, className }: { row: CatalogRow; id: MarketplaceId
 }
 
 /**
- * The row's listing health (V2): the band chip with the score beside it, Provisional on low
- * confidence, and what the score rests on in one small line (`healthBasis`). No number under an ungraded band ("Not enough data"), and "Not scanned" when no
+ * The row's listing health (V2): the band chip with the score beside it, Rough score on low
+ * confidence, then in small lines what blocks a Critical listing (`criticalReason`) and what the score rests
+ * on (`healthBasis`). No number under an ungraded band ("Not enough data"), and "Not scanned" when no
  * listing has a scan, never 0. With two scanned listings it names the marketplace it shows.
  */
 function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   const { listings } = useContext(LoadCtx)
-  if (listings === 'error') return <Unknown what="Health" />
+  if (listings === 'error') return <Unknown what="Health score" />
   const shown = rowHealth(row)
   if (!shown) return <span className="text-caption text-ink-3" data-testid="health-not-scanned">Not scanned</span>
   const { health, marketplace, scanned } = shown
   const score = isGradedHealth(health) ? scoreText(health.score) : null
   const name = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? marketplace
   const basis = healthBasis(health)
+  const blocks = criticalReason(health, row.listings[marketplace])
   return (
     <span
       className={cn(ABOVE, 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1', card ? '' : 'max-w-full')}
@@ -217,6 +220,7 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
       <BandChip band={(health.band ?? 'unknown') as Band} />
       {isProvisional(health.confidence) ? <ProvisionalTag /> : null}
       {scanned > 1 ? <small className="text-caption text-ink-3">{name}</small> : null}
+      {blocks ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink" data-testid="health-blocks">{blocks}</small> : null}
       {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2" data-testid="health-basis">{basis}</small> : null}
     </span>
   )
@@ -232,7 +236,7 @@ const SK_PILL = <Skeleton className="h-[22px] w-20 rounded-full" />
 
 const HEALTH_COLUMN = col.display({
   id: 'health',
-  header: 'Health',
+  header: 'Health score',
   meta: { className: 'w-[150px]', skeleton: SK_PILL },
   cell: ({ row }) => <HealthCell row={row.original} />,
 })
@@ -371,7 +375,7 @@ function ProductCard({
       </div>
       {health ? (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
-          <span className="shrink-0">Health</span>
+          <span className="shrink-0">Health score</span>
           <HealthCell row={row} card />
         </div>
       ) : null}
@@ -774,7 +778,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                 {healthOn && catalog.listingsState !== 'error' ? (
                   <>
                     <FilterSelect
-                      label="Health"
+                      label="Health score"
                       value={healthFilter}
                       onChange={(v) => setFilters({ health: (v as HealthFilter | null) ?? undefined })}
                       options={HEALTH_FILTERS}

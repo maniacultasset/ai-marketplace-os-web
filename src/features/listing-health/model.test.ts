@@ -186,16 +186,16 @@ describe('a fix Kuinn stopped itself', () => {
   })
 })
 
-describe('outcomeLine: why a fix is not marketplace-validated', () => {
+describe('outcomeLine: why a fix is not checked with the marketplace', () => {
   const line = (...reasons: string[]) => outcomeLine({ outcome: 'not_validated', reasons })
-  it('says the check was skipped when the listing already had a problem, never that there is no dry run', () => {
+  it('says the check was skipped when the listing already had a problem, never that there is no test check', () => {
     const text = line('Already on the listing, not changed by this fix: facts.identifier: A barcode is needed.')
     expect(text).toContain('already has a problem to solve first')
     expect(text).not.toContain('dry run')
   })
-  it('says there is no dry run only with no reason or that reason', () => {
-    expect(line()).toContain('no dry run')
-    expect(line('This marketplace has no validation dry run; the version is not marketplace-validated.')).toContain('no dry run')
+  it('says there is no test check only with no reason or that reason', () => {
+    expect(line()).toContain('no test check')
+    expect(line('This marketplace has no validation dry run; the version is not marketplace-validated.')).toContain('no test check')
   })
   it('claims no cause for another reason, which is printed below it', () => {
     expect(line('Connect the Amazon account to run this check.')).toBe('The marketplace did not check this fix.')
@@ -304,7 +304,7 @@ describe('fix refusals are keyed on the error type, never the status alone', () 
     // An edit that is not published yet is its own state: waiting or scanning again does not help.
     const edit = calmRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'm', [{ loc: ['listing', 'unpublished_edit'], msg: 'm', type: 'conflict' }]))
     expect(edit?.testId).toBe('fix-unpublished-edit')
-    expect(edit?.line).toContain('is not published yet. Publish it')
+    expect(edit?.line).toContain('is not sent yet. Send it')
     expect(calmRefusal(e(409, 'INVALID_STATUS_TRANSITION'))?.testId).toBe('fix-listing-state')
     expect(fixUnavailable(new Error('x'))).toBeNull()
   })
@@ -361,7 +361,7 @@ describe('noChangeView: the fix list and the fix panel say the same thing', () =
 
   it('says "not a full pass" when compliance is unmeasured under a real band', () => {
     const v = noChangeView(null, true)!
-    expect(v.title).toBe('No content change needed')
+    expect(v.title).toBe('No text change needed')
     expect(v.head).toContain('not a full pass')
     expect(v.panel).toContain('not a full pass')
   })
@@ -375,7 +375,7 @@ describe('healthSentence', () => {
     expect(of({ issues: [{ severity: 'high' }, { severity: 'medium' }, { severity: 'low' }] })).toBe('2 things to fix.')
     expect(of({ issues: [{ severity: 'medium' }] })).toBe('1 thing to fix.')
     expect(of({ issues: [{ severity: 'low' }] })).toBe('No change needed.')
-    expect(of({ complianceState: 'issues' })).toBe('No text change needed. Check the compliance problems on this page.')
+    expect(of({ complianceState: 'issues' })).toBe('No text change needed. Check the status and rule problems on this page.')
     expect(of({ quiet: noChangeView('coverage', true), complianceState: 'unknown' })).toBe('Nothing to fix yet.')
     expect(of({ quiet: noChangeView('compliance', true), complianceState: 'unknown' })).toBe('Not graded yet.')
   })

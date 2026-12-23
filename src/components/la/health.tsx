@@ -3,15 +3,15 @@
  * every status, never colour alone. "At risk" has its own orange token (`--risk`), between the
  * attention amber of Needs work and the danger red of Critical.
  *
- * - `ScoreSummary`: the Content Quality score as a ring with its band word, ALWAYS with coverage and
+ * - `ScoreSummary`: the Health score as a ring with its band word, ALWAYS with coverage and
  *   confidence in plain words (the ring is not exported on its own, so a score can never appear
- *   without them). Low confidence shows the score as "Provisional".
- * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Serious problem /
- *   Not measured yet).
- * - `DimensionBars`: the four content dimensions as labelled meters, plus "Images: Not scored in V2".
+ *   without them). Low confidence shows it as a "Rough score".
+ * - `CompliancePanel`: the marketplace status and rules apart from the score (Clear / Issues / Serious
+ *   problem / Not measured yet). Checks with a problem in view, the rest closed.
+ * - `DimensionBars`: the four content dimensions as labelled meters, plus "Photos: Not scored yet".
  * - `IssueCard`: one fix-list item, in the server's order (the caller keeps the array order).
  * - Evidence (2.5): "See the checks" under each dimension, "See the evidence" on the compliance panel
- *   and "See why" on an issue card, each closed until asked for, with where every line comes from.
+ *   and "More about this fix" on an issue card, each closed until asked for, with where every line comes from.
  * - `BandChip`, `ComplianceChip`, `SeverityChip`: the chips, same shape as StatusChip.
  *
  * Every value comes from the server's report; see health-model.ts for the words.
@@ -42,8 +42,10 @@ import {
   issueLabel,
   LOW_COVERAGE_LINE,
   percentText,
+  NOT_SCORED_YET,
   PROVISIONAL_LINE,
   recommendationText,
+  ROUGH_SCORE,
   rootCauseText,
   scoreSentence,
   scoreShown,
@@ -115,11 +117,11 @@ export function SeverityChip({ severity, className }: { severity: Severity; clas
   return <MetaChip meta={severityMeta(severity)} className={className} />
 }
 
-/** "Provisional": a low-confidence score (2.4). */
+/** "Rough score": a low-confidence score (2.4). */
 export function ProvisionalTag({ className }: { className?: string }) {
   return (
     <TagChip tone="plain" className={cn('border-dashed', className)}>
-      Provisional
+      {ROUGH_SCORE}
     </TagChip>
   )
 }
@@ -205,7 +207,7 @@ export function CoverageConfidence({
           <p className="text-ink" data-testid="compliance-ungraded-line">
             {COMPLIANCE_UNGRADED_LINE}
           </p>
-          {/* The content number stays on the ring here, so a low-confidence one still says it is provisional. */}
+          {/* The content number stays on the ring here, so a low-confidence one still says it is rough. */}
           {isProvisional(quality.confidence) ? <p className="text-ink">{PROVISIONAL_LINE}</p> : null}
         </>
       ) : isProvisional(quality.confidence) ? (
@@ -232,10 +234,10 @@ export function CoverageConfidence({
 }
 
 /**
- * The Content Quality score: ring, band word, coverage and confidence. `compact` for the Review
+ * The Health score: ring, band word, coverage and confidence. `compact` for the Review
  * card (smaller ring, notes left out); `action` sits on the right. `overall` is the report's band:
  * when it is "Not enough data" the summary reads so too, whatever the content band says.
- * `compliance` is the report's Compliance & Status state, so the summary can say why it is ungraded
+ * `compliance` is the report's status and rules state, so the summary can say why it is ungraded
  * (too little checked, or only compliance unmeasured).
  */
 export function ScoreSummary({
@@ -243,7 +245,7 @@ export function ScoreSummary({
   overall,
   compliance,
   compact,
-  title = 'Content Quality',
+  title = 'Health score',
   action,
   className,
 }: {
@@ -275,8 +277,8 @@ export function ScoreSummary({
 }
 
 /**
- * One scan in a history list: the overall band in its own labelled slot, then the Content Quality
- * score with its coverage and confidence (Provisional on Low). Without coverage or confidence the
+ * One scan in a history list: the overall band in its own labelled slot, then the Health
+ * score with its coverage and confidence (Rough score on Low). Without coverage or confidence the
  * number is left out, so it never shows bare (2.4).
  */
 export function ScanScoreLine({
@@ -298,7 +300,7 @@ export function ScanScoreLine({
       </span>
       {showScore ? (
         <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-caption text-ink-2">
-          <span className="font-semibold text-ink tabular-nums">Content score {score}</span>
+          <span className="font-semibold text-ink tabular-nums">Health score {score}</span>
           {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
           {/* no leading separator: this part wraps to its own line in the narrow history column */}
           <span>
@@ -372,12 +374,13 @@ function CheckEvidence({
   )
 }
 
-/** Compliance & Status, apart from the Content Quality score (2.4). */
+/** The marketplace status and rules, apart from the Health score (2.4). */
 export function CompliancePanel({
   compliance,
   hardGates = [],
   results = [],
   critical = false,
+  marketplace = 'Marketplace',
   className,
 }: {
   compliance: Pick<ComplianceStatus, 'coverage' | 'checks'> & { state: ComplianceState }
@@ -386,6 +389,8 @@ export function CompliancePanel({
   results?: readonly CheckResult[]
   /** The report is Critical: the page's banner says what to fix first, so this card never points elsewhere. */
   critical?: boolean
+  /** The marketplace's name, for the title. */
+  marketplace?: string
   className?: string
 }) {
   const line = complianceLine(compliance.state, { hasChecks: !!compliance.checks?.length, critical })
@@ -395,15 +400,15 @@ export function CompliancePanel({
   return (
     <LaCard className={className} data-testid="compliance-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-h3 text-ink">Compliance &amp; Status</h3>
+        <h3 className="text-h3 text-ink">{marketplace} status and rules</h3>
         <ComplianceChip state={compliance.state} />
       </div>
-      <p className="mt-1 text-small text-ink-2">{line} Kept apart from the Content Quality score.</p>
+      <p className="mt-1 text-small text-ink-2">{line} Kept apart from the health score.</p>
       {/* The state, not a number: the contract gives compliance no confidence of its own, and a
           score is never shown without both (2.4). */}
       <p className="mt-2 text-small text-ink-2">{coverageText(compliance.coverage)}</p>
       {compliance.checks?.length ? (
-        <ul className="mt-3 flex flex-col gap-1.5 text-small" aria-label="Compliance checks">
+        <ul className="mt-3 flex flex-col gap-1.5 text-small" aria-label="Status and rule checks">
           {compliance.checks.map((id) => (
             <li key={id}>
               <span className="flex flex-wrap items-center gap-2">
@@ -416,13 +421,13 @@ export function CompliancePanel({
         </ul>
       ) : null}
       {/* A check with no data already gives its reason above. */}
-      <CheckEvidence checks={shown.filter((c) => c.result !== 'no_data')} label="See the evidence" context="for Compliance & Status" />
+      <CheckEvidence checks={shown.filter((c) => c.result !== 'no_data')} label="See the evidence" context="for the status and rules" />
     </LaCard>
   )
 }
 
-/** "Images · Not scored in V2" (2.4): out of scope this version, so it never reads as zero. */
-export function NotScoredInV2({ label = 'Images', className }: { label?: string; className?: string }) {
+/** "Photos · Not scored yet" (2.4): out of scope this version, so it never reads as zero. */
+export function NotScoredInV2({ label = 'Photos', className }: { label?: string; className?: string }) {
   return (
     <div className={cn('flex items-center justify-between gap-3', className)} data-testid="not-scored-v2">
       <span className="text-small font-semibold text-ink-2">{label}</span>
@@ -430,13 +435,13 @@ export function NotScoredInV2({ label = 'Images', className }: { label?: string;
         <span aria-hidden className="text-[10px] leading-none">
           –
         </span>
-        Not scored in V2
+        {NOT_SCORED_YET}
       </TagChip>
     </div>
   )
 }
 
-/** The four content dimensions as labelled meters, each with its coverage and its checks (closed); then images, not scored. */
+/** The four content dimensions as labelled meters, each with its coverage and its checks (closed); then photos, not scored. */
 export function DimensionBars({
   dimensions,
   confidence,
@@ -444,18 +449,22 @@ export function DimensionBars({
   className,
 }: {
   dimensions: readonly DimensionResult[]
-  /** The Content Quality confidence: the dimensions have none of their own, so they share it. */
+  /** The Health score's confidence: the dimensions have none of their own, so they share it. */
   confidence: Confidence
   /** Why the report is ungraded (`ungradedReason`): on a thin scan the numbers say they are no grade. */
   ungraded?: UngradedReason | null
   className?: string
 }) {
   const rows = contentDimensions(dimensions)
+  // The same coverage on every part is said once; parts that differ each say their own.
+  const covered = new Set(rows.map((d) => percentText(d.coverage)))
+  const shared = rows.length > 1 && covered.size === 1 ? [...covered][0]! : null
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <p className="text-small text-ink-2" data-testid="dimension-confidence">
-        {confidenceWord(confidence)} confidence, the same as the Content Quality score
-        {isProvisional(confidence) ? '; each number is provisional' : ''}.
+        {shared ? `Each part is based on ${shared} of the checks. ` : ''}
+        {confidenceWord(confidence)} confidence, the same as the health score
+        {isProvisional(confidence) ? '; each number is a rough score' : ''}.
         {ungraded && ungraded !== 'compliance' ? (
           <span data-testid="dimension-not-a-grade"> These numbers cover only what could be checked, so they are not a grade.</span>
         ) : null}
@@ -468,7 +477,7 @@ export function DimensionBars({
             <li key={d.dimension} data-testid={`dimension-${d.dimension}`}>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-small font-semibold text-ink">{name}</span>
-                <span className="text-small text-ink tabular-nums">{score === null ? <span className="text-ink-3">Not scored</span> : `${scoreText(score)} of 100`}</span>
+                <span className="text-small text-ink tabular-nums">{score === null ? <span className="text-ink-3">{NOT_SCORED_YET}</span> : `${scoreText(score)} of 100`}</span>
               </div>
               <div
                 role="meter"
@@ -476,7 +485,7 @@ export function DimensionBars({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={score === null ? undefined : Math.round(score)}
-                aria-valuetext={score === null ? 'Not scored' : `${scoreText(score)} of 100. ${coverageText(d.coverage)}`}
+                aria-valuetext={score === null ? NOT_SCORED_YET : `${scoreText(score)} of 100. ${coverageText(d.coverage)}`}
                 className="mt-1.5 h-1.5 overflow-hidden rounded-full inset-track"
               >
                 {score === null ? null : (
@@ -487,7 +496,7 @@ export function DimensionBars({
                   />
                 )}
               </div>
-              <p className="mt-1 text-caption text-ink-3">{coverageText(d.coverage)}</p>
+              {shared ? null : <p className="mt-1 text-caption text-ink-3">{coverageText(d.coverage)}</p>}
               <CheckEvidence checks={d.checks ?? []} label="See the checks" context={`for ${name}`} />
             </li>
           )

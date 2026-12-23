@@ -285,7 +285,7 @@ const allColumns = col.columns([
     meta: { className: 'max-w-72' },
   }),
   col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
-  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
   col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <RowPart part="inKuinn" s={row.original} /> }),
   col.display({
     id: 'read',
