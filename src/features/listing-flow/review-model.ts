@@ -11,6 +11,7 @@
  */
 import type { Schema } from '@/api/types'
 import { approveEligibility, type ActionState, type ApproveItem, type Listing, type RejectReason } from '@/features/listings/model'
+import type { ResolutionAction } from './resolution-model'
 import { codePoints, CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
 
 type BatchResult = Schema<'BatchResult'>
@@ -152,4 +153,27 @@ export function reviewApproveState(
   if (!serverDecides && !historySettled) return { show: true, enabled: false, reason: 'Checking who worked on this version…' }
   if (fixesPending) return { show: true, enabled: false, reason: 'Checking what Kuinn fixed…' }
   return approve
+}
+
+/**
+ * The reason beside an Approve button that is off: the button's own (its hint never shows on a
+ * phone). Null while Approve is on or hidden, and for the short "Checking…" waits.
+ */
+export function approveOffReason(approve: ActionState): string | null {
+  if (!approve.show || approve.enabled || !approve.reason) return null
+  return /^Checking .*…$/.test(approve.reason) ? null : approve.reason
+}
+
+/**
+ * The next step beside that reason: what "What Kuinn did" offers, else the question the listing
+ * waits on. Only for a listing that is stuck; an approved or published one waits for nothing.
+ */
+export function approveOffAction(
+  status: Listing['status'],
+  action: ResolutionAction | undefined,
+  questions: readonly { id: string }[],
+): ResolutionAction | null {
+  if (status !== 'blocked' && status !== 'failed') return null
+  if (action && action.kind !== 'none') return action
+  return questions[0] ? { kind: 'answer', taskId: questions[0].id } : null
 }

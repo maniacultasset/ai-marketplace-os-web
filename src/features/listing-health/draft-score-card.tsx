@@ -57,7 +57,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
         }
       />
       {isCritical(report) ? (
-        <p className="mt-3 text-small font-semibold text-danger-ink">A verified problem blocks this listing. Open health to see it first.</p>
+        <p className="mt-3 text-small font-semibold text-danger-ink">A verified problem blocks this listing.</p>
       ) : null}
       <p className="mt-2 text-caption text-ink-3" data-testid="scanned-at">
         {[scannedText(scan.data!), asOf ? `Data as of ${clock(asOf)}` : null, earlier ? 'Scored on an earlier version of this listing' : null].filter(Boolean).join(' · ')}

@@ -99,11 +99,11 @@ import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
-import { hasResolution, resolutionView } from './resolution-model'
+import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
-import { approveAllTargets, approveBlockers, reviewApproveState } from './review-model'
+import { approveAllTargets, approveBlockers, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
 import { STAGE_SUB } from './run-steps'
 import { ActionButton, CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, ReadsAsSkeleton, ReviewTopSkeleton } from './ui'
 import { useListingChecks } from './use-listing-checks'
@@ -390,6 +390,43 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined)
   // Client feedback 14: the sections the answered facts feed (the server's dependency map).
   const affected: Section[] = listing.affected_sections ?? []
+  /** The one next step: a button on "What Kuinn did", and the same as a text link beside why Approve is off. */
+  const nextStep = (action: ResolutionAction, inline = false) => {
+    switch (action.kind) {
+      case 'approve':
+      case 'none':
+        return null
+      case 'change':
+        return actions.edit.show && actions.edit.enabled ? (
+          <Button size="sm" variant={inline ? 'link' : 'secondary'} onClick={() => setEdit(true)} data-testid={inline ? 'approve-off-link' : 'resolution-edit'}>
+            Edit the text
+          </Button>
+        ) : null
+      case 'regenerate':
+        return (
+          <RegenerateButton
+            listing={listing}
+            state={actions.regenerate}
+            variant={inline ? 'link' : 'secondary'}
+            testId={inline ? 'approve-off-link' : 'resolution-regenerate'}
+          />
+        )
+      case 'answer':
+        if (!can('product:import')) return null
+    }
+    return (
+      <ResolutionActionLink
+        action={action}
+        listingId={listing.id}
+        marketplace={listing.marketplace}
+        productId={can(OP_ACTION['PATCH /products/{product_id}']) ? listing.product_id : null}
+        inline={inline}
+      />
+    )
+  }
+  // With "Sent to a teammate" there is no Approve button, and the bar already says who approves.
+  const offReason = resend.kind === 'teammate' ? null : approveOffReason(approveShown)
+  const offAction = offReason ? approveOffAction(listing.status, rview?.action, questions) : null
 
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
@@ -522,24 +559,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 <ResolutionCard
                   view={rview}
                   marketplace={listing.marketplace}
-                  action={
-                    rview.action.kind === 'change' ? (
-                      actions.edit.show && actions.edit.enabled ? (
-                        <Button size="sm" variant="secondary" onClick={() => setEdit(true)} data-testid="resolution-edit">
-                          Edit the text
-                        </Button>
-                      ) : null
-                    ) : rview.action.kind === 'approve' ? null : rview.action.kind === 'regenerate' ? (
-                      <RegenerateButton listing={listing} state={actions.regenerate} testId="resolution-regenerate" />
-                    ) : rview.action.kind === 'answer' && !can('product:import') ? null : (
-                      <ResolutionActionLink
-                        action={rview.action}
-                        listingId={listing.id}
-                        marketplace={listing.marketplace}
-                        productId={can(OP_ACTION['PATCH /products/{product_id}']) ? listing.product_id : null}
-                      />
-                    )
-                  }
+                  action={nextStep(rview.action)}
                 />
               ) : null}
               <ListingIssuesAndFixes
@@ -608,6 +628,12 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           statusRow
           status={
             <>
+              {offReason ? (
+                <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="approve-off">
+                  <b className="text-ink">{offReason}</b>
+                  {offAction ? nextStep(offAction, true) : null}
+                </div>
+              ) : null}
               <SelfApprovalNote
                 selfApproval={listing.self_approval}
                 enabled={resend.kind === 'approve_and_resend' ? resend.state.enabled : approveShown.enabled}

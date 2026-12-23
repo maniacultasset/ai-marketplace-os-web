@@ -176,24 +176,29 @@ function LaneChip({ failure, marketplace }: { failure: StepFailure; marketplace:
 /**
  * The next step as a link: an Inbox question or marketplace step, the review to change it, or the
  * product's barcode choice. `productId` is the product the listing is for, null when the person
- * may not edit it (the barcode link is then left out).
+ * may not edit it (the barcode link is then left out). `inline` is the same step as a quiet text
+ * link, for Review's bottom bar.
  */
 export function ResolutionActionLink({
   action,
   listingId,
   marketplace,
   productId = null,
+  inline = false,
 }: {
   action: ResolutionAction
   listingId: string
   marketplace: string
   productId?: string | null
+  inline?: boolean
 }) {
   const mp = mpName(marketplace)
+  const look = (variant: 'primary' | 'secondary') => (inline ? 'link' : variant)
+  const testId = (id: string) => (inline ? 'approve-off-link' : id)
   switch (action.kind) {
     case 'answer':
       return (
-        <Button size="sm" asChild data-testid="resolution-answer">
+        <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-answer')}>
           <Link to="/inbox" search={action.taskId ? { item: `task:${action.taskId}` } : { view: 'questions' }}>
             Answer the question
           </Link>
@@ -201,7 +206,7 @@ export function ResolutionActionLink({
       )
     case 'marketplace':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-marketplace">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-marketplace')}>
           <Link to="/inbox" search={action.taskId ? { item: `task:${action.taskId}` } : { view: 'questions' }}>
             See the {mp} step
           </Link>
@@ -209,7 +214,7 @@ export function ResolutionActionLink({
       )
     case 'change':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-change">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Open the review
           </Link>
@@ -217,7 +222,7 @@ export function ResolutionActionLink({
       )
     case 'approve':
       return (
-        <Button size="sm" asChild data-testid="resolution-review">
+        <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-review')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Review the fix
           </Link>
@@ -225,7 +230,7 @@ export function ResolutionActionLink({
       )
     case 'regenerate':
       return (
-        <Button size="sm" variant="secondary" asChild data-testid="resolution-change">
+        <Button size="sm" variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
             Open the review
           </Link>
@@ -235,14 +240,14 @@ export function ResolutionActionLink({
       return (
         <span className="flex flex-col items-start gap-2">
           {productId ? (
-            <Button size="sm" variant="secondary" asChild>
-              <Link to="/products/$productId" params={{ productId }} search={{ edit: 'barcode' }} data-testid="resolution-edit-identifier">
+            <Button size="sm" variant={look('secondary')} asChild>
+              <Link to="/products/$productId" params={{ productId }} search={{ edit: 'barcode' }} data-testid={testId('resolution-edit-identifier')}>
                 Fix the barcode or exemption
               </Link>
             </Button>
           ) : null}
           {/* Amazon's own page on applying, for a product with no barcode and no exemption yet. */}
-          {marketplace === 'amazon' ? <GtinExemptionHelp testId="resolution-exemption-help" /> : null}
+          {marketplace === 'amazon' && !inline ? <GtinExemptionHelp testId="resolution-exemption-help" /> : null}
         </span>
       )
     case 'none':

@@ -65,7 +65,7 @@ export function RegenerateButton({
   /** Client feedback 14: rewrite only these (the answers' sections, `for_answers`). */
   sections?: readonly Section[]
   label?: string
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary' | 'link'
 }) {
   const paused = useAiPaused()
   const state: ActionState = paused && given.show ? { show: true, enabled: false, reason: AI_PAUSED_REASON } : given
