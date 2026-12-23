@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
-import { emptyGuided, formAttrFields, moreDetailsText, type GuidedValues, type SectionId } from './guided-model'
+import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedValues, type SectionId } from './guided-model'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -24,15 +24,18 @@ vi.mock('@/features/assist/flags', async (orig) => ({
   useLampsEnabled: () => ({ enabled: true, pending: false }),
 }))
 let requirements: Requirements | null = null
-const post = vi.fn((_path: string) => new Promise(() => {}))
+let skuFree = false
+const post = vi.fn((_path: string, _init?: { body?: { attributes?: unknown } }) => new Promise(() => {}))
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   api: {
     GET: (path: string) =>
       path === '/catalog/requirements' && requirements
         ? Promise.resolve({ data: requirements, response: new Response(null, { status: 200 }) })
-        : new Promise(() => {}),
-    POST: (path: string) => post(path),
+        : path === '/skus/availability' && skuFree
+          ? Promise.resolve({ data: { sku: 'L-1', available: true, is_variant: false, deleted: false }, response: new Response(null, { status: 200 }) })
+          : new Promise(() => {}),
+    POST: (path: string, init?: { body?: { attributes?: unknown } }) => post(path, init),
   },
 }))
 
@@ -57,6 +60,8 @@ const box = (id: string) => document.getElementById(id) as HTMLInputElement | nu
 beforeEach(() => {
   localStorage.clear()
   requirements = null
+  skuFree = false
+  post.mockClear()
   Element.prototype.scrollIntoView ??= () => {}
 })
 afterEach(cleanup)
@@ -96,8 +101,9 @@ describe('Guided form: optional groups', () => {
     await waitFor(() => expect(isOpen('product-size')).toBe(true))
     expect(line('product-size').textContent).toBe('Product size and weight: the size is needed for Amazon.')
     expect(document.querySelector('label[for="g-item-length"]')!.textContent).toContain('Needed for Amazon')
-    await userEvent.click(screen.getByRole('button', { name: /^Fabric and colour/ }))
-    expect(line('more-details').textContent).toBe('More details: 4 optional. Most lamps do not need them.')
+    await userEvent.click(screen.getByRole('button', { name: /^Material and colour/ }))
+    expect(line('fabric-details').textContent!.trim()).toBe('Fabric details, not needed for Lamps')
+    expect(isOpen('fabric-details')).toBe(false)
   })
 
   it('a save with a wrong value inside opens the group first, then moves to the field', async () => {
@@ -121,6 +127,84 @@ describe('Guided form: optional groups', () => {
   })
 })
 
+describe('Guided form: a home product (lamps)', () => {
+  const LAMP = 'home_decor_lamps'
+  const lampNeeds = (levels: object = {}) =>
+    req({ category: LAMP, amazon: ['color', 'product_dimensions'], levels: { amazon: { color: 'required', lamp_type: 'recommended', ...levels }, flipkart: {} } as Requirements['levels'] })
+
+  it('shows its own fields and folds the fabric and care label facts, each on one closed line', async () => {
+    requirements = lampNeeds()
+    setup('fabric', { category: LAMP })
+    await waitFor(() => expect(line('fabric-details').textContent!.trim()).toBe('Fabric details, not needed for Lamps'))
+    expect(screen.getByRole('heading', { name: 'Material and colour', level: 2 })).toBeTruthy()
+    for (const k of ['color', 'lamp_type', 'lamp_material', 'shade_material', 'light_source_type']) expect(box(`g-attr-${k}`)).toBeTruthy()
+    expect(isOpen('fabric-details')).toBe(false)
+    expect(screen.queryByTestId('more-details')).toBeNull()
+    // Folded, not removed: every one of them is one click away.
+    await userEvent.click(line('fabric-details'))
+    for (const k of ['fabric_type', 'fit', 'neckline', 'sleeve_length', 'pattern']) expect(box(`g-attr-${k}`)).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Fibres' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^Care and legal/ }))
+    expect(line('care-details').textContent!.trim()).toBe('Care label details, not needed for Lamps')
+    expect(isOpen('care-details')).toBe(false)
+    await userEvent.click(line('care-details'))
+    for (const k of ['wash_care', 'iron_care']) expect(box(`g-attr-${k}`)).toBeTruthy()
+  })
+
+  it('says "not needed" only once the category’s requirements are read', () => {
+    setup('fabric', { category: LAMP })
+    expect(line('fabric-details').textContent).toBe('Fabric details: Most lamps do not need them.')
+  })
+
+  it('opens by itself on a kept value, a composition row included', () => {
+    setup('fabric', { category: LAMP, attrs: { fabric_type: 'Linen', iron_care: 'Do not iron' } })
+    expect(isOpen('fabric-details')).toBe(true)
+    cleanup()
+    setup('care', { category: LAMP, attrs: { iron_care: 'Do not iron' } })
+    expect(isOpen('care-details')).toBe(true)
+    cleanup()
+    setup('fabric', { category: LAMP, composition: [{ fibre: 'Cotton', percent: '100' }] })
+    expect(isOpen('fabric-details')).toBe(true)
+  })
+
+  it('never folds a field the category’s requirements name', async () => {
+    requirements = lampNeeds({ fabric_type: 'required', wash_care: 'recommended', pattern: 'optional' })
+    setup('fabric', { category: LAMP })
+    await waitFor(() => expect(box('g-attr-fabric_type')).toBeTruthy())
+    expect(isOpen('fabric-details')).toBe(false)
+    await userEvent.click(line('more-details'))
+    expect(box('g-attr-pattern')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^Care and legal/ }))
+    expect(box('g-attr-wash_care')).toBeTruthy()
+    expect(isOpen('care-details')).toBe(false)
+  })
+
+  it('a wrong value inside opens the fold and moves to the field', async () => {
+    setup('identity', { title: 'Lamp', sku: 'L-1', category: LAMP, composition: [{ fibre: '', percent: '100' }] })
+    await userEvent.click(screen.getByTestId('guided-send'))
+    await waitFor(() => expect(document.activeElement?.id).toBe('g-composition-0-fibre'))
+    expect(isOpen('fabric-details')).toBe(true)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('sends a typed Lamp type, and a value from the fold, with the product', async () => {
+    skuFree = true
+    setup('fabric', { title: 'Lamp', sku: 'L-1', category: LAMP, attrs: { fabric_type: 'Linen' } })
+    await userEvent.type(box('g-attr-lamp_type')!, 'Table')
+    await userEvent.click(screen.getByTestId('guided-send'))
+    await waitFor(() => expect(post.mock.calls.some(([path]) => path === '/products')).toBe(true))
+    expect(post.mock.calls.find(([path]) => path === '/products')![1]!.body!.attributes).toEqual({ lamp_type: 'Table', fabric_type: 'Linen' })
+  })
+
+  it('leaves clothes as they were', () => {
+    setup('fabric', { category: 'tshirts' })
+    expect(screen.getByRole('heading', { name: 'Fabric and colour', level: 2 })).toBeTruthy()
+    expect(screen.queryByTestId('fabric-details')).toBeNull()
+    expect(box('g-attr-lamp_type')).toBeNull()
+    expect(box('g-attr-fabric_type')).toBeTruthy()
+  })
+})
+
 describe('moreDetailsText', () => {
   const top = ['fit', 'neckline', 'sleeve_length', 'pattern']
   it('claims only what is true for the category and the chosen marketplaces', () => {
@@ -137,7 +221,7 @@ describe('moreDetailsText', () => {
 
   it('promises no photo reading for lamps, whose photos are not read', () => {
     const keys = formAttrFields('home_decor_lamps', {}).filter((f) => f.section === 'fabric').map((f) => f.key)
-    const fields = keys.filter((k) => !['fabric_type', 'color', 'style'].includes(k))
+    const fields = keys.filter((k) => !['fabric_type', 'color', 'style'].includes(k) && !isOwnField(k))
     expect(fields).toEqual(expect.arrayContaining(top))
     const r = req({ category: 'home_decor_lamps', amazon: ['product_dimensions'], levels: { amazon: { color: 'required' }, flipkart: {} } })
     // The same line before and after the marketplace needs load.

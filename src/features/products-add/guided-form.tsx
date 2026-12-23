@@ -82,7 +82,11 @@ import type { Marketplace, Product } from './catalog-model'
 import { acceptedSummary, generateMany, planGenerate } from './generate'
 import {
   ATTR_FIELDS,
+  foldedForHome,
+  foldedLine,
   formAttrFields,
+  isHomeCategory,
+  isOwnField,
   emptyGuided,
   errorOrder,
   isEmptyGuided,
@@ -95,6 +99,7 @@ import {
   moreDetailsText,
   NEEDED_TO_SAVE,
   SECTIONS,
+  sectionLabelFor,
   sectionOfError,
   needsCard,
   sectionStates,
@@ -460,6 +465,7 @@ export function GuidedForm({
     style: styleFilled(values.category, values.attrs),
   }
   const needs = missingNeeds(requirements.data, listOn, filled)
+  const home = isHomeCategory(values.category, catalogItem?.group)
   // Feedback 7: the photos approval will need, said before the draft starts (it never blocks it).
   const photoViews = requirements.data?.photo_views
   const photosNeeded = neededForApproval(
@@ -680,7 +686,7 @@ export function GuidedForm({
     void navigate({ to: '/products/$productId', params: { productId: p.id } })
   }
 
-  const sectionLabel = SECTIONS.find((s) => s.id === section)!.label
+  const sectionLabel = sectionLabelFor(section, home)
   const idx = SECTIONS.findIndex((s) => s.id === section)
   const isPending = busy !== null
   const nextSection = SECTIONS[idx + 1]
@@ -731,15 +737,22 @@ export function GuidedForm({
         submitCount={submitCount}
         maxLength={ATTRIBUTE_TEXT_MAX * 2}
         hint={f.hint}
-        needed={need(f.key as NeededKey) ?? (moreFabric.includes(f) ? neededForText(attrNeededBy(f.key, requirements.data, listOn)) : undefined)}
+        needed={need(f.key as NeededKey) ?? (moreFabric.includes(f) || isOwnField(f.key) ? neededForText(attrNeededBy(f.key, requirements.data, listOn)) : undefined)}
         quiet
         suggestions={f.key === 'style' ? styleSuggestions(values.category) : undefined}
       />
     )
 
-  const restFabric = formAttrFields(values.category, values.attrs, requirements.data?.levels).filter((f) => f.section === 'fabric' && f.key !== 'fabric_type')
-  // Colour and Style are what marketplaces ask for; the rest waits behind "More details".
-  const moreFabric = restFabric.filter((f) => f.key !== 'color' && f.key !== 'style')
+  // A lamp has no fabric or care label: those facts wait behind one line, unless its category names them.
+  const folded = foldedForHome(home, requirements.data)
+  const foldValue = (k: string) => (k === 'composition' ? values.composition.some((r) => r.fibre.trim() || r.percent.trim()) : !!(values.attrs[k] ?? '').trim())
+  const allFabric = formAttrFields(values.category, values.attrs, requirements.data?.levels).filter((f) => f.section === 'fabric')
+  const restFabric = allFabric.filter((f) => f.key !== 'fabric_type' && !folded.has(f.key))
+  // Colour, Style and the category's own fields are what marketplaces ask for; the rest waits behind "More details".
+  const moreFabric = restFabric.filter((f) => f.key !== 'color' && f.key !== 'style' && !isOwnField(f.key))
+  const foldedFabric = allFabric.filter((f) => folded.has(f.key))
+  const careFields = ATTR_FIELDS.filter((f) => f.section === 'care')
+  const foldedCare = careFields.filter((f) => folded.has(f.key))
   const productSizeBy = attrNeededBy('product_dimensions', requirements.data, listOn)
   const hasError = (...prefixes: string[]) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)))
 
@@ -749,6 +762,26 @@ export function GuidedForm({
   const partyErrors = Object.fromEntries(
     Object.entries(errors).flatMap(([k, v]) => (k.startsWith('manufacturer.') ? [[k.slice('manufacturer.'.length), v]] : [])),
   )
+
+  const compositionField = (
+    <div className="md:col-span-2">
+      <CompositionEditor
+        id="g-composition"
+        quiet
+        rows={values.composition}
+        onChange={(composition) => set({ composition })}
+        errors={compositionErrors}
+        totalError={errors['attr.fiber_composition']}
+        onBlur={(k) => {
+          touch(k)
+          touch('attr.fiber_composition')
+        }}
+        submitCount={submitCount}
+      />
+    </div>
+  )
+  /** Both fabric fields with a star are in the closed group, so the note about the star goes with them. */
+  const starsFolded = folded.has('fabric_type') && folded.has('composition')
 
   const body = (() => {
     switch (section) {
@@ -905,35 +938,40 @@ export function GuidedForm({
         return (
           <div className="flex flex-col gap-5">
             <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
-              {ATTR_FIELDS.filter((f) => f.key === 'fabric_type').map(attrField)}
-              <div className="md:col-span-2">
-                <CompositionEditor
-                  id="g-composition"
-                  quiet
-                  rows={values.composition}
-                  onChange={(composition) => set({ composition })}
-                  errors={compositionErrors}
-                  totalError={errors['attr.fiber_composition']}
-                  onBlur={(k) => {
-                    touch(k)
-                    touch('attr.fiber_composition')
-                  }}
-                  submitCount={submitCount}
-                />
-              </div>
+              {allFabric.filter((f) => f.key === 'fabric_type' && !folded.has(f.key)).map(attrField)}
+              {folded.has('composition') ? null : compositionField}
               {restFabric.filter((f) => !moreFabric.includes(f)).map(attrField)}
             </div>
-            <OptionalGroup
-              title="More details:"
-              text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn, values.category)}
-              open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
-              error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
-              testId="more-details"
-            >
-              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
-            </OptionalGroup>
+            {moreFabric.length ? (
+              <OptionalGroup
+                title="More details:"
+                text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn, values.category)}
+                open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
+                error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
+                testId="more-details"
+              >
+                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
+              </OptionalGroup>
+            ) : null}
+            {folded.size ? (
+              <OptionalGroup
+                {...foldedLine('Fabric', values.category, !!requirements.data)}
+                open={foldedFabric.some((f) => foldValue(f.key)) || (folded.has('composition') && foldValue('composition'))}
+                error={hasError(...foldedFabric.map((f) => `attr.${f.key}`), ...(folded.has('composition') ? ['composition', 'attr.fiber_composition'] : []))}
+                testId="fabric-details"
+              >
+                <div className="flex flex-col gap-4">
+                  <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+                    {foldedFabric.filter((f) => f.key === 'fabric_type').map(attrField)}
+                    {folded.has('composition') ? compositionField : null}
+                    {foldedFabric.filter((f) => f.key !== 'fabric_type').map(attrField)}
+                  </div>
+                  {starsFolded ? <CriticalNote /> : null}
+                </div>
+              </OptionalGroup>
+            ) : null}
             <ExtraAttributes values={values} setValues={setValues} errors={errors} touch={touch} submitCount={submitCount} />
-            <CriticalNote />
+            {starsFolded ? null : <CriticalNote />}
           </div>
         )
       case 'size':
@@ -1071,7 +1109,19 @@ export function GuidedForm({
       case 'care':
         return (
           <div className="flex flex-col gap-5">
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{ATTR_FIELDS.filter((f) => f.section === 'care').map(attrField)}</div>
+            {foldedCare.length < careFields.length ? (
+              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{careFields.filter((f) => !folded.has(f.key)).map(attrField)}</div>
+            ) : null}
+            {foldedCare.length ? (
+              <OptionalGroup
+                {...foldedLine('Care label', values.category, !!requirements.data)}
+                open={foldedCare.some((f) => foldValue(f.key))}
+                error={hasError(...foldedCare.map((f) => `attr.${f.key}`))}
+                testId="care-details"
+              >
+                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{foldedCare.map(attrField)}</div>
+              </OptionalGroup>
+            ) : null}
             <ManufacturerChoice
               brandParty={brandParty}
               brandState={brand.isPending ? 'pending' : brand.error ? 'error' : 'ready'}
@@ -1117,7 +1167,7 @@ export function GuidedForm({
                     s.id === section ? 'border-line bg-surface font-bold text-brand shadow-raised-sm' : 'border-transparent hover:bg-hover',
                   )}
                 >
-                  {s.label}
+                  {sectionLabelFor(s.id, home)}
                   <SectionMark state={states[s.id]} />
                 </button>
               </li>
@@ -1329,7 +1379,7 @@ export function GuidedForm({
         </Button>
         {nextSection ? (
           <Button variant="secondary" disabled={isPending} onClick={() => setSection(nextSection.id)} data-testid="guided-step">
-            Next: {nextSection.label}
+            Next: {sectionLabelFor(nextSection.id, home)}
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
