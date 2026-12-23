@@ -1,5 +1,5 @@
 /**
- * The range's AI spend broken down by feature, marketplace, agent and SKU (V2 Week 3), each in
+ * The range's AI spend broken down by feature, marketplace, part of Kuinn and SKU (V2 Week 3), each in
  * the server's order (highest first). A row with no tag reads "Not tagged" (SKU: "No SKU");
  * the SKUs past the listed 50 come as one "other" line.
  */
@@ -54,13 +54,13 @@ function AgentTable({ spend }: { spend: AiSpend }) {
   return (
     <LaCard pad="none" className="min-w-0" data-testid="by-agent">
       <div className="p-5 pb-3">
-        <CardHead title="By agent" sub="Which part of Kuinn spent it, split as the days are." />
+        <CardHead title="By part of Kuinn" sub="Which part of the work spent it, split as the days are." />
       </div>
       {spend.by_agent.length ? (
-        <Table aria-label="By agent">
+        <Table aria-label="By part of Kuinn">
           <TableHeader>
             <TableRow>
-              <TableHead>Agent</TableHead>
+              <TableHead>Part of Kuinn</TableHead>
               <TableHead className="text-right">Calls</TableHead>
               <TableHead className="text-right">Drafting</TableHead>
               <TableHead className="text-right">Scans</TableHead>
@@ -82,7 +82,7 @@ function AgentTable({ spend }: { spend: AiSpend }) {
           </TableBody>
         </Table>
       ) : (
-        <p className="px-5 pb-5 text-small text-ink-2">No agent spent anything in this range.</p>
+        <p className="px-5 pb-5 text-small text-ink-2">No part of Kuinn spent anything in this range.</p>
       )}
     </LaCard>
   )

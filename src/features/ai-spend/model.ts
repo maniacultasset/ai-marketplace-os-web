@@ -104,7 +104,7 @@ export const CAP_TEXT = {
 
 export function capStateLine(state: CapState): string {
   if (state === 'no-cap') return 'No budget is set for today, so nothing of this kind runs.'
-  if (state === 'reached') return 'Today’s budget is used up. It resets at midnight UTC.'
+  if (state === 'reached') return 'Today’s budget is used up. It resets at 5:30 am IST.'
   return 'Within today’s budget.'
 }
 
@@ -125,6 +125,17 @@ export const NEXT_GENERATION: Record<NextGeneration, { label: string; line: stri
 
 export function nextGeneration(v: string): (typeof NEXT_GENERATION)[NextGeneration] {
   return NEXT_GENERATION[v as NextGeneration] ?? { label: 'Not known', line: 'Kuinn could not say whether a draft would start now.', tone: 'neutral' }
+}
+
+/**
+ * The page's first line: can a listing still be drafted today? `resetTime` is `resets_at` in IST.
+ * Null where the next-draft line already is the whole answer (paused, or a state we don't know).
+ */
+export function spendLead(s: Pick<AiSpend, 'next_generation'> & { brand: Pick<AiSpendCap, 'cap_usd' | 'reached'> }, resetTime: string, canDraft: boolean): string | null {
+  if (capState(s.brand) === 'no-cap') return 'No drafting budget is set for today'
+  if (s.next_generation === 'allowed') return canDraft ? 'You can still draft listings today' : 'Listings can still be drafted today'
+  if (s.next_generation === 'brand_cap' || s.next_generation === 'platform_cap') return `Drafting starts again at ${resetTime}`
+  return null
 }
 
 const FEATURE_LABEL: Record<NonNullable<AiSpendFeatureRow['feature']>, string> = {

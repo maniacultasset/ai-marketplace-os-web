@@ -65,9 +65,18 @@ export function Dashboard({ preset, onPreset }: { preset: RangePreset; onPreset:
         description={
           <span className="inline-flex items-center gap-1.5">
             <IconGlyph icon={CalendarRange} size={14} />
-            <span data-testid="dashboard-range">{formatRange(range)}</span>
-            <span aria-hidden>·</span>
-            <span>UTC days</span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  tabIndex={0}
+                  className="focus-ring cursor-help rounded-sm underline decoration-line-strong decoration-dotted underline-offset-4"
+                  data-testid="dashboard-range"
+                >
+                  {formatRange(range)}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Each day runs 5:30 am to 5:30 am IST.</TooltipContent>
+            </Tooltip>
           </span>
         }
         actions={
@@ -269,7 +278,7 @@ function TrendCard({
           <TabsList aria-label="Trend metric" className="max-w-full overflow-x-auto">
             {METRICS.map((m) => (
               <TabsTrigger key={m.id} value={m.id} className="px-2 text-caption">
-                {m.id === 'generated' ? 'Generated' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'First pass' : 'Publish'}
+                {m.id === 'generated' ? 'Generated' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'Passed first time' : 'Publish'}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -485,7 +494,8 @@ function OutcomesCard({ summary }: { summary: AnalyticsSummary }) {
     },
     {
       id: 'validation',
-      label: 'First rule checks',
+      label: 'Passed first time',
+      noun: 'first check',
       good: c?.validation_first_pass_passed ?? 0,
       bad: Math.max(0, (c?.validation_first_pass_total ?? 0) - (c?.validation_first_pass_passed ?? 0)),
       goodLabel: 'passed',
@@ -516,12 +526,15 @@ function OutcomesCard({ summary }: { summary: AnalyticsSummary }) {
 
 function OutcomeRow({
   label,
+  noun,
   good,
   bad,
   goodLabel,
   badLabel,
 }: {
   label: string
+  /** What the total counts, where the label names the result ("Passed first time"). */
+  noun?: string
   good: number
   bad: number
   goodLabel: string
@@ -533,12 +546,12 @@ function OutcomeRow({
     <li className="flex flex-col gap-2 px-5 py-4">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-body font-semibold text-ink">{label}</span>
-        <span className="text-caption text-ink-3 tabular-nums">{total ? `${formatCount(total)} total` : 'None yet'}</span>
+        <span className="text-caption text-ink-3 tabular-nums">{total ? `${formatCount(total)} ${noun ? (total === 1 ? noun : `${noun}s`) : 'total'}` : 'None yet'}</span>
       </div>
       <div
         className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-subtle shadow-inset-sm"
         role="img"
-        aria-label={total ? `${good} ${goodLabel}, ${bad} ${badLabel}` : `No ${label.toLowerCase()} in this period`}
+        aria-label={total ? `${good} ${goodLabel}, ${bad} ${badLabel}` : `No ${noun ? `${noun}s` : label.toLowerCase()} in this period`}
       >
         {good > 0 ? <div className="h-full rounded-full bg-success" style={{ width: `${goodPct}%` }} /> : null}
         {bad > 0 ? <div className="h-full flex-1 rounded-full bg-danger" /> : null}
@@ -571,7 +584,7 @@ function MarketplaceCard({ rows }: { rows: MarketplaceBreakdown[] }) {
   if (rows.length === 0) return null
   const rateCols: { id: Exclude<MetricId, 'generated'>; label: string }[] = [
     { id: 'approval', label: 'Approval' },
-    { id: 'validation', label: 'First pass' },
+    { id: 'validation', label: 'Passed first time' },
     { id: 'publish', label: 'Publish success' },
   ]
   return (

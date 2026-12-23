@@ -15,6 +15,7 @@ import {
   nextGeneration,
   NO_SKU,
   skuLabel,
+  spendLead,
   toMicros,
   totalMatches,
   UNKNOWN,
@@ -108,6 +109,13 @@ describe('labels', () => {
     for (const v of ['allowed', 'brand_cap', 'platform_cap', 'paused']) expect(nextGeneration(v).label).toBeTruthy()
     expect(nextGeneration('brand_cap').tone).toBe('attention')
     expect(nextGeneration('something_new').label).toBe('Not known')
+  })
+  it('the first line follows next_generation, and never promises a restart on a budget of 0', () => {
+    const s = (next_generation: 'allowed' | 'brand_cap' | 'platform_cap' | 'paused', cap_usd = '1.800000') => ({ next_generation, brand: { cap_usd, reached: false } })
+    expect(spendLead(s('allowed'), '5:30 am', true)).toBe('You can still draft listings today')
+    expect(spendLead(s('platform_cap'), '5:30 am', true)).toBe('Drafting starts again at 5:30 am')
+    expect(spendLead(s('paused'), '5:30 am', true)).toBeNull()
+    expect(spendLead(s('brand_cap', '0.000000'), '5:30 am', true)).toBe('No drafting budget is set for today')
   })
   it('calls and ranges', () => {
     expect(formatCalls(1)).toBe('1 call')
