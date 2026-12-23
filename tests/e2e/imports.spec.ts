@@ -6,7 +6,7 @@
 import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { ARTIFACTS } from './env'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, loginAs, openUploads, test, USERS } from './fixtures'
 
 /** 50 rows, 5 invalid (rows 8, 15, 22, 35, 43); copied from the backend's import fixtures. */
 const FIXTURE = path.resolve(import.meta.dirname, '../fixtures/products_50_5_bad.csv')
@@ -164,7 +164,7 @@ test.describe('imports', () => {
     // History lists this upload with its live status and counts: one job + one report call per row.
     await page.goto('/imports/new')
     const gets = trackApiGets(page)
-    await sidebarLink(page, 'Imports').click()
+    await openUploads(page)
     const row = page.locator(`[data-testid="history-row"][data-import-id="${accepted.import_id}"]`)
     await expect(row).toContainText('products_50_5_bad.csv')
     await expect(row.locator('[data-status]')).toHaveAttribute('data-status', TERMINAL)
@@ -177,7 +177,7 @@ test.describe('imports', () => {
     gets.length = 0
     await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await expect(page).toHaveURL(/\/imports\/new$/)
-    await sidebarLink(page, 'Imports').click()
+    await openUploads(page)
     await expect(row.locator('[data-status]')).toHaveAttribute('data-status', TERMINAL)
     await page.waitForTimeout(1_500)
     expect(perRow(gets), 'no job/report refetch on revisit').toEqual([])
@@ -375,7 +375,7 @@ test.describe('imports', () => {
     // Cache the detail page, then import a new title for the same SKU without reloading the app.
     await page.goto(`/products/${product!.id}`)
     await expect(page.getByTestId('product-title')).toHaveText(`Lamp before ${RUN}`)
-    await sidebarLink(page, 'Imports').click()
+    await openUploads(page)
     await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({
       name: `pw-${RUN}-upd-b.csv`,
@@ -428,7 +428,7 @@ test.describe('imports', () => {
     await waitTerminal(page)
 
     // 3) Same key, different bytes (the request is altered in flight) -> 409 IDEMPOTENCY_KEY_REUSED.
-    await sidebarLink(page, 'Imports').click()
+    await openUploads(page)
     await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await pickFile()
     let firstKey = ''

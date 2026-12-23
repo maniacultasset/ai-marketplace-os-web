@@ -8,7 +8,7 @@
  */
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { API_URL, FAKE_MARKETPLACE_URL } from './env'
-import { apiLogin, expect, loginViaUi, test, USERS } from './fixtures'
+import { apiLogin, expect, loginViaUi, openUploads, test, USERS } from './fixtures'
 
 const FAKE = FAKE_MARKETPLACE_URL
 const RUN = Date.now().toString(36).toUpperCase()
@@ -112,7 +112,7 @@ test.describe('journey', () => {
       `${importSkus[0]},Journey indigo kurta set,ethnic_wear_kurta_sets,indigo,https://cdn.example.com/j/${RUN}-a.jpg`,
       `${importSkus[1]},Journey rust kurta set,ethnic_wear_kurta_sets,rust,https://cdn.example.com/j/${RUN}-b.jpg`,
     ].join('\n')
-    await nav(page, 'Imports').click()
+    await openUploads(page)
     await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await expect(page).toHaveURL(/\/imports\/new$/)
     await page

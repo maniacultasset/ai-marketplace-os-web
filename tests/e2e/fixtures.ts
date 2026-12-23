@@ -115,3 +115,14 @@ export async function fillStable(page: Page, label: string, value: string) {
     await expect(input).toHaveValue(value, { timeout: 100 })
   }).toPass({ timeout: 10_000 })
 }
+
+/** Settings, Advanced, Uploads: the way a seller reaches their spreadsheets. Never a page load. */
+export async function openUploads(page: Page) {
+  await page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Settings', exact: true }).click()
+  const uploads = page.getByRole('link', { name: 'Uploads', exact: true })
+  const advanced = page.getByTestId('settings-advanced')
+  await expect(uploads.or(advanced).first()).toBeVisible()
+  if (!(await uploads.isVisible())) await advanced.click()
+  await uploads.click()
+  await expect(page).toHaveURL(/\/settings\/imports$/)
+}
