@@ -501,21 +501,21 @@ export function DimensionBars({
 /**
  * One fix-list item. `position` is its place in the server's order (1-based); the card never
  * re-sorts. `checks` are the report's check results: the card shows the evidence of its own ones
- * under "See why". `inbox` is the page's link to the Inbox, for an issue that waits for the seller.
+ * under "See why". `where` is the page's link to where the seller acts, for an issue Kuinn does not rewrite.
  * `action` is optional (Fix with Kuinn lives on the page, not here).
  */
 export function IssueCard({
   issue,
   position,
   checks = [],
-  inbox,
+  where,
   action,
   className,
 }: {
   issue: HealthIssue
   position?: number
   checks?: readonly CheckResult[]
-  inbox?: ReactNode
+  where?: ReactNode
   action?: ReactNode
   className?: string
 }) {
@@ -547,7 +547,7 @@ export function IssueCard({
         <dt className="text-ink-3">Who</dt>
         <dd>
           {whoText(issue)}
-          {inbox ? <> · {inbox}</> : null}
+          {where ? <> · {where}</> : null}
         </dd>
         {issue.fix ? (
           <>

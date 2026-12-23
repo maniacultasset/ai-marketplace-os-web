@@ -415,13 +415,31 @@ export function whoText(issue: Pick<HealthIssue, 'effort' | 'check_ids' | 'root_
   if (issue.effort > 2) return 'Needs new photos or documents'
   if (issue.effort === 2) return 'Needs an answer from you'
   if (kuinnCanFix(issue)) return 'Kuinn can fix this now'
-  const missingFact = issue.root_cause === 'facts_incomplete' || issue.root_cause === 'required_attribute_missing' || issue.check_ids.some((id) => FACT_CHECKS.has(id))
-  return missingFact ? 'Needs an answer from you' : 'Needs you'
+  return needsFact(issue) ? 'Needs an answer from you' : 'Needs you'
 }
 
-/** The issue waits for the seller in the Inbox: only Critical and High ones are listed there. */
-export const waitsInInbox = (issue: Pick<HealthIssue, 'severity' | 'effort' | 'check_ids'>) =>
-  (issue.severity === 'critical' || issue.severity === 'high') && (issue.effort > 1 || !kuinnCanFix(issue))
+const needsFact = (issue: Pick<HealthIssue, 'check_ids' | 'root_cause'>) =>
+  issue.root_cause === 'facts_incomplete' || issue.root_cause === 'required_attribute_missing' || issue.check_ids.some((id) => FACT_CHECKS.has(id))
+
+/**
+ * Whether the scan put the issue in the Inbox (backend listing_health/mirror.py): only the Critical
+ * and High issues of a scan someone asked for, and never the marketplace status (C01). A scan made
+ * while the draft was written, by the monitor or after a fix adds nothing there.
+ */
+export function waitsInInbox(issue: Pick<HealthIssue, 'severity' | 'check_ids'>, scanReason: string): boolean {
+  if (scanReason !== 'manual' && scanReason !== 'bulk') return false
+  return (issue.severity === 'critical' || issue.severity === 'high') && [...issue.check_ids].sort()[0] !== 'C01'
+}
+
+/**
+ * Where the seller acts on an issue Kuinn does not rewrite: the Inbox when the scan put it there, the
+ * product for a missing or unclear fact, else Review. Null when Fix with Kuinn is the way.
+ */
+export function sellerPlace(issue: Pick<HealthIssue, 'severity' | 'effort' | 'check_ids' | 'root_cause'>, scanReason: string): 'inbox' | 'product' | 'review' | null {
+  if (issue.effort <= 1 && kuinnCanFix(issue)) return null
+  if (waitsInInbox(issue, scanReason)) return 'inbox'
+  return needsFact(issue) ? 'product' : 'review'
+}
 
 /** "No change needed" (2.6): no issue reaches Medium. A filter on the server's severities, never a score. */
 export function noChangeNeeded(issues: readonly Pick<HealthIssue, 'severity'>[] | null | undefined): boolean {

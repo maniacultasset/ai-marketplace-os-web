@@ -20,7 +20,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, recommendationText, SEVERITY_META, ungradedReason, waitsInInbox } from '@/components/la/health-model'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -37,6 +37,7 @@ import { KeywordsLink } from '@/features/keywords/keywords-link'
 import { useListing } from '@/features/listings/api'
 import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
 import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
 import { dataAsOf, eventText, healthSentence, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
@@ -183,6 +184,28 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
   )
 }
 
+/** The way to where the seller acts (`sellerPlace`). Until the listing is read, a product link is Review. */
+function PlaceLink({ place, listingId, productId, className }: { place: ReturnType<typeof sellerPlace>; listingId: string; productId: string | undefined; className: string }) {
+  const cls = cn('focus-ring rounded-sm font-semibold', className)
+  if (place === 'inbox')
+    return (
+      <Link to="/inbox" className={cls}>
+        Open the Inbox
+      </Link>
+    )
+  if (place === 'product' && productId)
+    return (
+      <Link to="/products/$productId" params={{ productId }} className={cls}>
+        Open the product
+      </Link>
+    )
+  return (
+    <Link to="/listings/$listingId/review" params={{ listingId }} className={cls}>
+      Open Review
+    </Link>
+  )
+}
+
 function HealthReportView({
   listingId,
   scan,
@@ -227,9 +250,7 @@ function HealthReportView({
           {!past && firstCritical && !kuinnCanFix(firstCritical) ? (
             <p className="mt-1" data-testid="critical-needs-you">
               This one needs you.{' '}
-              <Link to="/inbox" className="focus-ring rounded-sm font-semibold underline underline-offset-4">
-                Open the Inbox
-              </Link>
+              <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
             </p>
           ) : null}
           {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
@@ -275,11 +296,9 @@ function HealthReportView({
                       issue={issue}
                       position={i + 1}
                       checks={checks}
-                      inbox={
-                        !past && waitsInInbox(issue) ? (
-                          <Link to="/inbox" className="focus-ring rounded-sm font-semibold text-brand hover:underline">
-                            Open the Inbox
-                          </Link>
+                      where={
+                        !past && sellerPlace(issue, scan.reason) ? (
+                          <PlaceLink place={sellerPlace(issue, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="text-brand hover:underline" />
                         ) : null
                       }
                     />

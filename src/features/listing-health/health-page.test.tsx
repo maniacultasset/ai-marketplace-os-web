@@ -182,6 +182,17 @@ describe('HealthPage', () => {
     expect(screen.queryByTestId('health-sentence')).toBeNull()
   })
 
+  it('never promises an Inbox item for the scan made while the draft was written: a missing fact leads to the product', async () => {
+    const noFix = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['A01'], fix: null } : i)) }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', noFix, { band: 'critical', reason: 'creation_gate' })) })
+    const needs = await screen.findByTestId('critical-needs-you')
+    expect(needs.textContent).toBe('This one needs you. Open the product')
+    expect(within(needs).getByRole('link').getAttribute('href')).toBe('/products/$productId')
+    const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
+    expect(first.textContent).toContain('Open the product')
+    expect(within(screen.getByTestId('fix-list')).queryByRole('link', { name: 'Open the Inbox' })).toBeNull()
+  })
+
   it('says when it was scanned and how the score moved, beside the score', async () => {
     setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1', { score_change: 8 }), summary('s0', { score_change: -40 })])) })
     const line = await screen.findByTestId('scanned-at')
