@@ -2,30 +2,33 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import type { SavedProducts } from './api'
 
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, search, hash, children, ...rest }: { to: string; search?: Record<string, string>; hash?: string; children: ReactNode }) => (
-    <a href={`${search ? `${to}?${new URLSearchParams(search).toString()}` : to}${hash ? `#${hash}` : ''}`} {...rest}>
+  Link: ({ to, params, search, hash, children, ...rest }: { to: string; params?: { productId: string }; search?: Record<string, string>; hash?: string; children: ReactNode }) => (
+    <a href={`${params ? to.replace('$productId', params.productId) : to}${search ? `?${new URLSearchParams(search).toString()}` : ''}${hash ? `#${hash}` : ''}`} {...rest}>
       {children}
     </a>
   ),
   useNavigate: () => navigate,
 }))
 
-const s = vi.hoisted(() => ({ approver: 'alone' as string, manufacturer: null as unknown, amazon: true, flipkart: false, selfApproval: false }))
+const s = vi.hoisted(() => ({ approver: 'alone' as string, manufacturer: null as unknown, amazon: true, flipkart: false, selfApproval: false, tone: 'Warm', saved: { kind: 'none' } as SavedProducts, cannot: [] as string[], paused: false }))
 const ok = <T,>(data: T) => ({ data, isPending: false, isError: false })
-vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
-vi.mock('@/features/brand/api', () => ({ useBrandProfile: () => ok({ data: { tone: 'Warm', guidelines: [], glossary: {}, owner_self_approval: s.selfApproval } }) }))
+vi.mock('@/lib/permissions', () => ({ useCan: () => (a: string) => !s.cannot.includes(a) }))
+vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => s.paused }))
+vi.mock('@/features/brand/api', () => ({ useBrandProfile: () => ok({ data: { tone: s.tone, guidelines: [], glossary: {}, owner_self_approval: s.selfApproval } }) }))
 vi.mock('@/features/products/api', () => ({ useBrandManufacturer: () => ok({ data: { default_manufacturer: s.manufacturer } }) }))
 vi.mock('@/features/marketplaces/api', () => ({
   useCurrentMarketplaceAccounts: () =>
     ok({ live: { amazon: s.amazon ? { status: 'active' } : null, flipkart: s.flipkart ? { status: 'active' } : null } }),
 }))
 vi.mock('@/features/team-account/approver', () => ({ useApproverState: () => s.approver, OWNER_APPROVAL_HASH: 'owner-approval' }))
-vi.mock('./api', () => ({ useHasProducts: () => ok(false) }))
+vi.mock('./api', () => ({ useSavedProducts: () => ok(s.saved) }))
 
 const { FirstRun } = await import('./first-run')
+const { savedProducts } = await vi.importActual<typeof import('./api')>('./api')
 
 afterEach(() => {
   cleanup()
@@ -76,7 +79,7 @@ describe('FirstRun', () => {
 
   it('the checklist has a manufacturer step and a teammate-who-approves step, both from real reads', () => {
     view()
-    expect(screen.getByTestId('setup-manufacturer').textContent).toContain('Next')
+    expect(screen.getByTestId('setup-manufacturer').textContent).toContain('To do')
     expect(screen.getByRole('link', { name: 'Brand manufacturer' }).getAttribute('href')).toBe('/setup/manufacturer')
     expect(screen.getByRole('link', { name: 'Add a teammate who approves' }).getAttribute('href')).toBe('/team?invite=1')
     expect(screen.queryByTestId('setup-compliance')).toBeNull()
@@ -98,7 +101,7 @@ describe('FirstRun', () => {
     view()
     expect(screen.getByTestId('setup-approver').textContent).toContain('Unknown')
     expect(screen.getByTestId('setup-brand').textContent).toContain('Done')
-    expect(screen.getByTestId('setup-manufacturer').textContent).toContain('Next')
+    expect(screen.getByTestId('setup-manufacturer').textContent).toContain('To do')
     expect(screen.getByTestId('setup-line').textContent).toBe('Some steps could not be checked.')
     s.approver = 'alone'
   })
@@ -130,5 +133,67 @@ describe('FirstRun', () => {
     expect(rule).not.toContain('can’t approve it')
     s.approver = 'alone'
     s.selfApproval = false
+  })
+})
+
+describe('FirstRun: one next step', () => {
+  const primary = () => [...document.querySelectorAll('[data-variant="primary"]')]
+  const header = () => document.querySelector('header')!.textContent
+  afterEach(() => Object.assign(s, { approver: 'alone', manufacturer: null, amazon: true, tone: 'Warm', saved: { kind: 'none' }, cannot: [], paused: false }))
+
+  it('no product yet: the header, the Next row and the one primary button all name the product', () => {
+    Object.assign(s, { amazon: false, tone: '' })
+    view()
+    expect(header()).toContain('Add your first product. Kuinn writes the listing. The other steps are needed before it is sent.')
+    expect(screen.getAllByText('Next')).toHaveLength(1)
+    expect(screen.getByTestId('setup-product').textContent).toContain('Next')
+    expect(primary().map((b) => b.textContent)).toEqual(['Start guided form'])
+    // The brand profile is optional and is not one of the steps left.
+    expect(screen.getByTestId('setup-brand').textContent).toBe('Brand profileOptional')
+    expect(screen.getByRole('link', { name: 'Brand profile' }).getAttribute('href')).toBe('/setup/brand')
+    expect(screen.getByTestId('setup-line').textContent).toBe('4 steps left')
+  })
+
+  it('a product with no draft: the one primary button opens that product, and adding another is second', () => {
+    s.saved = { kind: 'one', productId: 'p1' }
+    view()
+    expect(screen.getByTestId('draft-next').textContent).toContain('Your product is saved but has no draft yet.')
+    const next = screen.getByRole('link', { name: 'Open your product and start the draft' })
+    expect(next.getAttribute('href')).toBe('/products/p1')
+    expect(primary()).toEqual([next])
+    expect(document.body.textContent).not.toMatch(/first product\. |Fastest ways/)
+    expect(screen.getByRole('heading', { name: 'Add another product' })).toBeTruthy()
+    expect(screen.getByTestId('first-run-add').getAttribute('data-variant')).toBe('secondary')
+    expect(screen.queryByText('Next')).toBeNull()
+  })
+
+  it('several products open Products; nobody is told to start a draft they cannot start', () => {
+    Object.assign(s, { saved: { kind: 'many' }, manufacturer: { legal_name: 'Asha Textiles' }, approver: 'ok' })
+    view()
+    expect(screen.getByTestId('first-run-draft').getAttribute('href')).toBe('/products')
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your products and start the drafts')
+    expect(header()).not.toContain('The other steps')
+    cleanup()
+    s.paused = true
+    view()
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your products')
+    expect(screen.getByTestId('draft-next').textContent).toContain('AI drafting is paused.')
+    cleanup()
+    Object.assign(s, { paused: false, cannot: ['listing:generate', 'product:import'] })
+    view()
+    expect(header()).toContain('An owner or operator starts a draft.')
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your products')
+    expect(screen.queryByTestId('first-run-add')).toBeNull()
+  })
+})
+
+describe('savedProducts', () => {
+  const row = (id: string, parent: string | null = null) => ({ id, parent_product_id: parent })
+  it('opens the one product itself, never one of its sizes; anything else opens Products', () => {
+    expect(savedProducts([], false)).toEqual({ kind: 'none' })
+    expect(savedProducts([row('m', 'a'), row('s', 'a'), row('a')], false)).toEqual({ kind: 'one', productId: 'a' })
+    expect(savedProducts([row('a'), row('b')], false)).toEqual({ kind: 'many' })
+    expect(savedProducts([row('a')], true)).toEqual({ kind: 'many' })
+    expect(savedProducts([row('m', 'gone')], false)).toEqual({ kind: 'many' })
   })
 })

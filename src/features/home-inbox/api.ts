@@ -143,14 +143,28 @@ export function useHomeBrands(enabled: boolean) {
   })
 }
 
-/** Whether the brand has any product at all (first-run checklist). One row is enough. */
-export function useHasProducts() {
+/** What the brand has saved, for first run: nothing, one product (with its id), or several. */
+export type SavedProducts = { kind: 'none' } | { kind: 'one'; productId: string } | { kind: 'many' }
+
+/**
+ * One product with its sizes and colours is several rows but one product to open: its own page, never
+ * a size's page, because only the product's page can start a draft.
+ */
+export function savedProducts(rows: readonly Pick<Schema<'ProductOut'>, 'id' | 'parent_product_id'>[], hasMore: boolean): SavedProducts {
+  if (!rows.length) return { kind: 'none' }
+  const products = new Set(rows.map((p) => p.parent_product_id ?? p.id))
+  const [only] = products
+  return !hasMore && products.size === 1 && rows.some((p) => p.id === only) ? { kind: 'one', productId: only! } : { kind: 'many' }
+}
+
+/** The brand's products for the first-run screen (one page is enough). */
+export function useSavedProducts() {
   const keys = useKeys()
   return useQuery({
-    queryKey: [...keys.products.list(), { limit: 1 }] as const,
+    queryKey: [...keys.products.list(), 'first-run'] as const,
     queryFn: async () => {
-      const page = await unwrap(api.GET('/products', { params: { query: { limit: 1 } } }))
-      return page.data.length > 0
+      const page = await unwrap(api.GET('/products', { params: { query: { limit: 50 } } }))
+      return savedProducts(page.data, page.page.has_more)
     },
   })
 }

@@ -1,13 +1,16 @@
 /**
  * 05 Home, first run: shown while the brand has no listings. The checklist comes from the API:
- *   Brand profile               GET /tenants/me (tone, guidelines or glossary saved)
+ *   Brand profile               GET /tenants/me (tone, guidelines or glossary saved); optional, not counted
  *   Brand manufacturer          GET /brand-profile (default_manufacturer set)
  *   Connect a marketplace       GET /marketplaces/accounts (at least one active account)
  *   Add a teammate who approves GET /members (someone else can approve: maker-checker); opens Invite on /team
  *     For an owner who works alone, or once owner approval is on (ADR-0031), the step is "Choose who
  *     approves": it opens the setting on Settings, with Invite as a second way, and is done once
  *     the setting is on or someone else can approve.
- *   Add your first product      GET /products?limit=1
+ *   Add your first product      GET /products
+ * One next step at a time, with the one primary button. No product yet: the product. A product but
+ * no listing: its draft, on the product's own page (or Products, when there are several); the ways to
+ * add stay, as "Add another product" with a secondary button. The other steps are quiet link rows.
  * The route cards open the V1 add screens (guided form, its photo-first start, bulk spreadsheet),
  * with the default marketplaces chosen (`defaultListOn`: the connected ones, else those that allow a
  * draft before connecting), so the first product always gets a draft.
@@ -17,11 +20,12 @@ import { useState, type ReactNode } from 'react'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { CardHead, LaCard } from '@/components/la/cards'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
-import { IconTile, type IconSource } from '@/components/la/icons'
+import { Icon, IconTile, type IconSource } from '@/components/la/icons'
 import { ProgressRing, Stepper } from '@/components/la/progress'
-import { StatusChip } from '@/components/la/status-chip'
+import { StatusChip, TagChip } from '@/components/la/status-chip'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useBrandProfile } from '@/features/brand/api'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { useBrandManufacturer } from '@/features/products/api'
@@ -29,7 +33,7 @@ import { defaultListOn, serializeListOn } from '@/features/products-add/list-on'
 import { OWNER_APPROVAL_HASH, useApproverState } from '@/features/team-account/approver'
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useHasProducts } from './api'
+import { useSavedProducts, type SavedProducts } from './api'
 import { ADAPTER_MARKETPLACES, brandProfileDone, setupProgress, setupSteps, type SetupStep } from './model'
 
 type StepLink = '/setup/brand' | '/setup/manufacturer' | '/marketplaces' | '/team' | '/add'
@@ -44,14 +48,14 @@ const STEP_LINK: Record<SetupStep['id'], StepLink> = {
 type RouteId = 'guided' | 'photos' | 'bulk'
 const ROUTES: readonly { id: RouteId; icon: IconSource; title: string; sub: string; cta: string }[] = [
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', sub: 'One product, step by step.', cta: 'Start guided form' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', sub: 'Start from photos. The agent reads the rest.', cta: 'Start with photos' },
-  { id: 'bulk', icon: 'table', title: 'Import spreadsheet', sub: 'Many products at once.', cta: 'Upload spreadsheet' },
+  { id: 'photos', icon: 'image', title: 'Photos and basics', sub: 'Start from photos. Kuinn reads the rest.', cta: 'Start with photos' },
+  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', sub: 'Many products at once.', cta: 'Upload a spreadsheet' },
 ]
 
 const afterSteps = (selfApproval: boolean) =>
   [
     { label: 'You add it' },
-    { label: 'The agent prepares listings' },
+    { label: 'Kuinn writes the listings' },
     { label: selfApproval ? 'A person approves, then it is sent' : 'A teammate approves, then it is sent' },
     { label: 'We confirm it is live' },
   ] as const
@@ -65,7 +69,8 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
   const profile = useBrandProfile()
   const manufacturer = useBrandManufacturer()
   const accounts = useCurrentMarketplaceAccounts()
-  const products = useHasProducts()
+  const products = useSavedProducts()
+  const aiPaused = useAiPaused()
   const approver = useApproverState()
   const [route, setRoute] = useState<RouteId>('guided')
 
@@ -83,11 +88,15 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
     manufacturerDone: !!manufacturer.data?.data.default_manufacturer,
     activeAccounts: connected.length,
     approverDone: approver === 'ok',
-    hasProducts: !!products.data,
+    hasProducts: !!products.data && products.data.kind !== 'none',
   }).map((st) => (st.id === 'approver' && chooseApprover ? { ...st, label: CHOOSE_APPROVER_LABEL } : st))
   const progress = setupProgress(steps)
-  const setupDone = !loading && !failed && !approverUnknown && steps.every((s) => s.id === 'product' || s.state === 'done')
+  const saved = products.data && products.data.kind !== 'none' ? products.data : null
+  // Said only when it is known to be true: something besides the product is still to do.
+  const othersLeft =
+    !loading && !failed && steps.some((s) => s.id !== 'product' && !s.optional && s.state !== 'done' && !(approverUnknown && s.id === 'approver'))
   const canAdd = can('product:import')
+  const canStart = can('listing:generate')
   const selected = ROUTES.find((r) => r.id === route)!
   const on = serializeListOn(defaultListOn(connected))
   const go = () => {
@@ -99,9 +108,11 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
     <Page>
       <PageHeader
         title={brand ? `Welcome to ${brand}` : 'Welcome'}
-        description={setupDone ? 'Setup is done. Let us list your first product.' : 'Finish setting up, then add your first product.'}
+        // The line waits for the reads (its height is kept), so it never names one step and then another.
+        description={loading ? '\u00a0' : products.isError ? 'Add a product and Kuinn writes the listing.' : nextStepLine({ saved, canDo: saved ? canStart : canAdd, othersLeft })}
         actions={actions}
       />
+      {saved ? <DraftNext saved={saved} canStart={canStart} aiPaused={aiPaused} /> : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <LaCard data-testid="setup-card">
           {loading ? (
@@ -117,7 +128,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
                   </p>
                 </div>
               </div>
-              <ul className="mt-4 flex flex-col gap-3">
+              <ul className="mt-3 flex flex-col">
                 {steps.map((s) => (
                   <SetupRow
                     key={s.id}
@@ -131,9 +142,13 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
           )}
         </LaCard>
 
-        <LaCard emphasis="selected" data-testid="routes-card">
-          <h3 className="text-h3 text-ink">Fastest ways to your first listing</h3>
-          <div role="radiogroup" aria-label="How to add your first product" className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <LaCard emphasis={saved || products.isPending ? 'default' : 'selected'} data-testid="routes-card">
+          {products.isPending ? (
+            <Skeleton className="h-6 w-56" />
+          ) : (
+            <h3 className="text-h3 text-ink">{saved ? 'Add another product' : 'Fastest ways to your first listing'}</h3>
+          )}
+          <div role="radiogroup" aria-label={saved ? 'How to add another product' : 'How to add your first product'} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {ROUTES.map((r) => {
               const checked = route === r.id
               return (
@@ -158,19 +173,21 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
               )
             })}
           </div>
-          {canAdd ? (
-            <Button className="mt-4" onClick={go} disabled={accounts.isPending} data-testid="first-run-add">
+          {products.isPending ? (
+            <Skeleton className="mt-4 h-9 w-40 rounded-control" />
+          ) : canAdd ? (
+            <Button className="mt-4" variant={saved ? 'secondary' : 'primary'} onClick={go} disabled={accounts.isPending} data-testid="first-run-add">
               {selected.cta}
             </Button>
           ) : (
-            <p className="mt-4 text-small text-ink-2">Your role cannot add products. Ask an owner or operator to add the first one.</p>
+            <p className="mt-4 text-small text-ink-2">Your role cannot add products. Ask an owner or operator to add {saved ? 'one' : 'the first one'}.</p>
           )}
         </LaCard>
       </div>
 
       <LaCard className="mt-4">
         <CardHead title="What happens after you add a product" />
-        <Stepper steps={afterSteps(selfApproval)} current={0} className="mt-4 max-md:flex-col" />
+        <Stepper steps={afterSteps(selfApproval)} current={saved ? 1 : 0} className="mt-4 max-md:flex-col" />
         <p className="mt-3 text-small text-ink-2" data-testid="after-steps-rule">
           {selfApproval
             ? 'You hear from us only if a fact is missing. Every listing waits for a person’s approval before it is sent. Owner approval is on, so an owner can approve their own listings, and each one is recorded.'
@@ -181,43 +198,89 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
   )
 }
 
+/** The header names the same one next step as the primary button. */
+function nextStepLine({ saved, canDo, othersLeft }: { saved: SavedProducts | null; canDo: boolean; othersLeft: boolean }): string {
+  const others = othersLeft ? ' The other steps are needed before it is sent.' : ''
+  const draft = saved?.kind === 'many' ? 'a draft' : 'the draft'
+  if (saved) return `${canDo ? `Start ${draft}.` : `An owner or operator starts ${draft}.`} Kuinn writes the listing.${others}`
+  return `${canDo ? 'Add your first product.' : 'An owner or operator adds the first product.'} Kuinn writes the listing.${others}`
+}
+
+/** A product is saved and nothing is written yet: the one next step, on the page that starts the draft. */
+function DraftNext({ saved, canStart, aiPaused }: { saved: Exclude<SavedProducts, { kind: 'none' }>; canStart: boolean; aiPaused: boolean }) {
+  const one = saved.kind === 'one'
+  const open = one ? 'Open your product' : 'Open your products'
+  const label = canStart && !aiPaused ? `${open} and start the ${one ? 'draft' : 'drafts'}` : open
+  return (
+    <LaCard emphasis="selected" pad="sm" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-next">
+      <div className="min-w-0">
+        <p className="font-semibold text-ink">{one ? 'Your product is saved but has no draft yet.' : 'Your products are saved but have no draft yet.'}</p>
+        {aiPaused ? <p className="mt-0.5 text-small text-ink-2">AI drafting is paused. Start the draft once it is back.</p> : null}
+      </div>
+      <Button asChild className="max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:text-center max-sm:whitespace-normal">
+        {one ? (
+          <Link to="/products/$productId" params={{ productId: saved.productId }} data-testid="first-run-draft">
+            {label}
+          </Link>
+        ) : (
+          <Link to="/products" data-testid="first-run-draft">
+            {label}
+          </Link>
+        )}
+      </Button>
+    </LaCard>
+  )
+}
+
+/** The step's link covers its whole row, so an undone step is one big target on a phone. */
+const ROW_LINK = "focus-ring rounded-sm after:absolute after:inset-0 after:rounded-control after:content-['']"
+
 function SetupRow({ step, unknown, chooseApprover }: { step: SetupStep; unknown: boolean; chooseApprover: boolean }) {
-  const to = STEP_LINK[step.id]
-  const linkClass = cn('rounded-sm underline-offset-4 hover:underline', step.state === 'next' ? 'font-bold text-ink' : 'text-ink')
-  const label =
-    step.state !== 'done' ? (
-      step.id === 'approver' && chooseApprover ? (
-        // Opens the owner approval setting; inviting a reviewer is the other way.
-        <span className="flex flex-wrap items-baseline gap-x-2">
-          <Link to="/settings" hash={OWNER_APPROVAL_HASH} className={linkClass}>
-            {step.label}
-          </Link>
-          <Link to="/team" search={{ invite: 1 }} className="rounded-sm text-small text-ink-2 underline-offset-4 hover:underline">
-            or invite a reviewer
-          </Link>
-        </span>
-      ) : step.id === 'approver' ? (
-        // Opens "Invite a teammate" on the Team page.
-        <Link to="/team" search={{ invite: 1 }} className={linkClass}>
-          {step.label}
-        </Link>
-      ) : (
-        <Link to={to} className={linkClass}>
-          {step.label}
-        </Link>
-      )
-    ) : (
-      <span className="text-ink">{step.label}</span>
-    )
+  const undone = step.state !== 'done'
+  const linkClass = cn(ROW_LINK, step.state === 'next' ? 'font-bold text-ink' : 'text-ink')
+  const label = !undone ? (
+    <span className="text-ink">{step.label}</span>
+  ) : step.id === 'approver' && chooseApprover ? (
+    // Opens the owner approval setting; inviting a reviewer is the other way.
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <Link to="/settings" hash={OWNER_APPROVAL_HASH} className={linkClass}>
+        {step.label}
+      </Link>
+      <Link
+        to="/team"
+        search={{ invite: 1 }}
+        className="focus-ring relative z-10 inline-flex min-h-11 items-center rounded-sm text-small text-ink-2 underline underline-offset-4 hover:text-ink"
+      >
+        or invite a reviewer
+      </Link>
+    </span>
+  ) : step.id === 'approver' ? (
+    // Opens "Invite a teammate" on the Team page.
+    <Link to="/team" search={{ invite: 1 }} className={linkClass}>
+      {step.label}
+    </Link>
+  ) : (
+    <Link to={STEP_LINK[step.id]} className={linkClass}>
+      {step.label}
+    </Link>
+  )
   let chip
   if (unknown) chip = <StatusChip status="not-listed">Unknown</StatusChip>
   else if (step.state === 'done') chip = <StatusChip status="live">{step.chip}</StatusChip>
   else if (step.state === 'next') chip = <StatusChip status="working">{step.chip}</StatusChip>
+  else if (step.optional) chip = <TagChip tone="plain">{step.chip}</TagChip>
   else chip = <StatusChip status="draft">{step.chip}</StatusChip>
   return (
-    <li className="flex items-center justify-between gap-3 text-body" data-testid={`setup-${step.id}`}>
+    <li
+      className={cn('relative -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-control px-2 text-body', undone && 'hover:bg-hover')}
+      data-testid={`setup-${step.id}`}
+    >
       {label}
-      {chip}
+      <span className="flex shrink-0 items-center gap-1.5">
+        {chip}
+        {/* chev points down in the set: turned to point right. Done rows keep its room, so the chips line up. */}
+        <Icon name="chev" size={16} className={cn('-rotate-90 text-ink-3', !undone && 'invisible')} />
+      </span>
     </li>
   )
 }
@@ -232,9 +295,9 @@ function SetupSkeleton() {
           <Skeleton className="h-3 w-20" />
         </div>
       </div>
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-3 flex flex-col">
         {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex items-center justify-between">
+          <div key={i} className="flex min-h-11 items-center justify-between">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-[22px] w-14 rounded-full" />
           </div>

@@ -373,8 +373,10 @@ export interface SetupStep {
   id: 'brand' | 'manufacturer' | 'marketplace' | 'approver' | 'product'
   label: string
   state: SetupState
-  /** Chip word ("Done", "Next" or "To do"). */
+  /** Chip word ("Done", "Next", "To do" or "Optional"). */
   chip: string
+  /** Nothing waits for it: left out of the ring and the "steps left" line. */
+  optional?: boolean
 }
 
 export function brandProfileDone(t: Pick<Tenant, 'tone' | 'guidelines' | 'glossary'> | undefined): boolean {
@@ -386,6 +388,9 @@ export function brandProfileDone(t: Pick<Tenant, 'tone' | 'guidelines' | 'glossa
  * The first-run checklist, every step from a real read: brand voice (GET /tenants/me), the brand
  * manufacturer (GET /brand-profile), a connected marketplace (GET /marketplaces/accounts), a second
  * person who can approve (GET /members, maker-checker) and the first product (GET /products).
+ * Only the first product is ever "Next", so Home names one next step: a listing needs a product
+ * and nothing else, and once a product exists the next step is its draft (./first-run). The brand
+ * profile is optional: its name is saved already, and a listing is written and sent without a voice.
  */
 export function setupSteps(input: {
   brandDone: boolean
@@ -396,26 +401,21 @@ export function setupSteps(input: {
 }): SetupStep[] {
   const yesNo = (done: boolean) => ({ state: (done ? 'done' : 'todo') as SetupState, chip: done ? 'Done' : 'To do' })
   const steps: SetupStep[] = [
-    { id: 'brand', label: 'Brand profile', ...yesNo(input.brandDone) },
+    { id: 'brand', label: 'Brand profile', ...yesNo(input.brandDone), ...(input.brandDone ? {} : { chip: 'Optional' }), optional: true },
     { id: 'manufacturer', label: 'Brand manufacturer', ...yesNo(input.manufacturerDone) },
     // One connected marketplace is enough: a count could never fill up while only one can be connected.
     { id: 'marketplace', label: 'Connect a marketplace', ...yesNo(input.activeAccounts > 0) },
     { id: 'approver', label: 'Add a teammate who approves', ...yesNo(input.approverDone) },
-    { id: 'product', label: 'Add your first product', ...yesNo(input.hasProducts) },
+    { id: 'product', label: 'Add your first product', ...(input.hasProducts ? yesNo(true) : { state: 'next', chip: 'Next' }) },
   ]
-  // The first step that is not done is "Next".
-  const next = steps.find((s) => s.state === 'todo')
-  if (next) {
-    next.state = 'next'
-    next.chip = 'Next'
-  }
   return steps
 }
 
 export function setupProgress(steps: readonly SetupStep[]): { done: number; total: number; line: string } {
-  const done = steps.filter((s) => s.state === 'done').length
-  const left = steps.length - done
-  return { done, total: steps.length, line: left === 0 ? 'All done' : left === 1 ? 'One step left' : `${left} steps left` }
+  const counted = steps.filter((s) => !s.optional)
+  const done = counted.filter((s) => s.state === 'done').length
+  const left = counted.length - done
+  return { done, total: counted.length, line: left === 0 ? 'All done' : left === 1 ? 'One step left' : `${left} steps left` }
 }
 
 /* ---------------------------------------------------------------------------------------------- */
