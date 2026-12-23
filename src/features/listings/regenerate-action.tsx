@@ -31,11 +31,15 @@ export function RegenerateAction({
   listing,
   label = 'Generate again',
   variant,
+  size,
+  className,
   testId = 'task-regenerate',
 }: {
   listing: RegenerableListing
   label?: string
   variant?: 'primary' | 'secondary'
+  size?: 'lg'
+  className?: string
   testId?: string
 }) {
   const can = useCan()
@@ -49,6 +53,8 @@ export function RegenerateAction({
     <ActionButton
       state={state}
       variant={variant}
+      size={size}
+      className={className}
       disabled={regenerate.isPending}
       data-testid={testId}
       onClick={() =>
@@ -77,13 +83,31 @@ export function RegenerateAction({
 }
 
 /** One Regenerate per listing of the product; nothing while the listings load or when none has content. */
-export function RegenerateListings({ productId, variant = 'primary' }: { productId: string; variant?: 'primary' | 'secondary' }) {
+export function RegenerateListings({
+  productId,
+  variant = 'primary',
+  size,
+  className,
+}: {
+  productId: string
+  variant?: 'primary' | 'secondary'
+  size?: 'lg'
+  className?: string
+}) {
   const listings = useProductListings(productId)
   const rows = regenerable(listings.rows)
   return (
     <>
       {rows.map((l) => (
-        <RegenerateAction key={l.id} listing={l} variant={variant} label={regenerateLabel(l.marketplace, rows.length > 1)} testId="answer-regenerate" />
+        <RegenerateAction
+          key={l.id}
+          listing={l}
+          variant={variant}
+          size={size}
+          className={className}
+          label={regenerateLabel(l.marketplace, rows.length > 1)}
+          testId="answer-regenerate"
+        />
       ))}
     </>
   )

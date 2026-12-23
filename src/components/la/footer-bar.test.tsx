@@ -1,0 +1,33 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { FooterBar } from './footer-bar'
+
+afterEach(cleanup)
+
+const bar = (statusRow?: boolean) => {
+  render(
+    <FooterBar status="Publishing sends Amazon only." statusRow={statusRow}>
+      <button type="button">Approve Amazon</button>
+    </FooterBar>,
+  )
+  const status = screen.getByText('Publishing sends Amazon only.')
+  return { status, root: status.closest('[data-slot="footer-bar"]') as HTMLElement }
+}
+
+describe('FooterBar', () => {
+  it('keeps the status beside the buttons by default (Add, set-up)', () => {
+    const { status, root } = bar()
+    expect(status.className).toContain('flex-1')
+    expect(status.className).not.toContain('basis-full')
+    expect(root.hasAttribute('data-status-row')).toBe(false)
+  })
+
+  it('gives the status its own row above the buttons with statusRow (Review), and still announces it', () => {
+    const { status, root } = bar(true)
+    expect(status.className).toContain('basis-full')
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    // The page keeps focused controls and toasts clear of the taller bar by this mark (index.css).
+    expect(root.hasAttribute('data-status-row')).toBe(true)
+    expect(status.compareDocumentPosition(screen.getByRole('button')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

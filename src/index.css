@@ -269,6 +269,13 @@
   }
 }
 
+/* Below lg, Review's bar (`FooterBar statusRow`) puts its text above its buttons: toasts clear both. */
+@media (width < 64rem) {
+  html:has([data-slot='footer-bar'][data-status-row]) {
+    --toast-clear: 13rem;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-ui-family);
   --font-heading: var(--font-display-family);
@@ -450,6 +457,15 @@
     #main:has([data-slot='footer-bar']),
     [data-slot='scroll-pane']:has([data-slot='footer-bar']) {
       scroll-padding-bottom: 6rem;
+    }
+  }
+  /* Review's bar (`statusRow`) stacks its text over its buttons below lg, so it is taller. */
+  @media (width < 64rem) {
+    html:has([data-slot='footer-bar'][data-status-row]) {
+      scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+    }
+    #main:has([data-slot='footer-bar'][data-status-row]) {
+      scroll-padding-bottom: 13rem;
     }
   }
   body {

@@ -68,6 +68,7 @@ import {
   type ListingDetail,
 } from '@/features/listings/model'
 import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
+import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useJobPolling } from '@/hooks/use-job-polling'
@@ -99,11 +100,11 @@ import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
-import { hasResolution, resolutionView } from './resolution-model'
+import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
-import { approveAllTargets, approveBlockers, reviewApproveState } from './review-model'
+import { approveAllTargets, approveBlockers, answerStep, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
 import { STAGE_SUB } from './run-steps'
 import { ActionButton, CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, ReadsAsSkeleton, ReviewTopSkeleton } from './ui'
 import { useListingChecks } from './use-listing-checks'
@@ -167,7 +168,7 @@ function ReviewSkeleton() {
           </div>
         </div>
       </Page>
-      {can('listing:approve') ? <div aria-hidden className="h-[68px] border-t border-line bg-surface" /> : null}
+      {can('listing:approve') ? <div aria-hidden className="h-[112px] border-t border-line bg-surface lg:h-[68px]" /> : null}
     </div>
   )
 }
@@ -187,8 +188,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const resolution = amazon ? (resolutionQ.data ?? null) : null
   const resolutionPending = amazon && resolutionQ.isPending
   const validate = useValidateListing(listing.id)
-  // Open questions (shared with the Inbox badge's cache): read only for a listing blocked on one.
-  const openTasks = useTasksList('open', { enabled: listing.status === 'blocked' && listing.status_reason === 'human_task_open' })
+  // Open questions (shared with the Inbox badge's cache): read only for a listing that waits on one.
+  const onQuestion = listing.status === 'blocked' && listing.status_reason === 'human_task_open'
+  const stepTaskIds = resolution?.next_step?.kind === 'answer' || resolution?.next_step?.kind === 'resume' ? (resolution.next_step.task_ids ?? []) : []
+  const openTasks = useTasksList('open', { enabled: onQuestion || stepTaskIds.length > 0 })
+  const tasksPending = (onQuestion || stepTaskIds.length > 0) && openTasks.isPending
   const appliedTasks = useTasksList('applied', { enabled: !!listing.content && listing.status !== 'created' })
   const review = useReviewListings()
   const publish = usePublishListings()
@@ -379,17 +383,57 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // the listing is generated again (backend tasks.py: resuming is not automatic).
   // Prod demo 9 Nov: a photo question still open kept this hidden after an answer, so nothing on
   // Review offered Regenerate. A fact answered after this version was written shows it too.
+  // An MRP or selling price added on the product leaves its question open until the listing is
+  // generated again (the server closes it then), so it counts as answered here.
   const answered =
-    (listing.status === 'blocked' &&
-      listing.status_reason === 'human_task_open' &&
-      !!openTasks.data &&
-      !openTasks.rows.some((t) => t.product_id === listing.product_id)) ||
+    (onQuestion && !!openTasks.data && !openTasks.rows.some((t) => t.product_id === listing.product_id && !priceGiven(t, product))) ||
     answeredAfter(appliedTasks.rows, listing.product_id, listing.content?.created_at)
   const shownBlockers = blockers && blockers.version === listing.current_version_id ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
-  const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined)
+  const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
   // Client feedback 14: the sections the answered facts feed (the server's dependency map).
   const affected: Section[] = listing.affected_sections ?? []
+  const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
+  /** The one next step: a button on "What Kuinn did", and the same as a text link beside why Approve is off. */
+  const nextStep = (given: ResolutionAction, inline = false) => {
+    const step = given.kind === 'answer' ? answerStep(stepTaskIds.length ? stepTaskIds : given.taskId ? [given.taskId] : [], openTasks.rows, product) : null
+    const action: ResolutionAction = !step ? given : step.given ? { kind: 'regenerate' } : { kind: 'answer', taskId: step.taskId }
+    switch (action.kind) {
+      case 'approve':
+      case 'none':
+        return null
+      case 'change':
+        return actions.edit.show && actions.edit.enabled ? (
+          <Button size="sm" variant={inline ? 'link' : 'secondary'} onClick={() => setEdit(true)} data-testid={inline ? 'approve-off-link' : 'resolution-edit'}>
+            Edit the text
+          </Button>
+        ) : null
+      case 'regenerate':
+        return (
+          <RegenerateButton
+            listing={listing}
+            state={actions.regenerate}
+            variant={inline ? 'link' : 'secondary'}
+            testId={inline ? 'approve-off-link' : 'resolution-regenerate'}
+          />
+        )
+      case 'answer':
+        if (!can('product:import')) return null
+    }
+    return (
+      <ResolutionActionLink
+        action={action}
+        listingId={listing.id}
+        marketplace={listing.marketplace}
+        productId={canEditProduct ? listing.product_id : null}
+        inline={inline}
+        price={step && !step.given ? step.price : null}
+      />
+    )
+  }
+  // With "Sent to a teammate" there is no Approve button, and the bar already says who approves.
+  const offReason = resend.kind === 'teammate' ? null : approveOffReason(approveShown)
+  const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
 
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
@@ -518,34 +562,17 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             {/* What Kuinn did, the gates and the photo facts stay in view while the listing scrolls. */}
             <div className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE)}>
               {/* Lands with the gates (same ready flag), so it never pushes the cards below it. */}
-              {rview && checks.gatesReady && !fixesQ.isPending ? (
+              {rview && checks.gatesReady && !fixesQ.isPending && !tasksPending ? (
                 <ResolutionCard
                   view={rview}
                   marketplace={listing.marketplace}
-                  action={
-                    rview.action.kind === 'change' ? (
-                      actions.edit.show && actions.edit.enabled ? (
-                        <Button size="sm" variant="secondary" onClick={() => setEdit(true)} data-testid="resolution-edit">
-                          Edit the text
-                        </Button>
-                      ) : null
-                    ) : rview.action.kind === 'approve' ? null : rview.action.kind === 'regenerate' ? (
-                      <RegenerateButton listing={listing} state={actions.regenerate} testId="resolution-regenerate" />
-                    ) : rview.action.kind === 'answer' && !can('product:import') ? null : (
-                      <ResolutionActionLink
-                        action={rview.action}
-                        listingId={listing.id}
-                        marketplace={listing.marketplace}
-                        productId={can(OP_ACTION['PATCH /products/{product_id}']) ? listing.product_id : null}
-                      />
-                    )
-                  }
+                  action={nextStep(rview.action)}
                 />
               ) : null}
               <ListingIssuesAndFixes
                 listingId={listing.id}
                 marketplace={listing.marketplace}
-                ready={checks.gatesReady && !fixesQ.isPending}
+                ready={checks.gatesReady && !fixesQ.isPending && !tasksPending}
                 poll={!!rview?.headline.working}
                 linkFields={false}
                 productId={can(OP_ACTION['PATCH /products/{product_id}']) ? listing.product_id : null}
@@ -554,7 +581,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               <DraftScoreCard listing={listing} />
               <GatesCard
                 gates={checks.gates}
-                ready={checks.gatesReady && !fixesQ.isPending && !resolutionPending && !(listing.status === 'blocked' && listing.status_reason === 'human_task_open' && openTasks.isPending)}
+                ready={checks.gatesReady && !fixesQ.isPending && !resolutionPending && !tasksPending}
                 neverChecked={!checks.current.checked}
                 questions={questions}
                 rulesCount={checks.rules?.length ?? null}
@@ -605,8 +632,15 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
 
       {listing.content && !busy && (actions.approve.show || actions.reject.show) ? (
         <FooterBar
+          statusRow
           status={
             <>
+              {offReason ? (
+                <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="approve-off">
+                  <b className="text-ink">{offReason}</b>
+                  {offAction ? nextStep(offAction, true) : null}
+                </div>
+              ) : null}
               <SelfApprovalNote
                 selfApproval={listing.self_approval}
                 enabled={resend.kind === 'approve_and_resend' ? resend.state.enabled : approveShown.enabled}
@@ -814,8 +848,10 @@ function ReadsAs({
   const removedShown = removedOpen ? removedWhere : removedWhere.slice(0, 2)
   const removedHidden = removedWhere.length - removedShown.length
   return (
-    <LaCard data-testid="reads-as">
+    <LaCard className="@container" data-testid="reads-as">
+      {/* In a narrow card (a phone, or beside the gates on a small laptop) the buttons sit under the title. */}
       <CardHead
+        className="@max-lg:flex-col"
         title={`How it will read on ${mp}`}
         sub={
           authorPending ? (
@@ -833,7 +869,7 @@ function ReadsAs({
           )
         }
         action={
-          <span className="flex flex-wrap items-center justify-end gap-1">
+          <span className="flex flex-wrap items-center gap-1 @lg:justify-end">
             <Button size="sm" variant="secondary" onClick={() => setLooks(true)} data-testid="mp-preview-open">
               <Icon name="eye" size={14} aria-hidden />
               Preview on {mp}
@@ -987,7 +1023,7 @@ function GatesCard({
   /** The checks never ran on the current version: open the full list by default. */
   neverChecked: boolean
   /** B15: the open questions that keep this listing blocked (blockingQuestions). */
-  questions: readonly { id: string; question: string }[]
+  questions: ReturnType<typeof blockingQuestions>
   rulesCount: number | null
   listing: ListingDetail
   validateState: ActionState
@@ -1033,17 +1069,27 @@ function GatesCard({
           </p>
           {questions.length ? (
             <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0" data-testid="gates-questions">
-              {questions.map((q) => (
-                <li key={q.id} className="flex items-start gap-2 text-small text-ink">
-                  <StatusChip status="blocked" iconOnly label="Blocked: waiting for your answer" className="mt-px" />
-                  <span className="min-w-0 flex-1 break-words">
-                    Waiting for your answer: {q.question}{' '}
-                    <Link to="/inbox" search={{ view: 'questions' }} className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline">
-                      Answer in the Inbox
-                    </Link>
-                  </span>
-                </li>
-              ))}
+              {questions.map((q) => {
+                const price = can(OP_ACTION['PATCH /products/{product_id}']) ? priceQuestion(q) : null
+                const link = 'focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline'
+                return (
+                  <li key={q.id} className="flex items-start gap-2 text-small text-ink">
+                    <StatusChip status="blocked" iconOnly label="Blocked: waiting for your answer" className="mt-px" />
+                    <span className="min-w-0 flex-1 break-words">
+                      Waiting for your answer: {q.question}{' '}
+                      {price ? (
+                        <Link {...priceEditLink(price)} className={link}>
+                          {price.label}
+                        </Link>
+                      ) : (
+                        <Link to="/inbox" search={{ view: 'questions' }} className={link}>
+                          Answer in the Inbox
+                        </Link>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           ) : null}
           {needs.length ? (

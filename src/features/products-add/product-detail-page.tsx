@@ -371,7 +371,7 @@ function LoadedDetail({
   tab: DetailTab
   /**
    * `?edit=`: `barcode` opens the editor at the barcode choice; an attribute key (Review's "Add
-   * on the product") opens it on that field. Either is used once, then dropped from the address.
+   * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
    */
   edit?: string
   tabsRef: React.RefObject<HTMLDivElement | null>
@@ -399,12 +399,14 @@ function LoadedDetail({
   useEffect(() => {
     if (!focusField || opened.current) return
     opened.current = true
-    void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true })
+    // Dropping the key must not scroll the page back to the top, away from the field.
+    void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true, resetScroll: false })
     if (canEdit && !session.editing) session.start()
   }, [focusField, canEdit, navigate, productId, session])
   useEffect(() => {
     if (!focusField || !session.editing) return
-    const field = document.getElementById(`e-attr-${focusField}`)
+    // Attributes are `e-attr-<key>`; the prices (Inbox and Review's "Add the MRP") are `e-<key>`.
+    const field = document.getElementById(`e-attr-${focusField}`) ?? document.getElementById(`e-${focusField}`)
     if (!field) return
     field.scrollIntoView({ block: 'center' })
     field.focus({ preventScroll: true })
