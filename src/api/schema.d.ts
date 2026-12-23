@@ -1969,7 +1969,8 @@ export interface paths {
         /**
          * One fix and its before, after and verify scores
          * @description One fix: its state (`proposed`, `approved`, `rejected`, `published`, `verified_live` or
-         *     `verify_failed`), its versions, and its before, after and verify scores (v2-5).
+         *     `verify_failed`), its versions, its before, after and verify scores (v2-5), and the old and
+         *     new text of each changed field (`changes`).
          */
         get: operations["listing_health_fixes_get"];
         put?: never;
@@ -4507,7 +4508,9 @@ export interface components {
          *     `counts` holds every row state: `queued` (not sent yet, or waiting for its retry), `drafting`,
          *     `drafted`, `failed` and `skipped` (an archived style, a listing that needs no draft, and so
          *     on: the driver's `skipped` says why). `needs_attention` is the failed rows, the ones
-         *     `failed_items_url` lists. `outcome` is the run's status, read from its rows (the driver job
+         *     `failed_items_url` lists. `drafted_blocked` is how many of the `drafted` rows have a listing
+         *     that is blocked right now, so a person must act on it before it can be approved; `drafted`
+         *     still counts them. `outcome` is the run's status, read from its rows (the driver job
          *     tracks sending only): `running`, `stopped` (rows the daily budget or the AI pause left
          *     unsent, in `counts.queued`; retry sends them), `succeeded`, `partial` (some rows failed) or
          *     `failed` (every row failed). `cost_usd` is the AI cost of every try of every row (from
@@ -4524,7 +4527,6 @@ export interface components {
             };
             /**
              * Drafted Blocked
-             * @description Drafted rows whose listing is blocked right now (they still count in `counts.drafted`).
              * @default 0
              */
             drafted_blocked: number;
@@ -6051,7 +6053,8 @@ export interface components {
         };
         /**
          * HealthFixChangeOut
-         * @description One changed field of a fix: its text before and after.
+         * @description One changed field: its text before and after the fix (null when the field was empty; a
+         *     list has one item per line).
          */
         HealthFixChangeOut: {
             /** After */
@@ -6076,8 +6079,79 @@ export interface components {
              * @enum {string}
              */
             outcome: "passed" | "failed" | "not_validated" | "unavailable" | "not_run";
-            /** Reasons */
+            /**
+             * Reasons
+             * @description Why, as plain sentences to show to the seller.
+             */
             reasons?: string[];
+        };
+        /**
+         * HealthFixDetailOut
+         * @description One fix, with the old and new text of its changed fields.
+         */
+        HealthFixDetailOut: {
+            /** After Scan Id */
+            after_scan_id?: string | null;
+            /** After Score */
+            after_score?: number | string | null;
+            /** After Version Id */
+            after_version_id?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /**
+             * Before Scan Id
+             * Format: uuid
+             */
+            before_scan_id: string;
+            /** Before Score */
+            before_score?: number | string | null;
+            /**
+             * Before Version Id
+             * Format: uuid
+             */
+            before_version_id: string;
+            /** Changed Paths */
+            changed_paths?: string[];
+            /**
+             * Changes
+             * @description The changed fields' text in the version the fix started from and in the version it wrote, also after the listing moved on. Empty while the fix has no version.
+             */
+            changes?: components["schemas"]["HealthFixChangeOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Listing Id
+             * Format: uuid
+             */
+            listing_id: string;
+            /**
+             * Proposed At
+             * Format: date-time
+             */
+            proposed_at: string;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "proposed" | "validated" | "approved" | "rejected" | "published" | "verified_live" | "verify_failed";
+            /** Verified At */
+            verified_at?: string | null;
+            /**
+             * Verify Failed Reason
+             * @description Set only when `state` is `verify_failed`: `not_live` when the marketplace did not show the fix in its window (an Inbox warning is open for it); `superseded` when a later edit was approved and published over it (not a marketplace failure).
+             */
+            verify_failed_reason?: ("not_live" | "superseded") | null;
+            /** Verify Scan Id */
+            verify_scan_id?: string | null;
+            /** Verify Score */
+            verify_score?: number | string | null;
         };
         /**
          * HealthFixEventOut
@@ -6208,11 +6282,6 @@ export interface components {
             before_version_id: string;
             /** Changed Paths */
             changed_paths?: string[];
-            /**
-             * Changes
-             * @description The text before and after of each changed field. Set on GET /listing-health/fixes/{fix_id} only, not on the list.
-             */
-            changes?: components["schemas"]["HealthFixChangeOut"][];
             /**
              * Id
              * Format: uuid
@@ -23741,6 +23810,7 @@ export interface operations {
                      *           "queued": 0,
                      *           "skipped": 3
                      *         },
+                     *         "drafted_blocked": 33,
                      *         "failed_items_csv_url": "/api/v1/batches/0b1c2d3e-0000-4000-8000-0000000000b1/failed-items.csv",
                      *         "failed_items_url": "/api/v1/batches/0b1c2d3e-0000-4000-8000-0000000000b1/failed-items",
                      *         "needs_attention": 20,
@@ -43314,20 +43384,28 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "after_version_id": "0b1c2d3e-0000-4000-8000-000000001806",
                      *       "before_scan_id": "0b1c2d3e-0000-4000-8000-000000001801",
                      *       "before_score": "78.8",
                      *       "before_version_id": "0b1c2d3e-0000-4000-8000-000000000202",
                      *       "changed_paths": [
                      *         "content.title"
                      *       ],
+                     *       "changes": [
+                     *         {
+                     *           "after": "Women's Straight Fit Cotton Kurta",
+                     *           "before": "Women's Cotton Kurta",
+                     *           "path": "content.title"
+                     *         }
+                     *       ],
                      *       "id": "0b1c2d3e-0000-4000-8000-000000001802",
                      *       "job_id": "0b1c2d3e-0000-4000-8000-000000000301",
                      *       "listing_id": "0b1c2d3e-0000-4000-8000-000000000201",
                      *       "proposed_at": "2026-10-05T09:30:00Z",
-                     *       "state": "proposed"
+                     *       "state": "validated"
                      *     }
                      */
-                    "application/json": components["schemas"]["HealthFixOut"];
+                    "application/json": components["schemas"]["HealthFixDetailOut"];
                 };
             };
             /** @description The request could not be parsed. Codes: `VALIDATION_FAILED`. */
@@ -43727,14 +43805,14 @@ export interface operations {
                      *               "check": "marketplace",
                      *               "outcome": "not_validated",
                      *               "reasons": [
-                     *                 "This marketplace has no validation dry run; the version is not marketplace-validated."
+                     *                 "The marketplace did not test this fix."
                      *               ]
                      *             },
                      *             {
                      *               "check": "rescore",
                      *               "outcome": "failed",
                      *               "reasons": [
-                     *                 "t03:title_missing_fit: the fix did not resolve or improve the issue."
+                     *                 "The fix did not solve this: Include the straight fit in the title."
                      *               ]
                      *             },
                      *             {
@@ -44162,14 +44240,14 @@ export interface operations {
                      *               "check": "marketplace",
                      *               "outcome": "not_validated",
                      *               "reasons": [
-                     *                 "This marketplace has no validation dry run; the version is not marketplace-validated."
+                     *                 "The marketplace did not test this fix."
                      *               ]
                      *             },
                      *             {
                      *               "check": "rescore",
                      *               "outcome": "failed",
                      *               "reasons": [
-                     *                 "t03:title_missing_fit: the fix did not resolve or improve the issue."
+                     *                 "The fix did not solve this: Include the straight fit in the title."
                      *               ]
                      *             },
                      *             {

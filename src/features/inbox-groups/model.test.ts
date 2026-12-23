@@ -84,6 +84,9 @@ describe('card copy', () => {
       '5 listings: Value not allowed',
     )
     expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'HEALTH_CONTENT_WEAK', listings: 5 }))).toBe('5 listings: Listing health')
+    // a marketplace problem a health scan found is still titled by where it came from
+    const health = { source: 'health' } as InboxGroup['sample_issue']
+    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'MARKETPLACE_UNKNOWN_ERROR', listings: 2, sample_issue: health }))).toBe('2 listings: Listing health')
   })
   it('says whether a group blocks or improves listings, and the marketplace for issues', () => {
     expect(groupMeta(group({ listings: 68 }))).toBe('Blocks 68 listings')
