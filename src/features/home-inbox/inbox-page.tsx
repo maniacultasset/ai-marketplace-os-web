@@ -22,30 +22,32 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useIssuesList, useTasksList } from '@/features/inbox/api'
-import { inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
+import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
 import { fieldLabel } from '@/features/listing-flow/format'
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useInboxGroups } from '@/features/inbox-groups/api'
 import { GroupCard } from '@/features/inbox-groups/group-card'
-import { groupItemKey, memberIndex, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
+import { groupItemKey, groupStake, memberIndex, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
 import { useHomeSummary, useListingProductIds, useProductsById } from './api'
 import { InboxDetail } from './inbox-detail'
 import {
   fmtCount,
   inboxStatuses,
   issueChip,
-  issueLane,
   issueTitle,
   itemKey,
+  itemLead,
+  itemStake,
   mergeInbox,
-  taskMeta,
+  stakeHeadings,
   visibleItems,
   withAiRewrites,
   type InboxItem,
   type InboxSearch,
   type InboxView,
+  type Stake,
 } from './model'
 import { ItemTile } from './parts'
 
@@ -128,7 +130,10 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
     !!openIssues.hasNextPage,
     exact,
   )
-  const caption = inboxCaption(counts)
+  const caption = inboxCaption(counts, openShown)
+  const covered = view === 'issues' && openShown ? coveredLine(counts) : null
+  // What blocks and what is optional, between the rows as they come. Only the open list says so.
+  const headings = openShown ? stakeHeadings(grouped ? grouped.rows.map((r) => r.stake) : items.map((i) => itemStake(i, openIssues.rows))) : []
   // An issue names its product too: its listing says which (IssueOut has listing_id only).
   // Grouped, an issue names its product itself (sample_issue.product_id): no listing reads.
   const issueProducts = useListingProductIds(grouped ? [] : items.map((i) => (i.kind === 'issue' ? i.issue.listing_id : null)))
@@ -157,7 +162,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
             {counts ? `${fmtCount(counts.open)} open` : null}
           </span>
         </h1>
-        {/* What All counts, in words, so it never reads as the Issues tab's number (B16). */}
+        {/* What All counts, in words, so it never reads as the All issues tab's number (B16). */}
         {caption ? (
           <p className="-mt-2 text-small text-ink-3 tabular-nums" data-testid="inbox-counts-caption">
             {caption}
@@ -172,10 +177,15 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
             { value: 'all', label: 'All', count: counts ? fmtCount(counts.open) : undefined },
             // All three counts appear together, from the summary (or both complete open lists).
             { value: 'questions', label: 'Questions', count: counts ? fmtCount(counts.questions) : undefined },
-            { value: 'issues', label: 'Issues', count: counts ? fmtCount(counts.issues) : undefined },
+            { value: 'issues', label: 'All issues', count: counts ? fmtCount(counts.issues) : undefined },
           ]}
         />
         {view !== 'all' ? <StatusPicker view={view} search={search} onSearch={onSearch} /> : null}
+        {covered ? (
+          <p className="text-small text-ink-3 tabular-nums" data-testid="inbox-covered">
+            {covered}
+          </p>
+        ) : null}
 
         <ul className="flex flex-col gap-2.5" aria-busy={pending || undefined}>
           {shownError ? (
@@ -196,8 +206,9 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
               </li>
             ))
           ) : grouped && grouped.rows.length ? (
-            grouped.rows.map((row) => (
+            grouped.rows.map((row, n) => (
               <li key={row.key}>
+                <StakeHeading text={headings[n]} first={n === 0} />
                 {row.kind === 'group' ? (
                   <GroupCard
                     group={row.group}
@@ -239,8 +250,9 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
               </Button>
             </li>
           ) : (
-            items.map((it) => (
+            items.map((it, n) => (
               <li key={itemKey(it)}>
+                <StakeHeading text={headings[n]} first={n === 0} />
                 <ItemCard
                   item={it}
                   selected={itemKey(it) === selectedKey}
@@ -329,6 +341,16 @@ function StatusPicker({ view, search, onSearch }: { view: 'questions' | 'issues'
   )
 }
 
+/** "Do these first: they block a listing", inside the row it opens, so the list keeps its rows. */
+function StakeHeading({ text, first }: { text: string | null | undefined; first: boolean }) {
+  if (!text) return null
+  return (
+    <h2 className={cn('mb-2.5 text-small font-semibold text-ink-2', !first && 'mt-2.5')} data-testid="inbox-heading">
+      {text}
+    </h2>
+  )
+}
+
 function ItemCard({
   item,
   selected,
@@ -347,18 +369,24 @@ function ItemCard({
   answered?: AnswerOutcome['kind']
 }) {
   const title = item.kind === 'task' ? item.task.question : issueTitle(item.issue)
-  const meta =
+  // What it holds back comes first, so the line's truncation never hides it. An answered question
+  // or a closed issue holds nothing back: it says what became of it.
+  const meta = (
     item.kind === 'task'
-      ? [product?.sku, answered === 'answered' ? 'Answered' : answered === 'closed' ? 'Closed' : taskMeta(item.task, linked)].filter(Boolean).join(' · ')
-      : // A closed issue says so in words, first so the line's truncation never hides it.
-        [
+      ? [
+          answered === 'answered' ? 'Answered' : answered === 'closed' ? 'Closed' : item.task.status === 'open' ? itemLead(item, linked) : null,
           product?.sku,
-          item.issue.status === 'open' ? (issueLane(item.issue)?.chip.label ?? null) : issueChip(item.issue).label,
+          answered ? null : TASK_KIND_LABEL[item.task.kind],
+        ]
+      : [
+          item.issue.status === 'open' ? itemLead(item, linked) : issueChip(item.issue).label,
+          product?.sku,
           MARKETPLACE_LABEL[item.issue.marketplace],
           fieldLabel(item.issue.field_path),
         ]
-          .filter(Boolean)
-          .join(' · ')
+  )
+    .filter(Boolean)
+    .join(' · ')
   // Two panes (lg+): a click only changes the selection. One pane: opening an item is a new
   // screen, so Back returns to the list.
   const twoPane = useMediaQuery('(min-width: 1024px)')
@@ -395,9 +423,11 @@ function ItemCard({
 }
 
 
-type GroupedRow =
+/** `stake`: what the row holds back, from the group itself; `done` once it has left the read. */
+type GroupedRow = { stake: Stake | 'done' } & (
   | { kind: 'group'; key: string; group: InboxGroup; done?: string }
   | { kind: 'item'; key: string; item: InboxItem; product?: { sku: string; title: string } }
+)
 
 /**
  * The grouped list (G1): each group of two or more as one card, a group of one as its item, then
@@ -417,12 +447,12 @@ function groupedRows(
     if (single) {
       const key = itemKey(single)
       const m: GroupMember | undefined = g.members[0]
-      rows.push({ kind: 'item', key, item: single, product: m?.sku ? { sku: m.sku, title: m.title ?? '' } : undefined })
+      rows.push({ stake: groupStake(g), kind: 'item', key, item: single, product: m?.sku ? { sku: m.sku, title: m.title ?? '' } : undefined })
       items.push(single)
       listed.add(key)
     } else {
       const key = groupItemKey(g.key)
-      rows.push({ kind: 'group', key, group: g, done: done[g.key]?.line })
+      rows.push({ stake: groupStake(g), kind: 'group', key, group: g, done: done[g.key]?.line })
       listed.add(key)
     }
   }
@@ -431,7 +461,7 @@ function groupedRows(
     const key = itemKey({ kind: 'task', id: o.task.id })
     if (listed.has(key) || members.has(key)) continue
     const item: InboxItem = { kind: 'task', id: o.task.id, at: o.task.created_at, task: o.task }
-    rows.push({ kind: 'item', key, item })
+    rows.push({ stake: 'done', kind: 'item', key, item })
     items.push(item)
     listed.add(key)
   }
@@ -439,7 +469,7 @@ function groupedRows(
   for (const d of Object.values(done)) {
     const key = groupItemKey(d.group.key)
     if (listed.has(key)) continue
-    rows.push({ kind: 'group', key, group: d.group, done: d.line })
+    rows.push({ stake: 'done', kind: 'group', key, group: d.group, done: d.line })
     kept.push(d.group)
   }
   // A member answered or opened on its own keeps its group findable for the way back.

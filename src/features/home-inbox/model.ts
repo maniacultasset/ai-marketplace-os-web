@@ -13,13 +13,13 @@ import { z } from 'zod'
 import type { ChipStatus } from '@/components/la/status-chip'
 import { V1_MARKETPLACES } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
-import { humanizeCode, isAutoFix, TASK_KIND_LABEL, type Issue, type Task } from '@/features/inbox/model'
+import { humanizeCode, isAutoFix, type Issue, type Task } from '@/features/inbox/model'
 import { NO_TRAIL_TEXT, onVersion, versionRef } from '@/features/listing-flow/auto-fix-model'
 import { causeLabel, fixState, laneView, type FixContext, type LaneView } from '@/features/listing-flow/lanes'
 import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/format'
 
 export { sentenceCase }
-import { isBlockingTask, isPhotoQuestion, type LinkedIssue } from '@/features/photo-facts/answer-spec'
+import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
 import { needsYourInfoLabel } from '@/lib/listing-chip'
 
@@ -267,9 +267,50 @@ export function splitTasks(tasks: readonly Task[], more: boolean, issues: readon
   return { blocking: { n: blocking, more }, improve: { n: tasks.length - blocking, more } }
 }
 
-/** The second line of a question row: a photo question says what answering does. */
-export function taskMeta(task: Task, issues: readonly LinkedIssue[] = []): string {
-  return isPhotoQuestion(task) && !isBlockingTask(task, issues) ? 'Answer to improve the listing' : TASK_KIND_LABEL[task.kind]
+/* ---------------------------------------------------------------------------------------------- */
+/* Inbox: what an open item holds back                                                             */
+/* ---------------------------------------------------------------------------------------------- */
+
+/**
+ * `blocks`: a listing cannot go on until it is settled. `live`: a health or monitor row that stops
+ * nothing in Kuinn but is serious (Amazon hides the listing, buyers cannot buy it, a Critical
+ * health problem), so it is never called optional. `improves`: everything else.
+ */
+export type Stake = 'blocks' | 'live' | 'improves'
+
+/** The sources whose issues never hold a listing back in Kuinn (backend INERT_ISSUE_SOURCES). */
+const ADVISORY_SOURCES: ReadonlySet<string> = new Set(['health', 'monitor'])
+
+export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>): Stake {
+  if (!ADVISORY_SOURCES.has(i.source)) return i.severity === 'error' ? 'blocks' : 'improves'
+  return i.severity === 'error' || i.error_code === 'LISTING_NOT_BUYABLE' ? 'live' : 'improves'
+}
+
+export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []): Stake {
+  if (item.kind === 'issue') return issueStake(item.issue)
+  return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
+}
+
+const STAKE_LEAD: Record<Stake, string> = { blocks: 'Blocks a listing', live: 'Needs you', improves: 'Improves a listing' }
+
+/**
+ * The first words of an open item's card, before the SKU, so a cut line never hides them: what it
+ * holds back, or who has it when that is Kuinn ("Kuinn is fixing").
+ */
+export function itemLead(item: InboxItem, linked: readonly LinkedIssue[] = []): string {
+  const lane = item.kind === 'issue' ? issueLane(item.issue) : null
+  if (lane && lane.lane !== 'seller' && lane.lane !== 'marketplace') return lane.chip.label
+  return STAKE_LEAD[itemStake(item, linked)]
+}
+
+/**
+ * The heading above each row of the open list, or null: one where the kind of row changes. The rows
+ * keep the order they came in. `done` is a row settled on this screen that has left the open list.
+ */
+export function stakeHeadings(rows: readonly (Stake | 'done')[]): (string | null)[] {
+  const rest = rows.includes('live') ? 'Then these: they improve a listing' : 'Optional: these improve a listing'
+  const text = rows.map((r) => (r === 'blocks' ? 'Do these first: they block a listing' : r === 'done' ? 'Done just now' : rest))
+  return text.map((t, i) => (t === text[i - 1] ? null : t))
 }
 
 /**
@@ -442,14 +483,19 @@ export function parseItemKey(key: string | undefined): { kind: 'task' | 'issue' 
 }
 
 /**
- * Questions that block a listing first, then errors, then photo questions (they only improve a
- * listing), then warnings; newest first inside each group. Stable for equal times.
+ * Questions that block a listing first, then errors that do, then serious advisory rows (`live`),
+ * then photo questions (they only improve a listing), then warnings; newest first inside each
+ * group. Stable for equal times.
  */
 export function mergeInbox(tasks: readonly Task[], issues: readonly Issue[], linked: readonly LinkedIssue[] = issues): InboxItem[] {
   const t: InboxItem[] = tasks.map((task) => ({ kind: 'task', id: task.id, at: task.created_at, task }))
   // An issue linked to a listed question shows once, as that question.
   const i: InboxItem[] = standaloneIssues(issues, tasks).map((issue) => ({ kind: 'issue', id: issue.id, at: issue.last_seen_at, issue }))
-  const rank = (x: InboxItem) => (x.kind === 'task' ? (isBlockingTask(x.task, linked) ? 0 : 2) : x.issue.severity === 'error' ? 1 : 3)
+  const rank = (x: InboxItem) => {
+    const stake = itemStake(x, linked)
+    if (stake === 'live') return 2
+    return x.kind === 'task' ? (stake === 'blocks' ? 0 : 3) : stake === 'blocks' ? 1 : 4
+  }
   return [...t, ...i]
     .map((x, idx) => ({ x, idx }))
     .sort((a, b) => rank(a.x) - rank(b.x) || b.x.at.localeCompare(a.x.at) || a.idx - b.idx)

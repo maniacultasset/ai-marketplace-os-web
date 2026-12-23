@@ -16,7 +16,7 @@ import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { fieldLabel } from '@/features/listing-flow/format'
 import { factLabel } from '@/features/photo-facts/model'
 import type { InboxItem, InboxView } from '@/features/home-inbox/model'
-import { issueTitle } from '@/features/home-inbox/model'
+import { issueStake, issueTitle, type Stake } from '@/features/home-inbox/model'
 
 type RawGroups = Schema<'InboxGroupsOut'>
 type RawGroup = Schema<'InboxGroupOut'>
@@ -154,10 +154,18 @@ export function groupTitle(g: Pick<InboxGroup, 'item_kind' | 'scope' | 'field' |
   return `${products(p)} an answer`
 }
 
+/** What the group holds back: the server's `blocking`, and its first issue for a serious advisory one. */
+export function groupStake(g: Pick<InboxGroup, 'blocking'> & Partial<Pick<InboxGroup, 'sample_issue'>>): Stake {
+  if (g.blocking) return 'blocks'
+  return g.sample_issue && issueStake(g.sample_issue) === 'live' ? 'live' : 'improves'
+}
+
+const STAKE_VERB: Record<Stake, string> = { blocks: 'Blocks', live: 'Affects', improves: 'Improves' }
+
 /** The card meta: "Blocks 68 listings" or "Improves 12 listings", and the marketplace for issues. */
-export function groupMeta(g: Pick<InboxGroup, 'blocking' | 'listings' | 'marketplace' | 'item_kind' | 'field'>): string {
+export function groupMeta(g: Pick<InboxGroup, 'blocking' | 'listings' | 'marketplace' | 'item_kind' | 'field'> & Partial<Pick<InboxGroup, 'sample_issue'>>): string {
   const listings = `${n(g.listings)} ${g.listings === 1 ? 'listing' : 'listings'}`
-  const parts = [g.listings > 0 ? `${g.blocking ? 'Blocks' : 'Improves'} ${listings}` : null]
+  const parts = [g.listings > 0 ? `${STAKE_VERB[groupStake(g)]} ${listings}` : null]
   if (g.item_kind === 'issue') {
     if (g.marketplace) parts.push(MARKETPLACE_LABEL[g.marketplace])
     if (g.field) parts.push(fieldLabel(g.field.replace(/\[\]/g, '')))

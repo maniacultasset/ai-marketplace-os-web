@@ -263,7 +263,7 @@ test.describe('inbox', () => {
   test('views and statuses live in the URL and query the API', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/inbox')
     const list = page.getByTestId('inbox-list')
-    await list.getByRole('radio', { name: /Issues/ }).click()
+    await list.getByRole('radio', { name: /All issues/ }).click()
     await expect(page).toHaveURL(/view=issues/)
     const req = page.waitForRequest((r) => r.url().includes('/api/v1/issues') && r.url().includes('status=dismissed'))
     await page.getByTestId('inbox-issue-status').click()
@@ -281,7 +281,7 @@ test.describe('inbox', () => {
 
   test('junk deep-link params fall back to defaults', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/inbox?view=bogus&item=task:12&status=nope')
-    await expect(page.getByTestId('inbox-list').getByRole('radio', { name: /All/, checked: true })).toBeVisible()
+    await expect(page.getByTestId('inbox-list').getByRole('radio', { name: /^All[\s\d,]*$/, checked: true })).toBeVisible()
   })
 
   test('a question shows its reason and only the actions its kind takes; opening one answers nothing', async ({ page }) => {

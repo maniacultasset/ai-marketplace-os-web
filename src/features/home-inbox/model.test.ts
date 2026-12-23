@@ -45,7 +45,10 @@ import {
   rawMarketplaceText,
   sentenceCase,
   summarizeListings,
-  taskMeta,
+  itemLead,
+  itemStake,
+  issueStake,
+  stakeHeadings,
   visibleItems,
 } from './model'
 
@@ -247,10 +250,32 @@ describe('photo questions on Home (never blocking)', () => {
     expect(t).toEqual({ value: '0', caption: 'Nothing blocks your listings.', note: undefined, aside: '1 photo question. Answer to improve the listing.' })
   })
 
-  it('a photo question row says what answering does; other rows keep their kind', () => {
-    expect(taskMeta(q(1))).toBe('Answer to improve the listing')
-    expect(taskMeta(q(1, { image_id: null }))).toBe('Missing fact')
-    expect(taskMeta(reconnect)).toBe('Reconnect account')
+  const lead = (task: Task, linked: Issue[] = []) => itemLead({ kind: 'task', id: task.id, at: task.created_at, task }, linked)
+
+  it('a row starts with what it holds back: a photo question improves, any other question blocks', () => {
+    expect(lead(q(1))).toBe('Improves a listing')
+    expect(lead(q(1, { image_id: null }))).toBe('Blocks a listing')
+    expect(lead(reconnect)).toBe('Blocks a listing')
+  })
+
+  it('an issue row says it blocks, or that Kuinn has it', () => {
+    const i = (over: Partial<Issue>) => ({ id: U(5), status: 'open', severity: 'error', source: 'rules_engine', error_code: 'FIELD_TOO_LONG', marketplace: 'amazon', ...over }) as Issue
+    const of = (over: Partial<Issue>) => itemLead({ kind: 'issue', id: U(5), at: '', issue: i(over) })
+    expect(of({})).toBe('Blocks a listing')
+    expect(of({ severity: 'warning' })).toBe('Improves a listing')
+    expect(of({ lane: 'seller' } as Partial<Issue>)).toBe('Blocks a listing')
+    expect(of({ lane: 'auto_repair' } as Partial<Issue>)).toBe('Kuinn is fixing')
+    // Kuinn is not held back by these, but a hidden or unbuyable listing is never "optional".
+    expect(issueStake(i({ source: 'monitor', error_code: 'LISTING_SUPPRESSED' }))).toBe('live')
+    expect(issueStake(i({ source: 'monitor', error_code: 'LISTING_NOT_BUYABLE', severity: 'warning' }))).toBe('live')
+    expect(issueStake(i({ source: 'health', error_code: 'HEALTH_CONTENT_WEAK', severity: 'warning' }))).toBe('improves')
+  })
+
+  it('a heading opens each run of rows, in the order they came, and "optional" is said only when it is true', () => {
+    const first = 'Do these first: they block a listing'
+    expect(stakeHeadings(['blocks', 'blocks', 'improves', 'improves'])).toEqual([first, null, 'Optional: these improve a listing', null])
+    expect(stakeHeadings(['blocks', 'live', 'improves', 'done'])).toEqual([first, 'Then these: they improve a listing', null, 'Done just now'])
+    expect(stakeHeadings([])).toEqual([])
   })
 
   it('the Inbox lists photo questions after errors and before warnings', () => {
@@ -262,7 +287,7 @@ describe('photo questions on Home (never blocking)', () => {
   it('the API marking a photo question blocking wins', () => {
     const blocking = { ...q(1), blocking: true } as Task
     expect(splitTasks([blocking], false).blocking.n).toBe(1)
-    expect(taskMeta(blocking)).toBe('Missing fact')
+    expect(lead(blocking)).toBe('Blocks a listing')
   })
 })
 
@@ -712,8 +737,9 @@ describe('QA 2026-11-09: one problem, one item', () => {
   it('a photo question with an open error behind it holds the listing back', () => {
     expect(splitTasks([photoTask], false, [linkedError])).toEqual({ blocking: { n: 1, more: false }, improve: { n: 0, more: false } })
     expect(splitTasks([photoTask], false, [])).toEqual({ blocking: { n: 0, more: false }, improve: { n: 1, more: false } })
-    expect(taskMeta(photoTask, [linkedError])).not.toBe('Answer to improve the listing')
-    expect(taskMeta(photoTask, [{ ...linkedError, status: 'resolved' }])).toBe('Answer to improve the listing')
+    const row = { kind: 'task' as const, id: photoTask.id, at: photoTask.created_at, task: photoTask }
+    expect(itemStake(row, [linkedError])).toBe('blocks')
+    expect(itemStake(row, [{ ...linkedError, status: 'resolved' }])).toBe('improves')
   })
 
   it('issue text for sellers: product first, plain field and kind, no internal path', () => {
