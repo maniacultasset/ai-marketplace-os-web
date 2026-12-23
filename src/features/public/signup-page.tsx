@@ -109,7 +109,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
           ) : (
             <>
               <div>
-                <h1 className="text-h1 text-ink">Create your account</h1>
+                <h1 className="text-h1 text-ink">Request access</h1>
                 <p className="mt-2 text-body text-ink-2">List once. Sell on every marketplace.</p>
               </div>
               {formError ? (
@@ -119,7 +119,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                   message={`${formError.message}${locked ? ` Try again in ${countdown.left} s.` : ''}`}
                 />
               ) : null}
-              <GoogleEntry intent="signup" returnTo="/home" divider="or sign up with email" />
+              <GoogleEntry intent="signup" returnTo="/home" divider="or request access with email" />
               <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="signup-card">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <LaField label="Brand name" htmlFor="brand_name" error={errors.brand_name?.message} submitCount={submitCount} confirmFix>
@@ -244,7 +244,7 @@ export function SignupPage({ initialEmail }: { initialEmail?: string }) {
                 </div>
                 <Button type="submit" size="lg" className="w-full" disabled={submitting || locked} data-testid="signup-submit">
                   {submitting ? <Spinner data-icon="inline-start" /> : null}
-                  {locked ? `Try again in ${countdown.left} s` : submitting ? 'Sending request…' : 'Create account'}
+                  {locked ? `Try again in ${countdown.left} s` : submitting ? 'Sending request…' : 'Send request'}
                 </Button>
               </form>
               <p className="text-small text-ink-2">
@@ -272,7 +272,10 @@ function Optional({ children }: { children: ReactNode }) {
   )
 }
 
-/** Replaces the design's email-code card: there are no emails, a person reviews every request. */
+/**
+ * Replaces the design's email-code card: a person reviews every request. It promises no waiting time
+ * and no email.
+ */
 function HowAccessWorks() {
   return (
     <LaCard pad="sm" className="mt-2">
@@ -282,9 +285,9 @@ function HowAccessWorks() {
       </div>
       <ol className="mt-3.5 flex flex-col gap-2.5 text-small text-ink-2">
         {[
-          'We don’t send an email code. A person on our team reviews every request instead.',
-          'Check where your request stands any time with the email and password you choose here.',
-          'Once approved, your brand gets a trial workspace and you sign in as its owner.',
+          'A person on our team checks your request.',
+          'Come back any time and check it with this email and password.',
+          'Once approved, you sign in to your trial workspace and add your first product.',
         ].map((t, i) => (
           <li key={t} className="flex gap-3">
             <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--tile-brand-line)] bg-[var(--tile-brand-bg)] text-caption font-bold text-[var(--tile-brand-fg)] shadow-raised-sm">

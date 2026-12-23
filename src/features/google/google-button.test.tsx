@@ -101,7 +101,7 @@ describe('Google button', () => {
     wrap(<SignupPage />)
     await user.click(await screen.findByRole('button', { name: 'Sign up with Google' }))
     expect(start.startGoogle).toHaveBeenCalledWith({ intent: 'signup', returnTo: '/home' })
-    expect(screen.getByRole('separator').textContent).toBe('or sign up with email')
+    expect(screen.getByRole('separator').textContent).toBe('or request access with email')
   })
 
   it('a blocked storage shows how to carry on, and the button works again', async () => {
