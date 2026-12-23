@@ -276,7 +276,10 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.queryByTestId('task-confirm')).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
     const pane = screen.getByTestId('task-detail').textContent
-    expect(pane).toContain(`Tee · ${name} · Missing fact`)
+    expect(pane).toContain(`Tee · ${name}`)
+    // The kind of task says nothing about what is affected.
+    expect(pane).not.toContain('Missing fact')
+    expect(pane).not.toMatch(/\bmrp\b/)
     expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
   })
 

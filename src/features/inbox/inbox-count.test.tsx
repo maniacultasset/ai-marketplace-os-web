@@ -27,6 +27,7 @@ const tasks = Array.from({ length: PAGE }, (_, i) => ({
   kind: 'missing_fact',
   status: 'open',
   product_id: null,
+  question: 'Add the fabric on the product.',
   payload: {},
   created_at: AT,
 }))

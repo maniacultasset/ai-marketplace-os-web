@@ -81,18 +81,25 @@ describe('card copy', () => {
     expect(groupTitle(group({ field: 'color', products: 1 }))).toBe('1 product needs the colour')
     expect(groupTitle(group({ scope: 'per_item', task_kind: 'image_replacement', field: 'images[]', count: 34 }))).toBe('34 photos need replacing')
     expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'VALUE_NOT_ALLOWED', listings: 5, field: 'facts.color' }))).toBe(
-      '5 listings: Value not allowed',
+      '5 listings · Value not allowed: Color',
     )
-    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'HEALTH_CONTENT_WEAK', listings: 5 }))).toBe('5 listings: Listing health')
+    // The class comes with the group's first issue, as on a single card.
+    const missing = group({ item_kind: 'issue', scope: 'per_item', error_code: 'MISSING_ATTRIBUTE', listings: 2, marketplace: 'amazon', field: 'attributes.sleeve_length', sample_issue: { source: 'schema', error_class: 'missing_data', severity: 'error' } as InboxGroup['sample_issue'] })
+    expect(groupTitle(missing)).toBe('2 listings · Missing: Sleeve length')
+    expect(groupMeta(missing)).toBe('Blocks 2 listings · Amazon')
+    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'HEALTH_CONTENT_WEAK', listings: 5 }))).toBe('5 listings · Listing health')
     // a marketplace problem a health scan found is still titled by where it came from
     const health = { source: 'health' } as InboxGroup['sample_issue']
-    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'MARKETPLACE_UNKNOWN_ERROR', listings: 2, sample_issue: health }))).toBe('2 listings: Listing health')
+    expect(groupTitle(group({ item_kind: 'issue', scope: 'per_item', error_code: 'MARKETPLACE_UNKNOWN_ERROR', listings: 2, sample_issue: health }))).toBe('2 listings · Listing health')
   })
   it('says whether a group blocks or improves listings, and the marketplace for issues', () => {
     expect(groupMeta(group({ listings: 68 }))).toBe('Blocks 68 listings')
     expect(groupMeta(group({ blocking: false, listings: 12 }))).toBe('Improves 12 listings')
     expect(groupMeta(group({ item_kind: 'issue', listings: 1, marketplace: 'amazon', field: null }))).toBe('Blocks 1 listing · Amazon')
     expect(groupMeta(group({ listings: 0 }))).toBe('')
+    // A listing Amazon hides is not "improved": the line only says how many it touches.
+    const hidden = { source: 'monitor', severity: 'error', error_code: 'LISTING_SUPPRESSED' } as InboxGroup['sample_issue']
+    expect(groupMeta(group({ item_kind: 'issue', blocking: false, listings: 2, marketplace: 'amazon', field: 'listing', error_code: 'LISTING_SUPPRESSED', sample_issue: hidden }))).toBe('Affects 2 listings · Amazon')
   })
 })
 

@@ -554,11 +554,50 @@ export function positionLabel(items: readonly InboxItem[], key: string): string 
 /** An issue a listing health scan (or its fix) opened: it is explained on the listing's health page. */
 export const isHealthIssue = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => i.source === 'health' || i.error_code === 'HEALTH_CONTENT_WEAK'
 
+/** Codes whose class label would say too little, or the wrong thing (a SKU clash is no "Barcode problem"). */
+const CODE_TITLE: Partial<Record<Issue['error_code'], string>> = {
+  BANNED_TERM: 'Word not allowed',
+  BYTE_BUDGET_EXCEEDED: 'Too long',
+  CONTENT_DRIFT: 'Changed outside Kuinn',
+  DUPLICATE_SKU_IN_FILE: 'SKU already in use',
+  FACT_NEEDS_CONFIRMATION: 'Please confirm',
+  FIELD_TOO_LONG: 'Too long',
+  FIELD_TOO_SHORT: 'Too short',
+  HEALTH_SCORE_DROP: 'Health score dropped',
+  LISTING_NOT_BUYABLE: 'Buyers can’t buy this',
+  LISTING_SUPPRESSED: 'Hidden from search',
+  PRICE_ABOVE_MRP: 'Price above MRP',
+  SELLER_SKU_CONFLICT: 'SKU already in use',
+  SKU_CONFLICT: 'SKU already in use',
+}
+
+type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path'>>
+
+/** The field an issue names, in words; null when it is about the whole listing. */
+const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
+
+const says = (text: string, field: string) => text.toLowerCase().includes(field.toLowerCase())
+
 /**
- * Short title for an issue row: the humanized error code ("Value not allowed"). A health issue reads
- * "Listing health", never its code ("Health content weak").
+ * The title of an issue, one or a group of them: what kind of problem, then the field ("Missing:
+ * Sleeve length", "Photo problem: Image 1"). The code in words is the fallback when the API sends
+ * no class. A health issue reads "Listing health", never its code ("Health content weak").
  */
-export const issueTitle = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => (isHealthIssue(i) ? 'Listing health' : humanizeCode(i.error_code))
+export function issueTitle(i: TitleFields): string {
+  if (isHealthIssue(i)) return 'Listing health'
+  const own = CODE_TITLE[i.error_code]
+  const kind = own ?? (i.error_class ? issueClassLine({ error_class: i.error_class }) : humanizeCode(i.error_code))
+  const field = namedField(i.field_path)
+  // "Barcode problem" already names its field; the photos as a whole add nothing to "Photo problem".
+  if (!field || i.source === 'monitor' || says(kind, field) || (i.error_class === 'media_error' && field === 'Images')) return kind
+  return `${!own && i.error_class === 'missing_data' ? 'Missing' : kind}: ${field}`
+}
+
+/** The field for the line under the title, only when the title does not say it. */
+export function fieldBesideTitle(i: TitleFields): string | null {
+  const field = namedField(i.field_path)
+  return field && !says(issueTitle(i), field) ? field : null
+}
 
 type LaneFields = Partial<Pick<Issue, 'resolution' | 'lane' | 'marketplace' | 'resolved_at'>>
 

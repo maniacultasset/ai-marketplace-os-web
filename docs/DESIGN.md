@@ -190,6 +190,8 @@ line; screens that still use an older word change when they are next worked on.
 | Send to {marketplace} | Putting an approved listing on a marketplace | publish, submit, push |
 | Needs you · N to fix | A listing that waits for the seller, with its one headline number. Any other number on the listing carries its own noun ("2 checks", "8 open issues") | needs your info, action required, open issues |
 | Has warnings | A listing that passed its checks with warnings to read before approving | needs review |
+| Blocks a listing, Improves a listing | What an open Inbox item holds back; first on its card | error, warning |
+| Missing: {field} | The title of a missing fact. Other issues: the kind of problem, then the field ("Photo problem: Image 1") | the error code in words |
 | Checks | What Kuinn looks at before a listing is sent | quality gates, validation, rules engine |
 | Health score | The 0 to 100 score of a listing | quality score, draft score, readiness |
 | Photos | Product pictures | images, media, assets |
@@ -199,7 +201,9 @@ line; screens that still use an older word change when they are next worked on.
 
 - **Helper text is 12 words or fewer**: one line that says what the seller does or gets.
 - **No code, id, field path, UTC time or release name** in text a seller reads. A marketplace's name comes from data,
-  never a fixed "Amazon". The seller's own SKU and a reference id for support are fine.
+  never a fixed "Amazon". The seller's own SKU and a reference id for support are fine. Codes our support asks for sit
+  in a closed "Details for support" line on their card (`components/la/support-details.tsx`). MRP, SKU, HSN and GST are
+  always in capitals.
 - **Say only what is true.** No waiting time, email or result the product does not deliver.
 
 Pending, the owner decides. Keep today's words until then: the score band names (Healthy, Needs work, At risk,

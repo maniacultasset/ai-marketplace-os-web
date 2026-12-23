@@ -589,7 +589,7 @@ describe('one problem, one finding', () => {
 describe('plainMessage', () => {
   it('names raw field keys in the product form words (prod QA 9 Nov)', () => {
     expect(plainMessage('country_of_origin is required')).toBe('Country of origin is required')
-    expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most mrp')
+    expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most MRP')
     expect(plainMessage('fit_type is missing')).toBe('Fit type is missing')
     expect(plainMessage('The title is too long.')).toBe('The title is too long.')
   })

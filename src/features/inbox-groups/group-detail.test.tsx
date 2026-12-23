@@ -459,7 +459,7 @@ describe('GroupDetail, other scopes', () => {
         members: [issue(1, 2), issue(2, 2), issue(3, 1)],
       }),
     )
-    expect(screen.getByTestId('group-title').textContent).toBe('3 listings: Image non compliant')
+    expect(screen.getByTestId('group-title').textContent).toBe('3 listings · Image non compliant')
     const rows = screen.getAllByTestId('group-member')
     expect(rows).toHaveLength(3)
     expect(screen.getAllByTestId('group-member-status').map((s) => s.textContent)).toEqual(['Open · 2 photos needed', 'Open · 2 photos needed', 'Open'])

@@ -71,11 +71,13 @@ import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
 import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
 import { SavedPhoto } from '@/components/la/saved-photo'
+import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
+import { withAcronyms } from '@/lib/seller-text'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -969,7 +971,7 @@ function ReadsAs({
           </Button>
         </div>
       ) : null}
-      <div className="mt-4 min-h-[2lh] border-t border-line pt-3 text-caption text-ink-3" data-testid="preview-note">
+      <div className="mt-4 min-h-[3.5lh] border-t border-line pt-3 text-caption text-ink-3" data-testid="preview-note">
         {preview.isPending && preview.fetchStatus !== 'idle' ? (
           <>
             <Skeleton className="h-3 w-72 max-w-full" />
@@ -984,8 +986,7 @@ function ReadsAs({
         ) : preview.data ? (
           <>
             {mp} receives {plural(items.length, 'item')}
-            {parents || children ? ` (${parents ? `${parents} parent, ` : ''}${plural(children, 'variant')})` : ''}
-            {preview.data.product_type ? ` as product type ${preview.data.product_type}` : ''}.
+            {parents || children ? ` (${parents ? `${parents} parent, ` : ''}${plural(children, 'variant')})` : ''}.
           </>
         ) : null}
         {removed.length ? (
@@ -998,6 +999,12 @@ function ReadsAs({
               </Button>
             ) : null}
           </span>
+        ) : null}
+        {preview.data?.product_type ? (
+          <SupportDetails
+            className="mt-1 text-caption"
+            rows={[{ label: `${mp} product type`, value: preview.data.product_type, copy: 'product type', testId: 'preview-product-type' }]}
+          />
         ) : null}
       </div>
     </LaCard>
@@ -1080,7 +1087,7 @@ function GatesCard({
                   <li key={q.id} className="flex items-start gap-2 text-small text-ink">
                     <StatusChip status="blocked" iconOnly label="Blocked: waiting for your answer" className="mt-px" />
                     <span className="min-w-0 flex-1 break-words">
-                      Waiting for your answer: {q.question}{' '}
+                      Waiting for your answer: {withAcronyms(q.question)}{' '}
                       {price ? (
                         <Link {...priceEditLink(price)} className={link}>
                           {price.label}

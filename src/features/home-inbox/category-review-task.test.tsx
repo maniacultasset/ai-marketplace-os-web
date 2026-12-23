@@ -59,7 +59,7 @@ describe('Inbox category_review task (SI14)', () => {
     productRead = { isPending: false, data: product }
     show()
     expect(screen.getByTestId('category-suggestion')).toBeTruthy()
-    expect(screen.getByText('Category review', { exact: false })).toBeTruthy()
+    expect(screen.getByTestId('task-detail').textContent).toContain('One product')
     expect(screen.getByTestId('task-resume').textContent).toContain('Drafts can start once the category is chosen.')
     // Never the "coming soon" answer controls.
     expect(screen.queryByTestId('answer-soon')).toBeNull()

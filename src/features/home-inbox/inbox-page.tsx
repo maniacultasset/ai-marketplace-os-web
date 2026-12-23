@@ -23,8 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { useIssuesList, useTasksList } from '@/features/inbox/api'
 import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
-import { fieldLabel } from '@/features/listing-flow/format'
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
+import { withAcronyms } from '@/lib/seller-text'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useInboxGroups } from '@/features/inbox-groups/api'
@@ -33,6 +33,7 @@ import { groupItemKey, groupStake, memberIndex, singleItem, type GroupMember, ty
 import { useHomeSummary, useListingProductIds, useProductsById } from './api'
 import { InboxDetail } from './inbox-detail'
 import {
+  fieldBesideTitle,
   fmtCount,
   inboxStatuses,
   issueChip,
@@ -368,7 +369,7 @@ function ItemCard({
   /** Answered (or found closed) on this screen. */
   answered?: AnswerOutcome['kind']
 }) {
-  const title = item.kind === 'task' ? item.task.question : issueTitle(item.issue)
+  const title = item.kind === 'task' ? withAcronyms(item.task.question) : issueTitle(item.issue)
   // What it holds back comes first, so the line's truncation never hides it. An answered question
   // or a closed issue holds nothing back: it says what became of it.
   const meta = (
@@ -382,7 +383,7 @@ function ItemCard({
           item.issue.status === 'open' ? itemLead(item, linked) : issueChip(item.issue).label,
           product?.sku,
           MARKETPLACE_LABEL[item.issue.marketplace],
-          fieldLabel(item.issue.field_path),
+          fieldBesideTitle(item.issue),
         ]
   )
     .filter(Boolean)

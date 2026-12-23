@@ -47,7 +47,9 @@ import {
   summarizeListings,
   itemLead,
   itemStake,
+  fieldBesideTitle,
   issueStake,
+  issueTitle,
   stakeHeadings,
   visibleItems,
 } from './model'
@@ -740,6 +742,26 @@ describe('QA 2026-11-09: one problem, one item', () => {
     const row = { kind: 'task' as const, id: photoTask.id, at: photoTask.created_at, task: photoTask }
     expect(itemStake(row, [linkedError])).toBe('blocks')
     expect(itemStake(row, [{ ...linkedError, status: 'resolved' }])).toBe('improves')
+  })
+
+  it('a title says what kind of problem it is and the field, in plain words', () => {
+    const t = (over: Partial<Issue>) => issueTitle(issue(5, '2026-11-08T10:00:00Z', { source: 'schema', field_path: 'listing', ...over }))
+    expect(t({ error_code: 'MISSING_ATTRIBUTE', error_class: 'missing_data', field_path: 'attributes.sleeve_length' })).toBe('Missing: Sleeve length')
+    expect(t({ error_code: 'MISSING_ATTRIBUTE', error_class: 'missing_data', field_path: 'facts.mrp' })).toBe('Missing: MRP')
+    expect(t({ error_code: 'REQUIRED_FIELD_MISSING', error_class: 'missing_data' })).toBe('Missing information')
+    expect(t({ error_code: 'IMAGE_NON_COMPLIANT', error_class: 'media_error', field_path: 'images[0]' })).toBe('Photo problem: Image 1')
+    expect(t({ error_code: 'VALUE_NOT_ALLOWED', error_class: 'invalid_value', field_path: 'attributes.color' })).toBe('Value not accepted: Color')
+    expect(t({ error_code: 'IDENTIFIER_INVALID', error_class: 'identifier_error', field_path: 'facts.identifier' })).toBe('Barcode problem')
+    // Where the class would mislead or say less, the code has its own words.
+    expect(t({ error_code: 'SKU_CONFLICT', error_class: 'identifier_error' })).toBe('SKU already in use')
+    expect(t({ error_code: 'FIELD_TOO_LONG', error_class: 'content_error', field_path: 'content.title' })).toBe('Too long: Title')
+    expect(t({ error_code: 'LISTING_SUPPRESSED', error_class: 'compliance_error', source: 'monitor' })).toBe('Hidden from search')
+    expect(t({ error_code: 'HEALTH_CONTENT_WEAK', error_class: 'content_error', source: 'health', field_path: 'content.title' })).toBe('Listing health')
+    // No class from the API: the code in words.
+    expect(t({ error_code: 'VALUE_NOT_ALLOWED', error_class: undefined as never })).toBe('Value not allowed')
+    // The line under a title names the field only when the title does not.
+    expect(fieldBesideTitle({ error_code: 'HEALTH_CONTENT_WEAK', source: 'health', field_path: 'content.title' })).toBe('Title')
+    expect(fieldBesideTitle({ error_code: 'FIELD_TOO_LONG', field_path: 'content.title' })).toBeNull()
   })
 
   it('issue text for sellers: product first, plain field and kind, no internal path', () => {

@@ -113,6 +113,7 @@ beforeEach(() => {
   server.enabled = true
   server.singleBlocking = true
   server.issues = []
+  server.inbox = { open_items: 35, questions: 35, blocking_questions: 35, issues: 0, issues_without_question: 0 }
   server.groupsCalls = []
 })
 afterEach(() => {
@@ -144,12 +145,14 @@ describe('Inbox groups (G1)', () => {
 
   it('says what blocks and what is optional: headings between the cards, and first on each card', async () => {
     server.singleBlocking = false
+    // The summary and the lists say the same, whichever answers last.
+    server.inbox = { open_items: 35, questions: 35, blocking_questions: 34, issues: 2, issues_without_question: 0 }
     server.issues = [1, 2].map((n) => ({ id: U(300 + n), human_task_id: U(1000 + n), listing_id: U(200 + n), status: 'open', severity: 'error', source: 'schema', error_code: 'MISSING_ATTRIBUTE', marketplace: 'amazon', created_at: AT, last_seen_at: AT }))
     app()
     await screen.findByTestId('inbox-group')
     expect(screen.getAllByTestId('inbox-heading').map((h) => h.textContent)).toEqual(['Do these first: they block a listing', 'Optional: these improve a listing'])
     expect(screen.getByTestId('inbox-item').textContent).toContain('Improves a listing · KTEST-99 · Missing fact')
-    expect(screen.getByRole('radio', { name: /All issues/ }).textContent).toBe('All issues2')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /All issues/ }).textContent).toBe('All issues2'))
     cleanup()
     app({ view: 'issues' })
     expect((await screen.findByTestId('inbox-covered')).textContent).toBe('Includes 2 that a question covers')

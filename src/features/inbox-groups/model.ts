@@ -16,7 +16,7 @@ import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { fieldLabel } from '@/features/listing-flow/format'
 import { factLabel } from '@/features/photo-facts/model'
 import type { InboxItem, InboxView } from '@/features/home-inbox/model'
-import { issueStake, issueTitle, type Stake } from '@/features/home-inbox/model'
+import { fieldBesideTitle, issueStake, issueTitle, type Stake } from '@/features/home-inbox/model'
 
 type RawGroups = Schema<'InboxGroupsOut'>
 type RawGroup = Schema<'InboxGroupOut'>
@@ -137,14 +137,22 @@ function fieldWords(g: Pick<InboxGroup, 'field'>): string {
   return g.field ? factLabel(g.field).replace(/^([A-Z])(?=[a-z])/, (c) => c.toLocaleLowerCase('en')) : 'an answer'
 }
 
+/** An issue group as `issueTitle` reads one issue: its class comes with its first issue. */
+const issueFields = (g: Partial<Pick<InboxGroup, 'field' | 'sample_issue'>>, code: NonNullable<InboxGroup['error_code']>) => ({
+  error_code: code,
+  error_class: g.sample_issue?.error_class,
+  source: g.sample_issue?.source,
+  field_path: g.field ?? undefined,
+})
+
 /**
  * The card title: "34 products need a manufacturer", "34 products need a barcode", "12 products
- * need the gender", "34 photos need replacing", else "5 listings: Value not allowed".
+ * need the gender", "34 photos need replacing", else "5 listings · Missing: Sleeve length".
  */
 export function groupTitle(g: Pick<InboxGroup, 'item_kind' | 'scope' | 'field' | 'task_kind' | 'error_code' | 'products' | 'listings' | 'count'> & Partial<Pick<InboxGroup, 'sample_issue'>>): string {
   if (g.item_kind === 'issue') {
     const listings = Math.max(g.listings, 1)
-    return `${n(listings)} ${listings === 1 ? 'listing' : 'listings'}: ${g.error_code ? issueTitle({ error_code: g.error_code, source: g.sample_issue?.source }) : 'Something to fix'}`
+    return `${n(listings)} ${listings === 1 ? 'listing' : 'listings'} · ${g.error_code ? issueTitle(issueFields(g, g.error_code)) : 'Something to fix'}`
   }
   const p = Math.max(g.products, 1)
   if (g.task_kind === 'image_replacement') return `${n(g.count)} ${g.count === 1 ? 'photo needs' : 'photos need'} replacing`
@@ -163,12 +171,13 @@ export function groupStake(g: Pick<InboxGroup, 'blocking'> & Partial<Pick<InboxG
 const STAKE_VERB: Record<Stake, string> = { blocks: 'Blocks', live: 'Affects', improves: 'Improves' }
 
 /** The card meta: "Blocks 68 listings" or "Improves 12 listings", and the marketplace for issues. */
-export function groupMeta(g: Pick<InboxGroup, 'blocking' | 'listings' | 'marketplace' | 'item_kind' | 'field'> & Partial<Pick<InboxGroup, 'sample_issue'>>): string {
+export function groupMeta(g: Pick<InboxGroup, 'blocking' | 'listings' | 'marketplace' | 'item_kind' | 'field'> & Partial<Pick<InboxGroup, 'sample_issue' | 'error_code'>>): string {
   const listings = `${n(g.listings)} ${g.listings === 1 ? 'listing' : 'listings'}`
   const parts = [g.listings > 0 ? `${STAKE_VERB[groupStake(g)]} ${listings}` : null]
   if (g.item_kind === 'issue') {
     if (g.marketplace) parts.push(MARKETPLACE_LABEL[g.marketplace])
-    if (g.field) parts.push(fieldLabel(g.field.replace(/\[\]/g, '')))
+    if (g.error_code) parts.push(fieldBesideTitle(issueFields(g, g.error_code)))
+    else if (g.field) parts.push(fieldLabel(g.field.replace(/\[\]/g, '')))
   }
   return parts.filter(Boolean).join(' · ')
 }

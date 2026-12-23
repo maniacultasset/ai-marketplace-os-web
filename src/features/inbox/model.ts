@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { isApiError, isNotFound } from '@/api/errors'
 import type { ErrorCode, Schema } from '@/api/types'
 import type { IssuesFilters, IssueStatus, Marketplace, TaskStatus } from '@/lib/query-keys'
-import { withoutApiText } from '@/lib/seller-text'
+import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
 export type Issue = Schema<'IssueOut'>
 export type Task = Schema<'TaskOut'>
@@ -110,7 +110,7 @@ export const ERROR_CODES = [
 
 /** `BANNED_TERM` → "Banned term"; `PRICE_ABOVE_MRP` → "Price above MRP". */
 export function humanizeCode(code: string): string {
-  const ACRONYM: Record<string, string> = { mrp: 'MRP', sku: 'SKU', api: 'API', ai: 'AI', json: 'JSON', oauth: 'OAuth' }
+  const ACRONYM: Record<string, string> = { mrp: 'MRP', sku: 'SKU', hsn: 'HSN', gst: 'GST', api: 'API', ai: 'AI', json: 'JSON', oauth: 'OAuth' }
   const words = code.toLowerCase().split('_').filter(Boolean)
   if (words.length === 0) return code
   return words
@@ -283,7 +283,7 @@ export function isAutoFix(i: Pick<Issue, 'status' | 'resolution'>): boolean {
 
 /** The sentence to lead with: the plain-language version when the backend has one. */
 export function issueHeadline(issue: Pick<Issue, 'message' | 'plain_message'>): string {
-  return withoutApiText(issue.plain_message?.trim() || issue.message)
+  return withAcronyms(withoutApiText(issue.plain_message?.trim() || issue.message))
 }
 
 /** TaskOut.suggestions is `list[Any]`: show scalars as text, skip objects we cannot render honestly. */

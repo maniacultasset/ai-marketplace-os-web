@@ -2,7 +2,7 @@ import { categoryLabel as productCategoryName } from '@/features/products/catego
 import { NEED_FIELDS } from '@/features/products/needs'
 import { attrLabel } from './mapping'
 import { isRecommendation } from './recommended'
-import { withoutApiText } from '@/lib/seller-text'
+import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
 export { withoutApiText }
 
@@ -65,7 +65,7 @@ export function fieldLabel(path: string | null | undefined): string {
 
 /** A message in sentence case: rule messages start lowercase ("title longer than 200 characters"). */
 export function sentenceCase(text: string | null | undefined): string {
-  const t = withoutApiText(text ?? '').trim()
+  const t = withAcronyms(withoutApiText(text ?? '').trim())
   if (!t) return ''
   const s = t[0]!.toUpperCase() + t.slice(1)
   return /[.!?]$/.test(s) ? s : `${s}.`
@@ -105,7 +105,7 @@ const PLAIN_KEY: Readonly<Record<string, string>> = Object.fromEntries(
  * the product form's label, else attrLabel's. Other words are left as they are.
  */
 export function plainMessage(message: string): string {
-  return withoutApiText(message)
+  return withAcronyms(withoutApiText(message))
     .replace(/\battributes\.([a-z][a-z0-9_]*)\b/g, (_, key: string) => PLAIN_KEY[key] ?? attrLabel(key))
     .replace(/\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/g, (_, key: string) => PLAIN_KEY[key] ?? attrLabel(key))
 }
