@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { isApiError, type ApiError } from '@/api/errors'
 import type { JobEnvelope, Schema } from '@/api/types'
 import { fieldLabel } from '@/features/listing-flow/format'
+import { STATUS_WORD } from '@/lib/listing-chip'
 import type { SnapshotFilters } from '@/lib/query-keys'
 
 export type ListingSnapshot = Schema<'ListingSnapshotOut'>
@@ -57,7 +58,7 @@ export function liveState(s: Pick<ListingSnapshot, 'suppressed' | 'suppressed_si
   const found = st.includes('DISCOVERABLE')
   if (buyable && found) return { label: 'Live', glyph: '✓', tone: 'success' }
   if (buyable) return { label: 'Buyable, not in search', glyph: '!', tone: 'attention' }
-  if (found) return { label: 'In search, not buyable', glyph: '!', tone: 'attention' }
+  if (found) return { label: STATUS_WORD.liveNotBuyable, glyph: '!', tone: 'attention' }
   return { label: 'Not buyable', glyph: '–', tone: 'neutral' }
 }
 

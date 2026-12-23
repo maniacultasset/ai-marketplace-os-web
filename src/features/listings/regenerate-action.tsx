@@ -1,10 +1,10 @@
 /**
- * "Generate again" / "Regenerate listing": POST /listings/{id}/regenerate (Idempotency-Key), gated
+ * "Write again" / "Write listing again": POST /listings/{id}/regenerate (Idempotency-Key), gated
  * like everywhere else by listingActions().regenerate and the AI credit pause. A regenerate makes a
  * new draft version that waits for approval; it never publishes. On success it opens the run.
  *
  * `RegenerateListings` is the one next step after a seller answer the listing text does not use
- * yet (prod demo 9 Nov: the answer said "Regenerate the listing to use your answer" with no
+ * yet (prod demo 9 Nov: the answer said to write the listing again to use your answer with no
  * control anywhere): one button per listing of the product that has content to regenerate.
  */
 import { useNavigate } from '@tanstack/react-router'
@@ -29,7 +29,7 @@ type RegenerableListing = Pick<Listing, 'id' | 'status' | 'status_reason' | 'cur
 
 export function RegenerateAction({
   listing,
-  label = 'Generate again',
+  label = 'Write again',
   variant,
   size,
   className,
@@ -70,7 +70,7 @@ export function RegenerateAction({
               if (isApiError(e) && !e.isNetwork) key.reset()
               // A pause shows in the app-wide banner instead.
               if (isAiPausedError(e)) return
-              toastError(e, 'Couldn’t start a new generation')
+              toastError(e, 'Kuinn couldn’t start writing')
             },
           },
         )
@@ -82,7 +82,7 @@ export function RegenerateAction({
   )
 }
 
-/** One Regenerate per listing of the product; nothing while the listings load or when none has content. */
+/** One "Write again" per listing of the product; nothing while the listings load or when none has content. */
 export function RegenerateListings({
   productId,
   variant = 'primary',

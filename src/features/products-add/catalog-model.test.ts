@@ -13,6 +13,7 @@ import {
   serverMatches,
   productCategoryLabel,
   OVERALL_CHIP,
+  overallChip,
   overallStatus,
   shortId,
   sizeLabel,
@@ -51,7 +52,7 @@ const issue = (listingId: string, status: Issue['status'] = 'open') => ({ id: id
 
 describe('overallStatus', () => {
   it('is draft with no listings', () => expect(overallStatus([])).toBe('draft'))
-  it('is Needs you, never Awaiting approval, while the server reports open blocking issues', () => {
+  it('is Needs you, never Ready to approve, while the server reports open blocking issues', () => {
     const p = product()
     const stale = listing(p.id, { status: 'validated', display_state: 'needs_you', needs_you_count: 6 })
     expect(overallStatus([stale])).toBe('needs-you')
@@ -72,17 +73,27 @@ describe('overallStatus', () => {
     expect(overallStatus([listing('p', { status: 'blocked' })])).toBe('needs-you')
   })
   it('created-only listings are draft', () => expect(overallStatus([listing('p')])).toBe('draft'))
-  it('a validated or approved listing waits for a person, so it is never Working', () => {
+  it('a validated or approved listing waits for a person, so it is never In progress', () => {
     expect(overallStatus([listing('p', { status: 'validated' })])).toBe('ready')
     expect(overallStatus([listing('p', { status: 'approved' })])).toBe('ready-to-list')
     expect(overallStatus([listing('p', { status: 'approved' }), listing('p', { marketplace: 'flipkart', status: 'validated' })])).toBe('ready')
     expect(bucketOf(overallStatus([listing('p', { status: 'approved' })]))).toBe('needs-you')
-    expect(OVERALL_CHIP['ready-to-list'].label).toBe('Ready to list')
+    expect(OVERALL_CHIP['ready-to-list'].label).toBe('Approved, not sent')
     expect(bucketOf(overallStatus([listing('p', { status: 'validated' })]))).toBe('needs-you')
-    expect(OVERALL_CHIP.ready.label).toBe('Awaiting approval')
+    expect(OVERALL_CHIP.ready.label).toBe('Ready to approve')
   })
-  it('generating is Working', () => expect(overallStatus([listing('p', { status: 'generating' })])).toBe('working'))
-  it('needs you wins over awaiting approval, awaiting approval over working', () => {
+  it('generating is working', () => expect(overallStatus([listing('p', { status: 'generating' })])).toBe('working'))
+  it('the overall chip says the same word as the listing it speaks for', () => {
+    const sent = listing('p', { status: 'published', marketplace_state: 'processing' })
+    expect(overallChip([listing('p', { status: 'generating' })])).toEqual({ status: 'working', label: 'Writing' })
+    expect(overallChip([sent])).toEqual({ status: 'working', label: 'Waiting for Amazon' })
+    expect(overallChip([listing('p', { status: 'published', marketplace_state: 'rejected' })])).toEqual({ status: 'error', label: 'Rejected' })
+    expect(overallChip([listing('p', { status: 'failed' })]).label).toBe('Failed')
+    // two listings at different steps: the general word, never one of the two
+    expect(overallChip([sent, listing('p', { marketplace: 'flipkart', status: 'generating' })]).label).toBe('In progress')
+    expect(overallChip([listing('p', { status: 'validated' })]).label).toBe('Ready to approve')
+  })
+  it('needs you wins over ready to approve, ready to approve over working', () => {
     expect(overallStatus([listing('p', { status: 'blocked' }), listing('p', { marketplace: 'flipkart', status: 'validated' })])).toBe('needs-you')
     expect(overallStatus([listing('p', { status: 'needs_review' }), listing('p', { marketplace: 'flipkart', status: 'validated' })])).toBe('needs-you')
     expect(overallStatus([listing('p', { status: 'validated' }), listing('p', { marketplace: 'flipkart', status: 'generating' })])).toBe('ready')
@@ -284,7 +295,7 @@ describe('Home filters read on the server (client feedback item 6)', () => {
     expect(listingMatches(approvedAmazon, 'ready_to_publish', paused)).toBe(false)
   })
 
-  it('trusts the server bucket, leaving out only a paused marketplace for ready to publish', () => {
+  it('trusts the server bucket, leaving out only a paused marketplace for ready to send', () => {
     const rows = [approvedAmazon, approvedFlipkart]
     expect(serverMatches(rows, 'ready_to_publish', paused)).toEqual([approvedFlipkart])
     expect(serverMatches(rows, 'approved', paused)).toEqual(rows)

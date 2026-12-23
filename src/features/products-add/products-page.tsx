@@ -48,7 +48,7 @@ import { Can, OP_ACTION, useCan } from '@/lib/permissions'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { APPROVED_PAUSED_LABEL, needsYourInfo } from '@/lib/listing-chip'
+import { APPROVED_PAUSED_LABEL, needsYourInfo, STATUS_WORD } from '@/lib/listing-chip'
 import { cn } from '@/lib/utils'
 import { BatchProgress } from '@/features/bulk-draft/batch-progress'
 import { AddMarketplaceDialog } from './add-marketplace-dialog'
@@ -74,7 +74,7 @@ import {
   serverMatches,
   sortByHealth,
   productCategoryLabel,
-  OVERALL_CHIP,
+  overallChip,
   type Bucket,
   type CatalogRow,
   type HealthFilter,
@@ -152,8 +152,9 @@ function Unknown({ what, className }: { what: string; className?: string }) {
 
 function OverallCell({ row }: { row: CatalogRow }) {
   const { listings } = useContext(LoadCtx)
+  const chipCtx = useChipContext()
   if (listings === 'error') return <Unknown what="Overall status" />
-  const o = OVERALL_CHIP[row.overall]
+  const o = overallChip(Object.values(row.listings), chipCtx)
   return <StatusChip status={o.status}>{o.label}</StatusChip>
 }
 
@@ -299,7 +300,7 @@ const columns = col.columns([
   col.display({
     id: 'overall',
     header: 'Overall',
-    meta: { className: 'w-[112px]', skeleton: SK_PILL },
+    meta: { className: 'w-[148px]', skeleton: SK_PILL },
     cell: ({ row }) => <OverallCell row={row.original} />,
   }),
   col.display({
@@ -432,13 +433,13 @@ function GlyphKey() {
           {BUCKETS.map((b) => (
             <li key={b.value} className="flex items-center gap-2">
               <Glyph status={BUCKET_GLYPH[b.value].status} className={BUCKET_GLYPH[b.value].className} />
-              {b.label}
+              {b.value === 'error' ? `${STATUS_WORD.failed} or ${STATUS_WORD.rejected.toLowerCase()}` : b.label}
             </li>
           ))}
           <li className="flex items-center gap-2">
             <Glyph status="ready" className="text-brand" />
             <span>
-              Awaiting approval or ready to list <span className="text-ink-3">(counted in Needs you)</span>
+              {STATUS_WORD.readyToApprove}, or {STATUS_WORD.approvedNotSent.toLowerCase()} <span className="text-ink-3">(counted in Needs you)</span>
             </span>
           </li>
           {amazonPublishingPaused ? (
@@ -450,7 +451,7 @@ function GlyphKey() {
             </li>
           ) : null}
         </ul>
-        <p className="mt-2 text-caption text-ink-3">The small text under a sign is the listing ID.</p>
+        <p className="mt-2 text-caption text-ink-3">The small text under a sign is how many things to fix.</p>
       </PopoverContent>
     </Popover>
   )
