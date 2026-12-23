@@ -3,15 +3,18 @@ import { expect, loginAs, test, USERS } from './fixtures'
 import { auth, expectNoAlert, makeListing, session, V2, watchApi, type PageBody } from './v2-support'
 
 /**
- * V2 off-switch states for keywords (Week 2), competitors and profit (Week 4). These are off in
- * prod. Off: no link to them anywhere, the page opened directly says it is not on (calm, never
- * an error), the app sends no request to their routes, and a GET to the API answers 501
- * NOT_IMPLEMENTED. On: the link shows and the page opens with no error. Live backend, no mocks.
- * Read-only apart from the draft made when the brand has no listing.
+ * V2 switch states for keywords (Week 2), competitors and profit (Week 4), whatever this backend
+ * runs with; each test reads the brand's switches and skips when they are the other way round.
+ * Off: no link to them anywhere, the page opened directly says it is not on (calm, never an
+ * error), the app sends no request to their routes, and a GET to the API answers 501
+ * NOT_IMPLEMENTED. On: the link shows and the page opens with no error; what the pages do then is
+ * in v2-keywords, v2-competitors and v2-profit.spec.ts. Live backend, no mocks. Read-only apart
+ * from the draft made when the brand has no listing.
  *
- * Switches: capabilities.keywords_enabled, competitors_enabled, profit_enabled. The health page
- * links (keywords, competitors) mount only while listing_health_enabled is on. Profit is probed
- * with GET /profit/fee-tables: POST /profit/calculate checks its body (422) before the switch.
+ * Switches: capabilities.keywords_enabled, competitors_enabled, profit_enabled. README "End-to-end
+ * tests" lists the two backend runs that cover both states. The health page links (keywords,
+ * competitors) mount only while listing_health_enabled is on. Profit is probed with
+ * GET /profit/fee-tables: POST /profit/calculate checks its body (422) before the switch.
  *
  * Tenant: Acme Apparel (owner).
  */

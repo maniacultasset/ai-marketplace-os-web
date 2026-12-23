@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { APIRequestContext, Page } from '@playwright/test'
-import { apiLogin, expect } from './fixtures'
+import type { APIRequestContext, Browser, Page } from '@playwright/test'
+import { apiLogin, expect, loginAs } from './fixtures'
 
 /**
  * Shared helpers for the V2 specs (tests/e2e/v2-*.spec.ts). Run them alone with
@@ -121,4 +121,24 @@ export function watchApi(page: Page, re: RegExp) {
 /** An off or not-yet state is calm: no red alert in the page body. */
 export async function expectNoAlert(page: Page) {
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+}
+
+/** A small phone, the narrowest screen every page must fit. */
+export const PHONE = { width: 360, height: 800 }
+
+export async function expectNoSidewaysScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+}
+
+/** Another member looks at `path` on a small phone, in a browser session of their own. */
+export async function onPhoneAs(browser: Browser, email: string, path: string, check: (page: Page) => Promise<void>) {
+  const other = await browser.newContext({ viewport: PHONE })
+  try {
+    const page = await other.newPage()
+    await loginAs(page, email, path)
+    await check(page)
+    await expectNoSidewaysScroll(page)
+  } finally {
+    await other.close()
+  }
 }
