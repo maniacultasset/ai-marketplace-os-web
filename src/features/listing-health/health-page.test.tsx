@@ -152,6 +152,14 @@ describe('HealthPage', () => {
     expect(await screen.findByRole('img', { name: /Health score 73 out of 100\. Needs work/ })).toBeTruthy()
     expect(screen.getAllByTestId('coverage-confidence')[0]!.textContent).toContain('Based on 100% of the checks.')
     expect(within(screen.getByTestId('compliance-panel')).getByText('Clear')).toBeTruthy()
+    // The four parts, what was not measured and the history wait behind their titles.
+    const parts = screen.getByTestId('score-parts') as HTMLDetailsElement
+    expect(parts.open).toBe(false)
+    expect(parts.querySelector('summary')!.textContent).toBe('See the four parts')
+    for (const [id, name] of [['health-history', 'History'], ['not-measured', 'Not measured']] as const) {
+      expect(screen.getByTestId(id).querySelector('details')!.open).toBe(false)
+      expect(within(screen.getByTestId(id)).getByRole('heading', { name })).toBeTruthy()
+    }
     expect(screen.getAllByRole('meter')).toHaveLength(4)
     expect(screen.getAllByTestId('not-scored-v2').length).toBeGreaterThan(0)
     const fixes = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')
@@ -218,9 +226,9 @@ describe('HealthPage', () => {
     // The gate is named, never a bare code.
     expect(banner.textContent).toContain('Found by this check: Title claims')
     expect(banner.textContent).not.toContain('T06')
-    // The report's own evidence is behind the first fix's closed "See why".
+    // The report's own evidence is behind the first fix's closed "More about this fix".
     const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
-    expect((within(first).getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    expect((within(first).getByTestId('fix-more') as HTMLDetailsElement).open).toBe(false)
     expect(within(first).getByText("'Organic' is not backed by a certification fact")).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!.getAttribute('data-severity')).toBe('critical')
   })

@@ -135,7 +135,9 @@ test.describe('V2 listing health: scan and report', V2, () => {
       await card.getByTestId('open-health').click()
       await expect(page).toHaveURL(new RegExp(`/listings/${s!.listingId}/health`))
       await expect(page.getByTestId('fix-list')).toBeVisible()
-      await expect(page.getByTestId('health-history').getByRole('listitem').first()).toBeVisible()
+      const history = page.getByTestId('health-history')
+      await history.getByRole('heading', { name: 'History' }).click()
+      await expect(history.getByRole('listitem').first()).toBeVisible()
     } else {
       // No usable report: Review stays as in V1, with no score.
       await expect(page.getByTestId('draft-score-card')).toHaveCount(0)
@@ -214,7 +216,7 @@ test.describe('V2 Fix with Kuinn', V2, () => {
     if (fix.state === 'validated') {
       // A checked fix goes to V1's approval: a link to Review, never Approve or Publish here.
       await expect(panel.getByTestId('fix-open-review')).toBeVisible()
-      await expect(panel.getByRole('button', { name: /^(Approve|Publish)/ })).toHaveCount(0)
+      await expect(panel.getByRole('button', { name: /^(Approve|Publish|Send)/ })).toHaveCount(0)
     }
     // The four checks, or "no check results yet" when the fix stopped before a round.
     await expect(panel.locator('[data-testid="validation-results"], [data-testid="checks-pending"]').first()).toBeVisible()

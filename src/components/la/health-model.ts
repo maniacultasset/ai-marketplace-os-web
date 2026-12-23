@@ -263,6 +263,14 @@ export function contentDimensions(dims: readonly DimensionResult[] | null | unde
   return CONTENT_DIMENSIONS.flatMap((id) => (by.has(id) ? [by.get(id)!] : []))
 }
 
+const PART_COUNT = ['no', 'one', 'two', 'three', 'four'] as const
+
+/** "See the four parts": the closed line over `DimensionBars`, counting the parts the report has. */
+export function partsLabel(dimensions: readonly DimensionResult[] | null | undefined): string {
+  const n = contentDimensions(dimensions).length
+  return n === 1 ? 'See the one part' : `See the ${PART_COUNT[n] ?? n} parts`
+}
+
 /**
  * The one map from a check id to its short name (2.5), used wherever a check is named: the evidence
  * lists, the issue cards, the Critical banner, the coverage notes and the compliance panel.
