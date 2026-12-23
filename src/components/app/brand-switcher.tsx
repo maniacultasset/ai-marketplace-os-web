@@ -105,8 +105,10 @@ export function BrandSwitcher({ collapsed }: { collapsed?: boolean }) {
           }}
         >
           <DropdownMenuLabel className="flex items-center justify-between text-caption text-ink-3">
-            <span>Brands</span>
-            {brandCount > 1 ? <span className="tabular-nums" data-testid="brand-count">{brandCount}</span> : null}
+            <span>Your workspace</span>
+            <span className="tabular-nums" data-testid="brand-count">
+              {brandCount} {brandCount === 1 ? 'brand' : 'brands'}
+            </span>
           </DropdownMenuLabel>
           <div className="max-h-72 overflow-y-auto">
             {me.memberships.map((m) => {

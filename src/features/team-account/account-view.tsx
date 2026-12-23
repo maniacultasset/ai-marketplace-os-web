@@ -7,9 +7,12 @@ import { ErrorState } from '@/components/states/error-state'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { canAddBrand } from '@/features/brand/add-brand'
+import { AddBrandDialog } from '@/features/brand/add-brand-dialog'
+import { useBrandProfile } from '@/features/brand/api'
 import { logout, switchTenant, tenantName, useMe } from '@/lib/auth'
 import { useCan } from '@/lib/permissions'
 import { toastError } from '@/lib/toast'
@@ -127,20 +130,34 @@ function ProfileCard() {
   )
 }
 
-function BrandsCard() {
+/** The person's brands, with switch. An owner can add another one here too (same rule as the brand switcher). */
+export function BrandsCard() {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const [switching, setSwitching] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const canAdd = canAddBrand(me, useBrandProfile().data?.data)
   const single = me ? me.memberships.length <= 1 : false
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="pt-5 pb-4">
         <CardTitle>Brands</CardTitle>
-        <CardDescription>
+        {/* col-start-1: on a phone the button goes under the text, not beside it. */}
+        <CardDescription className="col-start-1">
           {single
-            ? 'You belong to one brand. Brands you are added to later appear here.'
+            ? canAdd
+              ? 'You have one brand. You can add more and switch between them with this login.'
+              : 'You belong to one brand. Brands you are added to later appear here.'
             : "Switching loads the selected brand's data; pages from the current brand close."}
         </CardDescription>
+        {canAdd ? (
+          <CardAction className="max-sm:col-start-1 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-start">
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)} data-testid="account-add-brand">
+              <Icon name="plus" size={16} data-icon="inline-start" />
+              Add another brand
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
       <ul aria-label="Brand memberships" aria-busy={!me || undefined}>
         {!me
@@ -189,6 +206,7 @@ function BrandsCard() {
               )
             })}
       </ul>
+      {canAdd ? <AddBrandDialog open={adding} onClose={() => setAdding(false)} /> : null}
     </Card>
   )
 }

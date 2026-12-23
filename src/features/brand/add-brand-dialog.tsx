@@ -1,5 +1,5 @@
 /**
- * "Add another brand" dialog, opened from the brand switcher: the brand name and an optional
+ * "Add another brand" dialog, opened from the brand switcher and from Account, Brands: the brand name and an optional
  * website, then the new brand is made (POST /tenants), the session moves into it
  * (POST /auth/switch-tenant) and its setup starts. One idempotency key per opening, so a retry
  * after a network drop never makes two brands. Once the brand exists the form is gone: when the
