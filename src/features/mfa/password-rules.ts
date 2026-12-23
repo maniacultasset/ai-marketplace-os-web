@@ -3,7 +3,8 @@
  * form can show each rule live. The server stays the authority: it also checks the history rule
  * ("not one of the last 10") and the once-a-day minimum age, which the client cannot see.
  *
- * - 12 to 1024 characters (code points of the raw value, as Python `len`).
+ * - Spaces at the start and end do not count: the API strips them from every body it reads.
+ * - 12 to 1024 characters (code points, as Python `len`).
  * - An upper-case letter, a lower-case letter and a digit (after NFKC), and a symbol: any character
  *   that is neither a letter (or combining mark) nor a decimal digit; a space counts.
  * - No personal part: the email local part (3+ characters) and every letter run of 3+ characters in
@@ -71,8 +72,9 @@ export function personalTokens(email: string, displayName?: string | null): Set<
   return tokens
 }
 
-/** Every rule `plain` breaks, in the server's order; empty when it complies. */
-export function checkPassword(plain: string, who: { email: string; displayName?: string | null }): PasswordRule[] {
+/** Every rule `typed` breaks, in the server's order; empty when it complies. */
+export function checkPassword(typed: string, who: { email: string; displayName?: string | null }): PasswordRule[] {
+  const plain = typed.trim()
   const text = plain.normalize('NFKC')
   const chars = [...text]
   const broken: PasswordRule[] = []

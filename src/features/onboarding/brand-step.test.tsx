@@ -101,10 +101,25 @@ describe('setup step 1', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('You both changed'))
     await new Promise((r) => setTimeout(r, 50))
     expect(save).toHaveBeenCalledTimes(1)
+    // The press takes them to the banner, which can be off screen on a phone.
+    expect(document.activeElement?.id).toBe('setup-stale')
     // Now that it is on the screen, pressing again is the person's own answer.
     fireEvent.click(screen.getByTestId('setup-continue'))
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
     expect(save.mock.calls[1]![0]).toMatchObject({ body: { tone: 'Warm' } })
+  })
+
+  it('taking the other value and saving again settles the conflict', async () => {
+    newer({ tone: 'Bold' })
+    show(<BrandStep />)
+    const box = screen.getByRole('textbox', { name: LABEL })
+    fireEvent.change(box, { target: { value: 'Warm' } })
+    fireEvent.blur(box)
+    await screen.findByRole('alert')
+    fireEvent.change(box, { target: { value: 'Bold' } })
+    fireEvent.click(screen.getByTestId('setup-continue'))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(save).toHaveBeenCalledTimes(1)
   })
 })
 
