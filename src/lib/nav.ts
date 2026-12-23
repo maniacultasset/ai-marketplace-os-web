@@ -153,7 +153,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     action: 'tenant:read',
     placement: 'main',
     keywords: ['history', 'log', 'agent'],
-    description: 'What the agent and your team did',
+    description: 'What Kuinn and your team did',
   },
   {
     id: 'settings',

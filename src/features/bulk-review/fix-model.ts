@@ -23,7 +23,7 @@ export function fixItemLine(code: ErrorCode | null | undefined, message?: string
     case 'STALE_VERSION':
       return 'The listing changed after its last health check. Check it again, then ask for the fix.'
     case 'LISTING_BUSY':
-      return 'A fix or a draft is already running for it.'
+      return 'Kuinn is already fixing or writing it.'
     case 'VALIDATION_FAILED':
       return 'Nothing in its health check is something Kuinn can rewrite or ask you about.'
     case 'LISTING_PAUSED':
@@ -31,7 +31,7 @@ export function fixItemLine(code: ErrorCode | null | undefined, message?: string
     case 'LISTING_ARCHIVED':
       return 'The listing is archived. Kuinn doesn’t change it in this state.'
     case 'INVALID_STATUS_TRANSITION':
-      return 'Its current status doesn’t allow a rewrite. Try again once its draft is ready.'
+      return 'Its current status doesn’t allow a rewrite. Try again once Kuinn has written it.'
     default:
       return 'Kuinn couldn’t ask for this fix.'
   }

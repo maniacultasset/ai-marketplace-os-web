@@ -166,7 +166,7 @@ describe('HealthPage', () => {
     expect(fixes.map((f) => f.getAttribute('data-severity'))).toEqual(['medium', 'medium', 'low'])
     expect(screen.queryByTestId('critical-banner')).toBeNull()
     // Approve and Publish stay on the Review screen.
-    expect(screen.queryByRole('button', { name: /approve|publish/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /approve|publish|\bsend\b/i })).toBeNull()
   })
 
   it('opens with one sentence that leads to the first fix, and Fix with Kuinn right under the score', async () => {
@@ -401,7 +401,7 @@ describe('HealthPage', () => {
     expect(screen.getByTestId('fix-open-review').textContent).toContain('Open Review to approve')
     const changed = screen.getByRole('list', { name: 'Changed fields' })
     expect(changed.textContent).toContain('Organic cotton kurta set')
-    expect(screen.queryByRole('button', { name: /^approve|^publish/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^approve|^publish|^send/i })).toBeNull()
   })
 
   describe('the text before and after a fix', () => {

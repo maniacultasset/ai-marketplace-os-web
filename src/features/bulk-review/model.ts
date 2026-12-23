@@ -91,7 +91,7 @@ export { summarizeBatch }
 
 /** "48 approved · 2 refused · 3 skipped" (only the parts that happened). */
 export function resultHeadline(r: ActionResult<unknown>): string {
-  const verb = r.action === 'approve' ? 'approved' : 'sent to publish'
+  const verb = r.action === 'approve' ? 'approved' : 'sent'
   const parts = [
     `${r.done.length.toLocaleString('en-IN')} ${verb}`,
     r.refused.length ? `${r.refused.length.toLocaleString('en-IN')} refused` : null,

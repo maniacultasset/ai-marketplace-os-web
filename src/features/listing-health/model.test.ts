@@ -191,7 +191,7 @@ describe('outcomeLine: why a fix is not checked with the marketplace', () => {
   it('says the check was skipped when the listing already had a problem, never that there is no test check', () => {
     const text = line('Already on the listing, not changed by this fix: facts.identifier: A barcode is needed.')
     expect(text).toContain('already has a problem to solve first')
-    expect(text).not.toContain('dry run')
+    expect(text).not.toContain('test check')
   })
   it('says there is no test check only with no reason or that reason', () => {
     expect(line()).toContain('no test check')

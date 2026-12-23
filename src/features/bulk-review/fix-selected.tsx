@@ -72,7 +72,7 @@ export function FixResult<T extends { id: string }>({
           </Button>
         }
       >
-        {result.fixing.length ? <p>Kuinn checks each fix, then a person approves it before anything is published.</p> : null}
+        {result.fixing.length ? <p>Kuinn checks each fix, then a person approves it before anything is sent.</p> : null}
         {result.fixing.length ? (
           <ul className="mt-2 flex flex-col gap-1 text-small" aria-label="Being fixed" data-testid="fix-fixing">
             {result.fixing.map((f) => (

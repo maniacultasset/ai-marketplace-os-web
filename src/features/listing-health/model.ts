@@ -501,7 +501,7 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
   if (e.type === 'STALE_VERSION')
     return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
   if (e.type === 'LISTING_BUSY')
-    return { title: 'Already working on this listing', line: 'A fix or a draft is running for it. This page shows it once it is done.', testId: 'fix-busy' }
+    return { title: 'Already working on this listing', line: 'Kuinn is fixing or writing it now. This page shows it once it is done.', testId: 'fix-busy' }
   if (e.type === 'LISTING_NOT_IN_KUINN')
     return {
       title: 'Not a Kuinn listing',
@@ -518,10 +518,10 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
     // A brought-in listing whose newest version is not published: waiting or scanning again does not help.
     if (e.details.some((d) => d.loc.includes('unpublished_edit')))
       return { title: 'Send the newest version first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
-    return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once its draft is ready.', testId: 'fix-listing-state' }
+    return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once Kuinn has written it.', testId: 'fix-listing-state' }
   }
   if (e.type === 'BUDGET_EXCEEDED')
-    return { title: 'Today’s AI allowance is used', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
+    return { title: 'No more fixes today', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
   if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_REASON, testId: 'fix-ai-paused' }
   return null
 }

@@ -227,7 +227,7 @@ function ResultCard({
           </Button>
         }
       >
-        {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be published.</p> : null}
+        {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be sent to its marketplace.</p> : null}
         {problems.length ? (
           <ul className="mt-2 flex flex-col gap-1 text-small" aria-label="Not done" data-testid="bulk-refused">
             {problems.map((p) => (
@@ -428,13 +428,13 @@ export function BulkReviewPage({
 
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Review in bulk" description="Approve or publish many listings at once. A person still approves every one, and each result is shown." />
+      <PageHeader title="Review in bulk" description="Approve or send many listings at once. A person still approves every one, and each result is shown." />
       <div className="flex flex-col gap-4">
         {running ? (
           <LaCard data-testid="bulk-running" role="status">
             <p className="flex items-center gap-2 font-semibold text-ink">
               <Spinner className="size-4" aria-hidden />
-              {running.action === 'approve' ? 'Approving' : 'Sending to publish'} {running.done.toLocaleString('en-IN')} of {running.total.toLocaleString('en-IN')}…
+              {running.action === 'approve' ? 'Approving' : 'Sending'} {running.done.toLocaleString('en-IN')} of {running.total.toLocaleString('en-IN')}…
             </p>
             <ProgressBar value={running.total ? running.done / running.total : 0} label="Bulk action progress" className="mt-3" />
           </LaCard>
@@ -504,7 +504,7 @@ export function BulkReviewPage({
                   onClick={() => setConfirmPublish(true)}
                   data-testid="bulk-publish"
                 >
-                  Publish {publishE.eligible.length}
+                  Send {publishE.eligible.length}
                 </Button>
               ) : null}
               {scanShown ? (
@@ -519,7 +519,7 @@ export function BulkReviewPage({
               ) : null}
               <p className="w-full text-caption text-ink-2" data-testid="bulk-skips">
                 {mayApprove && approveE.skipped.length ? `Approve skips ${skippedSummary(approveE.skipped)}. ` : ''}
-                {mayPublish && publishOpen && publishE.skipped.length ? `Publish skips ${skippedSummary(publishE.skipped)}. ` : ''}
+                {mayPublish && publishOpen && publishE.skipped.length ? `Send skips ${skippedSummary(publishE.skipped)}. ` : ''}
                 {fixShown ? 'Fix selected uses each listing’s latest health check; listings without one are skipped. ' : ''}
                 {scanShown && scanCap ? <span data-testid="bulk-scan-cap">{scanCap}</span> : null}
               </p>
@@ -530,7 +530,7 @@ export function BulkReviewPage({
       {/* Publishing many listings at once is a big step: name the count and the marketplaces first. */}
       <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
         <AlertDialogContent
-          // The dialog has no trigger: on Cancel focus goes back to Publish (after a run the bar is
+          // The dialog has no trigger: on Cancel focus goes back to Send (after a run the bar is
           // gone and focus moves to the result instead).
           onCloseAutoFocus={(e) => {
             if (!publishRef.current?.isConnected) return
@@ -540,9 +540,9 @@ export function BulkReviewPage({
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Publish {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
+              Send {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
             </AlertDialogTitle>
-            <AlertDialogDescription>A person approved each one. They go to the marketplace now, and each result is shown here.</AlertDialogDescription>
+            <AlertDialogDescription>A person approved each one. Kuinn sends them to the marketplace now, and each result is shown here.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -553,7 +553,7 @@ export function BulkReviewPage({
               }}
               data-testid="bulk-publish-confirm"
             >
-              Publish
+              Send
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
