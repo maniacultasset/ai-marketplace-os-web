@@ -143,18 +143,22 @@ export function useHomeBrands(enabled: boolean) {
   })
 }
 
-/** What the brand has saved, for first run: nothing, one product (with its id), or several. */
-export type SavedProducts = { kind: 'none' } | { kind: 'one'; productId: string } | { kind: 'many' }
+/**
+ * What the brand has saved, for first run: nothing, one product (with its id), or several.
+ * `needsCategory`: that one product was saved without a category, and no draft can start before it has one.
+ */
+export type SavedProducts = { kind: 'none' } | { kind: 'one'; productId: string; needsCategory: boolean } | { kind: 'many' }
 
 /**
  * One product with its sizes and colours is several rows but one product to open: its own page, never
  * a size's page, because only the product's page can start a draft.
  */
-export function savedProducts(rows: readonly Pick<Schema<'ProductOut'>, 'id' | 'parent_product_id'>[], hasMore: boolean): SavedProducts {
+export function savedProducts(rows: readonly Pick<Schema<'ProductOut'>, 'id' | 'parent_product_id' | 'category'>[], hasMore: boolean): SavedProducts {
   if (!rows.length) return { kind: 'none' }
   const products = new Set(rows.map((p) => p.parent_product_id ?? p.id))
   const [only] = products
-  return !hasMore && products.size === 1 && rows.some((p) => p.id === only) ? { kind: 'one', productId: only! } : { kind: 'many' }
+  const own = rows.find((p) => p.id === only)
+  return !hasMore && products.size === 1 && own ? { kind: 'one', productId: own.id, needsCategory: own.category === null } : { kind: 'many' }
 }
 
 /** The brand's products for the first-run screen (one page is enough). */

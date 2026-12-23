@@ -9,7 +9,8 @@
  *     the setting is on or someone else can approve.
  *   Add your first product      GET /products
  * One next step at a time, with the one primary button. No product yet: the product. A product but
- * no listing: its draft, on the product's own page (or Products, when there are several); the ways to
+ * no listing: its draft, on the product's own page (or Products, when there are several), or its
+ * category first when it was saved without one, because no draft starts before that; the ways to
  * add stay, as "Add another product" with a secondary button. The other steps are quiet link rows.
  * The route cards open the V1 add screens (guided form, its photo-first start, bulk spreadsheet),
  * with the default marketplaces chosen (`defaultListOn`: the connected ones, else those that allow a
@@ -109,10 +110,10 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
       <PageHeader
         title={brand ? `Welcome to ${brand}` : 'Welcome'}
         // The line waits for the reads (its height is kept), so it never names one step and then another.
-        description={loading ? '\u00a0' : products.isError ? 'Add a product and Kuinn writes the listing.' : nextStepLine({ saved, canDo: saved ? canStart : canAdd, othersLeft })}
+        description={loading ? '\u00a0' : products.isError ? 'Add a product and Kuinn writes the listing.' : nextStepLine({ saved, canAdd, canStart, aiPaused, othersLeft })}
         actions={actions}
       />
-      {saved ? <DraftNext saved={saved} canStart={canStart} aiPaused={aiPaused} /> : null}
+      {saved ? <DraftNext saved={saved} canAdd={canAdd} canStart={canStart} aiPaused={aiPaused} /> : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <LaCard data-testid="setup-card">
           {loading ? (
@@ -198,24 +199,41 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
   )
 }
 
-/** The header names the same one next step as the primary button. */
-function nextStepLine({ saved, canDo, othersLeft }: { saved: SavedProducts | null; canDo: boolean; othersLeft: boolean }): string {
+type NextStep = { canAdd: boolean; canStart: boolean; aiPaused: boolean }
+type Saved = Exclude<SavedProducts, { kind: 'none' }>
+const needsCategory = (saved: Saved | null) => saved?.kind === 'one' && saved.needsCategory
+
+/** The header names the same one next step as the primary button, and never a draft that cannot start now. */
+function nextStepLine({ saved, canAdd, canStart, aiPaused, othersLeft }: NextStep & { saved: Saved | null; othersLeft: boolean }): string {
   const others = othersLeft ? ' The other steps are needed before it is sent.' : ''
-  const draft = saved?.kind === 'many' ? 'a draft' : 'the draft'
-  if (saved) return `${canDo ? `Start ${draft}.` : `An owner or operator starts ${draft}.`} Kuinn writes the listing.${others}`
-  return `${canDo ? 'Add your first product.' : 'An owner or operator adds the first product.'} Kuinn writes the listing.${others}`
+  const once = aiPaused ? ' once AI drafting is back' : ''
+  if (needsCategory(saved)) {
+    const first = canAdd ? 'Choose a category first.' : 'An owner or operator chooses a category first.'
+    return `${first} ${aiPaused ? '' : 'Then '}Kuinn can write the draft${once}.${others}`
+  }
+  if (saved) {
+    const draft = saved.kind === 'many' ? 'a draft' : 'the draft'
+    return `${canStart ? `Start ${draft}` : `An owner or operator starts ${draft}`}${once}. Kuinn writes the listing.${others}`
+  }
+  return `${canAdd ? 'Add your first product.' : 'An owner or operator adds the first product.'} Kuinn writes the listing${once}.${others}`
 }
 
-/** A product is saved and nothing is written yet: the one next step, on the page that starts the draft. */
-function DraftNext({ saved, canStart, aiPaused }: { saved: Exclude<SavedProducts, { kind: 'none' }>; canStart: boolean; aiPaused: boolean }) {
+/** A product is saved and nothing is written yet: the one next step, on the page that does it. */
+function DraftNext({ saved, canAdd, canStart, aiPaused }: NextStep & { saved: Saved }) {
   const one = saved.kind === 'one'
+  const noCategory = needsCategory(saved)
   const open = one ? 'Open your product' : 'Open your products'
-  const label = canStart && !aiPaused ? `${open} and start the ${one ? 'draft' : 'drafts'}` : open
+  let label = open
+  // Choosing a category works while AI is paused; starting a draft does not.
+  if (noCategory) label = canAdd ? `${open} and choose its category` : open
+  else if (canStart && !aiPaused) label = `${open} and start the ${one ? 'draft' : 'drafts'}`
+  let paused = canStart ? 'Start the draft once it is back.' : 'An owner or operator can start the draft once it is back.'
+  if (noCategory) paused = canAdd ? 'You can still choose the category.' : 'An owner or operator can still choose the category.'
   return (
     <LaCard emphasis="selected" pad="sm" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-next">
       <div className="min-w-0">
-        <p className="font-semibold text-ink">{one ? 'Your product is saved but has no draft yet.' : 'Your products are saved but have no draft yet.'}</p>
-        {aiPaused ? <p className="mt-0.5 text-small text-ink-2">AI drafting is paused. Start the draft once it is back.</p> : null}
+        <p className="font-semibold text-ink">{!one ? 'Your products are saved but have no draft yet.' : noCategory ? 'Your product is saved but has no category yet.' : 'Your product is saved but has no draft yet.'}</p>
+        {aiPaused ? <p className="mt-0.5 text-small text-ink-2">AI drafting is paused. {paused}</p> : null}
       </div>
       <Button asChild className="max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:text-center max-sm:whitespace-normal">
         {one ? (

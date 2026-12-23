@@ -155,7 +155,7 @@ describe('FirstRun: one next step', () => {
   })
 
   it('a product with no draft: the one primary button opens that product, and adding another is second', () => {
-    s.saved = { kind: 'one', productId: 'p1' }
+    s.saved = { kind: 'one', productId: 'p1', needsCategory: false }
     view()
     expect(screen.getByTestId('draft-next').textContent).toContain('Your product is saved but has no draft yet.')
     const next = screen.getByRole('link', { name: 'Open your product and start the draft' })
@@ -177,21 +177,57 @@ describe('FirstRun: one next step', () => {
     s.paused = true
     view()
     expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your products')
-    expect(screen.getByTestId('draft-next').textContent).toContain('AI drafting is paused.')
+    expect(screen.getByTestId('draft-next').textContent).toContain('AI drafting is paused. Start the draft once it is back.')
+    expect(header()).toContain('Start a draft once AI drafting is back. Kuinn writes the listing.')
     cleanup()
-    Object.assign(s, { paused: false, cannot: ['listing:generate', 'product:import'] })
+    s.saved = { kind: 'one', productId: 'p1', needsCategory: false }
+    view()
+    expect(header()).toContain('Start the draft once AI drafting is back. Kuinn writes the listing.')
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your product')
+    cleanup()
+    s.cannot = ['listing:generate', 'product:import']
+    view()
+    expect(header()).toContain('An owner or operator starts the draft once AI drafting is back.')
+    expect(screen.getByTestId('draft-next').textContent).toContain('An owner or operator can start the draft once it is back.')
+    cleanup()
+    Object.assign(s, { saved: { kind: 'many' }, paused: false, cannot: ['listing:generate', 'product:import'] })
     view()
     expect(header()).toContain('An owner or operator starts a draft.')
     expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your products')
     expect(screen.queryByTestId('first-run-add')).toBeNull()
   })
+
+  it('a product saved without a category: the category is the next step, never a draft that cannot start', () => {
+    s.saved = { kind: 'one', productId: 'p1', needsCategory: true }
+    view()
+    expect(header()).toContain('Choose a category first. Then Kuinn can write the draft.')
+    expect(screen.getByTestId('draft-next').textContent).toContain('Your product is saved but has no category yet.')
+    const next = screen.getByRole('link', { name: 'Open your product and choose its category' })
+    expect(next.getAttribute('href')).toBe('/products/p1')
+    expect(primary()).toEqual([next])
+    expect(document.body.textContent).not.toMatch(/start the draft/i)
+    cleanup()
+    // Choosing a category needs no AI, so it stays the next step while drafting is paused.
+    s.paused = true
+    view()
+    expect(header()).toContain('Choose a category first. Kuinn can write the draft once AI drafting is back.')
+    expect(screen.getByTestId('draft-next').textContent).toContain('AI drafting is paused. You can still choose the category.')
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your product and choose its category')
+    cleanup()
+    Object.assign(s, { paused: false, cannot: ['listing:generate', 'product:import'] })
+    view()
+    expect(header()).toContain('An owner or operator chooses a category first.')
+    expect(screen.getByTestId('first-run-draft').textContent).toBe('Open your product')
+  })
 })
 
 describe('savedProducts', () => {
-  const row = (id: string, parent: string | null = null) => ({ id, parent_product_id: parent })
+  const row = (id: string, parent: string | null = null, category: string | null = 'tshirts') => ({ id, parent_product_id: parent, category })
   it('opens the one product itself, never one of its sizes; anything else opens Products', () => {
     expect(savedProducts([], false)).toEqual({ kind: 'none' })
-    expect(savedProducts([row('m', 'a'), row('s', 'a'), row('a')], false)).toEqual({ kind: 'one', productId: 'a' })
+    expect(savedProducts([row('m', 'a'), row('s', 'a'), row('a')], false)).toEqual({ kind: 'one', productId: 'a', needsCategory: false })
+    // The product's own row decides, whatever its sizes carry.
+    expect(savedProducts([row('m', 'a'), row('a', null, null)], false)).toEqual({ kind: 'one', productId: 'a', needsCategory: true })
     expect(savedProducts([row('a'), row('b')], false)).toEqual({ kind: 'many' })
     expect(savedProducts([row('a')], true)).toEqual({ kind: 'many' })
     expect(savedProducts([row('m', 'gone')], false)).toEqual({ kind: 'many' })
