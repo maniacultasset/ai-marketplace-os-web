@@ -5,7 +5,7 @@ import { isScanPending, matchScans, scanCapLine, scanHeadline, scanItemView, SCA
 const err = (status: number, type: string, message = '', retryAfter: number | null = null) =>
   new ApiError({ status, type: type as ApiError['type'], message, correlationId: 'req-1', details: [], retryAfter })
 const item = (status: string | null, lost = false): ScanItem => ({
-  listingId: 'L1',
+  targetId: 'L1',
   scan: status ? ({ id: 'S1', listing_id: 'L1', status } as ScanItem['scan']) : null,
   lost,
 })
@@ -24,7 +24,7 @@ describe('scan selected model', () => {
       { id: 'S1', listing_id: 'a', status: 'queued' },
       { id: 'S1', listing_id: 'a', status: 'queued' },
     ] as never)
-    expect(out.map((i) => [i.listingId, i.scan?.id ?? null, i.lost])).toEqual([
+    expect(out.map((i) => [i.targetId, i.scan?.id ?? null, i.lost])).toEqual([
       ['a', 'S1', false],
       ['b', 'S1', false],
       ['c', null, true],

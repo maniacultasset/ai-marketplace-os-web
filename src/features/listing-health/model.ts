@@ -102,6 +102,21 @@ const SCAN_FAILURE: Record<string, string> = {
 export const scanFailure = (code: string | null | undefined): string | null => lookup<string | null>(SCAN_FAILURE, code, null)
 
 /**
+ * The same for a listing read from the marketplace. It may have no product in Kuinn, so no line sends
+ * the seller to one: CATEGORY_NOT_MAPPED here means the marketplace's product type fits none of
+ * Kuinn's categories, or more than one (backend listing_health/inputs.py `snapshot_category`).
+ */
+const SNAPSHOT_SCAN_FAILURE: Record<string, string> = {
+  BUDGET_EXCEEDED: 'Today’s health checks are used up. You can check again after 5:30 am IST.',
+  CATEGORY_NOT_MAPPED: 'Kuinn can’t match this kind of product to one of its categories yet, so it can’t score this listing.',
+  JOB_TIMEOUT: 'It took too long. Check it again.',
+  NOT_FOUND: 'Kuinn no longer has this version of the listing.',
+  ...Object.fromEntries(AI_PAUSED_CODES.map((c) => [c, 'AI is paused. Check it again once it is back.'])),
+}
+
+export const snapshotScanFailure = (code: string | null | undefined): string | null => lookup<string | null>(SNAPSHOT_SCAN_FAILURE, code, null)
+
+/**
  * Why a marketplace snapshot was read (ListingSnapshotOut `origin`). `scan_refresh` is the fresh
  * read a scan of a published listing makes (owner-approved 10 Dec).
  * TODO(contract 3.0.0): drop the local widening once `pnpm gen:api` brings `scan_refresh` in.

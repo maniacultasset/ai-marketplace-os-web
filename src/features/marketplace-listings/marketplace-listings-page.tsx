@@ -8,12 +8,15 @@
  * Kuinn" (only while adopt is on), which says first what Kuinn will and will not send later; each
  * refusal is named in plain words and a success links to the new Kuinn listing.
  *
+ * Every row shows its newest health check and offers "Check health", in Kuinn or not (./checks-api.ts;
+ * D10: only a fix needs the listing in Kuinn). A role that may not ask for checks reads the scores.
+ *
  * Behind GET /tenants/me `capabilities.catalog_import_enabled`; Bring into Kuinn also behind
  * `listing_health_adopt_enabled`. A 501 hides what it answers for.
  */
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { newIdempotencyKey, useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -40,6 +43,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
+import { useScanSelectedShown } from '@/features/bulk-review/scan-api'
+import { ScanStartError, ScanUnavailable } from '@/features/bulk-review/scan-selected'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useCurrentMarketplaceAccounts, useMarketplaceAccounts, type MarketplaceAccount } from '@/features/marketplaces/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
@@ -47,6 +52,9 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
 import { useAdoptEnabled, useAdoptSnapshot, useCatalogImportEnabled, useSnapshots, useStartCatalogImport } from './api'
+import { useRecentScans, useSnapshotChecks } from './checks-api'
+import { checkView, scansBySnapshot } from './checks-model'
+import { HealthCell } from './health-cell'
 import {
   adoptOff,
   adoptRefusal,
@@ -263,6 +271,65 @@ function RowAction({
   )
 }
 
+/**
+ * What a row shows that depends on the page (its check, its Bring into Kuinn). Through a context, so
+ * the columns below never change: a new cell function each render would mount every cell again, and a
+ * press would lose the focus and the "Checking…" its screen reader waits for.
+ */
+interface RowParts {
+  health: (s: ListingSnapshot) => ReactNode
+  inKuinn: (s: ListingSnapshot) => boolean
+  action: (s: ListingSnapshot) => ReactNode
+}
+const RowCtx = createContext<RowParts>({ health: () => null, inKuinn: () => false, action: () => null })
+
+function RowPart({ part, s }: { part: keyof RowParts; s: ListingSnapshot }) {
+  const parts = useContext(RowCtx)
+  if (part === 'inKuinn') return <span className="text-ink-2">{parts.inKuinn(s) ? 'Yes' : 'No'}</span>
+  return parts[part](s)
+}
+
+const col = columnHelper<ListingSnapshot>()
+const columns = col.columns([
+  col.display({
+    id: 'listing',
+    header: 'Listing',
+    cell: ({ row }) => (
+      <div className="min-w-0">
+        <p className="truncate font-semibold text-ink">{row.original.title || 'No title in this read'}</p>
+        <p className="truncate font-mono text-caption text-ink-3">
+          SKU {row.original.seller_sku}
+          {row.original.asin ? ` · ASIN ${row.original.asin}` : ''}
+        </p>
+      </div>
+    ),
+    meta: { className: 'max-w-72' },
+  }),
+  col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
+  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
+  col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <RowPart part="inKuinn" s={row.original} /> }),
+  col.display({
+    id: 'read',
+    header: 'Last read',
+    cell: ({ row }) => (
+      <span className="text-ink-2 tabular-nums">
+        {clock(row.original.fetched_at)}
+        <span className="block text-caption text-ink-3">{ORIGIN_LABEL[row.original.origin]}</span>
+      </span>
+    ),
+  }),
+  col.display({
+    id: 'action',
+    header: () => <span className="sr-only">Action</span>,
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <RowPart part="action" s={row.original} />
+      </div>
+    ),
+    meta: { className: 'w-44 text-right' },
+  }),
+])
+
 export type OnMarketplaceListingsSearch = (patch: Partial<MarketplaceListingsSearch>) => void
 
 export function MarketplaceListingsPage({ search, onSearch }: { search: MarketplaceListingsSearch; onSearch: OnMarketplaceListingsSearch }) {
@@ -285,6 +352,15 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   useEffect(() => {
     if (answered) resultsRef.current?.focus()
   }, [answered])
+  const checks = useSnapshotChecks()
+  const recent = useRecentScans()
+  const known = useMemo(() => scansBySnapshot(recent.data?.rows ?? []), [recent.data])
+  const canCheck = useScanSelectedShown() && !checks.hidden
+  // A refused check is said above the list, which can be far from the button: focus goes there.
+  const refusedRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (checks.error) refusedRef.current?.focus()
+  }, [checks.error])
 
   if (profile.isPending)
     return (
@@ -340,45 +416,25 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const pendingId = adopt.isPending ? adopt.variables?.snapshotId : undefined
   const inKuinn = (s: ListingSnapshot) => s.in_kuinn || adopted.has(s.id)
 
-  const col = columnHelper<ListingSnapshot>()
-  const columns = col.columns([
-    col.display({
-      id: 'listing',
-      header: 'Listing',
-      cell: ({ row }) => (
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-ink">{row.original.title || 'No title in this read'}</p>
-          <p className="truncate font-mono text-caption text-ink-3">
-            SKU {row.original.seller_sku}
-            {row.original.asin ? ` · ASIN ${row.original.asin}` : ''}
-          </p>
-        </div>
-      ),
-      meta: { className: 'max-w-96' },
-    }),
-    col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
-    col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <span className="text-ink-2">{inKuinn(row.original) ? 'Yes' : 'No'}</span> }),
-    col.display({
-      id: 'read',
-      header: 'Last read',
-      cell: ({ row }) => (
-        <span className="text-ink-2 tabular-nums">
-          {clock(row.original.fetched_at)}
-          <span className="block text-caption text-ink-3">{ORIGIN_LABEL[row.original.origin]}</span>
-        </span>
-      ),
-    }),
-    col.display({
-      id: 'action',
-      header: () => <span className="sr-only">Action</span>,
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <RowAction s={row.original} adoptedListingId={adopted.get(row.original.id)} adoptable={adoptable} pending={pendingId === row.original.id} busy={adopt.isPending} onAdopt={setConfirm} />
-        </div>
-      ),
-      meta: { className: 'w-44 text-right' },
-    }),
-  ])
+  const itemOf = new Map(checks.items.map((i) => [i.targetId, i]))
+  const healthCell = (s: ListingSnapshot) => (
+    <HealthCell
+      view={checkView(itemOf.get(s.id), known.get(s.id))}
+      checks={recent.data ? 'ready' : recent.isError ? 'error' : 'loading'}
+      name={rowName(s)}
+      canCheck={canCheck}
+      starting={checks.starting.has(s.id)}
+      onCheck={() => void checks.start([s.id])}
+    />
+  )
+
+  const rowParts: RowParts = {
+    health: healthCell,
+    inKuinn,
+    action: (s) => (
+      <RowAction s={s} adoptedListingId={adopted.get(s.id)} adoptable={adoptable} pending={pendingId === s.id} busy={adopt.isPending} onAdopt={setConfirm} />
+    ),
+  }
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-3">
@@ -428,6 +484,16 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
           {/* Only once the accounts read lands: a failed read must not claim there is no Amazon account. */}
           {mayImport && current.data ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} /> : null}
           <AdoptResults results={results} onClose={() => setResults([])} focusRef={resultsRef} />
+          {checks.error ? (
+            <div ref={refusedRef} tabIndex={-1} className="outline-none">
+              {checks.hidden ? (
+                <ScanUnavailable kind="snapshot" onClose={checks.clearError} />
+              ) : (
+                <ScanStartError kind="snapshot" error={checks.error} onClose={checks.clearError} />
+              )}
+            </div>
+          ) : null}
+          <RowCtx.Provider value={rowParts}>
           <DataTable<ListingSnapshot>
             label="Marketplace listings"
             data={list.rows}
@@ -439,6 +505,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
             isLoadingMore={list.isFetchingNextPage}
             columns={columns}
             getRowId={(s) => s.id}
+            // The health column needs the room: between 1024 and 1280 px the rows stay cards.
+            cardBreakpoint="xl"
             toolbar={toolbar}
             renderCard={(s) => (
               <LaCard pad="sm" className="flex flex-col gap-2">
@@ -450,7 +518,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                   <StateChip s={s} />
                   <span className="text-small text-ink-2">{inKuinn(s) ? 'In Kuinn' : 'Not in Kuinn'} · read {clock(s.fetched_at)}</span>
                 </div>
-                <RowAction s={s} adoptedListingId={adopted.get(s.id)} adoptable={adoptable} pending={pendingId === s.id} busy={adopt.isPending} onAdopt={setConfirm} />
+                {rowParts.health(s)}
+                {rowParts.action(s)}
               </LaCard>
             )}
             empty={
@@ -463,6 +532,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
               />
             }
           />
+          </RowCtx.Provider>
         </div>
       )}
       {/* What Bring into Kuinn does, before it does it. */}

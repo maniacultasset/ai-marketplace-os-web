@@ -187,7 +187,8 @@ export function keysFor(tid: string) {
     /**
      * V2 Week 2 Listing Health reads that are not one listing's: the marketplace listings (latest
      * reads) and whether any fix has run for the brand. `all()` prefixes both: after a catalog
-     * import or a Bring into Kuinn invalidate `snapshots()` (every filter).
+     * import or a Bring into Kuinn invalidate `snapshots()` (every filter). `scans()` prefixes the
+     * finished health checks read for those rows: after a check ends invalidate it.
      */
     listingHealth: {
       all: () => [...T, 'listing-health'] as const,
@@ -199,6 +200,11 @@ export function keysFor(tid: string) {
           'snapshots',
           { accountId: f.accountId ?? null, inKuinn: f.inKuinn ?? null, suppressed: f.suppressed ?? null },
         ] as const,
+      scans: () => [...T, 'listing-health', 'scans'] as const,
+      /** GET /listing-health/scans (the brand's newest finished checks, for the row scores). */
+      recentScans: () => [...T, 'listing-health', 'scans', 'recent'] as const,
+      /** Not a read: the checks this browser started that still run, so coming back follows them. */
+      runningChecks: () => [...T, 'listing-health', 'running-checks'] as const,
     },
     /** V2 bulk draft runs: GET /batches/{batch_id} and its failed rows under the same prefix. */
     batches: {

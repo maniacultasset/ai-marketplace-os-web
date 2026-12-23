@@ -1,0 +1,67 @@
+/**
+ * The health of one Marketplace listings row: the newest score, a check that runs, or why the last
+ * one gave no result, and "Check health". A reviewer reads the score and has no button.
+ */
+import { ScanScoreLine } from '@/components/la'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import type { CheckView } from './checks-model'
+
+export type RowChecks =
+  /** The finished checks are still being read, or could not be: the row claims neither a score nor none. */
+  'loading' | 'error' | 'ready'
+
+export function HealthCell({
+  view,
+  checks,
+  name,
+  canCheck,
+  starting,
+  onCheck,
+}: {
+  view: CheckView
+  checks: RowChecks
+  /** The listing's name, for the button's accessible name. */
+  name: string
+  canCheck: boolean
+  /** Its request is on its way. */
+  starting: boolean
+  onCheck: () => void
+}) {
+  const checking = view.checking || starting
+  const known = view.score || view.note
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5 whitespace-normal" data-testid="health-cell">
+      <div aria-live="polite" className="flex min-w-0 flex-col items-start gap-1">
+        {view.score ? <ScanScoreLine summary={view.score} className="items-start text-left" /> : null}
+        {checking ? (
+          // The button says it to the eye; this says it once to a screen reader.
+          <span className={canCheck ? 'sr-only' : 'text-small text-ink-2'}>Checking…</span>
+        ) : view.note ? (
+          <span className="max-w-72 text-caption text-ink-2" data-testid="check-note">
+            {view.note}
+          </span>
+        ) : view.score ? null : checks === 'loading' ? (
+          <Skeleton className="h-4 w-24" />
+        ) : (
+          <span className="text-caption text-ink-3">{checks === 'error' ? 'Couldn’t load earlier checks' : 'No recent check'}</span>
+        )}
+      </div>
+      {canCheck ? (
+        // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-disabled={checking || undefined}
+          onClick={checking ? undefined : onCheck}
+          data-testid={checking ? 'checking' : 'check-health'}
+        >
+          {checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+          {checking ? 'Checking…' : known ? 'Check again' : 'Check health'}
+          <span className="sr-only"> {name}</span>
+        </Button>
+      ) : null}
+    </div>
+  )
+}
