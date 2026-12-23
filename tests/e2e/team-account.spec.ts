@@ -248,7 +248,7 @@ test.describe('team and account', () => {
     await expect(page.getByText('Not set')).toBeVisible()
     // Codes for support stay closed until asked for.
     await expect(page.getByTestId('account-brand-id')).toBeHidden()
-    await page.getByText('Details for support').click()
+    await page.getByTestId('support-details').locator('summary').click()
     await expect(page.getByTestId('account-brand-id')).toBeVisible()
     await expect(page.getByTestId('account-brand-id')).toHaveText(TENANTS.acme.id)
     const memberships = page.getByTestId('membership-row')

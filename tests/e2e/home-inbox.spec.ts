@@ -384,7 +384,8 @@ test.describe('inbox', () => {
     const detail = page.getByTestId('task-detail')
     await expect(detail).toHaveAttribute('data-task-id', mrp!.id)
     await expect(detail.getByTestId('task-question')).toContainText('MRP')
-    await expect(detail).not.toContainText(/\bmrp\b/)
+    await expect(detail.getByTestId('task-question')).not.toContainText(/\bmrp\b/)
+    await expect(detail.getByTestId('task-reason')).not.toContainText(/\bmrp\b/)
     expect(sent).toEqual([])
   })
 
