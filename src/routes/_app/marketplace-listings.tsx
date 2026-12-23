@@ -6,7 +6,7 @@ import { marketplaceListingsSearchSchema, type MarketplaceListingsSearch } from 
 // V2 Week 2 marketplace listings (catalog import and Bring into Kuinn), behind GET /tenants/me
 // capabilities.catalog_import_enabled. Draft pending the team's flow review.
 export const Route = createFileRoute('/_app/marketplace-listings')({
-  staticData: { title: 'Marketplace listings' },
+  staticData: { title: 'Listings on Amazon' },
   validateSearch: zodValidator(marketplaceListingsSearchSchema),
   component: MarketplaceListingsRoute,
 })

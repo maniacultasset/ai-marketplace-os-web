@@ -156,7 +156,7 @@ test.describe('products', () => {
 
   test('a finished import refreshes a cached product detail', async ({ page }) => {
     test.setTimeout(120_000)
-    // Spreadsheet import lives under Add products (chooser -> Bulk upload, /add/bulk).
+    // Spreadsheet import lives under Add products (chooser -> Upload a spreadsheet, /add/bulk).
     await loginAs(page, USERS.bharat.operator, '/add/bulk')
     const sku = `PW-${RUN}-imp`
     const upload = async (title: string) => {
