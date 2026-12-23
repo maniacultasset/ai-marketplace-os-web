@@ -86,31 +86,41 @@ export function useSnapshotScan(snapshotId: string, scanId: string | null) {
 }
 
 /**
- * The listing behind a snapshot id. There is no route for one, so the list is walked; the row the
- * seller came from shows meanwhile. `replaced`: the whole list was read without it, so a newer read of
- * the listing took its place (the list has only the latest of each).
+ * The listing behind a snapshot id. There is no route for one, so the list is walked until it is found;
+ * the row the seller came from shows meanwhile, and stays when the walk stops early without it.
+ * `replaced`: the whole list was read without it, so a newer read of the listing took its place (the
+ * list has only the latest of each). No row and not replaced: Kuinn cannot tell which listing it is.
  */
 export function useSnapshot(snapshotId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
   const on = useListingHealthEnabled()
+  const key = keys.listingHealth.snapshot(snapshotId)
+  /** The row as this browser read it last: here before, or on the list. */
+  const seen = (): ListingSnapshot | null => {
+    const own = qc.getQueryData<{ row: ListingSnapshot | null }>(key)?.row
+    if (own) return own
+    for (const [, data] of qc.getQueriesData<InfiniteData<Page<ListingSnapshot>>>({ queryKey: keys.listingHealth.snapshots() })) {
+      const row = data?.pages?.flatMap((p) => p.data).find((r) => r.id === snapshotId)
+      if (row) return row
+    }
+    return null
+  }
   return useQuery({
-    queryKey: keys.listingHealth.snapshot(snapshotId),
+    queryKey: key,
     enabled: on,
     queryFn: async () => {
       const { rows, truncated } = await walkPages<ListingSnapshot>(
         (cursor) => unwrap(api.GET('/listing-health/snapshots', { params: { query: { limit: 200, cursor } } })),
         RECENT_PAGES,
+        (page) => page.some((r) => r.id === snapshotId),
       )
       const row = rows.find((r) => r.id === snapshotId) ?? null
-      return { row, replaced: !row && !truncated }
+      return { row: row ?? (truncated ? seen() : null), replaced: !row && !truncated }
     },
     placeholderData: () => {
-      for (const [, data] of qc.getQueriesData<InfiniteData<Page<ListingSnapshot>>>({ queryKey: keys.listingHealth.snapshots() })) {
-        const row = data?.pages?.flatMap((p) => p.data).find((r) => r.id === snapshotId)
-        if (row) return { row, replaced: false }
-      }
-      return undefined
+      const row = seen()
+      return row ? { row, replaced: false } : undefined
     },
   })
 }

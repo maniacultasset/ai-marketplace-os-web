@@ -175,7 +175,21 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
           >
             It is not in Kuinn. {adopt.allowed ? `Bring it into Kuinn to fix it here, or change it on ${market}.` : `Change it on ${market}.`}
           </Banner>
-        ) : null}
+        ) : snapshot.isPending ? null : (
+          // The listing was not found, and that is not known to mean anything: claim nothing about it.
+          <Banner
+            tone="neutral"
+            title="You can only read this report here"
+            data-testid="read-only"
+            action={
+              <Button variant="secondary" size="sm" asChild>
+                <Link to="/marketplace-listings">Open Marketplace listings</Link>
+              </Button>
+            }
+          >
+            To change the listing, find it in Marketplace listings.
+          </Banner>
+        )}
         {checks.error ? (
           <div ref={refusedRef} tabIndex={-1} className="outline-none">
             {checks.hidden ? (

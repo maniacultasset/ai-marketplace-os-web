@@ -219,6 +219,49 @@ describe('the report of a listing that is not in Kuinn', () => {
     expect(screen.queryByTestId('adopt')).toBeNull()
   })
 
+  it('stops reading the list at the page that has the listing', async () => {
+    const { calls } = setup(<SnapshotReportPage snapshotId="s1" />, {
+      ...reported(),
+      'GET /listing-health/snapshots': () => json(200, { data: [snap('s1')], page: { has_more: true, limit: 200, next_cursor: 'c' } }),
+    })
+    await waitFor(() => expect(screen.getByTestId('description').textContent).toContain('Kurta s1'))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(calls.filter((c) => c.path === '/listing-health/snapshots')).toHaveLength(1)
+  })
+
+  describe('when the catalog is too large to find the listing in', () => {
+    const large = { ...reported(), 'GET /listing-health/snapshots': () => json(200, { data: [snap('s9')], page: { has_more: true, limit: 200, next_cursor: 'c' } }) }
+    const walked = (calls: { path: string }[]) => calls.filter((c) => c.path === '/listing-health/snapshots').length
+
+    it('keeps the row the seller came from, also after the list is read again', async () => {
+      // As the list page left it, on a page the walk does not reach.
+      queryClient.setQueryData(['t', 't1', 'listing-health', 'snapshots', { accountId: null, inKuinn: null, suppressed: null }], { pages: [page([snap('s1')])], pageParams: [undefined] })
+      const { calls } = setup(<SnapshotReportPage snapshotId="s1" />, large)
+      const settled = async (reads: number) => {
+        await waitFor(() => expect(walked(calls)).toBe(reads))
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+        expect(screen.getByTestId('description').textContent).toBe('Kurta s1 · Amazon · SKU SKU-s1')
+        expect(screen.getByTestId('read-only').textContent).toContain('Bring it into Kuinn')
+        expect(screen.getByTestId('adopt')).toBeTruthy()
+      }
+      await settled(5)
+      queryClient.removeQueries({ queryKey: ['t', 't1', 'listing-health', 'snapshots'], predicate: (q) => q.queryKey[4] !== 'one' && typeof q.queryKey[4] === 'object' })
+      await queryClient.invalidateQueries({ queryKey: ['t', 't1', 'listing-health', 'snapshots'] })
+      await settled(10)
+    })
+
+    it('without that row, shows the report as read-only and claims nothing about the listing', async () => {
+      setup(<SnapshotReportPage snapshotId="s1" />, large)
+      const banner = await screen.findByTestId('read-only')
+      expect(banner.textContent).toContain('You can only read this report here')
+      expect(banner.textContent).not.toContain('not in Kuinn')
+      expect(within(banner).getByRole('link').getAttribute('href')).toBe('/marketplace-listings')
+      expect(screen.queryByTestId('adopt')).toBeNull()
+      expect(screen.queryByTestId('replaced')).toBeNull()
+      expect(await screen.findByTestId('health-history')).toBeTruthy()
+    })
+  })
+
   it('shows a failed read with a retry, and a calm page while the switch is off', async () => {
     setup(<SnapshotReportPage snapshotId="s1" />, { 'GET /listing-health/scans': () => envelope(500, 'INTERNAL_ERROR', 'm') })
     expect(await screen.findByText('Couldn’t load the health report', undefined, { timeout: 15_000 })).toBeTruthy()
