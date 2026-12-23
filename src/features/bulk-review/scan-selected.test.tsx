@@ -48,6 +48,7 @@ vi.mock('@/features/listings/api', () => ({
 }))
 
 const { BulkReviewPage } = await import('./bulk-review-page')
+const { ScanResult } = await import('./scan-selected')
 
 const listing = (id: string, product = 'p1') => ({
   id,
@@ -195,6 +196,26 @@ describe('Scan selected', () => {
     await waitFor(() => expect(result.textContent).toContain('1 scanned · 1 running'), { timeout: 4000 })
     const links = within(result).getAllByTestId('scan-item').map((i) => i.querySelector('a')!.getAttribute('data-scan'))
     expect(links).toEqual([null, 'S2'])
+  })
+
+  it('a row no longer followed here still links to its scan, unless it ended or never had one', () => {
+    const scan = (id: string, listing_id: string, status: 'queued' | 'running' | 'succeeded') => ({ id, listing_id, status })
+    render(
+      <ScanResult
+        items={[
+          { listingId: 'a', scan: scan('S1', 'a', 'running'), lost: true },
+          { listingId: 'b', scan: scan('S2', 'b', 'queued'), lost: true },
+          { listingId: 'c', scan: scan('S3', 'c', 'succeeded'), lost: false },
+          { listingId: 'd', scan: null, lost: true },
+        ]}
+        names={new Map()}
+        onClose={() => undefined}
+        focusRef={{ current: null }}
+      />,
+    )
+    const rows = screen.getAllByTestId('scan-item')
+    expect(rows[0]!.textContent).toContain('Not followed here any more')
+    expect(rows.map((r) => r.querySelector('a')!.getAttribute('data-scan'))).toEqual(['S1', 'S2', null, null])
   })
 
   it('matches answers by position: two targets that share one scan both show it', async () => {
