@@ -1,5 +1,5 @@
 /**
- * Bring into Kuinn, as Marketplace listings and a listing's read-only health report offer it: the
+ * Bring into Kuinn, as Listings on Amazon and a listing's read-only health report offer it: the
  * promise before it starts, one at a time, and every answer in words.
  */
 import { Link } from '@tanstack/react-router'

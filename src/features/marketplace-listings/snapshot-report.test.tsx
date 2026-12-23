@@ -1,6 +1,6 @@
 /**
  * The read-only health report of a marketplace listing that is not in Kuinn, and the selection check
- * on Marketplace listings (V2 G2), against the real client and a fake fetch: no Fix and no link to a
+ * on Listings on Amazon (V2 G2), against the real client and a fake fetch: no Fix and no link to a
  * product it does not have, Bring into Kuinn where allowed, one press starts one check, and a
  * selection over the server's cap starts nothing.
   */
@@ -183,7 +183,7 @@ describe('the report of a listing that is not in Kuinn', () => {
     await user.click(await screen.findByTestId('adopt-confirm'))
     const refusal = await screen.findByTestId(testId)
     expect(refusal.textContent).not.toMatch(/The list/)
-    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
+    expect(within(refusal).getByRole('link', { name: 'Find it in Listings on Amazon' }).getAttribute('href')).toBe('/marketplace-listings')
     expect(screen.queryByTestId('adopt')).toBeNull()
   })
 
@@ -193,7 +193,7 @@ describe('the report of a listing that is not in Kuinn', () => {
     const refusal = await screen.findByTestId('scan-not-found')
     expect(refusal.textContent).toContain('nothing was checked')
     expect(refusal.textContent).not.toMatch(/The list/)
-    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
+    expect(within(refusal).getByRole('link', { name: 'Find it in Listings on Amazon' }).getAttribute('href')).toBe('/marketplace-listings')
   })
 
   it('offers no Bring into Kuinn while that switch is off', async () => {
@@ -313,7 +313,7 @@ describe('the report of a listing that is not in Kuinn', () => {
   })
 })
 
-const table = () => screen.findByRole('table', { name: 'Marketplace listings' })
+const table = () => screen.findByRole('table', { name: 'Listings on Amazon' })
 
 describe('from the list', () => {
   it('links a scored row to its report: read-only, or the listing’s own health page', async () => {

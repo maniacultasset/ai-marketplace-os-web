@@ -1,5 +1,5 @@
 /**
- * "Check health" on Marketplace listings (V2 G2) against the real client and a fake fetch: one press
+ * "Check health" on Listings on Amazon (V2 G2) against the real client and a fake fetch: one press
  * posts {snapshot_id} once, the row follows its check and shows the band and score as sent, checks of
  * two rows run side by side, a check is followed again after leaving the page, and every refusal,
  * failure and missing permission reads calmly.
@@ -90,7 +90,7 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, role = 'owner')
   return { ...api, user }
 }
 /** The table's health cells, in row order (the small-screen cards repeat them). */
-const cells = async () => within(await screen.findByRole('table', { name: 'Marketplace listings' })).findAllByTestId('health-cell')
+const cells = async () => within(await screen.findByRole('table', { name: 'Listings on Amazon' })).findAllByTestId('health-cell')
 const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'POST' && c.path === '/listing-health/scans')
 const keys = (fetchMock: ReturnType<typeof installFetch>['fetchMock']) =>
   fetchMock.mock.calls
@@ -292,7 +292,7 @@ describe('Check health on a row', () => {
   it('the phone card has the same score and button', async () => {
     const { calls } = setup({ 'POST /listing-health/scans': () => json(202, { data: [scan('N', 's1')] }), 'GET /listing-health/scans/N': () => json(200, scan('N', 's1', 'running')) })
     await cells()
-    const card = within(screen.getByRole('list', { name: 'Marketplace listings' })).getAllByTestId('health-cell')[0]!
+    const card = within(screen.getByRole('list', { name: 'Listings on Amazon' })).getAllByTestId('health-cell')[0]!
     fireEvent.click(within(card).getByTestId('check-health'))
     await within(card).findByTestId('checking')
     expect(posts(calls)).toHaveLength(1)

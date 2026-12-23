@@ -1,5 +1,5 @@
 /**
- * Marketplace listings, /marketplace-listings (V2 Week 2). Draft pending the team's flow review.
+ * Listings on Amazon, /marketplace-listings (V2 Week 2). Draft pending the team's flow review.
  *
  * The latest read of each Amazon listing, including the ones Kuinn did not create, in the server's
  * order and paged with its cursor; filters for in Kuinn, suppressed and the seller account.
@@ -43,6 +43,7 @@ import { ScanResult, ScanStartError, ScanStarting, ScanUnavailable } from '@/fea
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useCurrentMarketplaceAccounts, useMarketplaceAccounts, type MarketplaceAccount } from '@/features/marketplaces/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
@@ -362,7 +363,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   if (!enabled)
     return (
       <Page>
-        <NotFound title="Marketplace listings are not on for this brand" description="Your Kuinn listings are still on the Products page." backTo="/products" backLabel="Go to products" />
+        <NotFound title={`${LISTINGS_ON_AMAZON} is not on for this brand`} description="Your Kuinn listings are still on the Products page." backTo="/products" backLabel="Go to products" />
       </Page>
     )
 
@@ -455,10 +456,10 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
 
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Marketplace listings" description="Your Amazon listings as Kuinn last read them, including the ones Kuinn did not create." />
+      <PageHeader title={LISTINGS_ON_AMAZON} description="Your Amazon listings as Kuinn last read them, including the ones Kuinn did not create." />
       {off ? (
         <LaCard pad="none">
-          <NotAvailableYet title="Marketplace listings are not available yet" description="Your Kuinn listings are still on the Products page." />
+          <NotAvailableYet title={`${LISTINGS_ON_AMAZON} is not available yet`} description="Your Kuinn listings are still on the Products page." />
         </LaCard>
       ) : (
         <div className="flex flex-col gap-4">
@@ -487,7 +488,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
           ) : null}
           <RowCtx.Provider value={rowParts}>
             <DataTable<ListingSnapshot>
-              label="Marketplace listings"
+              label={LISTINGS_ON_AMAZON}
               data={list.rows}
               isLoading={list.isPending}
               error={list.error}

@@ -24,6 +24,7 @@ import { ScanStartError, ScanUnavailable } from '@/features/bulk-review/scan-sel
 import { HealthReportView, HealthSkeleton } from '@/features/listing-health/health-page'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { mpName } from '@/features/listing-flow/format'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { AdoptDialog, AdoptResults, useAdoptFlow } from './adopt'
 import { useSnapshot, useSnapshotChecks, useSnapshotScan, useSnapshotScans } from './checks-api'
 import { checkView } from './checks-model'
@@ -130,11 +131,11 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
             'A listing on the marketplace'
           )
         }
-        breadcrumbs={[{ label: 'Marketplace listings', to: '/marketplace-listings' }, { label: 'Health' }]}
+        breadcrumbs={[{ label: LISTINGS_ON_AMAZON, to: '/marketplace-listings' }, { label: 'Health' }]}
         actions={
           <>
             <Button variant="ghost" size="sm" asChild>
-              <Link to="/marketplace-listings">Back to marketplace listings</Link>
+              <Link to="/marketplace-listings">Back to {LISTINGS_ON_AMAZON}</Link>
             </Button>
             {checkButton}
           </>
@@ -159,7 +160,7 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
           </Banner>
         ) : replaced ? (
           <Banner tone="neutral" title="This is an older version of the listing" data-testid="replaced">
-            Kuinn has read the listing again since. Find it in Marketplace listings to check it as it is now.
+            Kuinn has read the listing again since. Find it in {LISTINGS_ON_AMAZON} to check it as it is now.
           </Banner>
         ) : row ? (
           <Banner
@@ -185,11 +186,11 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
             data-testid="read-only"
             action={
               <Button variant="secondary" size="sm" asChild>
-                <Link to="/marketplace-listings">Open Marketplace listings</Link>
+                <Link to="/marketplace-listings">Open {LISTINGS_ON_AMAZON}</Link>
               </Button>
             }
           >
-            To change the listing, find it in Marketplace listings.
+            To change the listing, find it in {LISTINGS_ON_AMAZON}.
           </Banner>
         )}
         {checks.error ? (
@@ -205,7 +206,7 @@ export function SnapshotReportPage({ snapshotId }: { snapshotId: string }) {
                   <>
                     Kuinn no longer has this version of the listing, so nothing was checked.{' '}
                     <Link to="/marketplace-listings" className="font-semibold hover:underline">
-                      Find it in Marketplace listings
+                      Find it in {LISTINGS_ON_AMAZON}
                     </Link>
                   </>
                 }

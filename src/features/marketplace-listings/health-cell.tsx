@@ -1,5 +1,5 @@
 /**
- * The health of one Marketplace listings row: the newest score, a check that runs, or why the last
+ * The health of one Listings on Amazon row: the newest score, a check that runs, or why the last
  * one gave no result, and "Check health". A reviewer reads the score and has no button.
  */
 import type { ReactNode } from 'react'

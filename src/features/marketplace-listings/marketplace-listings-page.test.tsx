@@ -1,5 +1,5 @@
 /**
- * Marketplace listings (V2 Week 2) against the real client and a fake fetch: the switches, 501,
+ * Listings on Amazon (V2 Week 2) against the real client and a fake fetch: the switches, 501,
  * the list in the server order, the catalog import with its job and cooldown, and Bring into Kuinn
  * with its promise, its success link and each refusal.
  */
@@ -106,8 +106,8 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { importO
   return { ...api, user }
 }
 
-const table = () => screen.getByRole('table', { name: 'Marketplace listings' })
-const rows = async () => within(await screen.findByRole('table', { name: 'Marketplace listings' })).findAllByRole('row')
+const table = () => screen.getByRole('table', { name: 'Listings on Amazon' })
+const rows = async () => within(await screen.findByRole('table', { name: 'Listings on Amazon' })).findAllByRole('row')
 /** The table's Bring into Kuinn buttons (the small-screen cards repeat them). */
 const adoptButtons = () => within(table()).queryAllByTestId('adopt')
 
@@ -126,13 +126,13 @@ afterEach(() => {
 describe('MarketplaceListingsPage', () => {
   it('shows nothing new while the catalog import is off, and reads no listing-health route', async () => {
     const { calls } = setup({}, { importOn: false })
-    expect(await screen.findByText('Marketplace listings are not on for this brand')).toBeTruthy()
+    expect(await screen.findByText('Listings on Amazon is not on for this brand')).toBeTruthy()
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
   })
 
   it('a 501 on the list reads as not available yet, never as an error', async () => {
     setup({ 'GET /listing-health/snapshots': () => envelope(501, 'NOT_IMPLEMENTED') })
-    expect(await screen.findByText('Marketplace listings are not available yet')).toBeTruthy()
+    expect(await screen.findByText('Listings on Amazon is not available yet')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -203,7 +203,7 @@ describe('MarketplaceListingsPage', () => {
     await rows()
     await user.click(screen.getByTestId('import-start'))
     await waitFor(() => expect(screen.queryByTestId('import-card')).toBeNull())
-    expect(screen.getByRole('table', { name: 'Marketplace listings' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Listings on Amazon' })).toBeTruthy()
   })
 
   it('with no Amazon account, offers to connect one instead of importing', async () => {
