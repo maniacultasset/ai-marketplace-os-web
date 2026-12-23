@@ -118,7 +118,7 @@ export function ScanResult({
                   <span className={cn('block', TONE[v.tone])}>
                     {v.tone === 'working' ? <Spinner className="mr-1 inline size-3" aria-hidden /> : null}
                     {v.word}
-                    {gates ? ` ${gates} blocking ${gates === 1 ? 'problem' : 'problems'}.` : ''}
+                    {gates ? ` ${gates} serious ${gates === 1 ? 'problem' : 'problems'} found.` : ''}
                   </span>
                 </span>
                 {s?.status === 'succeeded' && s.band ? (

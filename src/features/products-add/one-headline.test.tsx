@@ -140,6 +140,12 @@ describe('one headline number per listing', () => {
     expect(within(counts).getByTestId('validation-open-issues').textContent).toBe('8')
   }, 60_000)
 
+  it('Validation tab: a clean draft says nothing blocks approval, not that nothing is left to fix', async () => {
+    const passed = { passed: true, blocking_count: 0, warning_count: 0 }
+    open('/products/p1?tab=validation', { status: 'validated', status_reason: null, display_state: 'ready_to_approve', needs_you_count: 0 }, [], passed)
+    expect((await screen.findByTestId('validation-to-fix', {}, wait)).textContent).toBe('Nothing blocks approval')
+  }, 60_000)
+
   it('Validation tab: never "0 to fix", and warnings alone open the counts', async () => {
     const passed = { passed: true, blocking_count: 0, warning_count: 2 }
     open('/products/p1?tab=validation', { status: 'blocked', status_reason: 'rejected', display_state: 'blocked', needs_you_count: 0 }, [], passed)

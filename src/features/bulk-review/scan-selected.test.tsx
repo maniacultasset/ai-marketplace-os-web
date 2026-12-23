@@ -231,7 +231,7 @@ describe('Scan selected', () => {
     await waitFor(() => expect(result.textContent).toContain('3 scanned · 1 not followed here'), { timeout: 4000 })
     const items = within(result).getAllByTestId('scan-item')
     expect(items).toHaveLength(4)
-    expect(items[2]!.textContent).toContain('1 blocking problem.')
+    expect(items[2]!.textContent).toContain('1 serious problem found.')
     expect(items[3]!.textContent).toContain('no answer')
   })
 

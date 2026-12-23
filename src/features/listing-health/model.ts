@@ -17,6 +17,7 @@ export type HealthFixDetail = V1Paths['/listing-health/fixes/{fix_id}']['get']['
 export type HealthFixAccepted = Schema<'HealthFixAcceptedOut'>
 export type HealthFixEvent = Schema<'HealthFixEventOut'>
 export type HealthFixCheck = Schema<'HealthFixCheckOut'>
+type ListingStatus = Schema<'ListingStatus'>
 export type FixState = HealthFix['state']
 export type ScanStatus = HealthScan['status']
 
@@ -45,6 +46,17 @@ export const isCurrentScan = (scan: Omit<PickableScan, 'status'>, listing: Scann
 export function scanForListing<T extends PickableScan>(scans: readonly T[], listing: ScannedListing | null | undefined): T | null {
   const done = scans.filter((s) => s.status === 'succeeded')
   return done.find((s) => isCurrentScan(s, listing)) ?? done[0] ?? null
+}
+
+/**
+ * Review's sentence for a Critical score. The score is advice: the listing can still be approved, so
+ * it never says "blocks". It names no actor, because a reviewer approves but may not edit. A problem
+ * found on an earlier version may be gone, and a sent listing has no approval ahead of it.
+ */
+export function criticalLine({ status, earlier }: { status: ListingStatus; earlier: boolean }): string {
+  if (earlier) return 'Kuinn found a serious problem in an earlier version. This version has no score yet.'
+  if (status === 'published' || status === 'publishing') return 'Kuinn found a serious problem.'
+  return `Kuinn found a serious problem. It should be fixed before ${status === 'approved' ? 'this is sent' : 'approval'}.`
 }
 
 export const SCAN_REASON: Record<HealthScan['reason'], string> = {

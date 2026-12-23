@@ -1,7 +1,8 @@
 /**
  * Draft score summary on the V1 Review screen, above Quality gates (V2 Week 1, FE-W1-06): the
  * scan of the listing as it is now (else the newest finished scan) as a compact score with its band,
- * coverage and confidence, and a link to the health page.
+ * coverage and confidence, and a link to the health page. The score never stops an approval, so a
+ * Critical one says what was found and that it should be fixed first, never that it blocks.
  *
  * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, and while
  * the scans answer 404 or 501 (the frontend ships before the backend) or fail. With no finished
@@ -9,12 +10,12 @@
  */
 import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
-import { isCritical } from '@/components/la/health-model'
+import { isCritical, recommendationText } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
 import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
-import { dataAsOf, isCurrentScan, scanForListing, scannedText } from './model'
+import { criticalLine, dataAsOf, isCurrentScan, scanForListing, scannedText } from './model'
 
 export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'status'> }) {
   const enabled = useListingHealthEnabled()
@@ -40,6 +41,8 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   if (!report) return null
   const asOf = dataAsOf(report)
   const earlier = !isCurrentScan(pick, listing)
+  // What was found, in the report's own words. A hard gate alone may come with no Critical issue.
+  const found = report.issues?.find((i) => i.severity === 'critical')
   return (
     <LaCard data-testid="draft-score-card">
       <ScoreSummary
@@ -47,7 +50,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
         overall={report.overall}
         compliance={report.compliance_status?.state}
         compact
-        title="Draft score"
+        title="Health score"
         action={
           <Button variant="ghost" size="sm" asChild>
             <Link to="/listings/$listingId/health" params={{ listingId: listing.id }} data-testid="open-health">
@@ -57,7 +60,10 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
         }
       />
       {isCritical(report) ? (
-        <p className="mt-3 text-small font-semibold text-danger-ink">A verified problem blocks this listing.</p>
+        <div className="mt-3 text-small break-words text-danger-ink" data-testid="draft-score-critical">
+          <p className="font-semibold">{criticalLine({ status: listing.status, earlier })}</p>
+          {found ? <p className="mt-0.5">{recommendationText(found.recommendation)}</p> : null}
+        </div>
       ) : null}
       <p className="mt-2 text-caption text-ink-3" data-testid="scanned-at">
         {[scannedText(scan.data!), asOf ? `Data as of ${clock(asOf)}` : null, earlier ? 'Scored on an earlier version of this listing' : null].filter(Boolean).join(' · ')}

@@ -1291,7 +1291,8 @@ function ValidationCard({
   const held = rulesPassed && !clean && mappingErrors != null
   // The one number on the card: the listing's headline count when the server gives one.
   const toFix = blockers || blocking + mapping
-  const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing to fix before approval' : null
+  // Clean is about approval only: a health score may still ask for a fix, and it blocks nothing.
+  const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing blocks approval' : null
   return (
     <LaCard className={CARD_FRAME} aria-busy={pending || undefined}>
       <div className="flex items-center justify-between gap-2">

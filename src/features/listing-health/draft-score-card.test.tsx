@@ -64,7 +64,7 @@ describe('DraftScoreCard', () => {
       'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report }),
     })
     const card = await screen.findByTestId('draft-score-card')
-    expect(card.textContent).toContain('Draft score')
+    expect(card.textContent).toContain('Health score')
     expect(card.textContent).toContain('Needs work')
     expect(card.textContent).toContain('Based on 100% of the checks.')
     expect(card.textContent).toContain('High confidence')
@@ -74,15 +74,42 @@ describe('DraftScoreCard', () => {
     expect(calls.find((c) => c.path === '/listing-health/scans')?.query).toContain('listing_id=l1')
   })
 
-  it('a critical draft says the fact and links to health, with no second instruction', async () => {
-    setup({
-      'GET /listing-health/scans': () => json(200, page([summary('s2', 'v2')])),
-      'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', 'v2'), report: critical }),
-    })
-    const card = await screen.findByTestId('draft-score-card')
-    expect(card.textContent).toContain('A verified problem blocks this listing.')
-    expect(card.textContent).not.toContain('to see it first')
+  const criticalSetup = (body: unknown, status: ListingStatus, version = 'v2') =>
+    setup(
+      {
+        'GET /listing-health/scans': () => json(200, page([summary('s2', version)])),
+        'GET /listing-health/scans/s2': () => json(200, { ...summary('s2', version), report: body }),
+      },
+      true,
+      status,
+    )
+
+  it.each(['validated', 'needs_review', 'blocked'] as const)('a critical score on a %s draft says what was found and to fix it first, never that it blocks', async (status) => {
+    criticalSetup(critical, status)
+    const line = await screen.findByTestId('draft-score-critical')
+    expect(line.textContent).toBe("Kuinn found a serious problem. It should be fixed before approval.Remove 'Organic' from the title or add the certification fact")
+    expect(screen.getByTestId('draft-score-card').textContent).not.toMatch(/block/i)
     expect(screen.getAllByTestId('open-health')).toHaveLength(1)
+  })
+
+  it('a hard gate with no critical issue still says a problem was found, with no check code', async () => {
+    criticalSetup({ ...critical, issues: critical.issues.filter((i) => i.severity !== 'critical') }, 'validated')
+    expect((await screen.findByTestId('draft-score-critical')).textContent).toBe('Kuinn found a serious problem. It should be fixed before approval.')
+    expect(screen.getByTestId('draft-score-card').textContent).not.toContain('T06')
+  })
+
+  it('a critical score never asks for a fix before an approval that is already given', async () => {
+    criticalSetup(critical, 'approved')
+    expect((await screen.findByTestId('draft-score-critical')).textContent).toContain('It should be fixed before this is sent.')
+    cleanup()
+    queryClient.clear()
+    criticalSetup(critical, 'published')
+    expect((await screen.findByTestId('draft-score-critical')).textContent).toMatch(/^Kuinn found a serious problem\.Remove/)
+  })
+
+  it('a critical score of an earlier version does not say this version has the problem', async () => {
+    criticalSetup(critical, 'validated', 'v1')
+    expect((await screen.findByTestId('draft-score-critical')).textContent).toContain('in an earlier version. This version has no score yet.')
   })
 
   it('reads Not enough data, with no number, when the overall band is low coverage', async () => {

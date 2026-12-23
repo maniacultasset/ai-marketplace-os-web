@@ -158,7 +158,8 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':
     default:
-      return h('Nothing to do right now', 'Kuinn has nothing to fix on this listing.', 'neutral')
+      // About Kuinn's own work only: the listing may still wait for approval or have a low health score.
+      return h('No fix is running', 'Kuinn is not changing this listing right now.', 'neutral')
   }
 }
 
