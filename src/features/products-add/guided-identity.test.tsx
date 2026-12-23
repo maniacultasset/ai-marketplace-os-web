@@ -5,13 +5,14 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
+const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
     <a href={to} {...rest}>
       {children}
     </a>
   ),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }))
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
@@ -36,12 +37,12 @@ vi.mock('@/api/client', async (orig) => ({
 
 const { GuidedForm } = await import('./guided-form')
 
-function setup(listOn: ('amazon' | 'flipkart')[], pending = false) {
+function setup(listOn: ('amazon' | 'flipkart')[], pending = false, photosFirst = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <GuidedForm listOn={listOn} listOnPending={pending} />
+        <GuidedForm listOn={listOn} listOnPending={pending} photosFirst={photosFirst} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -51,6 +52,7 @@ const labelOf = (id: string) => document.querySelector(`label[for="${id}"]`)!
 
 beforeEach(() => {
   localStorage.clear()
+  navigate.mockClear()
   mayWrite = true
   aiPaused = false
   suggestOn = false
@@ -204,5 +206,39 @@ describe('Guided form: the default marketplaces', () => {
     open()
     expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
     expect(screen.queryByTestId('guided-send-note')).toBeNull()
+  })
+})
+
+describe('Guided form: "Photos and basics" (start=photos)', () => {
+  const heading = () => screen.getByRole('heading', { level: 2, name: /^(Photos|Identity|Category|Size chart|Price)$/ }).textContent
+
+  it('opens on the photos, then asks for the name and SKU, and never comes back to the photos', async () => {
+    setup(['amazon'], false, true)
+    expect(heading()).toBe('Photos')
+    expect(screen.getByText('Section 1 of 9')).toBeTruthy()
+    expect(screen.getByText('Add the front photo, then the name and SKU. Kuinn reads what it can from the photo and you confirm.')).toBeTruthy()
+    const next = () => screen.getByTestId('guided-step')
+    expect(next().textContent).toBe('Next: Name and SKU')
+    await userEvent.click(next())
+    expect(heading()).toBe('Identity')
+    expect(next().textContent).toBe('Next: Category')
+    await userEvent.click(screen.getByRole('button', { name: /^Size chart/ }))
+    expect(next().textContent).toBe('Next: Price')
+  })
+
+  it('Back from the photos returns to the Add page, and from the name to the photos', async () => {
+    setup(['amazon'], false, true)
+    await userEvent.click(screen.getByTestId('guided-step'))
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(heading()).toBe('Photos')
+    expect(navigate).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/add' })
+  })
+
+  it('the plain form keeps its order and its line', () => {
+    setup(['amazon'])
+    expect(heading()).toBe('Identity')
+    expect(screen.getByText('Fill in what you know. Only the name, SKU and category are needed to save.')).toBeTruthy()
   })
 })

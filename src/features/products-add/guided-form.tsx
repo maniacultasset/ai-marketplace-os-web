@@ -211,14 +211,20 @@ async function skuTaken(sku: string): Promise<SkuAvailability | null> {
   }
 }
 
+/** The same nine sections with Photos in front: Next never comes back to it, and Back from it leaves the form. */
+const PHOTOS_FIRST = [...SECTIONS.filter((s) => s.id === 'media'), ...SECTIONS.filter((s) => s.id !== 'media')]
+
 export function GuidedForm({
   listOn,
   listOnPending = false,
-  startAt = 'identity',
+  photosFirst = false,
+  startAt = photosFirst ? 'media' : 'identity',
 }: {
   listOn: Marketplace[]
   /** The default marketplaces are still being read: saving waits, so a product never misses its draft. */
   listOnPending?: boolean
+  /** "Photos and basics": the photos come first, then the name and SKU, then the rest as usual. */
+  photosFirst?: boolean
   startAt?: SectionId
 }) {
   const navigate = useNavigate()
@@ -687,9 +693,10 @@ export function GuidedForm({
   }
 
   const sectionLabel = sectionLabelFor(section, home)
-  const idx = SECTIONS.findIndex((s) => s.id === section)
+  const order = photosFirst ? PHOTOS_FIRST : SECTIONS
+  const idx = order.findIndex((s) => s.id === section)
   const isPending = busy !== null
-  const nextSection = SECTIONS[idx + 1]
+  const nextSection = order[idx + 1]
   const phaseLabel = phase ? PHASE_LABEL(phase) : null
   // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
   // may ask for it, and the category is not left for later.
@@ -1156,7 +1163,7 @@ export function GuidedForm({
         <ScrollPane as="nav" scrollId="guided-sections" aria-label="Sections" className="border-b border-line bg-canvas px-3.5 py-4 lg:border-r lg:border-b-0 lg:py-6">
           <h2 className="mb-2 px-2.5 font-display text-h3 text-ink">Sections</h2>
           <ul ref={navRef} className="relative flex gap-0.5 overflow-x-auto lg:flex-col">
-            {SECTIONS.map((s) => (
+            {order.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button
                   type="button"
@@ -1189,7 +1196,9 @@ export function GuidedForm({
             </h1>
             <p className="mt-1 text-body text-pretty text-ink-2 [overflow-wrap:anywhere] md:truncate">
               {[values.styleNumber.trim(), values.sku.trim(), values.category.trim() ? categoryLabel(values.category) : values.kuinnSuggests ? 'Category from Kuinn' : values.notListed ? 'Category to add' : null].filter(Boolean).join(' · ') ||
-                'Fill in what you know. Only the name, SKU and category are needed to save.'}
+                (photosFirst
+                  ? 'Add the front photo, then the name and SKU. Kuinn reads what it can from the photo and you confirm.'
+                  : 'Fill in what you know. Only the name, SKU and category are needed to save.')}
             </p>
           </div>
           {created ? (
@@ -1250,7 +1259,7 @@ export function GuidedForm({
           <div key={section} className="flex animate-page-in flex-col gap-4">
             <div>
               <p className="text-caption text-ink-3">
-                Section {idx + 1} of {SECTIONS.length}
+                Section {idx + 1} of {order.length}
               </p>
               <h2 className="mt-0.5 text-h3 text-ink">{sectionLabel}</h2>
             </div>
@@ -1371,7 +1380,7 @@ export function GuidedForm({
           variant="ghost"
           disabled={isPending}
           onClick={() => {
-            if (idx > 0) setSection(SECTIONS[idx - 1]!.id)
+            if (idx > 0) setSection(order[idx - 1]!.id)
             else void navigate({ to: '/add' })
           }}
         >
@@ -1379,7 +1388,7 @@ export function GuidedForm({
         </Button>
         {nextSection ? (
           <Button variant="secondary" disabled={isPending} onClick={() => setSection(nextSection.id)} data-testid="guided-step">
-            Next: {sectionLabelFor(nextSection.id, home)}
+            Next: {photosFirst && section === 'media' ? 'Name and SKU' : sectionLabelFor(nextSection.id, home)}
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
