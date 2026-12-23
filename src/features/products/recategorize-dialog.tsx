@@ -55,7 +55,7 @@ function ChangeCategoryDialog({ productId, current, onClose }: { productId: stri
     change.mutate(value, {
       onSuccess: () => {
         toast.success(`Category changed to ${categoryLabel(value)}`, {
-          description: 'Its drafts moved too. Generate them again to write them for the new category.',
+          description: 'Its drafts moved too. Write them again for the new category.',
         })
         onClose()
       },
@@ -70,7 +70,7 @@ function ChangeCategoryDialog({ productId, current, onClose }: { productId: stri
           <AlertDialogTitle>Change the category?</AlertDialogTitle>
           <AlertDialogDescription>
             It is {categoryLabel(current)} now. Its drafts that were not sent to a marketplace move to the new category and
-            need to be generated again. Nothing is sent.
+            need to be written again. Nothing is sent.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {choices.length ? (

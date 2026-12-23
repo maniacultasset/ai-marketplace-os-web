@@ -138,18 +138,18 @@ describe('listing live screen', () => {
   })
 
   it('publishing on: the old line', () => {
-    expect(notSentHero('Kurta set', 'Amazon').line).toBe('It goes out after a person approves it and it is published.')
+    expect(notSentHero('Kurta set', 'Amazon').line).toBe('Nothing goes to Amazon yet. A person approves it first, then sends it.')
   })
 })
 
 describe('resolution card and Inbox', () => {
   const fixReady = { state: 'fix_ready' as const, attempts: [], cycles_used: 1, max_cycles: 3 as const }
 
-  it('paused: a fix is approved, never "approve to resend"', () => {
+  it('paused: a fix is approved, never "approve to send again"', () => {
     const h = resolutionHeadline(fixReady, { marketplace: 'amazon', publishingPaused: true })
     expect(h.title).toBe('Fix ready to approve')
     expect(`${h.title} ${h.line}`).not.toMatch(/resend|sent again/)
-    expect(resolutionHeadline(fixReady, { marketplace: 'amazon' }).title).toBe('Fix ready: approve to resend')
+    expect(resolutionHeadline(fixReady, { marketplace: 'amazon' }).title).toBe('Fix ready: approve to send again')
   })
 
   it('paused: an account task does not promise a send', () => {

@@ -18,8 +18,10 @@ vi.mock('@/lib/auth', async (orig) => ({
   useSession: () => ({ tenantId: 't1', userId: 'u1' }),
   useMe: () => ({ data: undefined }),
 }))
-vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => false }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => (perm: string) => perm !== 'listing:generate' || mayWrite }))
+vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => aiPaused }))
+let mayWrite = true
+let aiPaused = false
 let suggestOn = false
 let lampsOn = false
 vi.mock('@/features/assist/flags', async (orig) => ({
@@ -49,6 +51,8 @@ const labelOf = (id: string) => document.querySelector(`label[for="${id}"]`)!
 
 beforeEach(() => {
   localStorage.clear()
+  mayWrite = true
+  aiPaused = false
   suggestOn = false
   lampsOn = false
   Element.prototype.hasPointerCapture ??= () => false
@@ -173,11 +177,32 @@ describe('Guided form: the default marketplaces', () => {
     setup([], true)
     const send = screen.getByTestId('guided-send') as HTMLButtonElement
     expect(send.disabled).toBe(true)
-    expect(send.textContent).toBe('Send to agent now')
+    expect(send.textContent).toBe('Save and write listing')
     expect(screen.getByText('Loading marketplaces…')).toBeTruthy()
     expect(screen.queryByText(/No marketplace chosen/)).toBeNull()
     cleanup()
     setup(['amazon'])
     expect((screen.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('says what the send button does, and names it to a screen reader', () => {
+    setup(['amazon'])
+    const send = screen.getByTestId('guided-send')
+    expect(screen.getByTestId('guided-send-note').textContent).toBe('Saves the product and writes the listing. Nothing goes to Amazon until you approve.')
+    expect(send.getAttribute('aria-describedby')).toBe('guided-send-note')
+    cleanup()
+    setup(['amazon', 'flipkart'])
+    expect(screen.getByTestId('guided-send').textContent).toBe('Save and write listings')
+    expect(screen.getByTestId('guided-send-note').textContent).toBe('Saves the product and writes the listings. Nothing goes to a marketplace until you approve.')
+  })
+
+  it.each([
+    ['no marketplace is ticked', () => setup([])],
+    ['AI is paused', () => ((aiPaused = true), setup(['amazon']))],
+    ['the role may not ask for a listing', () => ((mayWrite = false), setup(['amazon']))],
+  ])('promises no listing when %s', (_when, open) => {
+    open()
+    expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
+    expect(screen.queryByTestId('guided-send-note')).toBeNull()
   })
 })

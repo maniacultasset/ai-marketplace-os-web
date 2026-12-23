@@ -284,7 +284,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                   ),
                 },
                 {
-                  term: 'Submitted',
+                  term: 'Sent',
                   value: proof.latest ? `${proof.sentAt ? clock(proof.sentAt) : 'Queued'} · attempt ${proof.attempt}` : <span className="text-ink-2">Not yet</span>,
                 },
                 { term: 'Confirmed', value: proof.confirmedAt ? clock(proof.confirmedAt) : <span className="text-ink-2">Not yet</span> },
@@ -294,7 +294,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           {proof.state !== 'live' && runJob && (listing.status === 'publishing' || (listing.status === 'approved' && !paused)) ? (
             <Button variant="link" size="sm" className="mt-3" asChild>
               <Link to="/runs/$runId" params={{ runId: runJob }}>
-                Watch the publish run
+                Watch it being sent
               </Link>
             </Button>
           ) : null}

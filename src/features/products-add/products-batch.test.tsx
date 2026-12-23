@@ -164,7 +164,7 @@ describe('Add marketplace for a selection', () => {
     const { calls, user } = setup({ routes: { 'POST /listings/generate/batch': accepted } })
     // The third product's listing failed: the server writes it again, so it counts.
     const start = await openFor(user, [0])
-    expect(start.textContent).toBe('Start 3 drafts')
+    expect(start.textContent).toBe('Write 3 listings')
     fireEvent.click(start)
     fireEvent.click(start)
     const progress = await screen.findByTestId('batch-progress')
@@ -201,7 +201,7 @@ describe('Add marketplace for a selection', () => {
   })
 
   it.each([
-    ['nothing left', () => envelope(409, 'INVALID_STATUS_TRANSITION', 'm'), 'Nothing is left to draft'],
+    ['nothing left', () => envelope(409, 'INVALID_STATUS_TRANSITION', 'm'), 'Nothing is left to write'],
     ['a deleted product', () => envelope(404, 'NOT_FOUND', 'm'), 'no longer exists'],
   ])('words %s plainly', async (_name, answer, words) => {
     const { user } = setup({ routes: { 'POST /listings/generate/batch': answer } })
@@ -217,7 +217,7 @@ describe('Add marketplace for a selection', () => {
       },
     })
     await user.click(await openFor(user, [1, 2]))
-    expect((await screen.findByTestId('generate-results')).textContent).toContain('2 drafts queued')
+    expect((await screen.findByTestId('generate-results')).textContent).toContain('2 listings queued')
     expect(sent(calls, '/listings/generate')).toHaveLength(2)
   })
 

@@ -83,15 +83,15 @@ export const isWaitingForSlot = (job: Pick<JobAccepted, 'status' | 'waiting_for_
 export const WAITING_FOR_SLOT = 'Waiting for a free slot'
 
 /**
- * The line under "N drafts queued" when some of them wait for a free slot
- * ("10 drafting, 24 waiting for a free slot. …"), else null so the caller keeps its own text.
+ * The line under "N listings queued" when some of them wait for a free slot
+ * ("10 being written, 24 waiting for a free slot. …"), else null so the caller keeps its own text.
  */
 export function acceptedSummary(outcomes: readonly ItemOutcome[]): string | null {
   const accepted = outcomes.flatMap((o) => (o.kind === 'accepted' ? [o.accepted] : []))
   const waiting = accepted.filter(isWaitingForSlot).length
   if (!waiting) return null
   const drafting = accepted.length - waiting
-  return `${drafting ? `${drafting} drafting, ` : ''}${waiting} waiting for a free slot. Kuinn starts each one as a slot frees up.`
+  return `${drafting ? `${drafting} being written, ` : ''}${waiting} waiting for a free slot. Kuinn starts each one as a slot frees up.`
 }
 
 /** A sentence for a refused generate request. */
@@ -103,9 +103,9 @@ export function generateErrorMessage(err: unknown): string {
   if (err.status === 422 && field === 'product_id') return 'Variants are listed through their style.'
   if (err.type === 'INVALID_STATUS_TRANSITION') return 'Already has a listing there.'
   if (err.status === 404) return 'This product no longer exists.'
-  if (err.status === 403) return 'Your role cannot start generation.'
+  if (err.status === 403) return 'Your role can’t ask for a listing. An owner or operator can.'
   // A 429 is the request rate limit or the daily AI budget; the per-brand cap queues instead (B19).
-  if (err.type === 'BUDGET_EXCEEDED') return 'Today’s AI budget is used up. Drafts can start again after 5:30 am IST.'
+  if (err.type === 'BUDGET_EXCEEDED') return 'Today’s AI budget is used up. Writing can start again after 5:30 am IST.'
   if (err.status === 429)
     return err.retryAfter ? `The request limit was reached. Try again in ${err.retryAfter} s.` : 'The request limit was reached. Try again in a minute.'
   return describeError(err)

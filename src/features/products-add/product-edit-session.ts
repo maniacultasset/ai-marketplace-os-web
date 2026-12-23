@@ -141,7 +141,7 @@ export function useProductEditSession(
       }
       const sent = buildPatch(draftOf(on), d, isVariant, barcodeLevel)
       const after = await update.mutateAsync({ body: sent, etag: on.etag })
-      if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they publish.' })
+      if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
       else toast.info('Nothing changed', { description: 'The product already had these values.' })
       stop()
       return changedOnServer(on, after, isVariant) ? 'saved' : 'unchanged'

@@ -74,14 +74,14 @@ describe('Live screen (tenant capabilities)', () => {
     expect(hero()).not.toMatch(/goes out|Review and approve/)
     expect(screen.getByTestId('live-open-review').textContent).toBe('Open the listing')
     expect(screen.queryByRole('button', { name: /publish|resend/i })).toBeNull()
-    expect(screen.queryByText('Watch the publish run')).toBeNull()
+    expect(screen.queryByText('Watch it being sent')).toBeNull()
   })
 
   it('publishing on: the listing goes out once published, as before', () => {
     s.tenant = { capabilities: { amazon_publishing_enabled: true } }
     render(<LiveScreen listingId="l1" />)
-    expect(hero()).toContain('It goes out after a person approves it and it is published.')
-    expect(screen.getByText('Watch the publish run')).toBeTruthy()
+    expect(hero()).toContain('Nothing goes to Amazon yet. A person approves it first, then sends it.')
+    expect(screen.getByText('Watch it being sent')).toBeTruthy()
   })
 
   it('V2 Week 4: the profit check link shows only while profit is on', () => {

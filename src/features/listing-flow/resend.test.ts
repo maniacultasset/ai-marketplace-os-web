@@ -18,8 +18,8 @@ const input = (over: Partial<ResendInput> = {}, listing: Partial<ResendInput['li
   ...over,
 })
 
-describe('resendView: maker-checker decides who sees "Approve and resend"', () => {
-  it('a teammate who may approve and send sees "Approve and resend"', () => {
+describe('resendView: maker-checker decides who sees "Approve and send again"', () => {
+  it('a teammate who may approve and send sees "Approve and send again"', () => {
     expect(resendView(input())).toEqual({ kind: 'approve_and_resend', state: on })
   })
 

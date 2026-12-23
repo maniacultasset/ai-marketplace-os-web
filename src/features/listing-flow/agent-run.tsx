@@ -3,7 +3,7 @@
  * the run id is the job id (GET /jobs/{id}) and everything else hangs off its listing:
  *   - Progress: run-steps.ts from the job stage and the listing status (never a fake bar);
  *   - Marketplaces: the product's listings (GET /listings?product_id=), the job's progress_pct on
- *     its own lane; supported marketplaces with no listing offer "Draft for <marketplace>";
+ *     its own lane; supported marketplaces with no listing offer "Write for <marketplace>";
  *   - Agent log: GET /listings/{id}/history plus the job's own start and finish.
  * Pause has no API and is not shown.
  */
@@ -67,7 +67,7 @@ import { useProductListings } from './api'
 import { clock, DRAFT_HINT, mpName } from './format'
 import { ListOnButton } from './list-on'
 import { liveProof } from './proof'
-import { useChipContext, usePublishGate } from './publishing'
+import { publishLabel, useChipContext, usePublishGate } from './publishing'
 import { runIsActive, runSteps } from './run-steps'
 import { ActionButton, CardSkeleton, HeadSkeleton, ScreenHead, stepTone, Timeline, TimelineItem, type DotTone } from './ui'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -253,7 +253,7 @@ function RunBody({
       <div className="mb-4 flex flex-col gap-3 empty:hidden">
         {waitingForSlot ? (
           <Banner tone="neutral" role="status" className="animate-page-in" title="Waiting for a free slot" data-testid="waiting-for-slot">
-            Your brand already has the most drafts in progress. Kuinn starts this one as a slot frees up. You can leave this page.
+            Kuinn is already writing as many listings as your brand can have at once. It starts this one as a slot frees up. You can leave this page.
           </Banner>
         ) : null}
         {waiting ? (
@@ -431,13 +431,13 @@ function FailedJobAction({
                 },
                 onError: (e) => {
                   keepOnNetwork(regenKey)(e)
-                  toastError(e, 'Couldn’t start a new generation')
+                  toastError(e, 'Couldn’t start writing again')
                 },
               },
             )
           }
         >
-          {regenerate.isPending ? 'Starting…' : 'Generate again'}
+          {regenerate.isPending ? 'Starting…' : 'Write again'}
         </ActionButton>
       )
     case 'retry-fields':
@@ -478,18 +478,18 @@ function FailedJobAction({
                   if (ok?.job_id) open(ok.job_id)
                   else if (out.failed[0]) {
                     const f = out.failed[0]
-                    toast.error(`Couldn’t publish to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
+                    toast.error(`Couldn’t send to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
                   }
                 },
                 onError: (e) => {
                   keepOnNetwork(publishKey)(e)
-                  toastError(e, 'Couldn’t publish')
+                  toastError(e, 'Couldn’t send it')
                 },
               },
             )
           }
         >
-          {publish.isPending ? 'Publishing…' : actions.publish.label}
+          {publish.isPending ? 'Sending…' : publishLabel(listing, mp)}
         </ActionButton>
       )
     case 'status':
@@ -511,7 +511,7 @@ function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   const at = clock(l.status_changed_at)
   if (run && job.status === 'queued' && job.waiting_for_slot) return 'Waiting for a free slot'
   if (run && (job.status === 'queued' || job.status === 'running')) return `${JOB_KIND_LABEL[job.kind] ?? 'Working'} · attempt ${job.attempt}`
-  if (l.status === 'published') return `Submitted · ${at}`
+  if (l.status === 'published') return `Sent · ${at}`
   if (needsYourInfo(l)) return `${needsYourInfoLabel(l)} · ${at}`
   return `${STATUS_META[l.status].label} · ${at}`
 }
@@ -550,7 +550,7 @@ function LaneAction({ l, quiet = false }: { l: Listing; quiet?: boolean }) {
 const LANE_ROW = 'flex min-h-[72px] flex-wrap items-center gap-3 border-b border-line py-3.5 sm:flex-nowrap first:pt-0 last:border-b-0 last:pb-0'
 /**
  * Chip and action in a fixed grid: chips end on the same line across lanes and an empty action
- * cell keeps its width. The action column fits the longest label, "Draft for Flipkart".
+ * cell keeps its width. The action column fits the longest label, "Write for Flipkart".
  */
 const LANE_TRAIL = 'ml-auto grid shrink-0 grid-cols-[auto_9rem] items-center justify-items-end gap-3'
 

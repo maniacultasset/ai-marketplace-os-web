@@ -30,7 +30,7 @@ export function archiveBlock(listings: readonly (Listing | undefined)[]): string
 const REFUSAL: Record<string, string> = {
   INVALID_STATUS_TRANSITION: 'A listing was sent to a marketplace.',
   SUBMISSION_IN_FLIGHT: 'A listing is being sent to a marketplace.',
-  LISTING_BUSY: 'A listing is drafting. Try again in a minute.',
+  LISTING_BUSY: 'Kuinn is writing a listing for it. Try again in a minute.',
   VALIDATION_FAILED: 'A size is archived with its style.',
 }
 

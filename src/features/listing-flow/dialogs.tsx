@@ -156,7 +156,7 @@ export function SendBackDialog({
             <span>
               Ask the agent to rewrite it with this note
               <span className="block text-small text-ink-2">
-                {v.rewrite ? sendBackRewriteLine(ownApproval) : 'The listing stays blocked until someone edits or regenerates it.'}
+                {v.rewrite ? sendBackRewriteLine(ownApproval) : 'The listing stays blocked until someone edits it or writes it again.'}
               </span>
             </span>
           </label>
@@ -325,7 +325,7 @@ export function EditDialog({
             Cancel
           </Button>
           <Button variant="primary" disabled={save.isPending} onClick={submit} data-testid="edit-save">
-            {save.isPending ? 'Saving…' : resend ? 'Save and resend' : 'Save as new version'}
+            {save.isPending ? 'Saving…' : resend ? 'Save and send again' : 'Save as new version'}
           </Button>
         </DialogFooter>
       </DialogContent>

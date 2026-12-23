@@ -9,7 +9,7 @@
  *   GET /listings/{id}                       validation summary (Validation tab)
  *   GET /listings/{id}/history               per-listing history (Activity tab)
  *   GET /listings/{id}/versions              who made, edited and approved each version (Activity tab)
- * Writes: POST /listings/generate ("Draft for …", AddMarketplaceDialog); image upload in the Media tab.
+ * Writes: POST /listings/generate ("Write for …", AddMarketplaceDialog); image upload in the Media tab.
  */
 import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -671,7 +671,7 @@ function MarketplaceCards({ data, detailed }: { data: DetailData; detailed?: boo
   )
 }
 
-/** The listings read failed: one error with Retry, never "Not listed" or a "Draft for" offer. */
+/** The listings read failed: one error with Retry, never "Not listed" or a "Write for" offer. */
 function ListingsFailed({ data }: { data: DetailData }) {
   return (
     <LaCard pad="none" data-testid="listings-failed">
@@ -780,8 +780,8 @@ function MarketplaceCard({
           {data.isVariant
             ? 'Variants are listed through their style.'
             : data.product.archived_at
-              ? `No listing drafted for this product. ${ARCHIVED_DRAFT_REASON}`
-              : `No listing drafted for this product yet. ${DRAFT_HINT}`}
+              ? `No listing written for this product. ${ARCHIVED_DRAFT_REASON}`
+              : `No listing written for this product yet. ${DRAFT_HINT}`}
         </p>
         {onList ? (
           <div className={CARD_ACTIONS}>
@@ -905,7 +905,7 @@ function MarketplaceCard({
       {busy ? (
         <p className="mt-3 flex items-center gap-2 text-small text-ink-2">
           <Spinner className="size-3.5 shrink-0 text-brand" aria-hidden />
-          {l.status === 'publishing' ? `Sending to ${m.name}…` : 'The agent is drafting this listing.'}
+          {l.status === 'publishing' ? `Sending to ${m.name}…` : 'Kuinn is writing this listing.'}
         </p>
       ) : null}
       <div className={CARD_ACTIONS}>
@@ -1186,7 +1186,7 @@ function NoListings({ data }: { data: DetailData }) {
       <EmptyState
         icon="store"
         title={data.isVariant ? 'Listed through its style' : 'No listings yet'}
-        description={data.isVariant ? 'Open the style to see its listings.' : 'Start a draft with “Draft for …” on the Overview tab.'}
+        description={data.isVariant ? 'Open the style to see its listings.' : 'Choose “Write for …” on the Overview tab.'}
         compact
       />
     </LaCard>

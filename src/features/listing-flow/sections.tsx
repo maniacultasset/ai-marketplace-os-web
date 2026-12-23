@@ -141,7 +141,7 @@ function useSectionActions(section: Section, { listing, etag, onSaved }: Pick<Sh
       save.mutate(
         { body: unlockPatch(listing.content, paths), etag },
         {
-          onSuccess: () => toast.success(`${SECTION_LABEL[section]} unlocked`, { description: 'Regenerate may rewrite it now.' }),
+          onSuccess: () => toast.success(`${SECTION_LABEL[section]} unlocked`, { description: 'Kuinn may rewrite it now.' }),
           onError,
         },
       )
@@ -421,7 +421,7 @@ function SectionShell({
               data-testid={`section-${section}-regenerate`}
             >
               <Icon name="refresh" size={14} />
-              {actions.regenerating ? 'Starting…' : 'Regenerate this section'}
+              {actions.regenerating ? 'Starting…' : 'Write this section again'}
             </ActionButton>
           </>
         )}

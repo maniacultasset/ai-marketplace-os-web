@@ -101,7 +101,7 @@ import { MarketplacePreviewDialog } from './marketplace-preview'
 import { AnswersBanner, RegenerateButton } from './answers-banner'
 import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
-import { useChipContext, usePublishGate } from './publishing'
+import { publishLabel, useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
 import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
@@ -300,7 +300,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         })
       } else
         toast.success(rows.length > 1 ? itemsSummary(out.ok.length, out.failed, 'approved') : `${mp} approved`, {
-          description: 'Nothing is sent until it is published.',
+          description: 'Nothing is sent yet. Sending is a separate step.',
         })
     } catch (e) {
       if (isApiError(e) && !e.isNetwork) approveKey.reset()
@@ -354,11 +354,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         void navigate({ to: '/runs/$runId', params: { runId: ok.job_id } })
       } else if (out.failed[0]) {
         const f = out.failed[0]
-        toast.error(`Couldn’t publish to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
+        toast.error(`Couldn’t send to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
       }
     } catch (e) {
       if (isApiError(e) && !e.isNetwork) publishKey.reset()
-      toastError(e, 'Couldn’t publish')
+      toastError(e, 'Couldn’t send it')
     } finally {
       setSettling(null)
     }
@@ -496,7 +496,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             action={
               actions.publish.show ? (
                 <ActionButton state={actions.publish} size="sm" disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
-                  {publishing ? 'Publishing…' : actions.publish.label}
+                  {publishing ? 'Sending…' : publishLabel(listing, mp)}
                 </ActionButton>
               ) : undefined
             }
@@ -504,9 +504,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             {publishingPaused
               ? AMAZON_PUBLISHING_PAUSED_TEXT
               : actions.publish.show
-                ? 'Publishing sends this marketplace only.'
-                : 'An operator or owner publishes it.'}
-            {/* W3C-42: a calm label only; it never changes what Publish offers. */}
+                ? `Only ${mp} gets this listing.`
+                : `An operator or owner sends it to ${mp}.`}
+            {/* W3C-42: a calm label only; it never changes what the send button offers. */}
             <PublishNote category={listing.category} marketplace={listing.marketplace} className="mt-1" />
           </Banner>
         ) : null}
@@ -669,9 +669,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                   ))}
                 </span>
               ) : actions.publish.show ? (
-                `Publishing sends ${mp} only.`
+                `Approving does not send it. After that you can send it to ${mp}.`
               ) : (
-                `Approving does not send it. An operator or owner publishes it to ${mp}.`
+                `Approving does not send it. An operator or owner sends it to ${mp}.`
               )}
             </>
           }
@@ -681,7 +681,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           </ActionButton>
           {resend.kind === 'teammate' ? null : resend.kind === 'approve_and_resend' ? (
             <ActionButton state={resend.state} disabled={approving} onClick={() => void approveAndResend()} data-testid="approve-resend">
-              {approving ? 'Sending…' : 'Approve and resend'}
+              {approving ? 'Sending…' : 'Approve and send again'}
             </ActionButton>
           ) : (
             <ActionButton

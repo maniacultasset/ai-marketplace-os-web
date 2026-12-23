@@ -1,5 +1,5 @@
 /**
- * "Draft for <marketplace>" (p14 Next, p12 lanes, product detail; "List on" until the 11 Nov Chrome
+ * "Write for <marketplace>" (p14 Next, p12 lanes, product detail; "List on" until the 11 Nov Chrome
  * pass read it as a send): POST /listings/generate with an
  * Idempotency-Key, then the agent run for the returned job. Shown only to roles that hold
  * `listing:generate` (owner, operator) and only for a marketplace the API supports. Flipkart stays
@@ -25,7 +25,7 @@ export function generateRefusal(error: unknown): string | null {
   if (!isApiError(error)) return null
   if (error.type === 'LISTING_BUSY') return 'The agent is already working on this listing.'
   if (error.type === 'INVALID_STATUS_TRANSITION') return 'This product already has a listing on this marketplace. Open it instead.'
-  if (error.type === 'BUDGET_EXCEEDED') return 'The daily generation budget is spent. Try again later.'
+  if (error.type === 'BUDGET_EXCEEDED') return 'Today’s writing budget is used up. Try again later.'
   if (error.status === 422) {
     const { fields } = mapGenerateErrors(error.details)
     return fields.category ?? fields.product ?? fields.instructions ?? null
@@ -80,7 +80,7 @@ export function ListOnButton({
             if (isAiPausedError(e)) return
             const msg = generateRefusal(e)
             if (msg) toastError(e, msg)
-            else toastError(e, `Couldn’t start the ${mpName(marketplace)} draft`)
+            else toastError(e, `Couldn’t start writing for ${mpName(marketplace)}`)
           },
         })
       }

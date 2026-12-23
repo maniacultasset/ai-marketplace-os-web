@@ -44,17 +44,17 @@ describe('Answers banner', () => {
     expect(sent(0)).toEqual({ sections: ['title', 'bullets'], for_answers: true })
   })
 
-  it('keeps the full "Generate again" as the second button, with the whole body', async () => {
+  it('keeps the full "Write again" as the second button, with the whole body', async () => {
     show(['title', 'bullets'])
     const update = screen.getByTestId('answered-update-sections')
     const whole = screen.getByTestId('answered-regenerate-button')
-    expect(whole.textContent).toContain('Generate again')
+    expect(whole.textContent).toContain('Write again')
     expect(update.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(whole)
     expect(sent(0)).toEqual({})
   })
 
-  it('offers only "Generate again" when the server names no section', () => {
+  it('offers only "Write again" when the server names no section', () => {
     show([], { ...LISTING, status: 'blocked' } as ListingDetail)
     expect(screen.queryByTestId('answered-update-sections')).toBeNull()
     expect(screen.getByTestId('answered-regenerate').textContent).toContain('Until then it stays blocked.')

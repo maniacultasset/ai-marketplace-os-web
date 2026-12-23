@@ -644,7 +644,7 @@ export function GuidedForm({
     }
     if (!p.category) {
       // SI14: no category yet, so no draft can start. Kuinn's suggestion waits on the product page.
-      toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then start the drafts.' })
+      toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then ask for the listing.' })
     } else if (listOn.length && can('listing:generate') && !aiPaused) {
       // The agent reads photos once their check has prepared them: wait for that (briefly), so
       // the first draft already has the photos.
@@ -660,20 +660,20 @@ export function GuidedForm({
       invalidateListingWork(qc, keys, ok.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
       const failed = out.filter((o) => o.kind === 'failed')
       if (failed.length) {
-        toast.error(`Saved, but ${failed.length === 1 ? 'one draft' : `${failed.length} drafts`} did not start`, {
+        toast.error(`Saved, but ${failed.length === 1 ? 'one listing' : `${failed.length} listings`} did not start`, {
           description: failed.map((f) => (f.kind === 'failed' ? f.message : '')).join(' '),
         })
       } else {
         const slots = acceptedSummary(out)
-        toast.success('Sent to the agent', {
-          description: slots ? `${p.sku}: ${slots}` : `Drafting ${p.sku} for ${ok.length} ${ok.length === 1 ? 'marketplace' : 'marketplaces'}.`,
+        toast.success(ok.length === 1 ? 'Kuinn is writing the listing' : 'Kuinn is writing the listings', {
+          description: slots ? `${p.sku}: ${slots}` : `${p.sku}, for ${marketplaceNames(listOn)}. Nothing is sent until you approve.`,
         })
       }
     } else {
       toast.success('Product saved', {
         description: listOn.length && aiPaused
-          ? 'AI drafting is paused, so no draft was started. Start it from the product once drafting is back.'
-          : listOn.length ? 'Your role can’t start drafts. An owner or operator can.' : 'No marketplace was chosen, so no draft was started.',
+          ? 'AI is paused, so no listing was started. Start it from the product once AI is back.'
+          : listOn.length ? 'Your role can’t ask for a listing. An owner or operator can.' : 'No marketplace was chosen, so no listing was started.',
       })
     }
     setBusy(null)
@@ -686,7 +686,11 @@ export function GuidedForm({
   const isPending = busy !== null
   const nextSection = SECTIONS[idx + 1]
   const phaseLabel = phase ? PHASE_LABEL(phase) : null
-  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : (listOn.length || listOnPending) && !aiPaused ? 'Send to agent now' : 'Save product'
+  // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
+  // may ask for it, and the category is not left for later.
+  const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && can('listing:generate')
+  const showSendNote = willWrite && !listOnPending && !isPending
+  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : !willWrite ? 'Save product' : listOn.length > 1 ? 'Save and write listings' : 'Save and write listing'
 
   // Phones: the section list scrolls sideways; keep the current one in view. 'nearest' never moves the page.
   // Desktop: the form pane scrolls on its own; a new section starts at its top.
@@ -1241,14 +1245,14 @@ export function GuidedForm({
                     <li key={m} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-small">
                       <MarketplaceName id={m} size="sm" className="shrink-0" />
                       <TagChip tone="plain" className="shrink-0">
-                        Checked after drafting
+                        Checked after writing
                       </TagChip>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-2 text-small text-ink-2">
-                  No marketplace chosen, so saving starts no draft.{' '}
+                  No marketplace chosen, so Kuinn writes nothing yet.{' '}
                   <Link to="/add" className="font-semibold text-brand hover:underline">
                     Choose marketplaces
                   </Link>
@@ -1278,10 +1282,10 @@ export function GuidedForm({
               ) : null}
               {listOn.length && photosNeeded.length ? (
                 <p className="mt-3 border-t border-line pt-3 text-small text-ink-2" data-testid="photos-needed-summary">
-                  Photos needed before approval: {photosNeeded.join(', ')}. The draft can still start.
+                  Photos needed before approval: {photosNeeded.join(', ')}. Kuinn can still start writing.
                 </p>
               ) : null}
-              <p className="mt-3 text-caption text-ink-3">Readiness is checked against each marketplace’s rules once the agent drafts the listing.</p>
+              <p className="mt-3 text-caption text-ink-3">Kuinn checks the marketplace’s rules once the listing is written.</p>
             </LaCard>
             <LaCard pad="sm">
               <p className="text-caption text-ink-2">Category</p>
@@ -1295,15 +1299,23 @@ export function GuidedForm({
 
       <FooterBar
         status={
-          busy && phaseLabel
-            ? phaseLabel
-            : created
-              ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
-              : listOnPending
-                ? 'Loading marketplaces…'
-                : savedAt
-                  ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
-                  : 'Nothing is saved yet.'
+          <>
+            {busy && phaseLabel
+              ? phaseLabel
+              : created
+                ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
+                : listOnPending
+                  ? 'Loading marketplaces…'
+                  : savedAt
+                    ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
+                    : 'Nothing is saved yet.'}
+            {showSendNote ? (
+              <span id="guided-send-note" className="mt-0.5 block text-caption text-pretty text-ink-3" data-testid="guided-send-note">
+                Saves the product and writes the {listOn.length > 1 ? 'listings' : 'listing'}. Nothing goes to{' '}
+                {listOn.length > 1 ? 'a marketplace' : marketplaceNames(listOn)} until you approve.
+              </span>
+            ) : null}
+          </>
         }
       >
         <Button
@@ -1327,7 +1339,7 @@ export function GuidedForm({
             {busy === 'next' ? (phaseLabel ?? 'Saving product…') : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} data-testid="guided-send">
+        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
           {busy === 'send' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>
@@ -1349,7 +1361,7 @@ const PHASE_LABEL = (p: SavePhase) =>
       ? `Uploading photos ${p.done + 1}/${p.total}…`
       : p.kind === 'checking'
         ? 'Checking photos…'
-        : `Starting drafts ${p.done}/${p.total}…`
+        : `Starting listings ${p.done}/${p.total}…`
 
 /** Poll the product until no image check is pending (at most ~20 s), so drafts see the photos. */
 async function waitForImageChecks(productId: string, timeoutMs = 20_000): Promise<void> {
