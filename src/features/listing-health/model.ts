@@ -425,8 +425,8 @@ export function fixUnavailable(err: unknown): 'off' | 'not-yet' | null {
   return null
 }
 
-/** The backend's refusal for a brought-in listing whose edit is not published yet (health_fix_requests.py). */
-export const UNPUBLISHED_EDIT_LINE = 'This listing has an edit that is not published yet. Publish the edit first, then scan and fix.'
+/** The backend's refusal for a brought-in listing whose newest version is not published: an edit that waits, or one a reviewer sent back (health_fix_requests.py). */
+export const UNPUBLISHED_EDIT_LINE = 'The newest version of this listing is not published yet. Publish it, or edit it again and publish that. Then scan and fix.'
 
 /** The 422 "Nothing in this report can be fixed.": VALIDATION_FAILED at body.issue_keys. */
 function nothingFixable(e: ApiError): boolean {
@@ -463,9 +463,9 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
       testId: 'fix-listing-state',
     }
   if (e.type === 'INVALID_STATUS_TRANSITION') {
-    // A brought-in listing with an edit that is not published: waiting or scanning again does not help.
+    // A brought-in listing whose newest version is not published: waiting or scanning again does not help.
     if (e.details.some((d) => d.loc.includes('unpublished_edit')))
-      return { title: 'Publish your edit first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
+      return { title: 'Publish the newest version first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
     return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once its draft is ready.', testId: 'fix-listing-state' }
   }
   if (e.type === 'BUDGET_EXCEEDED')

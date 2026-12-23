@@ -301,7 +301,7 @@ describe('fix refusals are keyed on the error type, never the status alone', () 
     // An edit that is not published yet is its own state: waiting or scanning again does not help.
     const edit = calmRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'm', [{ loc: ['listing', 'unpublished_edit'], msg: 'm', type: 'conflict' }]))
     expect(edit?.testId).toBe('fix-unpublished-edit')
-    expect(edit?.line).toContain('Publish the edit first')
+    expect(edit?.line).toContain('is not published yet. Publish it')
     expect(calmRefusal(e(409, 'INVALID_STATUS_TRANSITION'))?.testId).toBe('fix-listing-state')
     expect(fixUnavailable(new Error('x'))).toBeNull()
   })
