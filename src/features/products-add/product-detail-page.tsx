@@ -811,11 +811,16 @@ function MarketplaceCard({
   const issues = Math.max(data.issuesByListing.get(l.id) ?? 0, l.needs_you_count ?? 0)
   const fixed = data.autoFixByListing.get(l.id) ?? 0
   const blockedWhy = blockedReason(l, issues)
+  // The chip already carries this listing's one number ("Needs you · 4 to fix"): the line under it
+  // says why, never a second count. Every open issue is counted on the Marketplaces tab.
+  const waits = needsYourInfo(l) && l.status !== 'published'
+  const toFix = waits ? (l.needs_you_count ?? 0) : 0
+  const why = waits ? (statusReasonLabel(l.status_reason) ?? 'See what to fix in the review') : data.issuesState === 'error' ? null : blockedWhy
   const issuesText =
     data.issuesState === 'error' ? (
       <span title="Couldn’t load issues.">Unknown</span>
     ) : (
-      `${issues} open`
+      `${issues} open${toFix ? `, ${toFix} ${toFix === 1 ? 'blocks' : 'block'} approval` : ''}`
     )
   const live = l.marketplace_state === 'live' || l.marketplace_state === 'partially_live'
   const notBuyable = isNotBuyable(l)
@@ -851,7 +856,7 @@ function MarketplaceCard({
             // No raw listing id here (prod QA 9 Nov, items 7 and 18): the status says what it is.
             ...(busy ? [] : ([['Link', viewLive ?? 'Not yet']] as [string, ReactNode][])),
             ['Updated', <RelativeTime key="s" iso={l.status_changed_at} />],
-            ['Issues', issuesText],
+            ['Issues', <span key="i" className="whitespace-normal tabular-nums" data-testid={`marketplace-issues-${id}`}>{issuesText}</span>],
             ...(fixed ? ([['Fixed for you', <AutoFixedChip key="f" listingId={l.id} count={fixed} />]] as [string, ReactNode][]) : []),
             ...(l.status_reason ? ([['Reason', statusReasonLabel(l.status_reason)]] as [string, ReactNode][]) : []),
           ]}
@@ -862,18 +867,16 @@ function MarketplaceCard({
             Updated <RelativeTime iso={l.status_changed_at} />
           </span>
           <span aria-hidden>·</span>
-          {data.issuesState === 'error' ? (
+          {why ? (
+            <Link to="/listings/$listingId/review" params={{ listingId: l.id }} className="font-semibold text-attention-ink underline underline-offset-4" data-testid={`blocked-why-${id}`}>
+              {why}
+            </Link>
+          ) : data.issuesState === 'error' ? (
             <span title="Couldn’t load issues.">Issues unknown</span>
           ) : (
-            blockedWhy ? (
-              <Link to="/listings/$listingId/review" params={{ listingId: l.id }} className="font-semibold text-attention-ink underline underline-offset-4" data-testid={`blocked-why-${id}`}>
-                {blockedWhy}
-              </Link>
-            ) : (
-              <span className="tabular-nums">
-                {issues} open {issues === 1 ? 'issue' : 'issues'}
-              </span>
-            )
+            <span className="tabular-nums">
+              {issues} open {issues === 1 ? 'issue' : 'issues'}
+            </span>
           )}
           {fixed ? (
             <>
@@ -1286,6 +1289,9 @@ function ValidationCard({
   const clean = rulesPassed && mappingErrors != null && mapping === 0 && issuesState === 'ready' && openIssues === 0 && !HELD.has(listing.status)
   // An unloaded mapping is unknown, not a problem: no green, and no "Needs you" either.
   const held = rulesPassed && !clean && mappingErrors != null
+  // The one number on the card: the listing's headline count when the server gives one.
+  const toFix = blockers || blocking + mapping
+  const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing to fix before approval' : null
   return (
     <LaCard className={CARD_FRAME} aria-busy={pending || undefined}>
       <div className="flex items-center justify-between gap-2">
@@ -1308,42 +1314,48 @@ function ValidationCard({
         )}
       </div>
       {pending ? (
-        <dl className={cn('mt-3 text-small', KV_GRID)}>
-          {['Blocking', 'Warnings', 'Open issues'].map((k) => (
-            <div key={k} className="contents">
-              <dt className="whitespace-nowrap text-ink-2">{k}</dt>
-              <dd className="flex min-h-5 items-center">
-                <Skeleton className="h-4 w-8" />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mt-3 flex flex-col gap-2">
+          <Skeleton className="h-4 w-44 max-w-full" />
+          <Skeleton className="h-4 w-36 max-w-full" />
+        </div>
       ) : q.error ? (
         <ErrorState error={q.error} compact onRetry={() => void q.refetch()} />
       ) : v ? (
-        <KV
-          rows={[
-            [
-              'Blocking',
-              <span key="b" className="tabular-nums" title={`Stages: ${v.stages?.length ?? 0}`} data-testid="validation-blocking">
-                {blocking + mapping}
-              </span>,
-            ],
-            ['Warnings', <span key="w" className="tabular-nums">{v.warning_count}</span>],
-            [
-              'Open issues',
-              issuesState === 'error' ? (
-                <span key="i" title="Couldn’t load issues.">
-                  Unknown
-                </span>
-              ) : (
-                <span key="i" className="tabular-nums" data-testid="validation-open-issues">
-                  {openIssues}
-                </span>
-              ),
-            ],
-          ]}
-        />
+        <>
+          {headline ? (
+            <p className="mt-3 text-small font-semibold text-ink tabular-nums" data-testid="validation-to-fix">
+              {headline}
+            </p>
+          ) : null}
+          {/* The three counts the line rests on. Open by itself when one could not be read, or when only warnings are left to see. */}
+          <details className="mt-2 text-small" open={issuesState === 'error' || (toFix === 0 && v.warning_count > 0)} data-testid="validation-counts">
+            <summary className="focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink">How this is counted</summary>
+            <p className="mt-1 text-pretty text-ink-2">Each check counts on its own, so these numbers can differ.</p>
+            <KV
+              rows={[
+                [
+                  'Blocking problems',
+                  <span key="b" className="tabular-nums" data-testid="validation-blocking">
+                    {blocking + mapping}
+                  </span>,
+                ],
+                ['Warnings', <span key="w" className="tabular-nums">{v.warning_count}</span>],
+                [
+                  'Open issues',
+                  issuesState === 'error' ? (
+                    <span key="i" title="Couldn’t load issues.">
+                      Unknown
+                    </span>
+                  ) : (
+                    <span key="i" className="tabular-nums" data-testid="validation-open-issues">
+                      {openIssues}
+                    </span>
+                  ),
+                ],
+              ]}
+            />
+          </details>
+        </>
       ) : (
         <p className="mt-3 text-small text-ink-2">No checks have run on this listing yet.</p>
       )}

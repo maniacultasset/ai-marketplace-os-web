@@ -101,7 +101,7 @@ describe('Inbox detail, grouped', () => {
     show(`issue:${U(3001)}`)
     expect(screen.getByTestId('issue-pane').getAttribute('data-issue-id')).toBe(U(3001))
     const back = screen.getByTestId('member-back')
-    expect(back.textContent).toBe('2 listings: Required field missing')
+    expect(back.textContent).toBe('2 listings · Required field missing: Color')
     expect(back.getAttribute('href')).toBe(`/inbox?item=group:${group.key}`)
   })
   it('a group no longer listed says it is done', () => {

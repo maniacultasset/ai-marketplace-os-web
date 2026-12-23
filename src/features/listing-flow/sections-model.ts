@@ -20,6 +20,7 @@
  *     editing too; the card lists only what no field of it shows.
  */
 import type { Schema } from '@/api/types'
+import { withAcronyms } from '@/lib/seller-text'
 import { codePoints, CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
 import { BULLET_MAX, BULLETS_MAX, DESCRIPTION_MAX, TITLE_MAX } from './review-model'
 
@@ -360,7 +361,7 @@ export function parseAttribute(kind: AttributeKind, text: string): { value?: Att
 /** "fabric_type" → "Fabric type". */
 export const attributeLabel = (key: string) => {
   const words = key.replace(/_/g, ' ').trim()
-  return words ? words[0]!.toUpperCase() + words.slice(1) : key
+  return words ? withAcronyms(words[0]!.toUpperCase() + words.slice(1)) : key
 }
 
 /* ---- why these search terms (client feedback 11) ---- */

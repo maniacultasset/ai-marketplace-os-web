@@ -10,6 +10,7 @@ import { STALE_VERSION_COPY, isStaleVersion, type Versioned } from '@/api/etag'
 import { isApiError } from '@/api/errors'
 import { StickyActions } from '@/components/app/page-header'
 import { Icon, IconTile } from '@/components/la/icons'
+import { SupportDetails } from '@/components/la/support-details'
 import { ReferenceId } from '@/components/states/reference-id'
 import {
   AlertDialog,
@@ -231,14 +232,6 @@ export function ProfileEditor({
             ) : null}
           </div>
           <dl className="flex items-center gap-3 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <dt className="sr-only">Slug</dt>
-              <dd>
-                <code className="rounded border border-line bg-field px-1.5 py-0.5 font-mono text-[11px] text-ink-2 shadow-inset-sm" data-testid="brand-slug">
-                  {t.slug}
-                </code>
-              </dd>
-            </div>
             <div>
               <dt className="sr-only">Status</dt>
               <dd>
@@ -274,6 +267,7 @@ export function ProfileEditor({
               </p>
             )}
           </FieldBlock>
+          <SupportDetails className="mt-4" rows={[{ label: 'Brand code', value: t.slug, copy: 'brand code', testId: 'brand-slug' }]} />
         </div>
       </Card>
 

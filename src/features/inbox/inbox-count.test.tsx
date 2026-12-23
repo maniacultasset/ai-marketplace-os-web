@@ -27,6 +27,7 @@ const tasks = Array.from({ length: PAGE }, (_, i) => ({
   kind: 'missing_fact',
   status: 'open',
   product_id: null,
+  question: 'Add the fabric on the product.',
   payload: {},
   created_at: AT,
 }))
@@ -116,7 +117,7 @@ const badge = () => screen.queryByTestId('inbox-nav-badge')?.textContent ?? null
 describe('one Inbox count at any volume (B28)', () => {
   it('the badge and the Inbox header agree with 312 open items behind pages of 50', async () => {
     app(true)
-    await waitFor(() => expect(screen.getByTestId('inbox-counts-caption').textContent).toBe('312 open items: 130 questions, 182 issues without a question'))
+    await waitFor(() => expect(screen.getByTestId('inbox-counts-caption').textContent).toBe('130 questions to answer, 182 other things to fix.'))
     expect(screen.getByTestId('inbox-open-count').textContent).toBe('312 open')
     expect(badge()).toBe('99+')
   })
@@ -133,7 +134,7 @@ describe('one Inbox count at any volume (B28)', () => {
     expect(document.body.textContent).not.toMatch(/\b(50|74)\+/)
     await act(async () => release())
     await waitFor(() => expect(badge()).toBe('99+'))
-    expect(screen.getByTestId('inbox-counts-caption').textContent).toMatch(/^312 open items/)
+    expect(screen.getByTestId('inbox-counts-caption').textContent).toMatch(/^130 questions to answer, 182 other/)
   })
 
   it('the badge reads the summary on any page, without the Inbox lists', async () => {
@@ -239,7 +240,7 @@ describe('fresh counts right after a mutation (B28 review)', () => {
     server.inbox = { open_items: 3, questions: 2, blocking_questions: 1, issues: 1, issues_without_question: 1 }
     app(true)
     const caption = () => screen.getByTestId('inbox-counts-caption').textContent
-    await waitFor(() => expect(caption()).toBe('3 open items: 2 questions, 1 issue without a question'))
+    await waitFor(() => expect(caption()).toBe('2 questions to answer, 1 other thing to fix.'))
     // a question is answered: the lists come back first, the summary is slow
     let release!: () => void
     server.hold = new Promise<void>((r) => (release = r))
@@ -248,10 +249,10 @@ describe('fresh counts right after a mutation (B28 review)', () => {
     await act(async () => {
       void qc.invalidateQueries({ queryKey: keysFor('tn').tasks.all() })
     })
-    await waitFor(() => expect(caption()).toBe('2 open items: 1 question, 1 issue without a question'))
+    await waitFor(() => expect(caption()).toBe('1 question to answer, 1 other thing to fix.'))
     expect(screen.getByTestId('inbox-open-count').textContent).toBe('2 open')
     await act(async () => release())
     await waitFor(() => expect(badge()).toBe('2'))
-    expect(caption()).toBe('2 open items: 1 question, 1 issue without a question')
+    expect(caption()).toBe('1 question to answer, 1 other thing to fix.')
   })
 })

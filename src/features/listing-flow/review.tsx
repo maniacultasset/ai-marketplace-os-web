@@ -71,11 +71,13 @@ import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
 import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
 import { SavedPhoto } from '@/components/la/saved-photo'
+import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
+import { withAcronyms } from '@/lib/seller-text'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -89,9 +91,10 @@ import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { claimFindings, gateCounts, gatesSummary, needsGates, plural, type ErrorItem, type GateResult } from './gates'
+import { claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
+import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
 import { MarketplacePreviewDialog } from './marketplace-preview'
@@ -778,9 +781,10 @@ function MarketplaceTabs({
             {on && !gatesKnown ? (
               <span aria-hidden className="skeleton ml-1.5 inline-block h-[22px] w-16 rounded-full bg-subtle" />
             ) : on ? (
-              <span className="ml-1.5 inline-flex" title={`${counts.passed} passed · ${counts.unchecked} not checked`}>
+              <span className="ml-1.5 inline-flex" title={gatesTally(counts)} data-testid="review-tab-count">
                 {counts.blocked || counts.warning ? (
-                  <StatusChip status="needs-you">{counts.blocked + counts.warning}</StatusChip>
+                  // It counts checks, not things to fix: the unit keeps it apart from the listing's headline number.
+                  <StatusChip status="needs-you">{plural(counts.blocked + counts.warning, 'check')}</StatusChip>
                 ) : counts.passed === 0 ? (
                   <TagChip tone="plain">Not checked yet</TagChip>
                 ) : (
@@ -967,7 +971,7 @@ function ReadsAs({
           </Button>
         </div>
       ) : null}
-      <div className="mt-4 min-h-[2lh] border-t border-line pt-3 text-caption text-ink-3" data-testid="preview-note">
+      <div className="mt-4 min-h-[3.5lh] border-t border-line pt-3 text-caption text-ink-3" data-testid="preview-note">
         {preview.isPending && preview.fetchStatus !== 'idle' ? (
           <>
             <Skeleton className="h-3 w-72 max-w-full" />
@@ -982,8 +986,7 @@ function ReadsAs({
         ) : preview.data ? (
           <>
             {mp} receives {plural(items.length, 'item')}
-            {parents || children ? ` (${parents ? `${parents} parent, ` : ''}${plural(children, 'variant')})` : ''}
-            {preview.data.product_type ? ` as product type ${preview.data.product_type}` : ''}.
+            {parents || children ? ` (${parents ? `${parents} parent, ` : ''}${plural(children, 'variant')})` : ''}.
           </>
         ) : null}
         {removed.length ? (
@@ -996,6 +999,12 @@ function ReadsAs({
               </Button>
             ) : null}
           </span>
+        ) : null}
+        {preview.data?.product_type ? (
+          <SupportDetails
+            className="mt-1 text-caption"
+            rows={[{ label: `${mp} product type`, value: preview.data.product_type, copy: 'product type', testId: 'preview-product-type' }]}
+          />
         ) : null}
       </div>
     </LaCard>
@@ -1037,6 +1046,7 @@ function GatesCard({
   const onCurrent = !!v && v.listing_version_id === listing.current_version_id
   const stage = onCurrent ? v.stages?.[v.stages.length - 1] : undefined
   const counts = gateCounts(gates)
+  const summary = gatesSummary(counts, questions.length)
   const needs = needsGates(gates)
   const serverBlocking = listing.display_state === 'needs_you' ? (listing.needs_you_count ?? 0) : 0
   // F1: the footer counts the same blockers the rows list (rules run, marketplace check, stored issues).
@@ -1063,10 +1073,11 @@ function GatesCard({
         </div>
       ) : (
         <>
-          <p className="mt-2 text-small text-ink-2 tabular-nums" data-testid="gates-summary">
-            {questions.length ? `${plural(questions.length, 'question')} to answer · ` : ''}
-            {gatesSummary(counts)}
-          </p>
+          {summary ? (
+            <p className="mt-2 text-small text-ink-2 tabular-nums" data-testid="gates-summary">
+              {summary}
+            </p>
+          ) : null}
           {questions.length ? (
             <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0" data-testid="gates-questions">
               {questions.map((q) => {
@@ -1076,7 +1087,7 @@ function GatesCard({
                   <li key={q.id} className="flex items-start gap-2 text-small text-ink">
                     <StatusChip status="blocked" iconOnly label="Blocked: waiting for your answer" className="mt-px" />
                     <span className="min-w-0 flex-1 break-words">
-                      Waiting for your answer: {q.question}{' '}
+                      Waiting for your answer: {withAcronyms(q.question)}{' '}
                       {price ? (
                         <Link {...priceEditLink(price)} className={link}>
                           {price.label}
@@ -1138,7 +1149,7 @@ function GatesCard({
               {counts.recommended ? (
                 <>
                   {' '}
-                  <a href="#section-attributes" className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline" data-testid="gates-recommended">
+                  <a href="#section-attributes" onClick={openRecommended} className="focus-ring rounded-sm font-semibold whitespace-nowrap text-brand hover:underline" data-testid="gates-recommended">
                     See {counts.recommended} recommended
                   </a>
                 </>
@@ -1161,6 +1172,9 @@ function GatesCard({
       </Button>
       {/* Always in the DOM (the tests and the summary rows point at it); `hidden` when collapsed. */}
       <div id={panelId} hidden={!open || !ready}>
+        <p className="mt-2 text-small text-ink-2 tabular-nums" data-testid="gates-tally">
+          {gatesTally(counts)}
+        </p>
         <GateList gates={gates} />
         <p className="mt-3 text-caption text-ink-3" data-testid="gates-note">
           {onCurrent

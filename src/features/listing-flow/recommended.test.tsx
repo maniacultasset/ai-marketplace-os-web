@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { gateCounts, gatesSummary, needsGates, onlyRecommended, rollUpGates, type ErrorItem } from './gates'
+import { gateCounts, gatesSummary, gatesTally, needsGates, onlyRecommended, rollUpGates, type ErrorItem } from './gates'
 import { GateList, gateChip, gateWord } from './ui'
 import { addOnProductLink, groupFindings, isRecommendation, recommendedHelp, recommendedKey } from './recommended'
 import { editableAttrs } from '@/features/products/edit-model'
@@ -119,14 +119,19 @@ describe('gate counts', () => {
     expect(onlyRecommended(attrs)).toBe(true)
     const counts = gateCounts(gates)
     expect(counts).toMatchObject({ blocked: 0, warning: 0, recommended: 2 })
-    expect(gatesSummary(counts)).toBe(`0 must fix · 2 recommended · ${counts.passed} passed · ${counts.unchecked} not checked yet`)
+    expect(gatesSummary(counts)).toBe('2 optional')
+    expect(gatesTally(counts)).toBe(`${counts.passed} passed · ${counts.unchecked} not checked yet`)
   })
 
   it('blockers, warnings and recommendations each keep their own count', () => {
     const gates = gatesFor([item(), rec('fit'), longTitle])
     const counts = gateCounts(gates)
     expect(counts).toMatchObject({ blocked: 1, warning: 1, recommended: 1 })
-    expect(gatesSummary(counts)).toMatch(/^1 must fix · 1 to check · 1 recommended · /)
+    expect(gatesSummary(counts)).toBe('1 must fix · 1 to check · 1 optional')
+    expect(gatesSummary(counts, 2)).toBe('2 questions · 1 must fix · 1 to check · 1 optional')
+    // Nothing left to do says nothing here; no check run yet says so.
+    expect(gatesSummary({ ...counts, blocked: 0, warning: 0, recommended: 0, passed: 3 })).toBe('')
+    expect(gatesSummary({ ...counts, blocked: 0, warning: 0, recommended: 0, passed: 0 })).toBe('Not checked yet')
   })
 
   it('a gate mixing a warning and a recommendation names both and counts as a warning', () => {

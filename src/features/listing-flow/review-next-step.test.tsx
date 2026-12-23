@@ -147,6 +147,14 @@ describe('why Approve is off, beside the button', () => {
   }, 20_000)
 })
 
+it('keeps the marketplace product type for support, closed, out of the sentence', async () => {
+  open({ listing: ready })
+  const code = await screen.findByTestId('preview-product-type', {}, wait)
+  expect(code.textContent).toBe('KURTA')
+  expect(code.closest('details')!.open).toBe(false)
+  expect(screen.getByTestId('preview-note').textContent).not.toContain('as product type')
+}, 20_000)
+
 describe('a price question goes straight to the field', () => {
   const mrp = question('q1', { target_path: 'facts.mrp', question: 'Add the mrp on the product.' })
   const selling = question('q2', { target_path: 'facts.selling_price', question: 'Add the selling price on the product.' })

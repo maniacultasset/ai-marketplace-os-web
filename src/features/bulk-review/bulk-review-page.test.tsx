@@ -119,7 +119,7 @@ describe('BulkReviewPage', () => {
     await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
     const approve = screen.getByTestId('bulk-approve')
     expect(approve.textContent).toBe('Approve 2')
-    expect(screen.getByTestId('bulk-skips').textContent).toContain('1 needs review: approve it on its own')
+    expect(screen.getByTestId('bulk-skips').textContent).toContain('1 with warnings: approve it on its own')
     await userEvent.click(approve)
     await waitFor(() => expect(s.review).toHaveBeenCalledTimes(1))
     const call = s.review.mock.calls[0]![0] as { items: { listing_id: string; decision: string }[]; key: string }
@@ -214,7 +214,7 @@ describe('BulkReviewPage', () => {
     await userEvent.click(screen.getByTestId('bulk-approve'))
     const skipped = await screen.findByTestId('bulk-skipped')
     expect(skipped.textContent).toContain('Kurta set')
-    expect(skipped.textContent).toContain('Needs review: approve it on its own')
+    expect(skipped.textContent).toContain('With warnings: approve it on its own')
   })
 
   it('gives a role that can neither approve nor publish no selection at all', async () => {

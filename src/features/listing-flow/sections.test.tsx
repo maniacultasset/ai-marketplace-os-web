@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { ActionState, ListingDetail } from '@/features/listings/model'
 import type { ErrorItem } from './gates'
+import { openRecommended } from './recommended'
 import type { ListingRequirements } from './sections-model'
 
 const save = vi.fn()
@@ -132,7 +133,9 @@ describe('Section cards', () => {
     expect(card('title').getByTestId('section-title-rules').textContent).toContain('No links, web addresses')
     expect(card('bullets').getByTestId('section-bullets-rules').textContent).toContain('Up to 5 key features, each up to 500 characters.')
     expect(card('keywords').getByTestId('section-keywords-rules').textContent).toContain('up to 250 bytes in all')
-    expect(card('attributes').getByTestId('section-attributes-rules').textContent).toBe('Amazon needs color, fabric type for this category.')
+    const attributes = card('attributes').getByTestId('section-attributes-rules').textContent
+    expect(attributes).toContain('Amazon needs color, fabric type for this category.')
+    expect(attributes).toContain('Pattern: Solid, Printed.')
     await userEvent.click(card('title').getByRole('button', { name: 'Show all' }))
     expect(card('title').getByTestId('section-title-rules').textContent).toContain('“offer” and 3 more')
     cleanup()
@@ -148,16 +151,57 @@ describe('Section cards', () => {
     expect(screen.queryByTestId('section-title-warning')).toBeNull()
   })
 
-  it('shows each attribute’s level, its allowed values, and the required ones the listing lacks', () => {
+  it('keeps the marketplace’s rules on one closed line, open while editing or with something to fix', async () => {
+    const isOpen = (s: string) => (screen.getByTestId(`section-${s}-rules`) as HTMLDetailsElement).open
+    const banned = { field: 'content.title', error_code: 'BANNED_TERM', message: 'Title contains the banned term best.', severity: 'error' } as ErrorItem
     show(listing())
-    const pattern = within(screen.getByTestId('section-attributes-row-pattern'))
-    expect(pattern.getByText('Allowed: Solid, Printed.')).toBeTruthy()
+    for (const s of ['title', 'bullets', 'description', 'keywords', 'attributes']) expect(isOpen(s)).toBe(false)
+    expect(card('title').getByText('What Amazon allows')).toBeTruthy()
+    await userEvent.click(screen.getByTestId('section-title-edit'))
+    expect(isOpen('title')).toBe(true)
+    expect(isOpen('bullets')).toBe(false)
+    cleanup()
+    show(listing(), [banned])
+    expect(isOpen('title')).toBe(true)
+    expect(isOpen('description')).toBe(false)
+  })
+
+  it('folds the recommended attributes that are not set into one row, never a required one', () => {
+    const rec = { field: 'attributes.fit', error_code: 'MISSING_ATTRIBUTE', message: 'missing', severity: 'warning', source: 'rules_engine' } as ErrorItem
+    show(listing(), [rec])
+    const fold = screen.getByTestId('section-attributes-recommended') as HTMLDetailsElement
+    expect(fold.open).toBe(false)
+    expect(within(fold).getByText('1 recommended to add (optional)')).toBeTruthy()
+    expect(within(fold).getByTestId('section-attributes-add-fit')).toBeTruthy()
+    expect(within(fold).queryByTestId('section-attributes-row-fabric_type')).toBeNull()
+    expect(screen.getByTestId('section-attributes-row-fabric_type')).toBeTruthy()
+    // said once: no second "Recommended to add" line on the row or under the card
+    expect(screen.queryByText('Recommended to add. Not needed for approval.')).toBeNull()
+    // the "See 1 recommended" link in the checks opens it
+    openRecommended()
+    expect(fold.open).toBe(true)
+  })
+
+  it('keeps an attribute with an error out of the fold', () => {
+    const wrong = { field: 'attributes.fit', error_code: 'VALUE_NOT_ALLOWED', message: 'Fit is not accepted.', severity: 'error' } as ErrorItem
+    show(listing(), [wrong])
+    expect(screen.queryByTestId('section-attributes-recommended')).toBeNull()
+    expect(screen.getByTestId('section-attributes-notes-fit').textContent).toContain('Fit is not accepted.')
+  })
+
+  it('shows each attribute’s level, its allowed values while they help, and the required ones the listing lacks', async () => {
+    show(listing())
+    // Closed on the row until editing or something is wrong with the value; the full list is one click away.
+    expect(within(screen.getByTestId('section-attributes-row-pattern')).queryByText('Allowed: Solid, Printed.')).toBeNull()
+    expect(within(screen.getByTestId('section-attributes-row-fabric_type')).getByText('Allowed: Cotton, Silk.')).toBeTruthy()
     const color = within(screen.getByTestId('section-attributes-row-color'))
     expect(color.getByText('Required')).toBeTruthy()
     const fabric = within(screen.getByTestId('section-attributes-row-fabric_type'))
     expect(fabric.getByText(/Not set/)).toBeTruthy()
     expect(fabric.getByTestId('section-attributes-add-fabric_type')).toBeTruthy()
     expect(within(screen.getByTestId('section-attributes-row-fit')).getByText('Recommended')).toBeTruthy()
+    await userEvent.click(screen.getByTestId('section-attributes-edit'))
+    expect(within(screen.getByTestId('section-attributes-row-pattern')).getByText('Allowed: Solid, Printed.')).toBeTruthy()
   })
 
   it('saves only the title, with the rest of the content as it is', async () => {

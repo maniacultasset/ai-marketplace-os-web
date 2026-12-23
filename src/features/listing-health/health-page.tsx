@@ -1,8 +1,8 @@
 /**
  * Listing health page, /listings/$listingId/health (V2 Week 1, FE-W1-05; flows in
- * docs/V2-W1-FLOWS.md). Critical banner, the Content Quality score with coverage and confidence,
- * Compliance & Status apart, the dimensions, the fixes in the server's order, Fix with Kuinn and
- * the history. Behind GET /tenants/me `capabilities.listing_health_enabled`.
+ * docs/V2-W1-FLOWS.md). Critical banner, one sentence with the Content Quality score (its coverage
+ * and confidence), Fix with Kuinn, Compliance & Status apart, the dimensions, the fixes in the
+ * server's order and the history. Behind GET /tenants/me `capabilities.listing_health_enabled`.
  *
  * Week 2 adds a link to the listing's keywords (capabilities.keywords_enabled) and the change
  * timeline (capabilities.monitoring_enabled), each hidden while its switch is off.
@@ -20,7 +20,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -37,9 +37,10 @@ import { KeywordsLink } from '@/features/keywords/keywords-link'
 import { useListing } from '@/features/listings/api'
 import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
 import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { dataAsOf, eventText, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
+import { dataAsOf, eventText, healthSentence, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
 
 function HealthSkeleton() {
   return (
@@ -183,6 +184,28 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string; scans: 
   )
 }
 
+/** The way to where the seller acts (`sellerPlace`). Until the listing is read, a product link is Review. */
+function PlaceLink({ place, listingId, productId, className }: { place: ReturnType<typeof sellerPlace>; listingId: string; productId: string | undefined; className: string }) {
+  const cls = cn('focus-ring rounded-sm font-semibold', className)
+  if (place === 'inbox')
+    return (
+      <Link to="/inbox" className={cls}>
+        Open the Inbox
+      </Link>
+    )
+  if (place === 'product' && productId)
+    return (
+      <Link to="/products/$productId" params={{ productId }} className={cls}>
+        Open the product
+      </Link>
+    )
+  return (
+    <Link to="/listings/$listingId/review" params={{ listingId }} className={cls}>
+      Open Review
+    </Link>
+  )
+}
+
 function HealthReportView({
   listingId,
   scan,
@@ -217,11 +240,19 @@ function HealthReportView({
   // The change is of the latest score only, and never beside a score this page does not show.
   const change = past || reason ? null : scoreChangeText(scans.rows.find((s) => s.id === scan.id)?.score_change ?? scan.score_change)
   const firstCritical = issues.find((i) => i.severity === 'critical')
+  const sentence = healthSentence({ past, critical, issues, quiet, complianceState: report.compliance_status.state })
   return (
     <div className="flex flex-col gap-4">
       {critical ? (
         <Banner tone="danger" role="status" title={past ? 'Critical: a verified problem blocked this listing at this scan' : 'Critical: a verified problem blocks this listing'} data-testid="critical-banner">
-          <p>{firstCritical?.recommendation ?? 'Fix the first issue below before anything else.'}</p>
+          <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
+          {/* Kuinn cannot rewrite it, so the Fix button is not the way: say who acts, and where. */}
+          {!past && firstCritical && !kuinnCanFix(firstCritical) ? (
+            <p className="mt-1" data-testid="critical-needs-you">
+              This one needs you.{' '}
+              <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
+            </p>
+          ) : null}
           {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
       ) : null}
@@ -229,22 +260,48 @@ function HealthReportView({
       <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <LaCard>
+            {sentence ? (
+              <p className="mb-4 text-h3 text-ink" data-testid="health-sentence">
+                {sentence.text}
+                {sentence.link ? (
+                  <>
+                    {' '}
+                    <a href="#health-fixes" className="focus-ring rounded-sm font-semibold text-brand hover:underline">
+                      {sentence.link}
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             <ScoreSummary quality={report.content_quality} overall={report.overall} compliance={report.compliance_status.state} />
             <p className="mt-3 text-caption text-ink-3" data-testid="scanned-at">
               {[scannedText(scan), change].filter(Boolean).join(' · ')}
             </p>
           </LaCard>
+          {/* A fix is for the listing as it is now, never for a past report. */}
+          {past ? null : (
+            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+          )}
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance, each with how much of it could be checked." />
             <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} ungraded={reason} className="mt-4" />
           </LaCard>
-          <LaCard data-testid="fix-list">
+          <LaCard id="health-fixes" className="scroll-mt-20 md:scroll-mt-4" data-testid="fix-list">
             <CardHead title={fixHead.title} sub={fixHead.sub} />
             {issues.length ? (
               <ol className="mt-4 flex flex-col gap-3" aria-label="Fixes in order">
                 {issues.map((issue, i) => (
                   <li key={issue.issue_key}>
-                    <IssueCard issue={issue} position={i + 1} checks={checks} />
+                    <IssueCard
+                      issue={issue}
+                      position={i + 1}
+                      checks={checks}
+                      where={
+                        !past && sellerPlace(issue, scan.reason) ? (
+                          <PlaceLink place={sellerPlace(issue, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="text-brand hover:underline" />
+                        ) : null
+                      }
+                    />
                   </li>
                 ))}
               </ol>
@@ -253,15 +310,12 @@ function HealthReportView({
               <p className="mt-3 text-caption text-ink-3">{SEVERITY_META.low.label} issues stay here as ideas; they never go to the Inbox.</p>
             ) : null}
           </LaCard>
-          {/* A fix is for the listing as it is now, never for a past report. */}
-          {past ? null : (
-            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
-          )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <CompliancePanel
             compliance={report.compliance_status}
             hardGates={report.hard_gates}
+            critical={critical}
             results={report.dimensions?.find((d) => d.dimension === 'C')?.checks ?? []}
           />
           <LaCard>

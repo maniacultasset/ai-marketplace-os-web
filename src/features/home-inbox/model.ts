@@ -13,15 +13,16 @@ import { z } from 'zod'
 import type { ChipStatus } from '@/components/la/status-chip'
 import { V1_MARKETPLACES } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
-import { humanizeCode, isAutoFix, TASK_KIND_LABEL, type Issue, type Task } from '@/features/inbox/model'
+import { humanizeCode, isAutoFix, type Issue, type Task } from '@/features/inbox/model'
 import { NO_TRAIL_TEXT, onVersion, versionRef } from '@/features/listing-flow/auto-fix-model'
 import { causeLabel, fixState, laneView, type FixContext, type LaneView } from '@/features/listing-flow/lanes'
 import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/format'
 
 export { sentenceCase }
-import { isBlockingTask, isPhotoQuestion, type LinkedIssue } from '@/features/photo-facts/answer-spec'
+import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
 import { needsYourInfoLabel } from '@/lib/listing-chip'
+import { withAcronyms } from '@/lib/seller-text'
 
 type Listing = Schema<'ListingOut'>
 type Marketplace = Schema<'Marketplace'>
@@ -113,7 +114,7 @@ export interface ProblemRef {
 export function problemLabel(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'status_reason'>>): string {
   if (l.marketplace_state === 'rejected') return 'Rejected by the marketplace'
   if (l.display_state === 'needs_you') return needsYourInfoLabel(l)
-  return statusReasonLabel(l.status_reason) ?? (l.status === 'failed' ? 'The last step failed' : 'Needs attention')
+  return statusReasonLabel(l.status_reason) ?? (l.status === 'failed' ? 'The last step failed' : 'Needs you')
 }
 
 export interface ListingsSnapshot {
@@ -267,10 +268,78 @@ export function splitTasks(tasks: readonly Task[], more: boolean, issues: readon
   return { blocking: { n: blocking, more }, improve: { n: tasks.length - blocking, more } }
 }
 
-/** The second line of a question row: a photo question says what answering does. */
-export function taskMeta(task: Task, issues: readonly LinkedIssue[] = []): string {
-  return isPhotoQuestion(task) && !isBlockingTask(task, issues) ? 'Answer to improve the listing' : TASK_KIND_LABEL[task.kind]
+/* ---------------------------------------------------------------------------------------------- */
+/* Inbox: what an open item holds back                                                             */
+/* ---------------------------------------------------------------------------------------------- */
+
+/**
+ * `blocks`: a listing cannot go on until it is settled. `live`: a health or monitor row that stops
+ * nothing in Kuinn but is serious (Amazon hides the listing, buyers cannot buy it, a Critical
+ * health problem), so it is never called optional. `improves`: everything else.
+ */
+export type Stake = 'blocks' | 'live' | 'improves'
+
+/** The sources whose issues never hold a listing back in Kuinn (backend INERT_ISSUE_SOURCES). */
+const ADVISORY_SOURCES: ReadonlySet<string> = new Set(['health', 'monitor'])
+
+export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>): Stake {
+  if (!ADVISORY_SOURCES.has(i.source)) return i.severity === 'error' ? 'blocks' : 'improves'
+  return i.severity === 'error' || i.error_code === 'LISTING_NOT_BUYABLE' ? 'live' : 'improves'
 }
+
+export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []): Stake {
+  if (item.kind === 'issue') return issueStake(item.issue)
+  return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
+}
+
+/** An open issue's lane when Kuinn or our team has it, so nothing is asked of the seller yet; else null. */
+export function kuinnLane(i: Pick<Issue, 'status'> & LaneFields): LaneView | null {
+  const lane = i.status === 'open' ? issueLane(i) : null
+  return lane && lane.group !== 'seller' && lane.group !== 'marketplace' ? lane : null
+}
+
+/**
+ * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn or our team
+ * has. That one still holds a listing back, but it is not the seller's to do.
+ */
+export type RowKind = Stake | 'kuinn'
+
+/** The order of the open list. Every blocking row, `kuinn` included, comes before the others. */
+export const ROW_RANK: Record<RowKind, number> = { blocks: 0, kuinn: 1, live: 2, improves: 3 }
+
+export function itemKind(item: InboxItem, linked: readonly LinkedIssue[] = []): RowKind {
+  return item.kind === 'issue' && kuinnLane(item.issue) ? 'kuinn' : itemStake(item, linked)
+}
+
+const STAKE_LEAD: Record<Stake, string> = { blocks: 'Blocks a listing', live: 'Needs you', improves: 'Improves a listing' }
+
+/**
+ * The first words of an open item's card, before the SKU, so a cut line never hides them: what it
+ * holds back, or who has it when that is Kuinn ("Kuinn is fixing").
+ */
+export function itemLead(item: InboxItem, linked: readonly LinkedIssue[] = []): string {
+  const lane = item.kind === 'issue' ? kuinnLane(item.issue) : null
+  return lane ? lane.chip.label : STAKE_LEAD[itemStake(item, linked)]
+}
+
+/**
+ * The heading above each row of the open list, or null: one where the kind of row changes. The rows
+ * keep the order they came in. `done` is a row settled on this screen that has left the open list.
+ */
+export function rowHeadings(rows: readonly (RowKind | 'done')[]): (string | null)[] {
+  const text: Record<RowKind | 'done', string> = {
+    blocks: 'Do these first: they block a listing',
+    kuinn: 'Kuinn is working on these: nothing to do yet',
+    // "Next" needs something of the seller's before it.
+    live: `Look at these ${rows.includes('blocks') ? 'next' : 'first'}: a listing has a serious problem`,
+    improves: 'Optional: these improve a listing',
+    done: 'Done just now',
+  }
+  return rows.map((r, i) => (r === rows[i - 1] ? null : text[r]))
+}
+
+/** The list holds rows that block a listing and rows that do not, so its order is worth saying. */
+export const blockingComeFirst = (rows: readonly (RowKind | 'done')[]) => rows.includes('blocks') && (rows.includes('live') || rows.includes('improves'))
 
 /**
  * Issues that are their own thing to do. An issue whose `human_task_id` is an open question is
@@ -359,7 +428,7 @@ export function marketplaceCard(
     chip: t.live ? { status: 'live', label: `${t.live}${plus} live` } : { status: 'not-listed', label: 'None live yet' },
     sub: sub.join(' · ') || (one ? '' : 'Nothing else in progress'),
     action: null,
-    ...(one ? { problem: { ...one, text: `1 to fix: ${one.label}` } } : {}),
+    ...(one ? { problem: { ...one, text: `1 listing: ${one.label}` } } : {}),
   }
 }
 
@@ -442,14 +511,15 @@ export function parseItemKey(key: string | undefined): { kind: 'task' | 'issue' 
 }
 
 /**
- * Questions that block a listing first, then errors, then photo questions (they only improve a
- * listing), then warnings; newest first inside each group. Stable for equal times.
+ * Questions that block a listing first, then errors that do, then errors Kuinn has, then serious
+ * advisory rows (`live`), then photo questions (they only improve a listing), then warnings; newest
+ * first inside each group. Stable for equal times.
  */
 export function mergeInbox(tasks: readonly Task[], issues: readonly Issue[], linked: readonly LinkedIssue[] = issues): InboxItem[] {
   const t: InboxItem[] = tasks.map((task) => ({ kind: 'task', id: task.id, at: task.created_at, task }))
   // An issue linked to a listed question shows once, as that question.
   const i: InboxItem[] = standaloneIssues(issues, tasks).map((issue) => ({ kind: 'issue', id: issue.id, at: issue.last_seen_at, issue }))
-  const rank = (x: InboxItem) => (x.kind === 'task' ? (isBlockingTask(x.task, linked) ? 0 : 2) : x.issue.severity === 'error' ? 1 : 3)
+  const rank = (x: InboxItem) => ROW_RANK[itemKind(x, linked)] * 2 + (x.kind === 'task' ? 0 : 1)
   return [...t, ...i]
     .map((x, idx) => ({ x, idx }))
     .sort((a, b) => rank(a.x) - rank(b.x) || b.x.at.localeCompare(a.x.at) || a.idx - b.idx)
@@ -508,11 +578,50 @@ export function positionLabel(items: readonly InboxItem[], key: string): string 
 /** An issue a listing health scan (or its fix) opened: it is explained on the listing's health page. */
 export const isHealthIssue = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => i.source === 'health' || i.error_code === 'HEALTH_CONTENT_WEAK'
 
+/** Codes whose class label would say too little, or the wrong thing (a SKU clash is no "Barcode problem"). */
+const CODE_TITLE: Partial<Record<Issue['error_code'], string>> = {
+  BANNED_TERM: 'Word not allowed',
+  BYTE_BUDGET_EXCEEDED: 'Too long',
+  CONTENT_DRIFT: 'Changed outside Kuinn',
+  DUPLICATE_SKU_IN_FILE: 'SKU already in use',
+  FACT_NEEDS_CONFIRMATION: 'Please confirm',
+  FIELD_TOO_LONG: 'Too long',
+  FIELD_TOO_SHORT: 'Too short',
+  HEALTH_SCORE_DROP: 'Health score dropped',
+  LISTING_NOT_BUYABLE: 'Buyers can’t buy this',
+  LISTING_SUPPRESSED: 'Hidden from search',
+  PRICE_ABOVE_MRP: 'Price above MRP',
+  SELLER_SKU_CONFLICT: 'SKU already in use',
+  SKU_CONFLICT: 'SKU already in use',
+}
+
+type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path'>>
+
+/** The field an issue names, in words; null when it is about the whole listing. */
+const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
+
+const says = (text: string, field: string) => text.toLowerCase().includes(field.toLowerCase())
+
 /**
- * Short title for an issue row: the humanized error code ("Value not allowed"). A health issue reads
- * "Listing health", never its code ("Health content weak").
+ * The title of an issue, one or a group of them: what kind of problem, then the field ("Missing:
+ * Sleeve length", "Photo problem: Image 1"). The code in words is the fallback when the API sends
+ * no class. A health issue reads "Listing health", never its code ("Health content weak").
  */
-export const issueTitle = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => (isHealthIssue(i) ? 'Listing health' : humanizeCode(i.error_code))
+export function issueTitle(i: TitleFields): string {
+  if (isHealthIssue(i)) return 'Listing health'
+  const own = CODE_TITLE[i.error_code]
+  const kind = own ?? (i.error_class ? issueClassLine({ error_class: i.error_class }) : humanizeCode(i.error_code))
+  const field = namedField(i.field_path)
+  // "Barcode problem" already names its field; the photos as a whole add nothing to "Photo problem".
+  if (!field || i.source === 'monitor' || says(kind, field) || (i.error_class === 'media_error' && field === 'Images')) return kind
+  return `${!own && i.error_class === 'missing_data' ? 'Missing' : kind}: ${field}`
+}
+
+/** The field for the line under the title, only when the title does not say it. */
+export function fieldBesideTitle(i: TitleFields): string | null {
+  const field = namedField(i.field_path)
+  return field && !says(issueTitle(i), field) ? field : null
+}
 
 type LaneFields = Partial<Pick<Issue, 'resolution' | 'lane' | 'marketplace' | 'resolved_at'>>
 
@@ -841,9 +950,9 @@ export const IMAGE_PROBLEMS: Readonly<Record<string, string>> = {
 const IMAGE_PROBLEM_DEFAULT = 'it does not meet the marketplace photo rules'
 const LEGACY_IMAGE_REASON = /^The current image failed these checks: (.+?)(?: \.\.\.)?\.?$/
 
-/** A question's reason, with an old image reason's raw check codes put in plain words. */
+/** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */
 export function taskReason(task: Pick<Task, 'kind' | 'reason'>): string {
-  const reason = task.reason ?? ''
+  const reason = withAcronyms(task.reason ?? '')
   if (task.kind !== 'image_replacement') return reason
   const m = LEGACY_IMAGE_REASON.exec(reason.trim())
   if (!m) return reason

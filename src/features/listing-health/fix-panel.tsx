@@ -16,7 +16,7 @@ import { useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
-import { fieldLabel, type HealthIssue, type UngradedReason } from '@/components/la/health-model'
+import { fieldLabel, recommendationText, type HealthIssue, type UngradedReason } from '@/components/la/health-model'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -257,7 +257,7 @@ function Calm({ title, children, testId }: { title: string; children?: ReactNode
 function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonly HealthIssue[] }) {
   const asks = out.asks ?? []
   const skipped = out.skipped ?? []
-  const named = new Map(issues.map((i) => [i.issue_key, i.recommendation]))
+  const named = new Map(issues.map((i) => [i.issue_key, recommendationText(i.recommendation)]))
   return (
     <Calm title="Nothing to fix yet" testId="fix-nothing">
       {asks.length ? (
@@ -386,7 +386,7 @@ export function FixPanel({
       <div className="mt-4 flex flex-col gap-4">
         {notAvailable ? (
           <Calm title="Fixes are not available yet" testId="fix-not-available">
-            <p>The fix list above is still right. You can change the listing yourself on the Review screen.</p>
+            <p>The fix list below is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
           quiet ? (

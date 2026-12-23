@@ -247,11 +247,16 @@ test.describe('inbox', () => {
       return g.count > 1 ? `group:${g.key}` : m!.task_id ? `task:${m!.task_id}` : `issue:${m!.issue_id}`
     })
     await expect(cards).toHaveCount(expected.length)
-    expect(await shown()).toEqual(expected)
+    // The server puts only blocking first; the page also keeps Kuinn's own and the serious ones together.
+    expect((await shown()).sort()).toEqual([...expected].sort())
+    const headings = await page.getByTestId('inbox-heading').allTextContents()
+    expect(headings.length).toBeGreaterThan(0)
+    expect(new Set(headings).size).toBe(headings.length)
     const many = grouped.groups.filter((g) => g.count > 1)
     await expect(page.getByTestId('inbox-item')).toHaveCount(grouped.groups.length - many.length)
-    const counts = await page.getByTestId('inbox-group').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-count'))))
-    expect(counts).toEqual(many.map((g) => g.count))
+    const countOf = await page.getByTestId('inbox-group').evaluateAll((els) => els.map((e) => [e.getAttribute('data-item')!, Number(e.getAttribute('data-count'))] as const))
+    expect(Object.fromEntries(countOf)).toEqual(Object.fromEntries(many.map((g) => [`group:${g.key}`, g.count])))
+    const counts = countOf.map(([, c]) => c)
     if (grouped.more) await expect(page.getByTestId('inbox-groups-more')).toBeVisible()
     else expect(counts.reduce((x, c) => x + c, grouped.groups.length - many.length)).toBe(inbox.open_items)
   })
@@ -268,7 +273,7 @@ test.describe('inbox', () => {
   test('views and statuses live in the URL and query the API', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/inbox')
     const list = page.getByTestId('inbox-list')
-    await list.getByRole('radio', { name: /Issues/ }).click()
+    await list.getByRole('radio', { name: /All issues/ }).click()
     await expect(page).toHaveURL(/view=issues/)
     const req = page.waitForRequest((r) => r.url().includes('/api/v1/issues') && r.url().includes('status=dismissed'))
     await page.getByTestId('inbox-issue-status').click()
@@ -286,7 +291,7 @@ test.describe('inbox', () => {
 
   test('junk deep-link params fall back to defaults', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/inbox?view=bogus&item=task:12&status=nope')
-    await expect(page.getByTestId('inbox-list').getByRole('radio', { name: /All/, checked: true })).toBeVisible()
+    await expect(page.getByTestId('inbox-list').getByRole('radio', { name: /^All[\s\d,]*$/, checked: true })).toBeVisible()
   })
 
   test('a question shows its reason and only the actions its kind takes; opening one answers nothing', async ({ page }) => {
@@ -315,10 +320,11 @@ test.describe('inbox', () => {
         await page.goto(`/inbox?item=task:${task.id}`)
         const detail = page.getByTestId('task-detail')
         await expect(detail).toHaveAttribute('data-task-id', task.id)
-        await expect(detail.getByTestId('task-question')).toHaveText(task.question)
+        // The API writes a fact's key ("the mrp"); the screen puts MRP, SKU, HSN and GST in capitals.
+        await expect(detail.getByTestId('task-question')).toHaveText(task.question, { ignoreCase: true })
         // A photo task's codes are put into words, so its text is not the API's.
         if (card === 'image_replacement') await expect(detail.getByTestId('task-reason')).not.toBeEmpty()
-        else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason)
+        else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason, { ignoreCase: true })
 
         const answer = detail.getByRole('region', { name: 'Your answer' })
         if (card.startsWith('answer:')) {
@@ -376,6 +382,15 @@ test.describe('inbox', () => {
         }
       })
     }
+    // beforeAll's products have no MRP, and the question and its reason say it in capitals.
+    const mrp = tasks.find((t) => t.target_path === 'facts.mrp')
+    expect(mrp).toBeTruthy()
+    await page.goto(`/inbox?item=task:${mrp!.id}`)
+    const detail = page.getByTestId('task-detail')
+    await expect(detail).toHaveAttribute('data-task-id', mrp!.id)
+    await expect(detail.getByTestId('task-question')).toContainText('MRP')
+    await expect(detail.getByTestId('task-question')).not.toContainText(/\bmrp\b/)
+    await expect(detail.getByTestId('task-reason')).not.toContainText(/\bmrp\b/)
     expect(sent).toEqual([])
   })
 

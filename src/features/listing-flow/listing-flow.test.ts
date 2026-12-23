@@ -127,7 +127,7 @@ describe('gates', () => {
   })
 
   it('folds the open blocking issues the server counts into the gates (prod demo 9 Nov)', () => {
-    // three failed stored photo checks: the header said "Needs your info · 3", Review "0 need you"
+    // three failed stored photo checks: the header said "Needs you · 3 to fix", Review "0 need you"
     const photo = (code: string, over: Record<string, unknown> = {}) => ({
       status: 'open' as const,
       severity: 'error' as const,
@@ -589,7 +589,7 @@ describe('one problem, one finding', () => {
 describe('plainMessage', () => {
   it('names raw field keys in the product form words (prod QA 9 Nov)', () => {
     expect(plainMessage('country_of_origin is required')).toBe('Country of origin is required')
-    expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most mrp')
+    expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most MRP')
     expect(plainMessage('fit_type is missing')).toBe('Fit type is missing')
     expect(plainMessage('The title is too long.')).toBe('The title is too long.')
   })

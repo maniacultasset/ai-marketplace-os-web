@@ -72,6 +72,7 @@ export function StatusChip({
   label,
   glyph,
   className,
+  'data-testid': testId,
 }: {
   status: ChipStatus
   /** Replaces the status glyph (keep the meaning: one shape per stage). A string, or a small mark such as a spinner. */
@@ -82,6 +83,7 @@ export function StatusChip({
   /** Accessible name / tooltip for the icon-only variant (defaults to the status word). */
   label?: string
   className?: string
+  'data-testid'?: string
 }) {
   const meta = CHIP_META[status]
   if (iconOnly) {
@@ -107,7 +109,7 @@ export function StatusChip({
     )
   }
   return (
-    <span data-status={status} className={cn(BASE, 'tabular-nums', CHIP_TONE[meta.tone], className)}>
+    <span data-status={status} data-testid={testId} className={cn(BASE, 'tabular-nums', CHIP_TONE[meta.tone], className)}>
       <Glyph status={status} glyph={glyph} />
       {children ?? meta.label}
     </span>

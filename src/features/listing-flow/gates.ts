@@ -20,7 +20,7 @@
  *   - The listing's open blocking issues on its current version (GET /issues) are findings too:
  *     they are what the server's `needs_you_count` counts (the stored photo checks, the
  *     marketplace check), so the gates never say "0 need you" while the header says
- *     "Needs your info · 3" (prod demo 9 Nov).
+ *     "Needs you · 3 to fix" (prod demo 9 Nov).
  *   - Anything else is "Not checked yet". Never a green dot without evidence.
  *   - A missing recommended attribute (recommended.ts, client feedback item 10) never blocks: a
  *     gate with only those says "N recommended to add", and the counts keep them apart, so the
@@ -338,16 +338,25 @@ export function gateCounts(gates: readonly GateResult[]) {
   }
 }
 
-/** The gates card's one line: "1 must fix · 2 to check · 3 recommended · 4 passed · 2 not checked yet". */
-export function gatesSummary(counts: ReturnType<typeof gateCounts>): string {
+/**
+ * The checks card's one line: "2 questions · 1 must fix · 2 to check · 5 optional". Only what is
+ * left to do; what passed and what was not checked is in the full list (`gatesTally`). Empty when
+ * nothing is left, "Not checked yet" while no check has run.
+ */
+export function gatesSummary(counts: ReturnType<typeof gateCounts>, questions = 0): string {
   const parts = [
-    `${counts.blocked} must fix`,
+    questions ? plural(questions, 'question') : '',
+    counts.blocked ? `${counts.blocked} must fix` : '',
     counts.warning ? `${counts.warning} to check` : '',
-    counts.recommended ? `${counts.recommended} recommended` : '',
-    `${counts.passed} passed`,
-    `${counts.unchecked} not checked yet`,
-  ]
-  return parts.filter(Boolean).join(' · ')
+    counts.recommended ? `${counts.recommended} optional` : '',
+  ].filter(Boolean)
+  if (!parts.length && !counts.passed) return 'Not checked yet'
+  return parts.join(' · ')
+}
+
+/** Over the full list of checks: "3 passed · 3 not checked yet". */
+export function gatesTally(counts: ReturnType<typeof gateCounts>): string {
+  return `${counts.passed} passed · ${counts.unchecked} not checked yet`
 }
 
 /** Findings that are unsupported claims (p13 "claim to check"); only real UNSUPPORTED_CLAIM items. */

@@ -246,7 +246,11 @@ test.describe('team and account', () => {
     await expect(page.getByTestId('account-email')).toHaveText(USERS.acme.owner)
     await expect(page.getByTestId('account-role')).toHaveText('Owner')
     await expect(page.getByText('Not set')).toBeVisible()
-    await expect(page.getByText(TENANTS.acme.id)).toBeVisible()
+    // Codes for support stay closed until asked for.
+    await expect(page.getByTestId('account-brand-id')).toBeHidden()
+    await page.getByTestId('support-details').locator('summary').click()
+    await expect(page.getByTestId('account-brand-id')).toBeVisible()
+    await expect(page.getByTestId('account-brand-id')).toHaveText(TENANTS.acme.id)
     const memberships = page.getByTestId('membership-row')
     await expect(memberships).toHaveCount(1)
     await expect(memberships.first()).toContainText(TENANTS.acme.name)

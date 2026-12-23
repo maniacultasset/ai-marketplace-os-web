@@ -16,6 +16,7 @@
  *     otherwise "Not checked yet".
  */
 import type { Schema } from '@/api/types'
+import { withAcronyms } from '@/lib/seller-text'
 import type { ErrorItem, Rule } from './gates'
 import { isRecommendation } from './recommended'
 
@@ -130,5 +131,5 @@ export function otherFindings(findings: readonly ErrorItem[]): ErrorItem[] {
 /** "fabric_type" → "Fabric type". */
 export function attrLabel(key: string): string {
   const s = key.replace(/[_.]+/g, ' ').trim()
-  return s ? s[0]!.toUpperCase() + s.slice(1) : key
+  return s ? withAcronyms(s[0]!.toUpperCase() + s.slice(1)) : key
 }

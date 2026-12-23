@@ -263,10 +263,12 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
   })
 
   it.each([
-    ['facts.mrp', 'Add the mrp on the product. Give the amount in rupees.', 'Add the MRP', 'mrp', 'MRP'],
-    ['facts.selling_price', 'Add the selling price on the product. Give the amount in rupees.', 'Add the selling price', 'selling_price', 'Selling price'],
-  ])('a price question (%s) has one working button to the field, and no dead answer box', (target_path, question, label, field, name) => {
-    showTask(mkTask({ target_path, question, blocking: true, expected_answer: { kind: 'money_inr' } }))
+    ['facts.mrp', 'Add the mrp on the product. Give the amount in rupees.', 'Add the MRP', 'mrp', 'MRP', 'MRP'],
+    ['facts.selling_price', 'Add the selling price on the product. Give the amount in rupees.', 'Add the selling price', 'selling_price', 'Selling price', 'selling price'],
+  ])('a price question (%s) has one working button to the field, and no dead answer box', (target_path, question, label, field, name, said) => {
+    // The server's own reason, with the fact's key as it writes it.
+    const reason = `The marketplace needs the ${field.replace('_', ' ')} to list this product, and the system never guesses a product fact.`
+    showTask(mkTask({ target_path, question, reason, blocking: true, expected_answer: { kind: 'money_inr' } }))
     const button = screen.getByTestId('task-add-price')
     expect(button.textContent).toBe(label)
     expect(button.getAttribute('href')).toBe('/products/$productId')
@@ -276,7 +278,11 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.queryByTestId('task-confirm')).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
     const pane = screen.getByTestId('task-detail').textContent
-    expect(pane).toContain(`Tee · ${name} · Missing fact`)
+    expect(pane).toContain(`Tee · ${name}`)
+    // The kind of task says nothing about what is affected.
+    expect(pane).not.toContain('Missing fact')
+    expect(screen.getByTestId('task-reason').textContent).toContain(`The marketplace needs the ${said} to list this product`)
+    expect(pane).not.toMatch(/\bmrp\b/)
     expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
   })
 

@@ -253,7 +253,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
             ) : null}
             {view.drafted > 0 ? (
               <Button variant="secondary" size="sm" asChild>
-                {/* All: a finished draft can also be "Needs review" or blocked, so the default filter could open empty. */}
+                {/* All: a finished draft can also be "Has warnings" or blocked, so the default filter could open empty. */}
                 <Link to="/listings/bulk" search={{ status: 'all' }} data-testid="batch-review-drafts">
                   <Icon name="eye" size={16} />
                   Review the drafts
