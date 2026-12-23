@@ -277,6 +277,7 @@ describe('photo questions on Home (never blocking)', () => {
     const first = 'Do these first: they block a listing'
     expect(stakeHeadings(['blocks', 'blocks', 'improves', 'improves'])).toEqual([first, null, 'Optional: these improve a listing', null])
     expect(stakeHeadings(['blocks', 'live', 'improves', 'done'])).toEqual([first, 'Then these: they improve a listing', null, 'Done just now'])
+    expect(stakeHeadings(['live', 'improves'])).toEqual(['These improve a listing', null])
     expect(stakeHeadings([])).toEqual([])
   })
 

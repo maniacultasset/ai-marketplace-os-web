@@ -308,7 +308,8 @@ export function itemLead(item: InboxItem, linked: readonly LinkedIssue[] = []): 
  * keep the order they came in. `done` is a row settled on this screen that has left the open list.
  */
 export function stakeHeadings(rows: readonly (Stake | 'done')[]): (string | null)[] {
-  const rest = rows.includes('live') ? 'Then these: they improve a listing' : 'Optional: these improve a listing'
+  // A serious row is never called optional, and "then" needs something before it.
+  const rest = !rows.includes('live') ? 'Optional: these improve a listing' : rows.includes('blocks') ? 'Then these: they improve a listing' : 'These improve a listing'
   const text = rows.map((r) => (r === 'blocks' ? 'Do these first: they block a listing' : r === 'done' ? 'Done just now' : rest))
   return text.map((t, i) => (t === text[i - 1] ? null : t))
 }

@@ -13,7 +13,10 @@ export function withoutApiText(text: string): string {
   return out === text ? text : out.replace(/\s+([.,;:])/g, '$1').trim()
 }
 
-/** MRP, SKU, HSN and GST in capitals, however a key or a server sentence writes them ("mrp is required"). */
+/**
+ * MRP, SKU, HSN and GST in capitals, however a key or a server sentence writes them ("mrp is
+ * required"). Only as a word of its own: a seller's SKU ("sku-01") and a path stay as they are.
+ */
 export function withAcronyms(text: string): string {
-  return text.replace(/\b(?:mrp|sku|hsn|gst)\b/gi, (w) => w.toUpperCase())
+  return text.replace(/(?<![\w./-])(?:mrp|sku|hsn|gst)(?![\w/-]|\.\w)/gi, (w) => w.toUpperCase())
 }
