@@ -339,7 +339,7 @@ describe('first run', () => {
     expect(steps.map((s) => [s.id, s.state, s.chip])).toEqual([
       ['brand', 'done', 'Done'],
       ['manufacturer', 'next', 'Next'],
-      ['marketplace', 'done', '1 of 2'],
+      ['marketplace', 'done', 'Done'],
       ['approver', 'todo', 'To do'],
       ['product', 'todo', 'To do'],
     ])
@@ -350,9 +350,11 @@ describe('first run', () => {
     expect(steps.find((s) => s.id === 'approver')).toMatchObject({ label: 'Add a teammate who approves', state: 'next' })
     expect(setupProgress(setupSteps({ ...base, manufacturerDone: true, approverDone: true, hasProducts: true })).line).toBe('All done')
   })
-  it('marketplace step keeps its count when it is next', () => {
+  it('marketplace step reads To do, Next and Done like the others, never a count', () => {
     const steps = setupSteps({ ...base, manufacturerDone: true, activeAccounts: 0 })
-    expect(steps[2]).toMatchObject({ state: 'next', chip: '0 of 2' })
+    expect(steps[2]).toMatchObject({ state: 'next', chip: 'Next' })
+    expect(setupSteps({ ...base, activeAccounts: 0 })[2]).toMatchObject({ state: 'todo', chip: 'To do' })
+    expect(setupSteps({ ...base, activeAccounts: 2 })[2]).toMatchObject({ state: 'done', chip: 'Done' })
     expect(setupProgress(steps).line).toBe('3 steps left')
   })
 })

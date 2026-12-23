@@ -2,7 +2,7 @@
  * 05 Home, first run: shown while the brand has no listings. The checklist comes from the API:
  *   Brand profile               GET /tenants/me (tone, guidelines or glossary saved)
  *   Brand manufacturer          GET /brand-profile (default_manufacturer set)
- *   Connect a marketplace       GET /marketplaces/accounts (active accounts, of the 2 the API supports)
+ *   Connect a marketplace       GET /marketplaces/accounts (at least one active account)
  *   Add a teammate who approves GET /members (someone else can approve: maker-checker); opens Invite on /team
  *     For an owner who works alone, or once owner approval is on (ADR-0031), the step is "Choose who
  *     approves": it opens the setting on Settings, with Invite as a second way, and is done once

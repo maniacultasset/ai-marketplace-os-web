@@ -373,7 +373,7 @@ export interface SetupStep {
   id: 'brand' | 'manufacturer' | 'marketplace' | 'approver' | 'product'
   label: string
   state: SetupState
-  /** Chip word ("Done", "Next", "1 of 2", "To do"). */
+  /** Chip word ("Done", "Next" or "To do"). */
   chip: string
 }
 
@@ -398,12 +398,8 @@ export function setupSteps(input: {
   const steps: SetupStep[] = [
     { id: 'brand', label: 'Brand profile', ...yesNo(input.brandDone) },
     { id: 'manufacturer', label: 'Brand manufacturer', ...yesNo(input.manufacturerDone) },
-    {
-      id: 'marketplace',
-      label: 'Connect a marketplace',
-      state: input.activeAccounts > 0 ? 'done' : 'todo',
-      chip: `${input.activeAccounts} of ${ADAPTER_MARKETPLACES.length}`,
-    },
+    // One connected marketplace is enough: a count could never fill up while only one can be connected.
+    { id: 'marketplace', label: 'Connect a marketplace', ...yesNo(input.activeAccounts > 0) },
     { id: 'approver', label: 'Add a teammate who approves', ...yesNo(input.approverDone) },
     { id: 'product', label: 'Add your first product', ...yesNo(input.hasProducts) },
   ]
@@ -411,7 +407,7 @@ export function setupSteps(input: {
   const next = steps.find((s) => s.state === 'todo')
   if (next) {
     next.state = 'next'
-    next.chip = next.id === 'marketplace' ? next.chip : 'Next'
+    next.chip = 'Next'
   }
   return steps
 }
