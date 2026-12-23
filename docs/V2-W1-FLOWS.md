@@ -48,7 +48,9 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
   re-score, regression) and their reasons come from `GET /listing-health/fixes/{fix_id}/history`.
   Before and after: the before and after scores, then each changed field with its old and new text
   (`changes` on the single-fix read), also after the listing has moved on. A field without them (an
-  older backend) shows its current text, and the page says the earlier text can't be shown.
+  older backend, or a version that could not be read) shows its current text while the fix's version
+  is still the listing's current one, else a line that the new text can't be shown here. The page
+  also says the earlier text can't be shown.
 - 202 with no fix: "Nothing to fix yet", with the questions sent to the Inbox and the skipped
   issues in plain words. A calm state.
 - 501: "Fixes are not available yet". A calm state.

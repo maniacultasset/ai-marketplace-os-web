@@ -159,7 +159,8 @@ function ChangeText({ label, text, muted = false }: { label: string; text: strin
 /**
  * Before and after: both scores with their coverage and confidence, then each changed field with its
  * old and new text (`changes`), also once the listing has moved on. A field without them (an older
- * backend) shows the new text while the fix's version is the listing's current one, and the panel
+ * backend, or a version that could not be read) shows the new text while the fix's version is the
+ * listing's current one, else says it can't be shown (Review has only the current text). The panel
  * says the earlier text can't be shown.
  */
 export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fix: HealthFixDetail; listing: ListingDetail | null | undefined }) {
@@ -191,7 +192,7 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
                   ) : current ? (
                     <p className="mt-1 text-small whitespace-pre-line text-ink">{valueText(valueAt(listing!.content, p))}</p>
                   ) : (
-                    <p className="mt-1 text-small text-ink-2">The new text is on the version this fix wrote; open Review to read it.</p>
+                    <p className="mt-1 text-small text-ink-2">The new text can’t be shown here.</p>
                   )}
                 </li>
               )

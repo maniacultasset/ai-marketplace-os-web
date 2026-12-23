@@ -383,7 +383,7 @@ describe('HealthPage', () => {
       expect(within(title!).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Kurta set', 'Cotton kurta set for women'])
       expect(within(description!).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Empty', 'A cotton kurta set.'])
       expect(screen.getByTestId('before-after').textContent).not.toContain('can’t be shown')
-      expect(list.textContent).not.toContain('open Review to read it')
+      expect(list.textContent).not.toContain('The new text can’t be shown here.')
     })
 
     it('says the earlier text can’t be shown when the backend does not send it', async () => {
@@ -391,6 +391,17 @@ describe('HealthPage', () => {
       expect(within(list).queryAllByRole('term')).toHaveLength(0)
       expect(list.textContent).toContain('Organic cotton kurta set')
       expect(screen.getByTestId('before-after').textContent).toContain('The earlier text is kept with the fix. It can’t be shown here yet.')
+    })
+
+    it.each([
+      ['no changes', {}, 2],
+      ['one field left out of changes', { changes: changes.slice(0, 1) }, 1],
+    ])('says the new text can’t be shown once the listing has moved on, with %s', async (_, over, missing) => {
+      const list = await open({ ...over, state: 'verify_failed', verify_failed_reason: 'superseded', after_version_id: 'v-old' })
+      expect(within(list).getAllByText('The new text can’t be shown here.')).toHaveLength(missing)
+      // Review and the current listing hold another version's text, not this fix's.
+      expect(list.textContent).not.toContain('Review')
+      expect(list.textContent).not.toContain('Organic cotton kurta set')
     })
 
     it('keeps the line while one changed field has no text', async () => {

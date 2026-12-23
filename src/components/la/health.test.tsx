@@ -342,6 +342,7 @@ describe('notMeasuredText and healthCheckName', () => {
     expect(notMeasuredText('sales and traffic')).toBe('Sales and traffic')
     expect(healthCheckName('C03')).toBe('Rule violations')
     expect(healthCheckName('T06')).toBe('Title claims')
+    expect(healthCheckName('C05')).toBe('Marketplace format')
     expect(healthCheckName('Z99')).toBe('Z99')
   })
 

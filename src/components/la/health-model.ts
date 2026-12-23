@@ -284,7 +284,7 @@ export const HEALTH_CHECK_NAME: Record<string, string> = {
   C02: 'Marketplace errors',
   C03: 'Rule violations',
   C04: 'Category and brand approval',
-  C05: 'Marketplace schema',
+  C05: 'Marketplace format',
 }
 
 /** A check id in words ("C03" → "Rule violations"); an id this build does not know stays as it is. */
