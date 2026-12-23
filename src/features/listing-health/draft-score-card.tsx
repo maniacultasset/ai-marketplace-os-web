@@ -1,5 +1,5 @@
 /**
- * Draft score summary on the V1 Review screen, above Quality gates (V2 Week 1, FE-W1-06): the
+ * The Health score on the V1 Review screen, above the checks (V2 Week 1, FE-W1-06): the
  * scan of the listing as it is now (else the newest finished scan) as a compact score with its band,
  * coverage and confidence, and a link to the health page. The score never stops an approval, so a
  * Critical one says what was found and that it should be fixed first, never that it blocks.
@@ -23,8 +23,8 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   const pick = scanForListing(scans.data?.data ?? [], listing)
   const scan = useHealthScan(listing.id, pick?.id)
   // 404 and 501 hide it (the backend may not serve scans yet); so does any other failed read: the
-  // card is extra, and Quality gates below still decide approval. Nothing shows while it loads,
-  // so Quality gates never jump.
+  // card is extra, and the checks below still decide approval. Nothing shows while it loads,
+  // so the checks never jump.
   if (!enabled || scans.error || scan.error || scans.isPending) return null
   if (!pick)
     return (

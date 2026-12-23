@@ -10,6 +10,8 @@
  * The server still decides; these only hide or explain what it would refuse.
  */
 import type { ErrorCode, Schema } from '@/api/types'
+import { MARKETPLACES } from '@/components/la/marketplace'
+import { STATUS_WORD } from '@/lib/listing-chip'
 import type { Action } from '@/lib/permissions'
 
 export type Listing = Schema<'ListingOut'>
@@ -49,29 +51,29 @@ export const LISTING_STATUSES: readonly ListingStatus[] = [
 ]
 
 export const STATUS_META: Record<ListingStatus, { label: string; tone: Tone; hint: string }> = {
-  created: { label: 'Draft', tone: 'muted', hint: 'No content yet. Generate it to start.' },
-  generating: { label: 'Generating', tone: 'brand', hint: 'AI is writing this listing.' },
-  validated: { label: 'Ready to approve', tone: 'brand', hint: 'Passed every check. A reviewer can approve it.' },
-  needs_review: { label: 'Has warnings', tone: 'warning', hint: 'Passed with warnings. Read them before approving.' },
-  approved: { label: 'Approved', tone: 'success', hint: 'Approved. It can be published.' },
-  publishing: { label: 'Publishing', tone: 'brand', hint: 'Being sent to the marketplace.' },
-  published: { label: 'Published', tone: 'success', hint: 'Sent to the marketplace.' },
-  blocked: { label: 'Blocked', tone: 'danger', hint: 'Needs attention before it can move on.' },
-  failed: { label: 'Failed', tone: 'danger', hint: 'The last step failed.' },
+  created: { label: STATUS_WORD.draft, tone: 'muted', hint: 'Nothing is written yet.' },
+  generating: { label: STATUS_WORD.writing, tone: 'brand', hint: 'Kuinn is writing this listing.' },
+  validated: { label: STATUS_WORD.readyToApprove, tone: 'brand', hint: 'Passed every check. A reviewer can approve it.' },
+  needs_review: { label: STATUS_WORD.hasWarnings, tone: 'warning', hint: 'Passed with warnings. Read them before approving.' },
+  approved: { label: STATUS_WORD.approvedNotSent, tone: 'success', hint: 'Approved. It can be sent to the marketplace.' },
+  publishing: { label: STATUS_WORD.sending, tone: 'brand', hint: 'Being sent to the marketplace.' },
+  published: { label: 'Sent', tone: 'success', hint: 'Sent to the marketplace.' },
+  blocked: { label: STATUS_WORD.blocked, tone: 'danger', hint: 'Needs attention before it can move on.' },
+  failed: { label: STATUS_WORD.failed, tone: 'danger', hint: 'The last step failed.' },
 }
 
 /** `listings.status_reason` values the backend writes (services/*), in plain words. */
 const REASON_LABEL: Record<string, string> = {
   human_task_open: 'A question is waiting in your Inbox',
   validation_errors: 'Checks found blocking issues',
-  corrections_exhausted: 'AI could not fix every issue',
+  corrections_exhausted: 'Kuinn could not fix every issue',
   rejected: 'Rejected by a reviewer',
-  generation_failed: 'Generation failed',
-  publish_failed: 'Publishing failed',
+  generation_failed: 'Writing failed',
+  publish_failed: 'Sending failed',
   publish_partial: 'Some fields were not accepted',
   marketplace_rejected: 'The marketplace rejected it',
   marketplace_action_required: 'The marketplace needs an action',
-  publish_attempts_exhausted: 'All publish attempts used',
+  publish_attempts_exhausted: 'Every try at sending is used',
 }
 
 export function statusReasonLabel(reason: string | null | undefined): string | null {
@@ -79,22 +81,23 @@ export function statusReasonLabel(reason: string | null | undefined): string | n
   return REASON_LABEL[reason] ?? sentence(reason)
 }
 
+/** What the marketplace itself reports ("Amazon reports: processing"). A listing's own chip is `listingChip`. */
 export const MARKETPLACE_STATE_META: Record<MarketplaceState | ItemMarketplaceState, { label: string; tone: Tone }> = {
-  not_submitted: { label: 'Not submitted', tone: 'muted' },
+  not_submitted: { label: 'No status yet', tone: 'muted' },
   processing: { label: 'Processing', tone: 'brand' },
-  pending_review: { label: 'In marketplace review', tone: 'warning' },
-  live: { label: 'Live', tone: 'success' },
-  partially_live: { label: 'Partially live', tone: 'warning' },
+  pending_review: { label: STATUS_WORD.inReview, tone: 'warning' },
+  live: { label: STATUS_WORD.live, tone: 'success' },
+  partially_live: { label: STATUS_WORD.partlyLive, tone: 'warning' },
   inactive: { label: 'Inactive', tone: 'muted' },
-  rejected: { label: 'Rejected', tone: 'danger' },
-  removed: { label: 'Removed', tone: 'muted' },
+  rejected: { label: STATUS_WORD.rejected, tone: 'danger' },
+  removed: { label: STATUS_WORD.removed, tone: 'muted' },
 }
 
 export const SOURCE_LABEL: Record<ErrorSource, string> = {
   schema: 'Schema',
   rules_engine: 'Rules',
   vision_model: 'Image check',
-  ai_model: 'AI model',
+  ai_model: 'Kuinn',
   amazon_adapter: 'Amazon mapping',
   flipkart_adapter: 'Flipkart mapping',
   system: 'System',
@@ -209,7 +212,8 @@ export interface ListingActionInput {
   listing: Pick<
     Listing,
     'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'
-  >
+  > &
+    Partial<Pick<Listing, 'marketplace'>>
   /** Latest validation of the listing (ListingDetail.validation). */
   validation?: Pick<ValidationSummary, 'passed' | 'listing_version_id'> | null
   can: (action: Action) => boolean
@@ -239,8 +243,8 @@ const on: ActionState = { show: true, enabled: true }
 const hidden: ActionState = { show: false, enabled: false }
 
 const BUSY_REASON: Record<'generating' | 'publishing', string> = {
-  generating: 'Generation is running. Try again when it finishes.',
-  publishing: 'Publishing is in progress. Try again when it finishes.',
+  generating: 'Kuinn is writing this listing. Try again when it finishes.',
+  publishing: 'Kuinn is sending this listing. Try again when it finishes.',
 }
 
 export function listingActions({ listing, validation, can, maker, canApprove, approveHint, publishBuilt }: ListingActionInput): ListingActions {
@@ -255,7 +259,7 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
     : busy
       ? off(busy)
       : !hasVersion
-        ? off('Generate content first.')
+        ? off('Write the listing first.')
         : on
 
   const validate: ActionState = !can('listing:edit')
@@ -263,7 +267,7 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
     : status === 'generating'
       ? off(BUSY_REASON.generating)
       : !current
-        ? off('Generate content first.')
+        ? off('Write the listing first.')
         : on
 
   const regenerate: ActionState = !can('listing:regenerate')
@@ -271,7 +275,7 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
     : busy
       ? off(busy)
       : status === 'created'
-        ? off('Generate this listing first.')
+        ? off('Write this listing first.')
         : on
 
   let approve: ActionState
@@ -282,9 +286,9 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
   else if (!REVIEWABLE.has(status))
     approve = off(
       status === 'blocked'
-        ? 'Blocked listings can’t be approved. Fix the issues or regenerate first.'
+        ? 'Blocked listings can’t be approved. Fix the issues or write it again first.'
         : status === 'published'
-          ? 'Already published. Edit or regenerate to review a new version.'
+          ? 'Already sent. Edit it or write it again to review a new version.'
           : 'Only listings that are ready or need review can be approved.',
     )
   else if (!validation || !validation.passed || validation.listing_version_id !== current)
@@ -313,14 +317,14 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
 
   const event = publishEvent(status, reason)
   const publishLabel =
-    event === 'retry_publish' ? 'Publish again' : event === 'resume_publish' ? 'Resume publishing' : 'Publish'
+    event === 'retry_publish' ? 'Send again' : event === 'resume_publish' ? 'Resume sending' : `Send to ${MARKETPLACES.find((m) => m.id === listing.marketplace)?.name ?? 'the marketplace'}`
   let publish: ActionState
   if (!publishBuilt || !can('listing:publish')) publish = hidden
   else if (busy) publish = off(busy)
   else if (status === 'blocked' && reason === 'publish_attempts_exhausted')
-    publish = off('All three publish attempts for this version are used. Edit or regenerate to try again.')
+    publish = off('All three tries at sending this version are used. Edit it or write it again to try again.')
   else if (!event)
-    publish = off(status === 'published' ? 'Already published.' : 'Approve this listing before publishing.')
+    publish = off(status === 'published' ? 'Already sent.' : 'Approve this listing before you send it.')
   else if (!current || approved !== current)
     publish = off('The content changed after approval. Approve the current version first.')
   else publish = on
@@ -396,25 +400,25 @@ export const publishItems = (rows: readonly BulkRow[]): PublishItem[] =>
 
 /** Per-item refusal copy (review.py / publish.py `_MESSAGES`, rewritten for people). */
 export const ITEM_ERROR_COPY: Partial<Record<ErrorCode, string>> = {
-  MAKER_CHECKER_VIOLATION: 'You generated or edited this version, so someone else must approve it.',
+  MAKER_CHECKER_VIOLATION: 'You asked for or edited this version, so someone else must approve it.',
   STALE_VERSION: 'The listing changed or its checks are out of date. Open it, run checks, and try again.',
   BULK_APPROVE_REQUIRES_VALIDATED: 'It has warnings. Read them, then approve it on its own.',
   INVALID_STATUS_TRANSITION: 'Its current status doesn’t allow this.',
-  LISTING_BUSY: 'It is generating or publishing right now.',
+  LISTING_BUSY: 'Kuinn is writing or sending it right now.',
   LISTING_PAUSED: 'The listing is paused.',
   LISTING_ARCHIVED: 'The listing is archived.',
   IMAGE_NON_COMPLIANT: 'An image blocks approval. Fix or replace it first.',
   AUTH_EXPIRED: 'Connect or reconnect the marketplace account first.',
-  SUBMISSION_ATTEMPTS_EXHAUSTED: 'All publish attempts for this version are used.',
+  SUBMISSION_ATTEMPTS_EXHAUSTED: 'Every try at sending this version is used.',
   DUPLICATE_SUBMISSION_BLOCKED: 'Nothing changed since the last attempt, so it was not sent again.',
-  SUBMISSION_IN_FLIGHT: 'A submission of this listing is still open.',
-  NOT_IMPLEMENTED: 'Publishing to this marketplace is not available yet.',
+  SUBMISSION_IN_FLIGHT: 'This listing was sent and the marketplace has not answered yet.',
+  NOT_IMPLEMENTED: 'Sending to this marketplace is not available yet.',
   NOT_FOUND: 'Not found. It may have been removed.',
-  BUDGET_EXCEEDED: 'The daily generation budget is spent. Try again later.',
+  BUDGET_EXCEEDED: 'Today’s budget for writing is spent. Try again later.',
   PERMISSION_DENIED: 'Your role can’t do this.',
   VALIDATION_FAILED: 'The marketplace check found blocking issues. Fix them, then approve.',
-  AI_CREDIT_EXHAUSTED: 'AI drafting is paused. Your work is saved.',
-  AI_PROVIDER_KEY_INVALID: 'AI drafting is paused. Your work is saved.',
+  AI_CREDIT_EXHAUSTED: 'AI is paused. Your work is saved.',
+  AI_PROVIDER_KEY_INVALID: 'AI is paused. Your work is saved.',
 }
 
 export interface BatchOutcome {
@@ -451,8 +455,8 @@ const HISTORY_LABEL: Record<string, string> = {
   'listing.self_approved': 'Self-approved by the owner',
   'listing.approve_denied': 'Approval refused (maker-checker)',
   'listing.rejected': 'Rejected',
-  'listing.regenerate_requested': 'Asked for a regeneration',
-  'listing.publish_requested': 'Asked to publish',
+  'listing.regenerate_requested': 'Asked Kuinn to write it again',
+  'listing.publish_requested': 'Asked to send',
   'listing.revalidated': 'Re-ran the checks',
   'listing.auto_fixed': 'Fixed automatically',
   'listing.fact_answered': 'Added your answer to the listing',
@@ -534,8 +538,8 @@ export function snapshotStatus(snap: Record<string, unknown> | null | undefined)
 }
 
 export const JOB_KIND_LABEL: Record<string, string> = {
-  listing_generate: 'Generation',
-  listing_publish: 'Publishing',
+  listing_generate: 'Writing',
+  listing_publish: 'Sending',
   listing_status_sync: 'Marketplace status check',
 }
 

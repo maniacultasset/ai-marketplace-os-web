@@ -28,7 +28,7 @@ interface ChipMeta {
 export const CHIP_META: Record<ChipStatus, ChipMeta> = {
   draft: { label: 'Draft', glyph: '○', tone: 'neutral' },
   working: { label: 'Working', glyph: '◐', tone: 'brand' },
-  ready: { label: 'Ready to list', glyph: '◔', tone: 'brand' },
+  ready: { label: 'Ready', glyph: '◔', tone: 'brand' },
   live: { label: 'Live', glyph: '●', tone: 'success' },
   'partly-live': { label: 'Partly live', glyph: '◑', tone: 'success' },
   'needs-you': { label: 'Needs you', glyph: '▲', tone: 'attention' },

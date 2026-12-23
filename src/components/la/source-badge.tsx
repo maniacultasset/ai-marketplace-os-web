@@ -1,8 +1,8 @@
 /**
  * Source badge (hi-fi Components → Source badge): where a value came from. Height 18, padding 0 6,
- * radius 5, 11px semibold. Agent-inferred values use the brand tint and always show confidence;
+ * radius 5, 11px semibold. Values Kuinn worked out use the brand tint and always show confidence;
  * a value read from the photos is "From photo" until the seller confirms it.
- * A critical fact can never carry an Agent badge without a Confirm action next to it.
+ * A critical fact can never carry a Kuinn badge without a Confirm action next to it.
  *
  * SI12 adds where a seller value came from: "From sheet" (the CSV import), "Size chart" (rows read
  * from the size-chart photo and saved by the seller) and "Suggested" (a value offered, not saved
@@ -44,7 +44,7 @@ export function sourceLabel(s: Source): string {
     case 'rule':
       return 'Rule'
     case 'agent':
-      return ['Agent', s.detail, formatConfidence(s.confidence)].filter(Boolean).join(' · ')
+      return ['Kuinn', s.detail, formatConfidence(s.confidence)].filter(Boolean).join(' · ')
     case 'photo':
       return s.unconfirmed ? 'From photo, not confirmed' : 'From photo'
     case 'confirmed':

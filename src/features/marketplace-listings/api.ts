@@ -1,5 +1,5 @@
 /**
- * Marketplace listings API (V2 Week 2). Draft pending the team's flow review. Every op is in
+ * Listings on Amazon API (V2 Week 2). Draft pending the team's flow review. Every op is in
  * OP_ACTION; both writes are in IDEMPOTENT_OPS.
  *
  *   GET  /listing-health/snapshots?marketplace_account_id&in_kuinn&suppressed   latest read per

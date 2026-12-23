@@ -2,7 +2,7 @@
  * Monitoring (V2 Week 2) screen logic, pure. Draft pending the team's flow review.
  *
  * The server raises, orders and resolves alerts and builds the change timeline; this file words
- * an alert's lifecycle and each change kind, and reads the few values an event's `detail` carries.
+ * how far an alert got (its lifecycle) and each change kind, and reads the few values an event's `detail` carries.
  * Event kinds come from the backend `MonitorEventKind` (services/monitoring/events.py); a kind
  * this build does not know reads as a plain change.
  */
@@ -16,7 +16,7 @@ export type AlertLifecycle = MonitoringAlert['lifecycle']
 
 export const LIFECYCLE_STEPS: readonly { state: AlertLifecycle; label: string }[] = [
   { state: 'open', label: 'Open' },
-  { state: 'acknowledged', label: 'Acknowledged' },
+  { state: 'acknowledged', label: 'Seen' },
   { state: 'resolved', label: 'Resolved' },
 ]
 
@@ -24,10 +24,10 @@ export const LIFECYCLE_STEPS: readonly { state: AlertLifecycle; label: string }[
 export const LIFECYCLE_META: Record<AlertLifecycle, { label: string; glyph: string; tone: 'attention' | 'brand' | 'success' | 'neutral'; line: string }> = {
   open: { label: 'Open', glyph: '▲', tone: 'attention', line: 'Nobody has looked at this yet.' },
   acknowledged: {
-    label: 'Acknowledged',
+    label: 'Seen',
     glyph: '◐',
     tone: 'brand',
-    line: 'Someone has seen it. It stays until a fresh read of the marketplace shows it is fixed.',
+    line: 'Someone marked it as seen. It stays until a fresh read of the marketplace shows it is fixed.',
   },
   resolved: { label: 'Resolved', glyph: '●', tone: 'success', line: 'A fresh read of the marketplace showed it is fixed.' },
   dismissed: { label: 'Dismissed', glyph: '–', tone: 'neutral', line: 'This alert was set aside and needs nothing more.' },
@@ -36,7 +36,7 @@ export const LIFECYCLE_META: Record<AlertLifecycle, { label: string; glyph: stri
 export const lifecycleMeta = (l: string) =>
   lookup<(typeof LIFECYCLE_META)[AlertLifecycle]>(LIFECYCLE_META, l, { label: 'Updated', glyph: '–', tone: 'neutral', line: 'This alert moved on. Refresh the page to see where it is.' })
 
-/** Acknowledge is offered only on an open alert (also one raised again after an acknowledgement). */
+/** "Mark as seen" (the API's acknowledge) is offered only on an open alert, also one raised again after it was seen. */
 export const canAcknowledge = (a: Pick<MonitoringAlert, 'lifecycle'>) => a.lifecycle === 'open'
 
 /** The alert's lifecycle against the three steps: how far it got, and whether it ended off them. */
@@ -53,10 +53,10 @@ export const ALERT_SEVERITY: Record<MonitoringAlert['severity'], { label: string
 
 export const alertSeverity = (s: string) => lookup(ALERT_SEVERITY, s, { label: 'Alert', glyph: '–' })
 
-/** The open/all filter. `open` includes acknowledged alerts (the server's default). */
+/** The open/all filter. `open` includes the alerts marked as seen (the server's default): they are not fixed yet either. */
 export const ALERT_FILTERS = [
-  { value: 'open', label: 'Open and acknowledged' },
-  { value: 'all', label: 'All, with resolved' },
+  { value: 'open', label: 'Not fixed yet' },
+  { value: 'all', label: 'All' },
 ] as const
 
 export type EventKind =
@@ -78,7 +78,7 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   status_change: 'Marketplace status changed',
   marketplace_error: 'The marketplace reported an error',
   content_drift: 'The content changed on the marketplace, not through Kuinn',
-  content_published: 'Your published change is now on the marketplace',
+  content_published: 'Your change is now on the marketplace',
   content_changed: 'The content changed on the marketplace',
   price_change: 'Price changed',
   score_drop: 'The health score dropped',
@@ -152,11 +152,11 @@ export type MonitoringSearch = z.infer<typeof monitoringSearchSchema>
 
 /**
  * The Home row's words for the open alert count. `more`: the list has more pages, so `n` is a
- * lower bound (the API has no total). Open includes acknowledged alerts, as on /monitoring.
+ * lower bound (the API has no total). Open includes the alerts marked as seen, as on /monitoring.
  */
 export function openAlertsView(c: { n: number; more: boolean }): { value: string | null; caption: string; attention: boolean } {
   if (c.n === 0 && !c.more) return { value: null, caption: 'No open alerts', attention: false }
   const value = `${c.n.toLocaleString('en-IN')}${c.more ? '+' : ''}`
   const words = c.n === 1 && !c.more ? 'open alert' : 'open alerts'
-  return { value, caption: `${words} on your live listings, acknowledged ones included`, attention: true }
+  return { value, caption: `${words} on your live listings, including ones marked as seen`, attention: true }
 }

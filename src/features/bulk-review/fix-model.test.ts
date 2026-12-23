@@ -31,7 +31,7 @@ describe('bulk fix model', () => {
     )
     expect(r.fixing).toEqual([{ listingId: 'L1', fixId: 'F1' }])
     expect(r.questions).toEqual(['L2'])
-    expect(r.refused).toEqual([{ listingId: 'L3', line: 'A fix or a draft is already running for it.' }])
+    expect(r.refused).toEqual([{ listingId: 'L3', line: 'Kuinn is already fixing or writing it.' }])
     expect(r.notSent).toEqual([{ listingId: 'L5', message: 'Today’s AI allowance is used.' }])
     expect(fixHeadline(r)).toBe('1 being fixed · 1 with questions for you · 1 refused · 1 not sent · 1 skipped')
   })
@@ -45,7 +45,7 @@ describe('bulk fix model', () => {
   it('uses the API message for a refused rewrite when it sends one (an edit that is not published)', () => {
     const said = 'The newest version of this listing is not published yet. Publish it, or edit it again and publish that. Then scan and fix.'
     expect(fixItemLine('INVALID_STATUS_TRANSITION', said)).toBe(said)
-    expect(fixItemLine('INVALID_STATUS_TRANSITION', null)).toContain('Try again once its draft is ready')
+    expect(fixItemLine('INVALID_STATUS_TRANSITION', null)).toContain('Try again once Kuinn has written it')
     expect(fixItemLine('STALE_VERSION', said)).toContain('Check it again')
   })
 })

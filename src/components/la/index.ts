@@ -10,6 +10,7 @@ export {
   ComplianceChip,
   CoverageConfidence,
   DimensionBars,
+  FoldCard,
   IssueCard,
   NotScoredInV2,
   ProvisionalTag,

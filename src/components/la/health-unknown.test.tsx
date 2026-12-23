@@ -50,7 +50,7 @@ describe('compliance state unknown', () => {
     const chip = within(panel).getByTestId('compliance-chip')
     expect(chip.textContent).toContain('Not measured yet')
     expect(chip.getAttribute('data-tone')).toBe('neutral')
-    expect(panel.textContent).toContain('No compliance or status check could run on this scan, so this is not a pass.')
+    expect(panel.textContent).toContain('No status or rule check could run on this scan, so this is not a pass.')
     expect(panel.textContent).not.toContain('Clear')
     expect(panel.textContent).toContain('Based on 0% of the checks.')
   })
@@ -72,11 +72,11 @@ describe('low-coverage band (Not enough data)', () => {
     expect(within(summary).getByTestId('band-chip').getAttribute('data-tone')).toBe('neutral')
     const ring = within(summary).getByTestId('score-ring')
     expect(ring.textContent).toBe('–')
-    expect(ring.getAttribute('aria-label')).toBe('Content Quality not scored. Not enough data. Based on 9% of the checks. Low confidence.')
+    expect(ring.getAttribute('aria-label')).toBe('No health score. Not enough data. Based on 9% of the checks. Low confidence.')
     expect(ring.querySelectorAll('circle')).toHaveLength(1)
     expect(within(summary).getByTestId('low-coverage-line')).toBeTruthy()
     // Not "Provisional": there is no score to be provisional about.
-    expect(summary.textContent).not.toContain('Provisional')
+    expect(summary.textContent).not.toContain('Rough score')
     // Coverage and confidence still show.
     expect(screen.getByTestId('coverage-confidence').textContent).toContain('Based on 9% of the checks.')
   })
@@ -110,7 +110,7 @@ describe('low-coverage band (Not enough data)', () => {
     render(<ScanScoreLine summary={{ band: 'insufficient_data', score: '100', coverage: '0.09', confidence: 'low' }} />)
     const line = screen.getByTestId('scan-score-line')
     expect(line.textContent).toContain('Not enough data')
-    expect(line.textContent).not.toContain('Content score')
+    expect(line.textContent).not.toContain('Health score')
   })
 })
 
@@ -135,7 +135,7 @@ describe('values this build does not know', () => {
     expect(checkOutcomeMeta({ id: 'C09', result: future, status: null } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
     expect(checkOutcomeMeta({ id: 'C09', result: 'score', status: future } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
     expect(scoreSentence({ score: '80', band: future, coverage: '1', confidence: future })).toBe(
-      'Content Quality not scored. Not known yet. Based on 100% of the checks. Unknown confidence.',
+      'No health score. Not known yet. Based on 100% of the checks. Unknown confidence.',
     )
   })
 
@@ -192,7 +192,7 @@ describe('why a report is ungraded (the engine order of scoring.overall)', () =>
     render(<ScoreSummary quality={{ score: '88.0', band: 'healthy', coverage: '0.95', confidence: 'medium' }} overall="insufficient_data" compliance="unknown" />)
     const summary = screen.getByTestId('score-summary')
     expect(screen.getByTestId('score-ring').textContent).toContain('88')
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Content Quality 88 out of 100\. Not enough data\./)
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Health score 88 out of 100\. Not enough data\./)
     expect(within(summary).getByTestId('compliance-ungraded-line')).toBeTruthy()
     expect(within(summary).queryByTestId('low-coverage-line')).toBeNull()
   })
@@ -202,14 +202,14 @@ describe('why a report is ungraded (the engine order of scoring.overall)', () =>
     const summary = screen.getByTestId('score-summary')
     expect(within(summary).getByTestId('compliance-ungraded-line')).toBeTruthy()
     expect(within(summary).getByText(PROVISIONAL_LINE)).toBeTruthy()
-    expect(within(summary).getByText('Provisional')).toBeTruthy()
+    expect(within(summary).getByText('Rough score')).toBeTruthy()
   })
 
   it('a thin summary hides the number even when compliance is also unknown', () => {
     render(<ScoreSummary quality={{ score: '100', band: 'healthy', coverage: '0.09', confidence: 'low' }} overall="insufficient_data" compliance="unknown" />)
     expect(screen.getByTestId('score-ring').textContent).toBe('–')
     expect(screen.getByTestId('low-coverage-line')).toBeTruthy()
-    expect(screen.queryByText('Provisional')).toBeNull()
+    expect(screen.queryByText('Rough score')).toBeNull()
   })
 })
 

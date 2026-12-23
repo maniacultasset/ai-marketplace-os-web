@@ -67,7 +67,7 @@ export function mapGenerateErrors(details: readonly ErrorDetail[]): { fields: Ge
 /** The service's own 422s (InputError) carry a generic message; generation.py says what each means. */
 const GENERIC = /^(invalid value\.?|value is not valid\.?)$/i
 const SERVICE_COPY: Record<GenerateField, string> = {
-  product: 'Generate for the style product. Its variants are listed through it.',
+  product: 'Choose the main product. Its variants are listed through it.',
   marketplace: 'Choose a marketplace.',
   category: 'No listing template for this category on this marketplace, or the listing already uses another category.',
   instructions: 'Remove anything that looks like a key or secret from the instructions.',

@@ -169,10 +169,10 @@ describe('Scan selected', () => {
     expect(result.getAttribute('role')).toBeNull()
     expect(within(result).getByTestId('scan-items').closest('[role="status"]')).toBeNull()
     const items = within(result).getAllByTestId('scan-item')
-    expect(items[0]!.textContent).toContain('Content score 72')
+    expect(items[0]!.textContent).toContain('Health score 72')
     expect(items[0]!.textContent).toContain('80% of checks')
     // Not enough data: no number at all, never a 0.
-    expect(items[1]!.textContent).not.toMatch(/Content score|\b0\b/)
+    expect(items[1]!.textContent).not.toMatch(/Health score|\b0\b/)
     expect(items[2]!.textContent).toContain('did not finish')
     expect(items[3]!.textContent).toContain('Nothing is wrong with it')
     expect(result.textContent).toContain('Nothing on the listings changed')

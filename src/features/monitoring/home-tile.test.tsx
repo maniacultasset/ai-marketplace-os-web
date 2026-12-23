@@ -101,7 +101,7 @@ describe('MonitoringHomeTile', () => {
     expect(screen.queryByTestId('home-monitoring-value')).toBeNull()
     release()
     expect((await screen.findByTestId('home-monitoring-value')).textContent?.trim()).toBe('3')
-    expect(screen.getByTestId('home-monitoring-caption').textContent).toBe('3 open alerts on your live listings, acknowledged ones included')
+    expect(screen.getByTestId('home-monitoring-caption').textContent).toBe('3 open alerts on your live listings, including ones marked as seen')
     const link = screen.getByRole('link', { name: 'Open Monitoring' })
     expect(link.getAttribute('href')).toBe('/monitoring')
     expect(new URLSearchParams(alertCalls(calls)[0]?.query).get('state')).toBe('open')
@@ -129,7 +129,7 @@ describe('MonitoringHomeTile', () => {
     expect(screen.getByRole('link', { name: 'Open Monitoring' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /try again/i }))
     expect((await screen.findByTestId('home-monitoring-value')).textContent?.trim()).toBe('1')
-    expect(screen.getByTestId('home-monitoring-caption').textContent).toBe('1 open alert on your live listings, acknowledged ones included')
+    expect(screen.getByTestId('home-monitoring-caption').textContent).toBe('1 open alert on your live listings, including ones marked as seen')
   })
 
   it('a 501 hides the row, never an error', async () => {

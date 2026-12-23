@@ -12,7 +12,7 @@ import type { Schema, V1Paths } from '@/api/types'
 import type { ChipStatus } from '@/components/la/status-chip'
 import { confidenceWord, isUngraded, percentText, toNumber } from '@/components/la/health-model'
 import { categoryLabel } from '@/features/products/categories'
-import { isApprovedPaused, listingChip, needsYourInfo, type ChipContext, type ChipView } from '@/lib/listing-chip'
+import { isApprovedPaused, listingChip, needsYourInfo, STATUS_WORD, type ChipContext, type ChipView } from '@/lib/listing-chip'
 import { draftOpen } from '@/features/marketplaces/meta'
 
 export type Product = Schema<'ProductOut'>
@@ -36,24 +36,25 @@ export type Overall = 'live' | 'partly-live' | 'ready' | 'ready-to-list' | 'paus
 /** Segmented filter buckets. Every product falls in exactly one, so the counts sum to All. */
 export type Bucket = 'live' | 'progress' | 'needs-you' | 'error' | 'draft'
 export const BUCKETS: readonly { value: Bucket; label: string }[] = [
-  { value: 'live', label: 'Live' },
+  { value: 'live', label: STATUS_WORD.live },
   { value: 'progress', label: 'In progress' },
-  { value: 'needs-you', label: 'Needs you' },
-  { value: 'error', label: 'Error' },
-  { value: 'draft', label: 'Draft' },
+  { value: 'needs-you', label: STATUS_WORD.needsYou },
+  { value: 'error', label: STATUS_WORD.failed },
+  { value: 'draft', label: STATUS_WORD.draft },
 ]
 
 export const OVERALL_CHIP: Record<Overall, { status: ChipStatus; label: string }> = {
-  live: { status: 'live', label: 'Live' },
-  'partly-live': { status: 'partly-live', label: 'Partly live' },
-  ready: { status: 'ready', label: 'Awaiting approval' },
-  'ready-to-list': { status: 'ready', label: 'Ready to list' },
+  live: { status: 'live', label: STATUS_WORD.live },
+  'partly-live': { status: 'partly-live', label: STATUS_WORD.partlyLive },
+  ready: { status: 'ready', label: STATUS_WORD.readyToApprove },
+  'ready-to-list': { status: 'ready', label: STATUS_WORD.approvedNotSent },
   // Approved on Amazon while Amazon publishing is switched off: nobody can send it, so nothing waits on a person.
   paused: { status: 'paused', label: 'Publishing paused' },
-  working: { status: 'working', label: 'Working' },
-  'needs-you': { status: 'needs-you', label: 'Needs you' },
-  error: { status: 'error', label: 'Error' },
-  draft: { status: 'draft', label: 'Draft' },
+  // Several kinds of work, or several failures, at once. One kind has its own word: `overallChip`.
+  working: { status: 'working', label: 'In progress' },
+  'needs-you': { status: 'needs-you', label: STATUS_WORD.needsYou },
+  error: { status: 'error', label: STATUS_WORD.failed },
+  draft: { status: 'draft', label: STATUS_WORD.draft },
 }
 
 export interface CatalogRow {
@@ -72,16 +73,16 @@ export interface CatalogRow {
 
 /**
  * Overall status, in priority order (hi-fi p07 rows):
- *  1. any listing in error (failed, or rejected by the marketplace)  → Error
+ *  1. any listing in error (failed, or rejected by the marketplace)  → Failed
  *  2. any live listing: every listing live → Live, else → Partly live
  *  3. any listing that needs_review or is blocked                    → Needs you
  *     (a listing the server marks `needs_you`, with open blocking issues, is Needs you here even
  *     when its status is validated)
- *  4. any listing validated (waiting for a person to approve)        → Awaiting approval;
- *     else any listing approved (waiting for a person to list it)     → Ready to list.
+ *  4. any listing validated (waiting for a person to approve)        → Ready to approve;
+ *     else any listing approved (waiting for a person to list it)     → Approved, not sent.
  *     Both count in the Needs-you bucket (a person acts next, nothing is running)
- *     While Amazon publishing is switched off an approved Amazon listing is not "ready to list".
- *  5. any listing generating, publishing or processing at the marketplace → Working
+ *     While Amazon publishing is switched off an approved Amazon listing is not "approved, not sent".
+ *  5. any listing generating, publishing or processing at the marketplace → In progress
  *  6. any approved Amazon listing while Amazon publishing is paused       → Publishing paused
  *  7. otherwise (no listing, or only created / removed / inactive ones)   → Draft
  */
@@ -97,6 +98,19 @@ export function overallStatus(listings: readonly Listing[], ctx?: ChipContext): 
   if (chips.includes('working')) return 'working'
   if (chips.includes('paused')) return 'paused'
   return 'draft'
+}
+
+/**
+ * The overall chip in the listing's own words: a product at work says "Writing", "Sending" or "Waiting
+ * for Amazon", as its marketplace cell does, and one the marketplace turned down says "Rejected". When
+ * its listings are at different steps it keeps the general word.
+ */
+export function overallChip(listings: readonly Listing[], ctx?: ChipContext): ChipView {
+  const overall = overallStatus(listings, ctx)
+  const chip = OVERALL_CHIP[overall]
+  if (overall !== 'working' && overall !== 'error') return chip
+  const words = new Set(listings.map((l) => listingChip(l, ctx)).filter((c) => c.status === chip.status).map((c) => c.label))
+  return words.size === 1 ? { ...chip, label: [...words][0]! } : chip
 }
 
 /**
@@ -143,7 +157,7 @@ export const LISTING_FILTERS: Record<ListingFilter, string> = {
   in_progress: 'in progress',
   problem: 'stopped',
   ready_to_approve: 'ready to approve',
-  ready_to_publish: 'ready to publish',
+  ready_to_publish: 'ready to send',
   approved: 'approved',
 }
 
@@ -471,6 +485,16 @@ export function healthBasis(h: Pick<ListingHealth, 'score' | 'band' | 'coverage'
   return parts.filter(Boolean).join(', ') || null
 }
 
+/**
+ * Why a Critical row needs a person, when the server counts blocking issues on the listing: "1 problem
+ * blocks this listing". Null without a count: the score alone never stops an approval, so it never says so.
+ */
+export function criticalReason(h: Pick<ListingHealth, 'band'>, l: Parameters<typeof needsYourInfo>[0] | undefined): string | null {
+  const n = l && needsYourInfo(l) ? (l.needs_you_count ?? 0) : 0
+  if (h.band !== 'critical' || n === 0) return null
+  return n === 1 ? '1 problem blocks this listing' : `${n} problems block this listing`
+}
+
 export interface RowHealth {
   health: ListingHealth
   marketplace: Marketplace
@@ -521,8 +545,8 @@ export function filterByHealth<R extends Pick<CatalogRow, 'listings'>>(rows: rea
 /** Health order: lowest score first or highest first. Ungraded scans follow the scored rows, and rows with no scan come last, either way. */
 export type HealthSort = 'health_asc' | 'health_desc'
 export const HEALTH_SORTS: readonly { value: HealthSort; label: string }[] = [
-  { value: 'health_asc', label: 'Health: lowest first' },
-  { value: 'health_desc', label: 'Health: highest first' },
+  { value: 'health_asc', label: 'Health score: lowest first' },
+  { value: 'health_desc', label: 'Health score: highest first' },
 ]
 
 /** Stable: rows that tie keep their list order (newest first). No sort keeps the list as it came. */

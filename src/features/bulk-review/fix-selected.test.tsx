@@ -170,7 +170,7 @@ describe('Fix selected', () => {
     const skipped = within(result).getByTestId('fix-skipped').textContent
     expect(skipped).toContain('Its last health check failed. Check the listing again.')
     expect(skipped).toContain('No health check yet')
-    expect(result.textContent).toContain('a person approves it before anything is published')
+    expect(result.textContent).toContain('a person approves it before anything is sent')
     const post = calls.find((c) => c.method === 'POST' && c.path === '/listing-health/fixes')
     expect(post?.body).toEqual({ items: [{ scan_id: 'Sa' }, { scan_id: 'Sb' }] })
   })
@@ -196,12 +196,12 @@ describe('Fix selected', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('a whole-call refusal (AI allowance used) marks its items not sent, in plain words', async () => {
+  it('a whole-call refusal (today’s limit used) marks its items not sent, in plain words', async () => {
     const { user } = setup({ 'POST /listing-health/fixes': () => envelope(429, 'BUDGET_EXCEEDED', 'It resets at 5:30 am IST.') })
     await selectAll(user)
     await user.click(await screen.findByTestId('bulk-fix'))
     const result = await screen.findByTestId('fix-result')
     expect(result.textContent).toContain('2 not sent')
-    expect(within(result).getByTestId('fix-refused').textContent).toContain('Today’s AI allowance is used')
+    expect(within(result).getByTestId('fix-refused').textContent).toContain('No more fixes today')
   })
 })

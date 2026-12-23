@@ -1,7 +1,7 @@
 /**
  * Field (hi-fi Components → Field): label 13 bold 6px above, control 40 high, hint 12/16 ink-3 6px
  * below, error in danger replacing the hint. States: default, focus, filled, needs input (attention
- * border + tint), error, disabled. A source badge sits on the hint line ("You", "Agent · 82%").
+ * border + tint), error, disabled. A source badge sits on the hint line ("You", "Kuinn · 82%").
  *
  * <LaField label="Brand name" htmlFor="brand" hint="Exactly as customers see it." source={{ kind: 'you' }}
  *   error={errors.brand?.message} submitCount={formState.submitCount} confirmFix>

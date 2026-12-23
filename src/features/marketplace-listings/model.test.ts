@@ -5,7 +5,7 @@ import { adoptOff, adoptRefusal, importJobView, importOff, importRefusal, liveSt
 const err = (status: number, type: string, over: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) =>
   new ApiError({ status, type: type as never, message: 'm', correlationId: 'req-1', ...over })
 
-describe('marketplace listings model', () => {
+describe('listings on Amazon model', () => {
   it('maps the page search onto the server filters, absent meaning no filter', () => {
     expect(snapshotFilters({})).toEqual({ accountId: undefined, inKuinn: undefined, suppressed: undefined })
     expect(snapshotFilters({ kuinn: 'no', suppressed: 'yes', account: 'a1' })).toEqual({ accountId: 'a1', inKuinn: false, suppressed: true })

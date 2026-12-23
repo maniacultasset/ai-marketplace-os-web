@@ -130,8 +130,8 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
 function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: string | null | undefined; label: string }) {
   const q = useHealthScan(listingId, scanId)
   const quality = q.data?.report?.content_quality
-  // The heading names which score it is ("Content Quality before"), so heading navigation tells them apart.
-  const title = `Content Quality ${label.toLowerCase()}`
+  // The heading names which score it is ("Health score before"), so heading navigation tells them apart.
+  const title = `Health score ${label.toLowerCase()}`
   return (
     <div className="rounded-tile border border-line bg-surface p-3">
       {quality ? null : <h3 className="mb-2 text-small font-bold text-ink">{title}</h3>}

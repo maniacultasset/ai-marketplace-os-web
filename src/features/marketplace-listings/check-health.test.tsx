@@ -1,10 +1,11 @@
 /**
- * "Check health" on Marketplace listings (V2 G2) against the real client and a fake fetch: one press
+ * "Check health" on Listings on Amazon (V2 G2) against the real client and a fake fetch: one press
  * posts {snapshot_id} once, the row follows its check and shows the band and score as sent, checks of
  * two rows run side by side, a check is followed again after leaving the page, and every refusal,
  * failure and missing permission reads calmly.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
@@ -69,7 +70,9 @@ function Harness() {
 const view = () =>
   render(
     <QueryClientProvider client={queryClient}>
-      <Harness />
+      <TooltipProvider>
+        <Harness />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
 
@@ -90,7 +93,7 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, role = 'owner')
   return { ...api, user }
 }
 /** The table's health cells, in row order (the small-screen cards repeat them). */
-const cells = async () => within(await screen.findByRole('table', { name: 'Marketplace listings' })).findAllByTestId('health-cell')
+const cells = async () => within(await screen.findByRole('table', { name: 'Listings on Amazon' })).findAllByTestId('health-cell')
 const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'POST' && c.path === '/listing-health/scans')
 const keys = (fetchMock: ReturnType<typeof installFetch>['fetchMock']) =>
   fetchMock.mock.calls
@@ -115,7 +118,7 @@ describe('Check health on a row', () => {
       'GET /listing-health/scans': () => json(200, page([scan('B', 's1', 'succeeded'), scan('A', 's1', 'succeeded', { score: '10.0' })])),
     })
     const [a, b] = await cells()
-    await waitFor(() => expect(a!.textContent).toContain('Content score 72'))
+    await waitFor(() => expect(a!.textContent).toContain('Health score 72'))
     expect(a!.textContent).toContain('Needs work')
     expect(within(a!).getByTestId('check-health').textContent).toBe('Check again Kurta s1')
     expect(b!.textContent).toContain('Not checked since the last read')
@@ -135,7 +138,7 @@ describe('Check health on a row', () => {
         json(200, page([{ id: 'l1', status: 'published', latest_health: { scan_id: 'A', band: 'needs_work', score: '64.0', coverage: '0.8', confidence: 'high', finished_at: '2026-12-12T08:00:00Z' } }, { id: 'l2', status: 'published', latest_health: null }])),
     })
     const [a, b, c] = await cells()
-    await waitFor(() => expect(a!.textContent).toContain('Content score 64'))
+    await waitFor(() => expect(a!.textContent).toContain('Health score 64'))
     expect(a!.textContent).toContain('Last check in Kuinn: 12 Dec')
     expect(within(a!).getByTestId('see-report').getAttribute('href')).toBe('/listings/l1/health')
     expect(within(a!).getByTestId('check-health').textContent).toContain('Check again')
@@ -176,7 +179,7 @@ describe('Check health on a row', () => {
     expect(running).toBe(button)
     expect(running.getAttribute('aria-disabled')).toBe('true')
     running.click()
-    await waitFor(() => expect(a!.textContent).toContain('Content score 91'), { timeout: 4000 })
+    await waitFor(() => expect(a!.textContent).toContain('Health score 91'), { timeout: 4000 })
     expect(posts(calls)).toHaveLength(1)
     expect(posts(calls)[0]!.body).toEqual({ targets: [{ snapshot_id: 's1' }] })
     expect(within(a!).getByTestId('check-health').textContent).toContain('Check again')
@@ -196,8 +199,8 @@ describe('Check health on a row', () => {
     await user.click(within(b!).getByTestId('check-health'))
     await waitFor(
       () => {
-        expect(a!.textContent).toContain('Content score 61')
-        expect(b!.textContent).toContain('Content score 62')
+        expect(a!.textContent).toContain('Health score 61')
+        expect(b!.textContent).toContain('Health score 62')
       },
       { timeout: 6000 },
     )
@@ -217,7 +220,7 @@ describe('Check health on a row', () => {
     expect(within(again!).getByTestId('checking')).toBeTruthy()
     expect(within(again!).queryByTestId('check-health')).toBeNull()
     ready = true
-    await waitFor(() => expect(again!.textContent).toContain('Content score 72'), { timeout: 5000 })
+    await waitFor(() => expect(again!.textContent).toContain('Health score 72'), { timeout: 5000 })
     expect(posts(calls)).toHaveLength(1)
   })
 
@@ -271,13 +274,13 @@ describe('Check health on a row', () => {
     await user.click(within(a!).getByTestId('check-health'))
     expect((await screen.findByTestId('scan-unavailable')).textContent).toContain('Health checks are not available yet')
     expect(screen.queryByTestId('check-health')).toBeNull()
-    expect(b!.textContent).toContain('Content score 72')
+    expect(b!.textContent).toContain('Health score 72')
   })
 
   it('a reviewer reads the score and has no button', async () => {
     const { calls } = setup({ 'GET /listing-health/scans': () => json(200, page([scan('B', 's1', 'succeeded')])) }, 'reviewer')
     const [a] = await cells()
-    await waitFor(() => expect(a!.textContent).toContain('Content score 72'))
+    await waitFor(() => expect(a!.textContent).toContain('Health score 72'))
     expect(screen.queryByTestId('check-health')).toBeNull()
     expect(posts(calls)).toHaveLength(0)
   })
@@ -292,7 +295,7 @@ describe('Check health on a row', () => {
   it('the phone card has the same score and button', async () => {
     const { calls } = setup({ 'POST /listing-health/scans': () => json(202, { data: [scan('N', 's1')] }), 'GET /listing-health/scans/N': () => json(200, scan('N', 's1', 'running')) })
     await cells()
-    const card = within(screen.getByRole('list', { name: 'Marketplace listings' })).getAllByTestId('health-cell')[0]!
+    const card = within(screen.getByRole('list', { name: 'Listings on Amazon' })).getAllByTestId('health-cell')[0]!
     fireEvent.click(within(card).getByTestId('check-health'))
     await within(card).findByTestId('checking')
     expect(posts(calls)).toHaveLength(1)

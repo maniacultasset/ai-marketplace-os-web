@@ -30,7 +30,7 @@ describe('nav registry', () => {
       'Add products',
       'Inbox',
       'Monitoring',
-      'Marketplace listings',
+      'Listings on Amazon',
       'Marketplaces',
       'Activity',
       'Settings',
