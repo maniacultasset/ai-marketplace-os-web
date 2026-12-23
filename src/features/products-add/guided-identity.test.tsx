@@ -114,12 +114,27 @@ describe('Guided form: no warning before the seller types', () => {
 
   it('says calmly what a listing will also need, counted from the list it shows', () => {
     setup(['amazon'])
-    const listed = 'Barcode, Fabric type, Fabric composition, Front photo, MRP, Package size, Package weight, Wash care, Iron care'
-    expect(card().textContent).toBe(`To list on Amazon, Kuinn will also need 9 things${listed}You can save without them and add them later.`)
+    const listed = 'Barcode, Front photo, MRP, Package size, Package weight'
+    expect(card().textContent).toBe(`To list on Amazon, Kuinn will also need 5 things${listed}You can save without them and add them later. Your category can add more.`)
     expect(card().outerHTML).not.toMatch(/attention|warn|danger/)
     // The section counts add up to the same number.
     const counts = [...document.querySelectorAll('nav li')].map((li) => Number(/(\d+) still needed/.exec(li.textContent!)?.[1] ?? 0))
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(9)
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(5)
+  })
+
+  it('names no marketplace on facts none asks for: the star stays, the mark does not', async () => {
+    setup(['amazon', 'flipkart'])
+    await open(/^Care and legal/)
+    for (const [id, name] of [['g-attr-wash_care', /^Wash care/], ['g-attr-iron_care', /^Iron care/]] as const) {
+      expect(screen.getByRole('textbox', { name }).id).toBe(id)
+      expect(labelOf(id).textContent).toMatch(/only you can give this/)
+      expect(labelOf(id).querySelector('[data-slot="field-required"]')).toBeNull()
+    }
+    expect(screen.getByText('Kuinn never fills in the fields with a star. Only you can give them.')).toBeTruthy()
+    // Before a category is chosen nobody is known to ask for the fabric type or composition.
+    await open(/^Fabric and colour/)
+    expect(screen.getByTestId('guided-fields').textContent).not.toMatch(/Needed for/)
+    expect(card().textContent).not.toMatch(/Wash care|Iron care|Fabric/)
   })
 
   it('names both marketplaces, or none, from what is ticked', () => {
@@ -128,7 +143,7 @@ describe('Guided form: no warning before the seller types', () => {
     expect(screen.getByTestId('needs-summary').textContent).toContain('Package sizeAmazon')
     cleanup()
     setup([])
-    expect(card().textContent).toMatch(/^To list this product, Kuinn will also need 6 things/)
+    expect(card().textContent).toMatch(/^To list this product, Kuinn will also need 2 things/)
   })
 
   it('uses two marks only, and draws no blank field as a problem', async () => {

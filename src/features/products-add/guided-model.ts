@@ -507,12 +507,6 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
 
 export type SectionState = { kind: 'done' } | { kind: 'missing'; count: number } | { kind: 'error'; count: number } | { kind: 'todo' }
 
-/** A composition is complete when some row is filled and every filled row has a fibre and a percent. */
-const compositionComplete = (rows: readonly FibreRow[]) => {
-  const filled = rows.filter((r) => r.fibre.trim() || r.percent.trim())
-  return filled.length > 0 && filled.every((r) => r.fibre.trim() && r.percent.trim())
-}
-
 /**
  * The product has a manufacturer: its own once every required field is typed (opening "Enter for
  * this product" alone gives none), else the brand default. `brandManufacturer` null (the brand
@@ -522,7 +516,7 @@ export const manufacturerGiven = (v: Pick<GuidedValues, 'ownManufacturer' | 'man
   v.ownManufacturer ? partyComplete(v.manufacturer) : brandManufacturer !== false
 
 /** A thing a listing needs and the form does not have yet. */
-export type NeededKey = NeedFieldId | 'front_photo' | 'fiber_composition' | 'wash_care' | 'iron_care'
+export type NeededKey = NeedFieldId | 'front_photo'
 interface MissingFact {
   key: NeededKey
   label: string
@@ -531,18 +525,18 @@ interface MissingFact {
   amazonOnly?: boolean
 }
 
-/** Critical facts still empty, by label and section (section counts, and `stillNeeded`). */
+/**
+ * What every listing needs whatever its category, still empty, by label and section. The other
+ * facts Kuinn never fills keep their star but are not here: fabric type counts only when the
+ * category's requirements name it (a lamp's do not), and no marketplace asks for the fabric
+ * composition, wash care or iron care.
+ */
 export function missingCriticalBy(v: GuidedValues, ctx: GuidedContext = noContext): MissingFact[] {
   const out: MissingFact[] = []
-  const empty = (k: string) => !(v.attrs[k] ?? '').trim()
   if (!ctx.hasMain) out.push({ key: 'front_photo', label: 'Front photo', section: 'media' })
-  if (empty('fabric_type')) out.push({ key: 'fabric_type', label: 'Fabric type', section: 'fabric' })
-  if (!compositionComplete(v.composition)) out.push({ key: 'fiber_composition', label: 'Fabric composition', section: 'fabric' })
   if (!v.mrp.trim()) out.push({ key: 'mrp', label: 'MRP', section: 'price' })
   if (ctx.amazon && !packageHasSize(v.pkg)) out.push({ key: 'package_size', label: 'Package size', section: 'shipping', amazonOnly: true })
   if (ctx.amazon && !packageHasWeight(v.pkg)) out.push({ key: 'package_weight', label: 'Package weight', section: 'shipping', amazonOnly: true })
-  if (empty('wash_care')) out.push({ key: 'wash_care', label: 'Wash care', section: 'care' })
-  if (empty('iron_care')) out.push({ key: 'iron_care', label: 'Iron care', section: 'care' })
   if (!manufacturerGiven(v, ctx.brandManufacturer)) out.push({ key: 'manufacturer', label: 'Manufacturer', section: 'care' })
   return out
 }
@@ -578,8 +572,8 @@ export interface StillNeeded {
 }
 
 /**
- * Everything the ticked marketplaces still need, once each and in form order: the critical facts,
- * what the category's requirements name (`missingNeeds`), and the barcode, which Amazon asks for
+ * Everything the ticked marketplaces still need, once each and in form order: what every listing
+ * needs, what the category's requirements name (`missingNeeds`), and the barcode, which Amazon asks for
  * whatever the category. The one list behind the side card, the section counts and the field marks,
  * so no two of them disagree.
  */
@@ -600,6 +594,36 @@ export function stillNeeded(v: GuidedValues, ctx: GuidedContext, needs: readonly
 export function stillNeededTitle(n: number, sellOn: readonly Marketplace[]): string {
   const where = marketplaceNames(sellOn)
   return `To list ${where ? `on ${where}` : 'this product'}, Kuinn will also need ${n} ${n === 1 ? 'thing' : 'things'}`
+}
+
+export interface NeedsCard {
+  kind: 'list' | 'so_far' | 'photos' | 'done'
+  title: string
+  text: string
+}
+
+/**
+ * The side card's words. `answered`: the requirements of the chosen category are read. Until then,
+ * or while no marketplace is ticked, the list can still grow, so the card says so and never claims
+ * that everything is filled. Photos approval still needs (`photosNeeded`) hold that claim back too.
+ */
+export function needsCard(
+  v: GuidedValues,
+  missing: readonly unknown[],
+  sellOn: readonly Marketplace[],
+  { answered, photosNeeded }: { answered: boolean; photosNeeded: number },
+): NeedsCard {
+  const category = v.category.trim()
+  const more = !sellOn.length ? 'Each marketplace can ask for more.' : !category || !answered ? 'Your category can add more.' : ''
+  if (missing.length) {
+    const later = `You can save without ${missing.length === 1 ? 'it and add it' : 'them and add them'} later.`
+    return { kind: 'list', title: stillNeededTitle(missing.length, sellOn), text: more ? `${later} ${more}` : later }
+  }
+  if (!v.title.trim() || !v.sku.trim() || (!category && !v.kuinnSuggests && !v.notListed))
+    return { kind: 'so_far', title: 'Good so far', text: 'Add the name, SKU and category to save.' }
+  if (more) return { kind: 'so_far', title: 'Good so far', text: more }
+  if (photosNeeded) return { kind: 'photos', title: 'All the needed details are filled', text: 'Some photos are still needed.' }
+  return { kind: 'done', title: 'All the needed details are filled', text: 'You can change them any time.' }
 }
 
 /**

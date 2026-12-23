@@ -95,9 +95,9 @@ import {
   NEEDED_TO_SAVE,
   SECTIONS,
   sectionOfError,
+  needsCard,
   sectionStates,
   stillNeeded,
-  stillNeededTitle,
   toProductCreate,
   validateGuided,
   type GuidedErrors,
@@ -463,6 +463,7 @@ export function GuidedForm({
     newProductGaps(photoViews, filledViews(images), { hasChart: hasSizeRows(values.sizeChart), sellOn: listOn }),
   )
   const missing = stillNeeded(values, ctx, needs, listOn)
+  const card = needsCard(values, missing, listOn, { answered: !!requirements.data, photosNeeded: photosNeeded.length })
   const states = sectionStates(values, ctx, errors, missing)
   /** "Needed for Amazon", while the field is empty and a ticked marketplace needs it. */
   const need = (key: NeededKey) => neededForText(missing.find((m) => m.key === key)?.by ?? [])
@@ -895,7 +896,6 @@ export function GuidedForm({
               <div className="md:col-span-2">
                 <CompositionEditor
                   id="g-composition"
-                  needed={need('fiber_composition')}
                   quiet
                   rows={values.composition}
                   onChange={(composition) => set({ composition })}
@@ -1188,21 +1188,21 @@ export function GuidedForm({
             <h2 id="g-summary" className="font-display text-h3 text-ink">
               Before you save
             </h2>
-            {missing.length ? (
-              <LaCard pad="sm" className="flex items-start gap-3" data-testid="still-needed">
-                <IconTile icon="info" size="sm" flat />
+            {card.kind === 'done' ? (
+              <LaCard pad="sm" emphasis="success" className="flex items-start gap-3" data-testid="needs-done">
+                <IconTile icon="check" tone="ok" size="sm" flat />
                 <div className="min-w-0">
-                  <b className="text-ink">{stillNeededTitle(missing.length, listOn)}</b>
-                  <p className="mt-0.5 text-small text-ink-2">{missing.map((m) => m.label).join(', ')}</p>
-                  <p className="mt-1 text-caption text-ink-2">You can save without {missing.length === 1 ? 'it and add it' : 'them and add them'} later.</p>
+                  <b className="text-ink">{card.title}</b>
+                  <p className="mt-0.5 text-small text-success-ink">{card.text}</p>
                 </div>
               </LaCard>
             ) : (
-              <LaCard pad="sm" emphasis="success" className="flex items-start gap-3">
-                <IconTile icon="check" tone="ok" size="sm" flat />
+              <LaCard pad="sm" className="flex items-start gap-3" data-testid={card.kind === 'list' ? 'still-needed' : 'needs-so-far'}>
+                <IconTile icon="info" size="sm" flat />
                 <div className="min-w-0">
-                  <b className="text-ink">All the needed details are filled</b>
-                  <p className="mt-0.5 text-small text-success-ink">Kuinn never guesses any of them.</p>
+                  <b className="text-ink">{card.title}</b>
+                  {missing.length ? <p className="mt-0.5 text-small text-ink-2">{missing.map((m) => m.label).join(', ')}</p> : null}
+                  <p className="mt-1 text-caption text-ink-2">{card.text}</p>
                 </div>
               </LaCard>
             )}
@@ -1351,7 +1351,7 @@ function CriticalNote() {
   return (
     <p className="flex items-start gap-1.5 text-caption text-ink-3">
       <IconGlyph icon={CONCEPT_ICON.critical} size={14} className="mt-[calc((1lh-14px)/2)] text-attention" />
-      Kuinn never fills these in. Only you can give them.
+      Kuinn never fills in the fields with a star. Only you can give them.
     </p>
   )
 }
