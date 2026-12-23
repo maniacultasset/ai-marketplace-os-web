@@ -1,5 +1,5 @@
 /**
- * Marketplace listings (V2 Week 2): the latest read of each Amazon listing, the catalog import that
+ * Listings on Amazon (V2 Week 2): the latest read of each Amazon listing, the catalog import that
  * reads them, and Bring into Kuinn. Draft pending the team's flow review.
  *
  * Every word here comes from the backend's own rules (routers/listing_health.py,
@@ -10,6 +10,8 @@ import { z } from 'zod'
 import { isApiError, type ApiError } from '@/api/errors'
 import type { JobEnvelope, Schema } from '@/api/types'
 import { fieldLabel } from '@/features/listing-flow/format'
+import { STATUS_WORD } from '@/lib/listing-chip'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import type { SnapshotFilters } from '@/lib/query-keys'
 
 export type ListingSnapshot = Schema<'ListingSnapshotOut'>
@@ -57,7 +59,7 @@ export function liveState(s: Pick<ListingSnapshot, 'suppressed' | 'suppressed_si
   const found = st.includes('DISCOVERABLE')
   if (buyable && found) return { label: 'Live', glyph: '✓', tone: 'success' }
   if (buyable) return { label: 'Buyable, not in search', glyph: '!', tone: 'attention' }
-  if (found) return { label: 'In search, not buyable', glyph: '!', tone: 'attention' }
+  if (found) return { label: STATUS_WORD.liveNotBuyable, glyph: '!', tone: 'attention' }
   return { label: 'Not buyable', glyph: '–', tone: 'neutral' }
 }
 
@@ -162,7 +164,7 @@ export function adoptRefusal(err: unknown, on: 'list' | 'report' = 'list'): Refu
       title: e.type === 'STALE_VERSION' ? 'The marketplace shows a newer version' : 'Listing read not found',
       line: e.type === 'STALE_VERSION' ? 'Kuinn has a newer read of this listing.' : 'Kuinn no longer has this version of the listing.',
       testId: e.type === 'STALE_VERSION' ? 'adopt-stale' : 'adopt-not-found',
-      link: { to: '/marketplace-listings', label: 'Find it in Marketplace listings' },
+      link: { to: '/marketplace-listings', label: `Find it in ${LISTINGS_ON_AMAZON}` },
       lasting: true,
     }
   if (e.type === 'STALE_VERSION')

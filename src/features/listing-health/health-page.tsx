@@ -1,8 +1,8 @@
 /**
  * Listing health page, /listings/$listingId/health (V2 Week 1, FE-W1-05; flows in
- * docs/V2-W1-FLOWS.md). Critical banner, one sentence with the Content Quality score (its coverage
- * and confidence), Fix with Kuinn, Compliance & Status apart, the dimensions, the fixes in the
- * server's order and the history. Behind GET /tenants/me `capabilities.listing_health_enabled`.
+ * docs/V2-W1-FLOWS.md). Critical banner, one sentence with the Health score (its coverage
+ * and confidence), Fix with Kuinn, the marketplace status and rules apart, the four parts (closed), the
+ * fixes in the server's order and the history (closed). Behind GET /tenants/me `capabilities.listing_health_enabled`.
  *
  * Week 2 adds a link to the listing's keywords (capabilities.keywords_enabled) and the change
  * timeline (capabilities.monitoring_enabled), each hidden while its switch is off.
@@ -19,8 +19,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
-import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
+import { Banner, CardHead, CompliancePanel, DimensionBars, FoldCard, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -118,9 +118,8 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string | null; 
   const fixes = useListingFixHistory(listingId ?? 'none', { enabled: listingId !== null })
   const events = fixes.data?.events ?? []
   return (
-    <LaCard data-testid="health-history">
-      <CardHead title="History" sub="A new scan never replaces an older one. Open a scan to see its report." />
-      <h4 className="mt-4 text-small font-bold text-ink">Scans</h4>
+    <FoldCard title="History" sub="Every scan is kept. Open one to see its report." data-testid="health-history">
+      <h4 className="text-small font-bold text-ink">Scans</h4>
       {scans.rows.length ? (
         <ol className="mt-2 flex flex-col" aria-label="Scans, newest first">
           {scans.rows.map((s) => (
@@ -181,7 +180,7 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string | null; 
       ) : (
         <p className="mt-2 text-small text-ink-2">No fixes yet.</p>
       )}
-    </LaCard>
+    </FoldCard>
   )
 }
 
@@ -222,7 +221,7 @@ export function HealthReportView({
   scans: ScanHistory
   /** An earlier report opened from the history: nothing here is about the listing as it is now. */
   past: boolean
-  /** The marketplace's name, for a listing that can only be changed there. */
+  /** The marketplace's name: the status and rules card's title, and where a listing not in Kuinn is changed. */
   marketplace?: string
 }) {
   const report = scan.report!
@@ -294,8 +293,12 @@ export function HealthReportView({
             <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
           )}
           <LaCard>
-            <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance, each with how much of it could be checked." />
-            <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} ungraded={reason} className="mt-4" />
+            <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance." />
+            {/* Closed: the one score above is the headline, and the parts say what is behind it. */}
+            <details className="mt-2 text-small" data-testid="score-parts">
+              <summary className="focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink">{partsLabel(report.dimensions)}</summary>
+              <DimensionBars dimensions={report.dimensions ?? []} confidence={report.content_quality.confidence} ungraded={reason} className="mt-3" />
+            </details>
           </LaCard>
           <LaCard id="health-fixes" className="scroll-mt-20 md:scroll-mt-4" data-testid="fix-list">
             <CardHead title={fixHead.title} sub={fixHead.sub} />
@@ -329,18 +332,23 @@ export function HealthReportView({
             compliance={report.compliance_status}
             hardGates={report.hard_gates}
             critical={critical}
+            marketplace={marketplace}
             results={report.dimensions?.find((d) => d.dimension === 'C')?.checks ?? []}
           />
-          <LaCard>
-            <CardHead title="Not measured" sub="Left out of the score, so it never reads as a zero. Images are not scored in V2." />
-            {report.not_measured?.length ? (
-              <ul className="mt-3 flex flex-col gap-1 text-small text-ink-2" aria-label="Not measured">
+          {report.not_measured?.length ? (
+            <FoldCard title="Not measured" sub="Left out of the score. Photos are not scored yet." data-testid="not-measured">
+              <ul className="flex flex-col gap-1 text-small text-ink-2" aria-label="Not measured">
                 {report.not_measured.map((m) => (
                   <li key={m}>{notMeasuredText(m)}</li>
                 ))}
               </ul>
-            ) : null}
-          </LaCard>
+            </FoldCard>
+          ) : (
+            // Nothing to open: the title and its line stay.
+            <LaCard data-testid="not-measured">
+              <CardHead title="Not measured" sub="Left out of the score. Photos are not scored yet." />
+            </LaCard>
+          )}
           <HistoryCard listingId={listingId} scans={scans} shownId={scan.id} />
         </div>
       </div>
@@ -562,7 +570,7 @@ export function HealthPage({
                 <EmptyState
                   icon="activity"
                   title="Not scanned yet"
-                  description="A scan scores the content, checks compliance and status, and lists what to fix first."
+                  description="A scan gives a health score, checks the marketplace status and rules, and lists what to fix first."
                   actions={slot === 'empty' ? scanButton : undefined}
                 />
               </LaCard>
@@ -578,6 +586,7 @@ export function HealthPage({
               listingId={listingId}
               scan={shown.data}
               listing={listing.data}
+              marketplace={detail ? mpName(detail.marketplace) : undefined}
               past={past}
               scans={{
                 rows: list,

@@ -79,9 +79,9 @@ describe('health model', () => {
   })
 
   it('puts score, band, coverage and confidence in one accessible sentence', () => {
-    expect(scoreSentence(healthy.content_quality)).toBe('Content Quality 73 out of 100. Needs work. Based on 100% of the checks. High confidence.')
+    expect(scoreSentence(healthy.content_quality)).toBe('Health score 73 out of 100. Needs work. Based on 100% of the checks. High confidence.')
     expect(scoreSentence({ score: '40', band: 'at_risk', coverage: '0.5', confidence: 'low' })).toBe(
-      'Content Quality 40 out of 100, provisional. At risk. Based on 50% of the checks. Low confidence.',
+      'Health score 40 out of 100, a rough score. At risk. Based on 50% of the checks. Low confidence.',
     )
   })
 })
@@ -89,15 +89,15 @@ describe('health model', () => {
 describe('ScoreSummary', () => {
   it('never shows the score without its coverage and confidence', () => {
     render(<ScoreSummary quality={healthy.content_quality} />)
-    expect(screen.getByRole('img', { name: /Content Quality 73 out of 100/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /Health score 73 out of 100/ })).toBeTruthy()
     expect(screen.getByTestId('band-chip').textContent).toContain('Needs work')
     const cc = screen.getByTestId('coverage-confidence')
     expect(cc.textContent).toContain('Based on 100% of the checks.')
     expect(cc.textContent).toContain('High confidence')
-    expect(screen.queryByText('Provisional')).toBeNull()
+    expect(screen.queryByText('Rough score')).toBeNull()
   })
 
-  it('shows a low-confidence score as Provisional, with the reasons and the checks that did not count', () => {
+  it('shows a low-confidence score as a Rough score, with the reasons and the checks that did not count', () => {
     render(
       <ScoreSummary
         quality={{
@@ -109,7 +109,7 @@ describe('ScoreSummary', () => {
         }}
       />,
     )
-    expect(screen.getByText('Provisional')).toBeTruthy()
+    expect(screen.getByText('Rough score')).toBeTruthy()
     expect(screen.getByTestId('coverage-confidence').textContent).toContain('Low confidence: status data is 2 days old')
     expect(screen.getByText(/scan again or add the missing facts/i)).toBeTruthy()
     expect(screen.getByText('1 check did not count')).toBeTruthy()
@@ -144,15 +144,20 @@ describe('ScoreSummary', () => {
 })
 
 describe('CompliancePanel', () => {
-  it('shows Compliance & Status apart, with the state in words', () => {
-    render(<CompliancePanel compliance={healthy.compliance_status} hardGates={healthy.hard_gates} />)
+  it('shows the marketplace status and rules apart, with the state in words', () => {
+    render(<CompliancePanel marketplace="Amazon" compliance={healthy.compliance_status} hardGates={healthy.hard_gates} />)
     const panel = screen.getByTestId('compliance-panel')
+    expect(within(panel).getByRole('heading', { name: 'Amazon status and rules' })).toBeTruthy()
     expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Clear')
-    expect(panel.textContent).toContain('Kept apart from the Content Quality score.')
+    expect(panel.textContent).toContain('Kept apart from the health score.')
     // No bare number: compliance has no confidence of its own, so only the state and coverage show.
     expect(panel.textContent).not.toContain('of 100')
     expect(panel.textContent).toContain('Based on')
-    expect(within(panel).getByRole('list', { name: 'Compliance checks' }).children).toHaveLength(5)
+    // Nothing failed: every check waits behind one closed line that counts them.
+    const all = within(panel).getByTestId('compliance-rest') as HTMLDetailsElement
+    expect(all.open).toBe(false)
+    expect(all.querySelector('summary')!.textContent).toBe('See all 5 checks')
+    expect(within(panel).getByRole('list', { name: 'Status and rule checks', hidden: true }).children).toHaveLength(5)
   })
 
   it('flags a C hard gate as a serious problem, never as blocking: the score stops no approval', () => {
@@ -170,7 +175,7 @@ describe('CompliancePanel', () => {
     const panel = screen.getByTestId('compliance-panel')
     expect(within(panel).getByTestId('compliance-chip').textContent).toContain('Issues')
     expect(panel.textContent).toContain(
-      'Compliance problems found. See each check below; the Review screen shows whether the listing is blocked. Kept apart from the Content Quality score.',
+      'Status or rule problems found. See each check below; the Review screen shows whether the listing is blocked. Kept apart from the health score.',
     )
     expect(panel.textContent).not.toMatch(/do(es)? not block/)
     for (const m of Object.values(COMPLIANCE_META)) {
@@ -181,7 +186,7 @@ describe('CompliancePanel', () => {
 
   it('says no more than that problems were found while the Critical banner says what to fix first', () => {
     const { rerender } = render(<CompliancePanel critical compliance={{ state: 'issues', coverage: '0.8', checks: ['C01', 'C02'] }} />)
-    expect(screen.getByTestId('compliance-panel').textContent).toContain('Compliance problems found. See each check below. Kept apart')
+    expect(screen.getByTestId('compliance-panel').textContent).toContain('Status or rule problems found. See each check below. Kept apart')
     expect(screen.getByTestId('compliance-panel').textContent).not.toContain('Review screen')
     // The other states keep their own line.
     rerender(<CompliancePanel critical compliance={{ state: 'blocked', coverage: '0.8', checks: ['C01'] }} />)
@@ -192,10 +197,10 @@ describe('CompliancePanel', () => {
     render(<CompliancePanel compliance={{ state: 'issues', coverage: '0.8', checks: [] }} />)
     const panel = screen.getByTestId('compliance-panel')
     expect(panel.textContent).toContain(
-      'Compliance problems found. The Review screen shows whether the listing is blocked. Kept apart from the Content Quality score.',
+      'Status or rule problems found. The Review screen shows whether the listing is blocked. Kept apart from the health score.',
     )
     expect(panel.textContent).not.toContain('See each check below')
-    expect(within(panel).queryByRole('list', { name: 'Compliance checks' })).toBeNull()
+    expect(within(panel).queryByRole('list', { name: /tatus and rule checks/, hidden: true })).toBeNull()
   })
 
   it('words each check\'s outcome, so a check not run on a draft never reads as a pass', () => {
@@ -213,6 +218,11 @@ describe('CompliancePanel', () => {
     // a hard gate says Serious problem instead of a second chip
     expect(screen.queryByTestId('compliance-check-C04')).toBeNull()
     expect(screen.getAllByText('Serious problem')).toHaveLength(2)
+    // the problem stays in view, the other three are one click away
+    expect(screen.getByRole('list', { name: 'Status and rule checks with a problem' }).children).toHaveLength(1)
+    const rest = screen.getByTestId('compliance-rest') as HTMLDetailsElement
+    expect(rest.open).toBe(false)
+    expect(rest.querySelector('summary')!.textContent).toBe('See the other 3 checks')
   })
 })
 
@@ -263,10 +273,11 @@ describe('evidence', () => {
     ]
     render(<IssueCard issue={issue} position={2} checks={checks} />)
     const card = screen.getByTestId('issue-card')
-    expect((within(card).getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    expect((within(card).getByTestId('fix-more') as HTMLDetailsElement).open).toBe(false)
+    expect(within(card).getByTestId('check-evidence').closest('details')).toBe(within(card).getByTestId('fix-more'))
     expect(within(card).getAllByText('Required attribute fabric type is missing')).toHaveLength(2)
     expect(within(card).getByText('The rules could not run')).toBeTruthy()
-    expect(within(card).getByText('for fix 2')).toBeTruthy()
+    expect(within(card).getByRole('list', { name: 'Checks for fix 2', hidden: true })).toBeTruthy()
     expect(card.textContent).toContain('Required attributes · Key details in the description')
     // What did not cost the check points is no reason, and another check's evidence is not shown.
     expect(card.textContent).not.toContain('Colour is filled')
@@ -274,7 +285,7 @@ describe('evidence', () => {
     expect(card.textContent).not.toMatch(/A01|S02/)
   })
 
-  it('shows the marketplace errors behind C02, and no control when there is no evidence', () => {
+  it('shows the marketplace errors behind C02, and no evidence block when there is none', () => {
     const issue = { ...healthy.issues![0]!, check_ids: ['C02'] }
     const seen = { source_type: 'marketplace_observed' as const, fetched_at: '2026-12-09T10:00:00Z' }
     const { rerender } = render(
@@ -298,10 +309,13 @@ describe('evidence', () => {
         ]}
       />,
     )
-    const list = screen.getByRole('list', { name: 'Compliance checks' })
-    expect(list.children[1]!.textContent).toContain('Not checked')
-    expect(list.children[1]!.textContent).toContain('The marketplace check could not run')
+    // `result` fails C03, so it stays in view; the check with no data is the other one.
+    const list = screen.getByRole('list', { name: 'Status and rule checks with a problem' })
+    expect(list.children).toHaveLength(1)
     expect(list.textContent).not.toContain('Title is longer')
+    const rest = screen.getByRole('list', { name: 'Other status and rule checks', hidden: true })
+    expect(rest.textContent).toContain('Not checked')
+    expect(rest.textContent).toContain('The marketplace check could not run')
     const closed = screen.getByTestId('check-evidence') as HTMLDetailsElement
     expect(closed.open).toBe(false)
     expect(closed.textContent).toContain('Title is longer than 200 characters')
@@ -311,34 +325,44 @@ describe('evidence', () => {
 describe('DimensionBars', () => {
   it('labels each content dimension as a meter, and says images are not scored in V2', () => {
     render(<DimensionBars dimensions={healthy.dimensions ?? []} confidence="medium" />)
-    expect(screen.getByTestId('dimension-confidence').textContent).toContain('Medium confidence, the same as the Content Quality score')
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('Medium confidence, the same as the health score')
     const meters = screen.getAllByRole('meter')
     expect(meters.map((m) => m.getAttribute('aria-label'))).toEqual(['Title', 'Description', 'Attributes and catalog', 'Search relevance'])
     expect(meters[0]!.getAttribute('aria-valuenow')).toBe('78')
-    expect(screen.queryByText('Compliance and status')).toBeNull()
-    expect(screen.getByTestId('not-scored-v2').textContent).toContain('Not scored in V2')
+    expect(screen.queryByText('Marketplace status and rules')).toBeNull()
+    expect(screen.getByTestId('not-scored-v2').textContent).toContain('Not scored yet')
   })
 
   it('says "Not scored" instead of zero for a dimension with no score', () => {
     render(<DimensionBars dimensions={[{ dimension: 'K', weight: '40', coverage: '0', score: null, checks: [] }]} confidence="low" />)
-    expect(screen.getByTestId('dimension-confidence').textContent).toContain('each number is provisional')
-    expect(screen.getByRole('meter', { name: 'Search relevance' }).getAttribute('aria-valuetext')).toBe('Not scored')
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('each number is a rough score')
+    expect(screen.getByRole('meter', { name: 'Search relevance' }).getAttribute('aria-valuetext')).toBe('Not scored yet')
   })
 
-  it('renders the image line on its own', () => {
+  it('says the coverage once when every part has the same, and per part when they differ', () => {
+    const part = (dimension: 'T' | 'S', coverage: string) => ({ dimension, weight: '30', coverage, score: '80', checks: [] })
+    const { container, rerender } = render(<DimensionBars dimensions={[part('T', '1'), part('S', '1')]} confidence="high" />)
+    expect(screen.getByTestId('dimension-confidence').textContent).toContain('Each part is based on 100% of the checks.')
+    expect(container.textContent!.match(/of the checks/g)).toHaveLength(1)
+    rerender(<DimensionBars dimensions={[part('T', '1'), part('S', '0.5')]} confidence="high" />)
+    expect(screen.getByTestId('dimension-confidence').textContent).not.toContain('Each part')
+    expect(screen.getByTestId('dimension-S').textContent).toContain('Based on 50% of the checks.')
+  })
+
+  it('renders the photo line on its own', () => {
     render(<NotScoredInV2 />)
-    expect(screen.getByText('Images')).toBeTruthy()
+    expect(screen.getByText('Photos')).toBeTruthy()
   })
 })
 
 describe('ScanScoreLine', () => {
-  it('puts the overall band in its own slot and marks a low-confidence score Provisional', () => {
+  it('puts the overall band in its own slot and marks a low-confidence score a Rough score', () => {
     render(<ScanScoreLine summary={{ band: 'critical', score: '85', coverage: '0.8', confidence: 'low' }} />)
     const line = screen.getByTestId('scan-score-line')
     expect(line.textContent).toContain('Overall:')
     expect(within(line).getByTestId('band-chip').textContent).toContain('Critical')
-    expect(line.textContent).toContain('Content score 85')
-    expect(line.textContent).toContain('Provisional')
+    expect(line.textContent).toContain('Health score 85')
+    expect(line.textContent).toContain('Rough score')
     expect(line.textContent).toContain('80% of checks · Low confidence')
   })
 
@@ -352,7 +376,7 @@ describe('ScanScoreLine', () => {
 
 describe('notMeasuredText and healthCheckName', () => {
   it('words not-measured items and check ids', () => {
-    expect(notMeasuredText('images (V3)')).toBe('Images: not scored in V2')
+    expect(notMeasuredText('images (V3)')).toBe('Photos: not scored yet')
     expect(notMeasuredText('sales and traffic')).toBe('Sales and traffic')
     expect(healthCheckName('C03')).toBe('Rule violations')
     expect(healthCheckName('T06')).toBe('Title claims')
@@ -374,9 +398,19 @@ describe('IssueCard', () => {
     const card = screen.getByTestId('issue-card')
     expect(card.getAttribute('data-severity')).toBe('critical')
     expect(card.textContent).toContain('Critical')
-    expect(card.textContent).toContain('Confirmed violation')
+    expect(card.textContent).toContain('Breaks a marketplace rule')
+    // The one field and the checks wait under one closed line; why and who stay in view.
+    const more = screen.getByTestId('fix-more') as HTMLDetailsElement
+    expect(more.open).toBe(false)
+    expect(more.textContent).toContain('Checks')
+    expect(more.textContent).not.toContain('Who')
     expect(card.textContent).toContain(issue.recommendation)
     expect(screen.getByRole('article', { name: `Fix 1: ${issue.recommendation}` })).toBeTruthy()
+  })
+
+  it('shows no kind chip for a text fix, the usual kind', () => {
+    render(<IssueCard issue={{ ...blocked.issues![0]!, label: 'content_quality' }} />)
+    expect(screen.getByTestId('issue-card').textContent).not.toContain('Content quality')
   })
 
   it('drops a check code it can name, and writes MRP in capitals', () => {

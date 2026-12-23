@@ -1,7 +1,7 @@
 /**
  * Monitoring alerts page (V2 Week 2) against the real client and a fake fetch: the switch, 501,
  * the list in the server order with each lifecycle in words, the open/all filter, cursor paging,
- * the detail and Acknowledge.
+ * the detail and Mark as seen.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -57,7 +57,12 @@ const page = (data: unknown[], next: string | null = null) => ({ data, page: { h
 
 function Harness({ initial }: { initial: Search }) {
   const [search, setSearch] = useState<Search>(initial)
-  return <AlertsPage search={search} onSearch={(p) => setSearch((s) => ({ ...s, ...p }))} />
+  return (
+    <>
+      <AlertsPage search={search} onSearch={(p) => setSearch((s) => ({ ...s, ...p }))} />
+      <output data-testid="search">{JSON.stringify(search)}</output>
+    </>
+  )
 }
 
 function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; search?: Search } = {}) {
@@ -97,13 +102,13 @@ describe('AlertsPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('lists the alerts in the server order with their lifecycle in words, open and acknowledged by default', async () => {
+  it('lists the alerts in the server order with their lifecycle in words, not fixed yet by default', async () => {
     const { calls } = setup()
     const rows = await screen.findAllByTestId('alert-row')
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Alert a1'), expect.stringContaining('Alert a2')])
     expect(rows[0]!.textContent).toContain('Open')
     expect(rows[0]!.textContent).toContain('Needs fixing')
-    expect(rows[1]!.textContent).toContain('Acknowledged')
+    expect(rows[1]!.textContent).toContain('Seen')
     expect(rows[1]!.textContent).toContain('Worth a look')
     expect(calls.find((c) => c.path === '/monitoring/alerts')?.query).toContain('state=open')
   })
@@ -114,7 +119,7 @@ describe('AlertsPage', () => {
         json(200, page(c.query.includes('state=all') ? [alert('a3', { lifecycle: 'resolved', status: 'resolved', resolved_at: '2026-12-10T10:00:00Z' })] : [alert('a1')])),
     })
     await screen.findAllByTestId('alert-row')
-    await user.click(screen.getByRole('radio', { name: 'All, with resolved' }))
+    await user.click(screen.getByRole('radio', { name: 'All' }))
     await waitFor(() => expect(screen.getByTestId('alert-row').textContent).toContain('Resolved'))
     expect(calls.some((c) => c.path === '/monitoring/alerts' && c.query.includes('state=all'))).toBe(true)
   })
@@ -135,17 +140,18 @@ describe('AlertsPage', () => {
     expect((await screen.findByTestId('alerts-empty')).textContent).toContain('Nothing needs a look')
   })
 
-  it('opens an alert, shows its lifecycle and acknowledges it', async () => {
+  it('opens an alert, shows how far it got and marks it as seen', async () => {
     const { user, calls } = setup({
       'GET /monitoring/alerts/a1': [() => json(200, alert('a1')), () => json(200, alert('a1', { lifecycle: 'acknowledged', acknowledged_at: '2026-12-10T09:30:00Z' }))],
       'POST /monitoring/alerts/a1/acknowledge': () => json(200, alert('a1', { lifecycle: 'acknowledged', acknowledged_at: '2026-12-10T09:30:00Z' })),
     })
     await user.click((await screen.findAllByTestId('alert-row'))[0]!)
     const detail = await screen.findByTestId('alert-detail')
-    expect(within(detail).getByRole('list', { name: 'Alert lifecycle' }).textContent).toContain('Open (now)')
+    expect(within(detail).getByRole('list', { name: 'Alert progress' }).textContent).toContain('Open (now)')
     expect(within(detail).getByTestId('alert-lifecycle-line').textContent).toContain('Nobody has looked at this yet.')
+    expect(within(detail).getByTestId('acknowledge').textContent).toBe('Mark as seen')
     await user.click(within(detail).getByTestId('acknowledge'))
-    await waitFor(() => expect(within(screen.getByTestId('alert-detail')).getByTestId('alert-lifecycle-line').textContent).toContain('Someone has seen it'))
+    await waitFor(() => expect(within(screen.getByTestId('alert-detail')).getByTestId('alert-lifecycle-line').textContent).toContain('Someone marked it as seen'))
     expect(screen.queryByTestId('acknowledge')).toBeNull()
     // Focus lands on the announced lifecycle line, not on the page body.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('alert-lifecycle-line')))
@@ -154,18 +160,37 @@ describe('AlertsPage', () => {
     expect(post?.body).toBeNull()
   })
 
-  it('an acknowledged alert raised again reads open and can be acknowledged again', async () => {
+  it('an alert marked as seen and raised again reads open and can be marked again', async () => {
     setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1', { reraised: true, acknowledged_at: '2026-12-10T08:30:00Z' })) }, { search: { alert: 'a1' } })
     const detail = await screen.findByTestId('alert-detail')
     expect(detail.textContent).toContain('raised again by a new change')
     expect(within(detail).getByTestId('acknowledge')).toBeTruthy()
   })
 
-  it('a resolved alert offers no Acknowledge', async () => {
+  it('a resolved alert offers no Mark as seen', async () => {
     setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1', { lifecycle: 'resolved', status: 'resolved', resolved_at: '2026-12-10T10:00:00Z' })) }, { search: { alert: 'a1' } })
     const detail = await screen.findByTestId('alert-detail')
     expect(detail.textContent).toContain('A fresh read of the marketplace showed it is fixed.')
     expect(within(detail).queryByTestId('acknowledge')).toBeNull()
+  })
+
+  it('shows the first alert at once where both panes fit, without choosing it in the URL', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(min-width: 1024px)', addEventListener: () => {}, removeEventListener: () => {} }))
+    const { user } = setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1')), 'GET /monitoring/alerts/a2': () => json(200, alert('a2')) })
+    expect((await screen.findByTestId('alert-detail')).textContent).toContain('Alert a1')
+    expect(screen.getAllByTestId('alert-row')[0]!.getAttribute('aria-current')).toBe('true')
+    // Chosen nowhere: on a small screen the same address still shows the list.
+    expect(screen.getByTestId('search').textContent).toBe('{}')
+    await user.click(screen.getAllByTestId('alert-row')[1]!)
+    await waitFor(() => expect(screen.getByTestId('alert-detail').textContent).toContain('Alert a2'))
+    expect(screen.getByTestId('search').textContent).toContain('a2')
+  })
+
+  it('on a small screen shows the list until an alert is chosen', async () => {
+    setup()
+    await screen.findAllByTestId('alert-row')
+    expect(screen.queryByTestId('alert-detail')).toBeNull()
+    expect(screen.getByText('Choose an alert to see what changed')).toBeTruthy()
   })
 
   it('has a way back to the list from an open alert (one pane at a time on small screens)', async () => {

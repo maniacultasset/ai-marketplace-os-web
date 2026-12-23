@@ -108,7 +108,7 @@ describe('TimelineCard', () => {
     const more = await screen.findByTestId('timeline-more')
     expect(screen.queryByTestId('timeline-empty')).toBeNull()
     await user.click(more)
-    expect((await screen.findByTestId('timeline-event')).textContent).toContain('Your published change is now on the marketplace')
+    expect((await screen.findByTestId('timeline-event')).textContent).toContain('Your change is now on the marketplace')
   })
 
   it('says when no change was seen yet', async () => {

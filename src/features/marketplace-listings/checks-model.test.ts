@@ -64,7 +64,7 @@ describe('a row whose own read has no finished check', () => {
   })
 })
 
-describe('health checks of marketplace listings', () => {
+describe('health checks of listings on Amazon', () => {
   it('groups the finished scans by snapshot, newest first, and leaves out scans of drafts', () => {
     const m = scansBySnapshot([scan('C', 's1'), scan('B', null), scan('A', 's1')])
     expect([...m.keys()]).toEqual(['s1'])

@@ -1,8 +1,8 @@
 /**
- * Marketplace listings, /marketplace-listings (V2 Week 2). Draft pending the team's flow review.
+ * Listings on Amazon, /marketplace-listings (V2 Week 2). Draft pending the team's flow review.
  *
  * The latest read of each Amazon listing, including the ones Kuinn did not create, in the server's
- * order and paged with its cursor; filters for in Kuinn, suppressed and the seller account.
+ * order and paged with its cursor; filters for in Kuinn, problems and the seller account.
  * "Import listings from Amazon" starts (or rejoins) the catalog import and follows its job; the
  * one-day cooldown reads as a wait, never an error. Each row not yet in Kuinn offers "Bring into
  * Kuinn" (only while adopt is on), which says first what Kuinn will and will not send later; each
@@ -36,6 +36,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBrandProfile } from '@/features/brand/api'
 import { useScanSelectedShown } from '@/features/bulk-review/scan-api'
 import { scanCapLine, type ScanItem } from '@/features/bulk-review/scan-model'
@@ -43,6 +44,7 @@ import { ScanResult, ScanStartError, ScanStarting, ScanUnavailable } from '@/fea
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useCurrentMarketplaceAccounts, useMarketplaceAccounts, type MarketplaceAccount } from '@/features/marketplaces/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
@@ -80,8 +82,11 @@ function StateChip({ s }: { s: ListingSnapshot }) {
   )
 }
 
+/** While Amazon can't be read but the page still shows listings read earlier. */
+const REFRESH_TITLE = 'Reconnect Amazon to refresh this list'
+
 /** "Import listings from Amazon" with the job's progress, the cooldown and every refusal in words. */
-function ImportCard({ account }: { account: MarketplaceAccount | null | undefined }) {
+function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null | undefined; /** The page already shows listings read earlier. */ hasRows: boolean }) {
   const keys = useKeys()
   const qc = useQueryClient()
   const start = useStartCatalogImport()
@@ -101,8 +106,12 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
   if (!account)
     return (
       <LaCard data-testid="import-card">
-        <p className="font-semibold text-ink">Connect Amazon to import your listings</p>
-        <p className="mt-1 text-small text-ink-2">Kuinn reads the listings on your Amazon seller account, including the ones Kuinn did not create.</p>
+        <p className="font-semibold text-ink">{hasRows ? REFRESH_TITLE : 'Connect Amazon to import your listings'}</p>
+        <p className="mt-1 text-small text-ink-2">
+          {hasRows
+            ? 'No Amazon account is connected now. The listings below are as Kuinn last read them.'
+            : 'Kuinn reads the listings on your Amazon seller account, including the ones Kuinn did not create.'}
+        </p>
         <Button variant="outline" size="sm" className="mt-3" asChild>
           <Link to="/marketplaces">Go to marketplaces</Link>
         </Button>
@@ -141,7 +150,7 @@ function ImportCard({ account }: { account: MarketplaceAccount | null | undefine
         )}
       </div>
       {reconnect ? (
-        <Banner tone="attention" title="Reconnect Amazon first" className="mt-3" data-testid="import-reconnect">
+        <Banner tone="attention" title={hasRows ? REFRESH_TITLE : 'Reconnect Amazon first'} className="mt-3" data-testid="import-reconnect">
           <p>Amazon needs you to sign in again before Kuinn can read your listings.</p>
           <Link to="/marketplaces" className="font-semibold hover:underline">
             Go to marketplaces
@@ -267,6 +276,20 @@ function RowPart({ part, s }: { part: keyof RowParts; s: ListingSnapshot }) {
   return parts[part](s)
 }
 
+/** When Kuinn last read the listing; how it was read (an import, a status check…) is one hover or focus away. */
+function CheckedAt({ s }: { s: ListingSnapshot }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="focus-ring rounded-sm text-left text-ink-2 tabular-nums" data-testid="checked-at">
+          {clock(s.fetched_at)}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Read by: {ORIGIN_LABEL[s.origin]}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 const col = columnHelper<ListingSnapshot>()
 const allColumns = col.columns([
   selectionColumn<ListingSnapshot>((s) => `Select ${rowName(s)}`),
@@ -285,17 +308,12 @@ const allColumns = col.columns([
     meta: { className: 'max-w-72' },
   }),
   col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
-  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
   col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <RowPart part="inKuinn" s={row.original} /> }),
   col.display({
     id: 'read',
-    header: 'Last read',
-    cell: ({ row }) => (
-      <span className="text-ink-2 tabular-nums">
-        {clock(row.original.fetched_at)}
-        <span className="block text-caption text-ink-3">{ORIGIN_LABEL[row.original.origin]}</span>
-      </span>
-    ),
+    header: 'Last checked',
+    cell: ({ row }) => <CheckedAt s={row.original} />,
   }),
   col.display({
     id: 'action',
@@ -335,6 +353,9 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   /** The selection being asked for (its size), then the rows as they were asked for: a check can replace the read it was asked of. */
   const [asking, setAsking] = useState<number | null>(null)
   const [batch, setBatch] = useState<ReadonlyMap<string, ListingSnapshot> | null>(null)
+  // Kept once seen, so a filter that matches nothing does not reword the import card.
+  const [hasRows, setHasRows] = useState(false)
+  if (!hasRows && list.rows.length) setHasRows(true)
   const batchRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (batch) batchRef.current?.focus()
@@ -362,7 +383,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   if (!enabled)
     return (
       <Page>
-        <NotFound title="Marketplace listings are not on for this brand" description="Your Kuinn listings are still on the Products page." backTo="/products" backLabel="Go to products" />
+        <NotFound title={`${LISTINGS_ON_AMAZON} is not on for this brand`} description="Your Kuinn listings are still on the Products page." backTo="/products" backLabel="Go to products" />
       </Page>
     )
 
@@ -371,6 +392,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const amazon = current.data?.live.amazon ?? null
   const amazonAccounts = accounts.rows.filter((a) => a.marketplace === 'amazon')
   const kuinn: KuinnFilter = search.kuinn ?? 'all'
+  // A health check needs no Kuinn listing; only a fix does (D10).
+  const next = [canCheck ? 'Check any listing to get its health score.' : null, adopt.allowed ? 'Bring a listing into Kuinn to fix it.' : null].filter(Boolean).join(' ')
 
   const inKuinn = (s: ListingSnapshot) => s.in_kuinn || adopt.adopted.has(s.id)
 
@@ -426,11 +449,11 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
         onChange={(v) => filter({ kuinn: v === 'all' ? undefined : v })}
       />
       <Segmented<'any' | 'yes'>
-        label="Suppressed"
+        label="Problems on Amazon"
         value={search.suppressed ?? 'any'}
         options={[
           { value: 'any', label: 'Any state' },
-          { value: 'yes', label: 'Suppressed only' },
+          { value: 'yes', label: 'Problems only' },
         ]}
         onChange={(v) => filter({ suppressed: v === 'yes' ? 'yes' : undefined })}
       />
@@ -455,15 +478,23 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
 
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Marketplace listings" description="Your Amazon listings as Kuinn last read them, including the ones Kuinn did not create." />
+      <PageHeader
+        title={LISTINGS_ON_AMAZON}
+        description={
+          <>
+            Your Amazon listings as Kuinn last read them, including the ones Kuinn did not create.
+            {next ? <span className="block">{next}</span> : null}
+          </>
+        }
+      />
       {off ? (
         <LaCard pad="none">
-          <NotAvailableYet title="Marketplace listings are not available yet" description="Your Kuinn listings are still on the Products page." />
+          <NotAvailableYet title={`${LISTINGS_ON_AMAZON} is not available yet`} description="Your Kuinn listings are still on the Products page." />
         </LaCard>
       ) : (
         <div className="flex flex-col gap-4">
           {/* Only once the accounts read lands: a failed read must not claim there is no Amazon account. */}
-          {mayImport && current.data ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} /> : null}
+          {mayImport && current.data ? <ImportCard key={amazon?.id ?? 'none'} account={amazon} hasRows={hasRows} /> : null}
           <AdoptResults results={adopt.results} onClose={adopt.clearResults} focusRef={adopt.resultsRef} />
           {asking !== null ? <ScanStarting kind="snapshot" count={asking} /> : null}
           {batch && batchItems.length ? (
@@ -487,7 +518,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
           ) : null}
           <RowCtx.Provider value={rowParts}>
             <DataTable<ListingSnapshot>
-              label="Marketplace listings"
+              label={LISTINGS_ON_AMAZON}
               data={list.rows}
               isLoading={list.isPending}
               error={list.error}
@@ -531,7 +562,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <StateChip s={s} />
-                    <span className="text-small text-ink-2">{inKuinn(s) ? 'In Kuinn' : 'Not in Kuinn'} · read {clock(s.fetched_at)}</span>
+                    <span className="text-small text-ink-2">{inKuinn(s) ? 'In Kuinn' : 'Not in Kuinn'} · checked {clock(s.fetched_at)}</span>
                   </div>
                   {rowParts.health(s)}
                   {rowParts.action(s)}

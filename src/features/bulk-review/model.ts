@@ -5,6 +5,7 @@
  * stale version) and the result shows every refusal. Calls carry at most 200 items each.
  */
 import type { Listing } from '@/features/listings/model'
+import { STATUS_WORD } from '@/lib/listing-chip'
 import { approveEligibility, publishEligibility, summarizeBatch, type BatchOutcome, type Eligibility } from '@/features/listings/model'
 
 /** POST /listings/approve and /listings/publish take at most 200 items per call. */
@@ -19,10 +20,10 @@ export function chunks<T>(rows: readonly T[], size = BATCH_MAX): T[][] {
 export type ReviewFilter = 'validated' | 'needs_review' | 'blocked' | 'approved' | 'all'
 
 export const REVIEW_FILTERS: readonly { value: ReviewFilter; label: string }[] = [
-  { value: 'validated', label: 'Ready to approve' },
-  { value: 'needs_review', label: 'Has warnings' },
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'approved', label: 'Approved, not sent' },
+  { value: 'validated', label: STATUS_WORD.readyToApprove },
+  { value: 'needs_review', label: STATUS_WORD.hasWarnings },
+  { value: 'blocked', label: STATUS_WORD.blocked },
+  { value: 'approved', label: STATUS_WORD.approvedNotSent },
   { value: 'all', label: 'All' },
 ]
 
@@ -90,7 +91,7 @@ export { summarizeBatch }
 
 /** "48 approved · 2 refused · 3 skipped" (only the parts that happened). */
 export function resultHeadline(r: ActionResult<unknown>): string {
-  const verb = r.action === 'approve' ? 'approved' : 'sent to publish'
+  const verb = r.action === 'approve' ? 'approved' : 'sent'
   const parts = [
     `${r.done.length.toLocaleString('en-IN')} ${verb}`,
     r.refused.length ? `${r.refused.length.toLocaleString('en-IN')} refused` : null,

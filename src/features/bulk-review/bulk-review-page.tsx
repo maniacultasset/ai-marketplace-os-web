@@ -52,7 +52,7 @@ import { fetchListingsPage, usePublishListings, useReviewListings } from '@/feat
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
-import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
+import { criticalReason, healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -99,7 +99,7 @@ const columns = col.columns([
     ),
   }),
   col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
-  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
     id: 'open',
@@ -133,18 +133,20 @@ function RowChip({ row }: { row: ReviewRow }) {
 
 /**
  * The listing's newest health scan, as the Products list shows it: the score beside its band,
- * Provisional on low confidence, what the score rests on in one small line, no number under an
+ * Rough score on low confidence, what blocks a Critical listing, what the score rests on in one small line, no number under an
  * ungraded band, "Not scanned" without a scan.
  */
-function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
+function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health' | 'display_state' | 'needs_you_count'> }) {
   const h = row.latest_health
   if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
   const basis = healthBasis(h)
+  const blocks = criticalReason(h, row)
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="health-cell">
       {isGradedHealth(h) ? <b className="text-small font-semibold text-ink tabular-nums">{scoreText(h.score)}</b> : null}
       <BandChip band={(h.band ?? 'unknown') as Band} />
       {isProvisional(h.confidence) ? <ProvisionalTag /> : null}
+      {blocks ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink">{blocks}</small> : null}
       {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2">{basis}</small> : null}
     </span>
   )
@@ -161,7 +163,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
         </p>
         <PublishNote category={row.category} marketplace={row.marketplace} />
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
-          <span className="shrink-0">Health</span>
+          <span className="shrink-0">Health score</span>
           <RowHealth row={row} />
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -225,7 +227,7 @@ function ResultCard({
           </Button>
         }
       >
-        {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be published.</p> : null}
+        {result.action === 'approve' && result.done.length ? <p>Each approved listing can now be sent to its marketplace.</p> : null}
         {problems.length ? (
           <ul className="mt-2 flex flex-col gap-1 text-small" aria-label="Not done" data-testid="bulk-refused">
             {problems.map((p) => (
@@ -426,13 +428,13 @@ export function BulkReviewPage({
 
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Review in bulk" description="Approve or publish many listings at once. A person still approves every one, and each result is shown." />
+      <PageHeader title="Review in bulk" description="Approve or send many listings at once. A person still approves every one, and each result is shown." />
       <div className="flex flex-col gap-4">
         {running ? (
           <LaCard data-testid="bulk-running" role="status">
             <p className="flex items-center gap-2 font-semibold text-ink">
               <Spinner className="size-4" aria-hidden />
-              {running.action === 'approve' ? 'Approving' : 'Sending to publish'} {running.done.toLocaleString('en-IN')} of {running.total.toLocaleString('en-IN')}…
+              {running.action === 'approve' ? 'Approving' : 'Sending'} {running.done.toLocaleString('en-IN')} of {running.total.toLocaleString('en-IN')}…
             </p>
             <ProgressBar value={running.total ? running.done / running.total : 0} label="Bulk action progress" className="mt-3" />
           </LaCard>
@@ -502,7 +504,7 @@ export function BulkReviewPage({
                   onClick={() => setConfirmPublish(true)}
                   data-testid="bulk-publish"
                 >
-                  Publish {publishE.eligible.length}
+                  Send {publishE.eligible.length}
                 </Button>
               ) : null}
               {scanShown ? (
@@ -517,7 +519,7 @@ export function BulkReviewPage({
               ) : null}
               <p className="w-full text-caption text-ink-2" data-testid="bulk-skips">
                 {mayApprove && approveE.skipped.length ? `Approve skips ${skippedSummary(approveE.skipped)}. ` : ''}
-                {mayPublish && publishOpen && publishE.skipped.length ? `Publish skips ${skippedSummary(publishE.skipped)}. ` : ''}
+                {mayPublish && publishOpen && publishE.skipped.length ? `Send skips ${skippedSummary(publishE.skipped)}. ` : ''}
                 {fixShown ? 'Fix selected uses each listing’s latest health check; listings without one are skipped. ' : ''}
                 {scanShown && scanCap ? <span data-testid="bulk-scan-cap">{scanCap}</span> : null}
               </p>
@@ -528,7 +530,7 @@ export function BulkReviewPage({
       {/* Publishing many listings at once is a big step: name the count and the marketplaces first. */}
       <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
         <AlertDialogContent
-          // The dialog has no trigger: on Cancel focus goes back to Publish (after a run the bar is
+          // The dialog has no trigger: on Cancel focus goes back to Send (after a run the bar is
           // gone and focus moves to the result instead).
           onCloseAutoFocus={(e) => {
             if (!publishRef.current?.isConnected) return
@@ -538,9 +540,9 @@ export function BulkReviewPage({
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Publish {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
+              Send {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
             </AlertDialogTitle>
-            <AlertDialogDescription>A person approved each one. They go to the marketplace now, and each result is shown here.</AlertDialogDescription>
+            <AlertDialogDescription>A person approved each one. Kuinn sends them to the marketplace now, and each result is shown here.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -551,7 +553,7 @@ export function BulkReviewPage({
               }}
               data-testid="bulk-publish-confirm"
             >
-              Publish
+              Send
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

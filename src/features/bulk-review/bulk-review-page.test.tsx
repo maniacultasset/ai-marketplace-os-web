@@ -152,7 +152,7 @@ describe('BulkReviewPage', () => {
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
     await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
     expect(screen.queryByTestId('bulk-approve')).toBeNull()
-    expect(screen.getByTestId('bulk-publish').textContent).toBe('Publish 1')
+    expect(screen.getByTestId('bulk-publish').textContent).toBe('Send 1')
     cleanup()
     s.actions = new Set(['tenant:read', 'listing:approve'])
     renderPage('approved')
@@ -186,7 +186,7 @@ describe('BulkReviewPage', () => {
     await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
     await userEvent.click(screen.getByTestId('bulk-publish'))
     expect(s.publish).not.toHaveBeenCalled()
-    expect(await screen.findByText('Publish 2 listings to Amazon?')).toBeTruthy()
+    expect(await screen.findByText('Send 2 listings to Amazon?')).toBeTruthy()
     await userEvent.click(screen.getByTestId('bulk-publish-confirm'))
     await waitFor(() => expect(s.publish).toHaveBeenCalledTimes(1))
     const result = await screen.findByTestId('bulk-result')
@@ -246,16 +246,16 @@ describe('BulkReviewPage', () => {
     ]
     renderPage()
     await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
-    expect(within(table()).getByRole('columnheader', { name: 'Health' })).toBeTruthy()
+    expect(within(table()).getByRole('columnheader', { name: 'Health score' })).toBeTruthy()
     const [risk, thin] = within(table()).getAllByTestId('health-cell')
     // The score is followed by what it rests on (a score never shows without coverage and confidence).
-    expect(risk!.textContent).toMatch(/^55.*At risk.*Provisional64% of checks, Low confidence$/)
+    expect(risk!.textContent).toMatch(/^55.*At risk.*Rough score64% of checks, Low confidence$/)
     // No number under an ungraded band, and never 0 for a listing with no scan.
     expect(thin!.textContent).toContain('Not enough data')
     expect(thin!.textContent).not.toContain('30')
     expect(within(table()).getAllByText('Not scanned')).toHaveLength(1)
     const cards = screen.getAllByTestId('card-health')
-    expect(cards.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Health55.*At risk/), expect.stringContaining('Not enough data'), 'HealthNot scanned'])
+    expect(cards.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Health score55.*At risk/), expect.stringContaining('Not enough data'), 'Health scoreNot scanned'])
   })
 
   describe('W3C-42: publishable as a calm label', () => {

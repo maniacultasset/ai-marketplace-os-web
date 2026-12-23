@@ -2,12 +2,13 @@
  * Monitoring alerts, /monitoring (V2 Week 2). Draft pending the team's flow review.
  *
  * The alerts monitoring raised on live listings, newest first as the server sends them, paged
- * with its cursor; an open/all filter; each alert's lifecycle (open, acknowledged, resolved) in
- * words; the chosen alert's detail with Acknowledge. Behind GET /tenants/me
+ * with its cursor; an open/all filter; each alert's lifecycle (open, seen, resolved) in
+ * words; the chosen alert's detail with Mark as seen. With room for two panes and no alert chosen,
+ * the first one shows, without a new URL. Behind GET /tenants/me
  * `capabilities.monitoring_enabled`; a 501 hides the list.
  */
 import { Link } from '@tanstack/react-router'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -26,6 +27,7 @@ import { useBrandProfile } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { clock, fieldLabel } from '@/features/listing-flow/format'
 import { OP_ACTION, useCan } from '@/lib/permissions'
+import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useAcknowledgeAlert, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled } from './api'
 import { ALERT_FILTERS, alertSeverity, canAcknowledge, lifecycleMeta, lifecycleSteps, type MonitoringAlert, type MonitoringSearch } from './model'
@@ -63,7 +65,7 @@ function AlertRow({ alert, selected, onOpen }: { alert: MonitoringAlert; selecte
         <span className="text-caption text-ink-2">
           <span aria-hidden>{sev.glyph} </span>
           {sev.label} · {MARKETPLACE_LABEL[alert.marketplace] ?? alert.marketplace}
-          {alert.seller_sku ? ` · SKU ${alert.seller_sku}` : ''} · last seen {clock(alert.last_seen_at)}
+          {alert.seller_sku ? ` · SKU ${alert.seller_sku}` : ''} · last found {clock(alert.last_seen_at)}
           {alert.reraised ? ' · raised again' : ''}
         </span>
       </button>
@@ -74,7 +76,7 @@ function AlertRow({ alert, selected, onOpen }: { alert: MonitoringAlert; selecte
 function LifecycleSteps({ alert }: { alert: MonitoringAlert }) {
   const steps = lifecycleSteps(alert)
   return (
-    <ol className="mt-4 flex flex-wrap items-center gap-2" aria-label="Alert lifecycle">
+    <ol className="mt-4 flex flex-wrap items-center gap-2" aria-label="Alert progress">
       {steps.map((s, i) => (
         <li key={s.state} className="flex items-center gap-2" aria-current={s.current ? 'step' : undefined}>
           <span className={cn('text-small', s.current ? 'font-bold text-ink' : s.reached ? 'text-ink-2' : 'text-ink-3')}>
@@ -98,7 +100,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const ack = useAcknowledgeAlert()
   const can = useCan()
   const canAck = can(OP_ACTION['POST /monitoring/alerts/{alert_id}/acknowledge'])
-  // Acknowledge unmounts its own button: focus moves to the lifecycle line, which also announces it.
+  // Mark as seen unmounts its own button: focus moves to the lifecycle line, which also announces it.
   const lifeLine = useRef<HTMLParagraphElement>(null)
   if (q.isPending) return <Skeleton className="h-64 rounded-card" />
   if (q.error)
@@ -120,7 +122,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
       <LifecycleSteps alert={a} />
       <p ref={lifeLine} tabIndex={-1} role="status" aria-live="polite" className="mt-3 text-small text-ink-2 outline-none" data-testid="alert-lifecycle-line">
         {life.line}
-        {a.reraised ? ' It was raised again by a new change after someone acknowledged it.' : ''}
+        {a.reraised ? ' It was raised again by a new change after someone marked it as seen.' : ''}
       </p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
         <dt className="text-ink-3">Field</dt>
@@ -131,16 +133,16 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
             <dd className="text-ink">{a.seller_sku}</dd>
           </>
         ) : null}
-        <dt className="text-ink-3">First seen</dt>
+        <dt className="text-ink-3">First found</dt>
         <dd className="text-ink">{clock(a.first_seen_at)}</dd>
-        <dt className="text-ink-3">Last seen</dt>
+        <dt className="text-ink-3">Last found</dt>
         <dd className="text-ink">
           {clock(a.last_seen_at)}
-          {a.occurrences > 1 ? ` · seen ${a.occurrences} times` : ''}
+          {a.occurrences > 1 ? ` · found ${a.occurrences} times` : ''}
         </dd>
         {a.acknowledged_at ? (
           <>
-            <dt className="text-ink-3">Acknowledged</dt>
+            <dt className="text-ink-3">Seen</dt>
             <dd className="text-ink">{clock(a.acknowledged_at)}</dd>
           </>
         ) : null}
@@ -152,7 +154,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         ) : null}
       </dl>
       {ack.error ? (
-        <Banner tone="danger" role="alert" title="Couldn’t acknowledge this alert" className="mt-4">
+        <Banner tone="danger" role="alert" title="Couldn’t mark this alert as seen" className="mt-4">
           <p>{describeError(ack.error)}</p>
           {isApiError(ack.error) ? <ReferenceId id={ack.error.correlationId} /> : null}
         </Banner>
@@ -161,7 +163,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         {canAck && canAcknowledge(a) ? (
           <Button onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
             {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-            Acknowledge
+            Mark as seen
           </Button>
         ) : null}
         <Button variant="ghost" asChild>
@@ -171,7 +173,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         </Button>
       </div>
       {canAck && canAcknowledge(a) ? (
-        <p className="mt-2 text-caption text-ink-3">Acknowledging tells your team you have seen it. The alert closes by itself once the marketplace shows it is fixed.</p>
+        <p className="mt-2 text-caption text-ink-3">This tells your team you have seen it. The alert closes by itself once the marketplace shows it is fixed.</p>
       ) : null}
     </LaCard>
   )
@@ -184,6 +186,13 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const enabled = useMonitoringEnabled()
   const state = search.state ?? 'open'
   const list = useMonitoringAlerts({ state, listingId: search.listing })
+  // From 1024px (the two panes below) a URL with no alert shows the first one, kept while it is still in
+  // the list, so a newer alert never swaps the one being read. It is not written to the URL.
+  const twoPanes = useMediaQuery('(min-width: 1024px)')
+  const [first, setFirst] = useState<string | null>(null)
+  const firstNow = list.rows.some((a) => a.id === first) ? first : (list.rows[0]?.id ?? null)
+  if (firstNow !== first) setFirst(firstNow)
+  const shown = search.alert ?? (twoPanes ? firstNow : null)
 
   if (profile.isPending)
     return (
@@ -202,17 +211,17 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   if (!enabled)
     return (
       <Page>
-        <NotFound title="Monitoring is not on for this brand" description="Your listings are still checked when you publish them." backTo="/home" backLabel="Go to home" />
+        <NotFound title="Monitoring is not on for this brand" description="Your listings are still checked when you send them." backTo="/home" backLabel="Go to home" />
       </Page>
     )
 
   const off = isNotImplemented(list.error)
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Monitoring" description="Changes the marketplace made to your live listings that need a look." />
+      <PageHeader title="Monitoring" description="Kuinn watches your live listings. Each open alert is also in your Inbox." />
       {off ? (
         <LaCard pad="none">
-          <NotAvailableYet title="Monitoring is not available yet" description="Your listings are still checked when you publish them." />
+          <NotAvailableYet title="Monitoring is not available yet" description="Your listings are still checked when you send them." />
         </LaCard>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -241,7 +250,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
               <>
                 <ul className={cn('flex flex-col gap-2', list.isPlaceholderData && 'opacity-60')} aria-label="Alerts, newest first">
                   {list.rows.map((a) => (
-                    <AlertRow key={a.id} alert={a} selected={a.id === search.alert} onOpen={() => onSearch({ alert: a.id })} />
+                    <AlertRow key={a.id} alert={a} selected={a.id === shown} onOpen={() => onSearch({ alert: a.id })} />
                   ))}
                 </ul>
                 {list.hasNextPage ? (
@@ -261,18 +270,18 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
             )}
           </section>
           <aside className={cn('min-w-0', STICKY_ASIDE)} aria-label="Alert detail">
-            {search.alert ? (
+            {shown ? (
               <div className="flex flex-col gap-2">
                 <Button variant="ghost" size="sm" className="self-start lg:hidden" onClick={() => onSearch({ alert: undefined })} data-testid="alert-back">
                   Back to the alerts
                 </Button>
-                <AlertDetail key={search.alert} alertId={search.alert} onClose={() => onSearch({ alert: undefined })} />
+                <AlertDetail key={shown} alertId={shown} onClose={() => onSearch({ alert: undefined })} />
               </div>
-            ) : (
+            ) : list.rows.length ? (
               <LaCard pad="none" className="hidden lg:block">
-                <EmptyState compact icon="bell" title="Pick an alert" description="Its detail and lifecycle show here." />
+                <EmptyState compact icon="bell" title="Choose an alert to see what changed" />
               </LaCard>
-            )}
+            ) : null}
           </aside>
         </div>
       )}

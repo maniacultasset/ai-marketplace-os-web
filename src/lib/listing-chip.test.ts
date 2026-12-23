@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isNotBuyable, listingChip, needsYourInfoLabel } from './listing-chip'
+import { isNotBuyable, listingChip, needsYourInfoLabel, waitingFor } from './listing-chip'
 
 describe('listingChip', () => {
   it('says Needs you with the number to fix when the server marks open blocking issues (prod QA 9 Nov)', () => {
@@ -27,13 +27,20 @@ describe('listingChip', () => {
     expect(listingChip({ status: 'published', marketplace_state: 'rejected' }).status).toBe('error')
     expect(listingChip({ status: 'published', marketplace_state: 'partially_live' }).status).toBe('partly-live')
   })
+  it('names each step Kuinn or the marketplace is on, with the marketplace by name', () => {
+    const at = (status: 'generating' | 'approved' | 'publishing' | 'failed') => listingChip({ status, marketplace_state: 'not_submitted', marketplace: 'amazon' }).label
+    expect(['generating', 'approved', 'publishing', 'failed'].map((s) => at(s as 'failed'))).toEqual(['Writing', 'Approved, not sent', 'Sending', 'Failed'])
+    expect(listingChip({ status: 'published', marketplace_state: 'processing', marketplace: 'amazon' })).toEqual({ status: 'working', label: 'Waiting for Amazon' })
+    expect(listingChip({ status: 'published', marketplace_state: 'not_submitted', marketplace: 'flipkart' }).label).toBe('Waiting for Flipkart')
+    expect(waitingFor()).toBe('Waiting for the marketplace')
+  })
   it('treats generating and publishing as working', () => {
     expect(listingChip({ status: 'generating', marketplace_state: 'not_submitted' }).status).toBe('working')
     expect(listingChip({ status: 'publishing', marketplace_state: 'processing' }).status).toBe('working')
   })
-  it('says a published, inactive listing is live but not buyable yet (SI9)', () => {
+  it('says a published, inactive listing is live but cannot be bought (SI9)', () => {
     const l = { status: 'published', marketplace_state: 'inactive' } as const
-    expect(listingChip(l)).toEqual({ status: 'working', label: 'Live, not buyable yet' })
+    expect(listingChip(l)).toEqual({ status: 'working', label: 'Live but cannot be bought' })
     expect(isNotBuyable(l)).toBe(true)
     expect(isNotBuyable({ status: 'blocked', marketplace_state: 'inactive' })).toBe(false)
   })
