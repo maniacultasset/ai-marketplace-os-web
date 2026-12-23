@@ -41,7 +41,7 @@ const KNOWN: { test: (e: RowError) => boolean; text: string }[] = [
     test: (e) => e.error_code === 'DUPLICATE_SKU_IN_FILE' || /^seller_sku repeats an earlier row/.test(e.message),
     text: 'This SKU is already on an earlier row of the file. Give this row its own SKU.',
   },
-  { test: (e) => /^no image URL/.test(e.message), text: 'No photo yet. Add photos on the product’s Media tab.' },
+  { test: (e) => /^no image URL/.test(e.message), text: 'No photo yet. Add photos on the product’s Photos tab.' },
   {
     test: (e) => /^tax_rate is not a GST rate/.test(e.message),
     text: 'The GST rate is not one of the GST rates (0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28 or 40), so it was not saved. Set the GST rate on the product.',
@@ -53,7 +53,7 @@ const KNOWN: { test: (e: RowError) => boolean; text: string }[] = [
 ]
 
 /** With photos read from the file (G2), a row with no photo link says so, and where to add photos. */
-const NO_PHOTO_LINK = 'No photo link in the file. Add photos on the product’s Media tab.'
+const NO_PHOTO_LINK = 'No photo link in the file. Add photos on the product’s Photos tab.'
 
 /**
  * A row error as a plain sentence. `sheetPhotos`: photos are downloaded from the file's photo

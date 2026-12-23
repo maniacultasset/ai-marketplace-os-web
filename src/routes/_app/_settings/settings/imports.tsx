@@ -6,7 +6,7 @@ import { ImportsHistory } from '@/features/imports/imports-history'
 import { Can } from '@/lib/permissions'
 
 /**
- * Settings → Imports history. The API has no "list imports" endpoint, so this is the uploads made
+ * Settings → Uploads. The API has no "list imports" endpoint, so this is the uploads made
  * from this browser (features/imports/history.ts); each row reads GET /jobs/{id} and
  * GET /imports/{id} live. The table itself says "this browser only".
  */
@@ -19,14 +19,14 @@ function ImportsSettingsPage() {
   return (
     <Page className="mx-0 max-w-[1100px]">
       <PageHeader
-        title="Imports history"
-        description="Spreadsheet uploads from this browser and their results."
+        title="Uploads"
+        description="Your spreadsheets from this browser and their results."
         actions={
           <Can action="product:import">
             <Button variant="secondary" asChild>
               <Link to="/imports/new">
                 <Icon name="upload" size={16} />
-                Import spreadsheet
+                Upload a spreadsheet
               </Link>
             </Button>
           </Can>

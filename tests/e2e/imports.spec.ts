@@ -83,12 +83,12 @@ test.describe('imports', () => {
   test('operator uploads the 50-row fixture, sees 45/5, opens a product and retries failed rows', async ({ page }) => {
     test.setTimeout(180_000)
     const { access_token: token } = await loginAs(page, USERS.bharat.operator, '/imports')
-    await expect(page.getByTestId('history-note')).toContainText('Imports from other browsers are not listed.')
+    await expect(page.getByTestId('history-note')).toContainText('Uploads from other browsers are not listed.')
 
     await uploadFile(page, FIXTURE)
     await expect(page.getByTestId('selected-file')).toHaveText('products_50_5_bad.csv')
     const bulk = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk') && r.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     const bulkRes = await bulk
     expect(bulkRes.status()).toBe(202)
     expect(bulkRes.request().headers()['idempotency-key']).toBeTruthy()
@@ -175,7 +175,7 @@ test.describe('imports', () => {
     expect(perRow(gets).filter((u) => u === `/imports/${accepted.import_id}`).length).toBeLessThanOrEqual(1)
     // A second in-app visit is served from cache: finished jobs and their reports never change.
     gets.length = 0
-    await page.getByRole('link', { name: 'Import spreadsheet' }).first().click()
+    await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await expect(page).toHaveURL(/\/imports\/new$/)
     await sidebarLink(page, 'Imports').click()
     await expect(row.locator('[data-status]')).toHaveAttribute('data-status', TERMINAL)
@@ -186,7 +186,7 @@ test.describe('imports', () => {
     // Generic job page for the retry job; result link opens the import.
     await page.goto(`/jobs/${newJob}`)
     await expect(page.getByTestId('job-progress')).toHaveAttribute('data-status', TERMINAL)
-    await expect(page.getByText('CSV import').first()).toBeVisible()
+    await expect(page.getByText('Spreadsheet upload').first()).toBeVisible()
     await page.screenshot({ path: `${SHOTS}/imports-job.png`, fullPage: true })
     await page.getByTestId('job-result-link').click()
     await expect(page).toHaveURL(new RegExp(`/imports/${accepted.import_id}`))
@@ -219,7 +219,7 @@ test.describe('imports', () => {
     await loginAs(page, USERS.bharat.operator, '/imports')
     await uploadFile(page, { name: 'bad-header.csv', mimeType: 'text/csv', buffer: Buffer.from('seller_sku,foo\nA,b\n') })
     const bulk = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk'))
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     expect((await bulk).status()).toBe(422)
     const problem = page.getByTestId('upload-problem')
     await expect(problem).toContainText('The file was refused')
@@ -242,7 +242,7 @@ test.describe('imports', () => {
       buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 'a'),
     })
     await expect(page.getByTestId('upload-problem')).toContainText('File is larger than 10 MiB')
-    await expect(page.getByRole('button', { name: 'Upload and import' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Upload the file' })).toBeDisabled()
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: Buffer.alloc(0) })
     await expect(page.getByTestId('upload-problem')).toContainText('The file is empty.')
     expect(posted).toBe(0)
@@ -254,7 +254,7 @@ test.describe('imports', () => {
     const sku = `PW-${RUN}-1`
     const csv = `seller_sku,product_name,category,main_image\n${sku},Playwright lamp ${RUN},home_decor_lamps,https://cdn.example.com/pw/${RUN}.jpg\n`
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({ name: `pw-${RUN}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}\?job=/)
     // While the job is non-terminal the retry button is disabled.
     const status = await page.getByTestId('job-progress').getAttribute('data-status')
@@ -277,17 +277,17 @@ test.describe('imports', () => {
     const opPage = await opCtx.newPage()
     await loginAs(opPage, USERS.bharat.operator, '/imports/new')
     await opPage.getByLabel('CSV file', { exact: true }).setInputFiles(FIXTURE)
-    await opPage.getByRole('button', { name: 'Upload and import' }).click()
+    await opPage.getByRole('button', { name: 'Upload the file' }).click()
     await expect(opPage).toHaveURL(/\/imports\/[0-9a-f-]{36}\?job=/)
     const reportUrl = new URL(opPage.url())
     await waitTerminal(opPage)
     await opCtx.close()
 
     await loginAs(page, USERS.bharat.reviewer, '/imports')
-    await expect(page.getByText('No imports from this browser yet')).toBeVisible()
-    await expect(page.getByText('This list shows imports uploaded from this browser.')).toBeVisible()
+    await expect(page.getByText('No uploads from this browser yet')).toBeVisible()
+    await expect(page.getByText('This list shows spreadsheets uploaded from this browser.')).toBeVisible()
     await expect(page.getByText('listed by the people who uploaded them')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Import spreadsheet' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Upload a spreadsheet' })).toHaveCount(0)
     await page.screenshot({ path: `${SHOTS}/imports-empty-reviewer.png`, fullPage: true })
 
     // A finished partial import opens straight on Failed: job, report and failed rows, once each.
@@ -305,7 +305,7 @@ test.describe('imports', () => {
     expect(rowGets).toHaveLength(1)
     expect(rowGets[0]).toContain('status=failed')
     await expect(page.getByTestId('retry-failed')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Import spreadsheet' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Upload a spreadsheet' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Cancel job' })).toHaveCount(0)
 
     // Without ?job= and no local history the report still renders, minus live progress.
@@ -319,7 +319,7 @@ test.describe('imports', () => {
 
     // Opening an import by link never adds it to this browser's list.
     await page.goto('/imports')
-    await expect(page.getByText('No imports from this browser yet')).toBeVisible()
+    await expect(page.getByText('No uploads from this browser yet')).toBeVisible()
 
     await page.goto('/imports/new')
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
@@ -334,7 +334,7 @@ test.describe('imports', () => {
 
   test('unknown import and job ids render not-found', async ({ page }) => {
     await loginAs(page, USERS.bharat.operator, '/imports/00000000-0000-4000-8000-000000000000')
-    await expect(page.getByText('Import not found')).toBeVisible()
+    await expect(page.getByText('Upload not found')).toBeVisible()
     await page.goto('/jobs/00000000-0000-4000-8000-000000000000')
     await expect(page.getByText('Job not found')).toBeVisible()
     await page.goto('/jobs/not-a-uuid')
@@ -346,7 +346,7 @@ test.describe('imports', () => {
     await loginAs(page, USERS.bharat.operator, '/imports/new')
     const csv = `seller_sku,product_name,category,main_image\nPW-${RUN}-2,Playwright kurta ${RUN},ethnic_wear_kurta_sets,https://cdn.example.com/pw/${RUN}-2.jpg\n`
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({ name: `pw-${RUN}-2.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     await expect(page).toHaveURL(/\?job=/)
     await waitTerminal(page)
     const jobId = new URL(page.url()).searchParams.get('job')!
@@ -376,13 +376,13 @@ test.describe('imports', () => {
     await page.goto(`/products/${product!.id}`)
     await expect(page.getByTestId('product-title')).toHaveText(`Lamp before ${RUN}`)
     await sidebarLink(page, 'Imports').click()
-    await page.getByRole('link', { name: 'Import spreadsheet' }).first().click()
+    await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({
       name: `pw-${RUN}-upd-b.csv`,
       mimeType: 'text/csv',
       buffer: Buffer.from(csvFor(`Lamp after ${RUN}`)),
     })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     expect(await waitTerminal(page)).toBe('succeeded')
     await page.getByRole('tab', { name: /Imported/ }).click()
     await page.getByTestId('row-product-link').first().click()
@@ -409,7 +409,7 @@ test.describe('imports', () => {
       accepted = (await res.json()) as { import_id: string; job_id: string }
       await route.abort('failed')
     })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     await expect(page.getByTestId('upload-problem')).toContainText("Can't reach the server")
     await expect(page).toHaveURL(/\/imports\/new$/)
     await page.unroute('**/api/v1/products/bulk')
@@ -417,7 +417,7 @@ test.describe('imports', () => {
 
     // 2) Submitting again resends the same key; the server replays the original import.
     const replay = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk'))
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     const replayRes = await replay
     expect(replayRes.status()).toBe(202)
     expect(keys).toHaveLength(2)
@@ -429,7 +429,7 @@ test.describe('imports', () => {
 
     // 3) Same key, different bytes (the request is altered in flight) -> 409 IDEMPOTENCY_KEY_REUSED.
     await sidebarLink(page, 'Imports').click()
-    await page.getByRole('link', { name: 'Import spreadsheet' }).first().click()
+    await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await pickFile()
     let firstKey = ''
     await page.route('**/api/v1/products/bulk', async (route) => {
@@ -439,7 +439,7 @@ test.describe('imports', () => {
       await apiWaitTerminal(page.request, token, body.job_id)
       await route.abort('failed')
     })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     await expect(page.getByTestId('upload-problem')).toContainText("Can't reach the server")
     await page.unroute('**/api/v1/products/bulk')
     await page.route('**/api/v1/products/bulk', async (route) => {
@@ -448,7 +448,7 @@ test.describe('imports', () => {
       await route.continue({ postData: altered })
     })
     const reused = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk'))
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     const reusedRes = await reused
     expect(reusedRes.status()).toBe(409)
     expect(reusedRes.request().headers()['idempotency-key']).toBe(firstKey)
@@ -458,7 +458,7 @@ test.describe('imports', () => {
 
     // The key was dropped: the next submit uses a fresh one and is accepted.
     const fresh = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk'))
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     const freshRes = await fresh
     expect(freshRes.status()).toBe(202)
     expect(freshRes.request().headers()['idempotency-key']).not.toBe(firstKey)
@@ -483,11 +483,11 @@ test.describe('imports', () => {
         buffer: Buffer.from(`seller_sku,product_name,category,main_image\nPW-${RUN}-CAP,Cap lamp,home_decor_lamps,https://cdn.example.com/cap.jpg\n`),
       })
       const res = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk'))
-      await page.getByRole('button', { name: 'Upload and import' }).click()
+      await page.getByRole('button', { name: 'Upload the file' }).click()
       const capRes = await res
       expect(capRes.status()).toBe(429)
       expect(capRes.headers()['retry-after']).toBeUndefined()
-      await expect(page.getByTestId('upload-problem')).toContainText('Two imports are already running. Wait for one to finish.')
+      await expect(page.getByTestId('upload-problem')).toContainText('Two uploads are already running. Wait for one to finish.')
       await expect(page.getByTestId('upload-problem').getByTestId('error-reference')).toBeVisible()
       await expect(page).toHaveURL(/\/imports\/new$/)
     } finally {
@@ -545,7 +545,7 @@ test.describe('imports', () => {
     const rows = Array.from({ length: 4_000 }, (_, i) => `PW-L-${RUN}-${i},Late row ${i},no_such_category,https://cdn.example.com/l/${i}.jpg`)
     const csv = `seller_sku,product_name,category,main_image\n${rows.join('\n')}\n${sku},Late lamp ${RUN},home_decor_lamps,https://cdn.example.com/pw/${RUN}-late.jpg\n`
     await page.getByLabel('CSV file', { exact: true }).setInputFiles({ name: `pw-${RUN}-late.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     await expect(page).toHaveURL(/\?job=/)
     const jobId = new URL(page.url()).searchParams.get('job')!
     // Leave the import page straight away and stay on Products.

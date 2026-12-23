@@ -26,7 +26,7 @@ describe('import row errors in plain words', () => {
     expect(plainRowError(e('VALUE_NOT_ALLOWED', gst, 'warning'))).toMatch(/^The GST rate is not one of the GST rates .* Set the GST rate on the product\.$/)
     const fibre = 'fiber_composition has no percents (60% cotton, 40% viscose); it was not saved, so add the fabric composition on the product'
     expect(plainRowError(e('VALUE_NOT_ALLOWED', fibre, 'warning'))).toBe('The fabric composition has no percents (like 60% cotton, 40% viscose), so it was not saved. Add it on the product.')
-    expect(plainRowError(e('REQUIRED_FIELD_MISSING', 'no image URL; upload images in the product form', 'warning'))).toBe('No photo yet. Add photos on the product’s Media tab.')
+    expect(plainRowError(e('REQUIRED_FIELD_MISSING', 'no image URL; upload images in the product form', 'warning'))).toBe('No photo yet. Add photos on the product’s Photos tab.')
   })
   it('keeps warnings apart as notes', () => {
     const errors = [e('REQUIRED_FIELD_MISSING', 'no image URL; upload images in the product form', 'warning'), e('PRICE_ABOVE_MRP', 'x')]
@@ -76,7 +76,7 @@ describe('photo links in plain words (G2)', () => {
 
   it('reads the no-photo note as no photo link while photos are downloaded', () => {
     const w = e('REQUIRED_FIELD_MISSING', 'no image URL; upload images in the product form', 'warning')
-    expect(plainRowError(w, { sheetPhotos: true })).toBe('No photo link in the file. Add photos on the product’s Media tab.')
-    expect(plainRowError(w, { sheetPhotos: false })).toBe('No photo yet. Add photos on the product’s Media tab.')
+    expect(plainRowError(w, { sheetPhotos: true })).toBe('No photo link in the file. Add photos on the product’s Photos tab.')
+    expect(plainRowError(w, { sheetPhotos: false })).toBe('No photo yet. Add photos on the product’s Photos tab.')
   })
 })

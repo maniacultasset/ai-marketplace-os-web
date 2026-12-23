@@ -16,7 +16,7 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_app/imports/$importId')({
-  staticData: { title: 'Imports' },
+  staticData: { title: 'Uploads' },
   validateSearch: zodValidator(searchSchema),
   component: ImportReportPage,
 })
@@ -40,13 +40,13 @@ function ImportReportPage() {
         onJobChange={(job) => void navigate({ search: (s) => ({ ...s, job, rows: undefined }), replace: true })}
         headerSlot={(actions) => (
           <PageHeader
-            title={entry?.filename ?? 'Import report'}
+            title={entry?.filename ?? 'Upload report'}
             description={
               <>
-                Import <span className="font-mono text-small">{importId}</span>
+                Reference for support: <span className="font-mono text-small">{importId}</span>
               </>
             }
-            breadcrumbs={[{ label: 'Imports', to: '/imports' }, { label: entry?.filename ?? 'Report' }]}
+            breadcrumbs={[{ label: 'Uploads', to: '/imports' }, { label: entry?.filename ?? 'Report' }]}
             actions={
               <>
                 {actions}
@@ -54,7 +54,7 @@ function ImportReportPage() {
                   <Button variant="outline" asChild>
                     <Link to="/imports/new">
                       <Icon name="upload" size={16} data-icon="inline-start" />
-                      Import spreadsheet
+                      Upload a spreadsheet
                     </Link>
                   </Button>
                 </Can>

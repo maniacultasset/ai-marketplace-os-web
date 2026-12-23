@@ -56,7 +56,7 @@ export const SETTINGS_ITEMS: readonly SubItem[] = [
   { label: 'Security', icon: 'lock', to: '/settings/security', group: 'You' },
   { label: 'Marketplace rules', icon: CONCEPT_ICON.rules, to: '/rules', group: ADVANCED_GROUP },
   { label: 'Fee tables', icon: IndianRupee, to: '/settings/fees', group: ADVANCED_GROUP, switch: 'profit' },
-  { label: 'Imports history', icon: 'table', to: '/settings/imports', group: ADVANCED_GROUP },
+  { label: 'Uploads', icon: 'table', to: '/settings/imports', group: ADVANCED_GROUP },
   { label: 'Notifications', icon: 'bell', reason: NOT_YET.notifications, group: ADVANCED_GROUP },
   { label: 'Audit log', icon: CONCEPT_ICON.auditLog, reason: NOT_YET.auditLog, group: ADVANCED_GROUP },
 ]

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,7 +58,8 @@ afterEach(cleanup)
 describe('bulk upload copy with sheet photos (G2)', () => {
   it('keeps today’s copy while the switch is off', async () => {
     setup(<BulkUpload listOn={[]} importId={null} jobId={null} />)
-    expect(screen.getByTestId('photos-rule').textContent).toBe('Photos are not read from the file. Add them on each product’s Media tab after the import.')
+    fireEvent.click(screen.getByRole('button', { name: /^How columns are matched/ }))
+    expect(screen.getByTestId('photos-rule').textContent).toBe('Photos are not read from the file. Add them on each product’s Photos tab after the upload.')
     await chooseFile(csv(GOOD))
     const notice = await screen.findByTestId('photo-links-notice')
     expect(notice.textContent).toContain('1 row has photo links')
@@ -67,14 +68,15 @@ describe('bulk upload copy with sheet photos (G2)', () => {
     expect((await screen.findByTestId('photo-link-note')).textContent).toBe('Not used. Clear these columns: a bad link still fails the row.')
   })
 
-  it('says the photos download after the import while it is on, in a calm notice', async () => {
+  it('says the photos download after the upload while it is on, in a calm notice', async () => {
     sheetPhotos = true
     setup(<BulkUpload listOn={[]} importId={null} jobId={null} />)
-    expect(screen.getByTestId('photos-rule').textContent).toBe('Photos are downloaded from main_image and additional_images after the import. Separate several links with |.')
+    fireEvent.click(screen.getByRole('button', { name: /^How columns are matched/ }))
+    expect(screen.getByTestId('photos-rule').textContent).toBe('Photos are downloaded from main_image and additional_images after the upload. Separate several links with |.')
     await chooseFile(csv(GOOD))
     const notice = await screen.findByTestId('photo-links-notice')
     expect(notice.textContent).toContain('1 row has photo links')
-    expect(notice.textContent).toContain('The photos download after the import. Each link’s result shows in the report.')
+    expect(notice.textContent).toContain('The photos download after the upload. Each link’s result shows in the report.')
     expect(notice.textContent).not.toContain('not used')
     expect(notice.className).toContain('bg-surface')
     const table = await screen.findByLabelText('Column matching')
@@ -100,7 +102,7 @@ describe('bulk upload copy with sheet photos (G2)', () => {
 describe('import upload form copy with sheet photos (G2)', () => {
   it('keeps today’s guide while the switch is off', async () => {
     setup(<UploadForm />)
-    expect(screen.getByTestId('photos-note').textContent).toBe('Photos are not read from the file. Add them on each product’s Media tab after the import.')
+    expect(screen.getByTestId('photos-note').textContent).toBe('Photos are not read from the file. Add them on each product’s Photos tab after the upload.')
     await userEvent.click(screen.getByText('All accepted columns'))
     const group = screen.getAllByTestId('column-group').find((g) => g.textContent?.includes('main_image'))!
     expect(group.textContent).toContain('Photo links (not used)')
@@ -110,10 +112,10 @@ describe('import upload form copy with sheet photos (G2)', () => {
   it('names the photo link columns, the | separator and the link rules while it is on', async () => {
     sheetPhotos = true
     setup(<UploadForm />)
-    expect(screen.getByTestId('photos-note').textContent).toBe('Photos are downloaded from main_image and additional_images after the import. Separate several links with |.')
+    expect(screen.getByTestId('photos-note').textContent).toBe('Photos are downloaded from main_image and additional_images after the upload. Separate several links with |.')
     await userEvent.click(screen.getByText('All accepted columns'))
     const group = screen.getAllByTestId('column-group').find((g) => g.textContent?.includes('main_image'))!
-    expect(group.textContent).toContain('Photo links · downloaded after the import')
+    expect(group.textContent).toContain('Photo links · downloaded after the upload')
     expect(group.textContent).toContain('additional_images: more links, separated by |.')
     expect(group.textContent).not.toContain('not used')
   })

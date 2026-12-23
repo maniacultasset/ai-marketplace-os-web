@@ -1,7 +1,7 @@
 /**
  * Add products: choose how (hi-fi p08). Three real routes:
  *   Guided form         → /add/guided (POST /products)
- *   Bulk spreadsheet    → /add/bulk (POST /products/bulk)
+ *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
  *   Photos and basics   → the guided form opened on its Images section; the agent reads facts
  *                         from the photos when it drafts, and the seller confirms them.
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
@@ -27,7 +27,7 @@ interface RouteDef {
 
 const ROUTES: readonly RouteDef[] = [
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. We ask only for what a listing needs.' },
-  { id: 'bulk', icon: 'table', title: 'Bulk spreadsheet', body: 'Download the template, fill it in, then upload.' },
+  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
   { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. The agent reads fabric, colour and more from the photos, and you confirm.' },
 ]
 

@@ -40,7 +40,7 @@ type Problem =
   | { kind: 'client'; message: string }
   | { kind: 'server'; message: string; error: ApiError }
 
-const IMPORT_CAP_MESSAGE = 'Two imports are already running. Wait for one to finish.'
+const IMPORT_CAP_MESSAGE = 'Two uploads are already running. Wait for one to finish.'
 
 function serverMessage(err: ApiError): string {
   switch (err.type) {
@@ -181,7 +181,7 @@ export function UploadForm() {
                       {file.name}
                     </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      {formatBytes(file.size)} · {upload.isPending ? 'Uploading…' : 'Ready to import'}
+                      {formatBytes(file.size)} · {upload.isPending ? 'Uploading…' : 'Ready to upload'}
                     </p>
                   </div>
                   <Button
@@ -280,7 +280,7 @@ export function UploadForm() {
                 }}
               >
                 {upload.isPending ? <Spinner data-icon="inline-start" /> : <Icon name="upload" size={16} data-icon="inline-start" />}
-                {upload.isPending ? 'Uploading…' : 'Upload and import'}
+                {upload.isPending ? 'Uploading…' : 'Upload the file'}
               </Button>
             </div>
           </div>
@@ -302,8 +302,8 @@ export function UploadForm() {
             </ul>
             <p className="text-[0.8125rem] leading-relaxed text-muted-foreground" data-testid="photos-note">
               {sheetPhotos
-                ? 'Photos are downloaded from main_image and additional_images after the import. Separate several links with |.'
-                : 'Photos are not read from the file. Add them on each product’s Media tab after the import.'}
+                ? 'Photos are downloaded from main_image and additional_images after the upload. Separate several links with |.'
+                : 'Photos are not read from the file. Add them on each product’s Photos tab after the upload.'}
             </p>
           </section>
 
@@ -341,7 +341,7 @@ export function UploadForm() {
                     {g.notStored ? <span className="font-normal text-muted-foreground"> · accepted, not stored (warning when filled)</span> : null}
                     {g.photoLinks ? (
                       <span className="font-normal text-muted-foreground">
-                        {sheetPhotos ? ' · downloaded after the import' : ' · accepted, no photo is downloaded from them'}
+                        {sheetPhotos ? ' · downloaded after the upload' : ' · accepted, no photo is downloaded from them'}
                       </span>
                     ) : null}
                   </h3>
@@ -381,7 +381,7 @@ const CATEGORY_CHIP = 'inline-block rounded-md border border-line bg-subtle px-1
 const INLINE_CODE = 'font-mono text-xs text-foreground'
 const ROW_RULES = [
   'An existing SKU is updated; new SKUs are added as drafts.',
-  'Bad rows fail on their own; the rest of the file still imports.',
+  'Bad rows fail on their own; the rest of the file is still added.',
   'Content and marketplace columns are accepted but not stored (warning).',
   'Barcodes: one column per row (ean, upc, gtin or barcode), or yes in identifier_exemption.',
 ]

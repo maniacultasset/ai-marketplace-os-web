@@ -45,7 +45,7 @@ export function formatDuration(fromIso: string | null | undefined, toIso?: strin
 }
 
 export const JOB_KIND_LABEL: Record<string, string> = {
-  bulk_import: 'CSV import',
+  bulk_import: 'Spreadsheet upload',
   listing_generate: 'Listing generation',
   listing_publish: 'Listing publish',
   listing_status_sync: 'Listing status sync',

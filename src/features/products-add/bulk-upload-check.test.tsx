@@ -130,7 +130,7 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
     const upload = screen.getByTestId('bulk-upload') as HTMLButtonElement
     // The unmatched Notes column waits for an answer: leave it out.
     await userEvent.click(screen.getAllByTestId('map-field-5')[0]!)
-    await userEvent.click(await screen.findByRole('option', { name: 'Don’t import this column' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Don’t use this column' }))
     await waitFor(() => expect(upload.disabled).toBe(false))
     await userEvent.click(upload)
     await waitFor(() => expect(navigate).toHaveBeenCalled())
@@ -138,9 +138,9 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
 
     renderBulk({ importId: IMPORT, jobId: JOB })
     const review = await screen.findByTestId('column-map-review')
-    expect(review.textContent).toContain('The import read 4 of 5 columns as below.')
+    expect(review.textContent).toContain('Kuinn read 4 of 5 columns as below.')
     expect(review.textContent).toContain('Weight (g)')
-    expect(review.textContent).toContain('Not imported')
+    expect(review.textContent).toContain('Not used')
     expect(screen.queryAllByRole('combobox')).toHaveLength(0)
     expect(screen.queryByText(/Missing required/)).toBeNull()
     expect(screen.queryByText('columns matched by name')).toBeNull()

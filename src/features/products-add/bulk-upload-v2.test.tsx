@@ -119,7 +119,7 @@ describe('Bulk upload, V2 on', () => {
     await userEvent.upload(input, new File(['PK'], 'catalog.xlsx', { type: XLSX }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/imports/sheet-read', expect.anything()))
     const picker = await screen.findByTestId('sheet-picker')
-    expect(within(picker).getByRole('combobox', { name: 'Sheet to import' }).textContent).toContain('Products')
+    expect(within(picker).getByRole('combobox', { name: 'Sheet to read' }).textContent).toContain('Products')
     await waitFor(() => expect(screen.getByTestId('bulk-upload').textContent).toBe('Upload 1 row'))
     await userEvent.click(screen.getByTestId('bulk-upload'))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/products/bulk', expect.anything()))

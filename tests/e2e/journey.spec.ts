@@ -113,13 +113,13 @@ test.describe('journey', () => {
       `${importSkus[1]},Journey rust kurta set,ethnic_wear_kurta_sets,rust,https://cdn.example.com/j/${RUN}-b.jpg`,
     ].join('\n')
     await nav(page, 'Imports').click()
-    await page.getByRole('link', { name: 'Import spreadsheet' }).first().click()
+    await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await expect(page).toHaveURL(/\/imports\/new$/)
     await page
       .getByLabel('CSV file', { exact: true })
       .setInputFiles({ name: `journey-${RUN}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
     const bulk = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk') && r.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     expect((await bulk).status()).toBe(202)
     await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}\?job=/)
     const progress = page.getByTestId('job-progress')

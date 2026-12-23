@@ -35,7 +35,7 @@ function statusLine(status: JobEnvelope['status'], kind: string, timedOut: boole
     case 'queued':
       return forSlot ? 'Waiting for a free slot. It starts on its own as earlier drafts finish.' : 'Queued. It starts when a worker is free.'
     case 'running':
-      return kind === 'bulk_import' ? 'Importing rows…' : 'Working on it…'
+      return kind === 'bulk_import' ? 'Reading your rows…' : 'Working on it…'
     case 'succeeded':
       return 'Finished without failures.'
     case 'partial':
@@ -121,7 +121,7 @@ export function JobProgress({
     if (isNotFound(polling.error)) {
       return (
         <section className={cn('rounded-card border border-line bg-card px-5 py-4 text-small text-ink-2 shadow-raised-md', className)}>
-          The job for this import is no longer available. The report below is still current.
+          The job for this upload is no longer available. The report below is still current.
         </section>
       )
     }

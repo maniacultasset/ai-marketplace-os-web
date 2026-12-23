@@ -26,7 +26,7 @@ describe('import report row issues (prod bulk test, 15 Nov: W5)', () => {
     expect(screen.getByRole('heading', { name: 'Why it was not imported' })).toBeTruthy()
     expect(list.textContent).toContain('Fiber composition must list fibres whose percents add up to 100.')
     const notes = screen.getByTestId('row-notes')
-    expect(within(notes).getByText('No photo yet. Add photos on the product’s Media tab.')).toBeTruthy()
+    expect(within(notes).getByText('No photo yet. Add photos on the product’s Photos tab.')).toBeTruthy()
     // The code stays on hover for support.
     expect(list.querySelector('[data-code="VALUE_NOT_ALLOWED"]')?.getAttribute('title')).toBe('VALUE_NOT_ALLOWED')
   })
@@ -71,7 +71,7 @@ describe('import row photos (G2)', () => {
 
   it('reads the no-photo note as no photo link while photos are downloaded', () => {
     render(<RowIssueList row={{ status: 'imported', errors: [item('REQUIRED_FIELD_MISSING', 'no image URL; upload images in the product form', 'warning')] }} sheetPhotos />)
-    expect(screen.getByTestId('row-notes').textContent).toContain('No photo link in the file. Add photos on the product’s Media tab.')
+    expect(screen.getByTestId('row-notes').textContent).toContain('No photo link in the file. Add photos on the product’s Photos tab.')
   })
 
   it('shows a compact saved-of-total chip, toned by what is left', () => {

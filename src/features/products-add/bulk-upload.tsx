@@ -1,5 +1,5 @@
 /**
- * Bulk upload (hi-fi p11) in three steps: Template → Upload → Check and send.
+ * Upload a spreadsheet (hi-fi p11, bulk upload) in three steps: Template → Upload → Check and send.
  *
  * Real calls:
  *   POST /products/bulk (multipart `file`, Idempotency-Key per chosen file)  → import + job
@@ -31,8 +31,9 @@ import { api, unwrap } from '@/api/client'
 import { describeError, isApiError, isNotFound } from '@/api/errors'
 import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
+import { Fold } from '@/components/app/fold'
 import { Page, PageHeader } from '@/components/app/page-header'
-import { Banner, CardHead, CONCEPT_ICON, FooterBar, Icon, IconTile, LaCard, ProgressBar, StatusChip, Stepper, UnavailableButton } from '@/components/la'
+import { Banner, CardHead, FooterBar, Icon, IconTile, LaCard, ProgressBar, StatusChip, Stepper, UnavailableButton } from '@/components/la'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useBatch, useImportDraft, useSheetRead } from '@/features/bulk-draft/api'
 import { BatchProgress, RunRefusal } from '@/features/bulk-draft/batch-progress'
@@ -147,7 +148,7 @@ function ColumnTable({ analysis, sheetPhotos }: { analysis: HeaderAnalysis; shee
       {analysis.columns.some((c) => c.match === 'photo-link') ? (
         <p className="border-t border-line px-4 py-3 text-small text-ink-2" data-testid="photo-link-note">
           {sheetPhotos
-            ? 'Photos are downloaded from these links after the import. A link that is not https fails its row.'
+            ? 'Photos are downloaded from these links after the upload. A link that is not https fails its row.'
             : 'Not used. Clear these columns: a bad link still fails the row.'}
         </p>
       ) : null}
@@ -334,7 +335,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
       <Page className="flex-1">
-        <PageHeader title="Bulk upload" description={
+        <PageHeader title="Upload a spreadsheet" description={
             file
               ? `${file.name}${sheet ? ` · ${sheet}` : ''}${analysis ? ` · ${rowsLabel(analysis.rows)}` : ''}`
               : xlsxOn
@@ -344,9 +345,9 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
         <Stepper steps={STEPS} current={step} className="mb-6" />
 
         {step === 0 ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
             <LaCard>
-              <CardHead title="Download the template" sub="One row per product or variant. Variants name their style in parent_style_id." />
+              <CardHead title="Download the template" sub="One row per product. Each size or colour row names its style." />
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => downloadTemplate('minimal')}>
                   <Icon name="download" size={16} />
@@ -360,26 +361,29 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               <p className="mt-3 text-small text-ink-2">
                 Required: {REQUIRED_COLUMNS.join(', ')}. Up to {MAX_IMPORT_ROWS.toLocaleString('en-IN')} rows and 10 MB.
               </p>
-              <p className="mt-1 text-small text-ink-2" data-testid="weight-format">
-                Package weight in package_weight_g is whole grams (500). A package_weight column needs a unit (450 g or 0.45 kg).
-              </p>
+              {/* In view: a row with any other code fails. */}
               <h3 className="mt-4 text-small font-bold text-ink">Category column</h3>
               <p className="mt-1 text-small text-ink-2">Use one of these codes. Rows with any other category fail.</p>
               <CategoryCodes className="mt-2" lampsEnabled={lamps.pending ? null : lamps.enabled} />
             </LaCard>
-            <LaCard emphasis="tint">
-              <CardHead title="How columns are matched" icon={CONCEPT_ICON.columns} />
-              <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-small text-ink-2">
+            <Fold title="How columns are matched" text="by the names in the template" testId="columns-help">
+              <ul className="flex list-disc flex-col gap-1.5 pr-4 pl-9 text-small text-ink-2">
                 <li>By header name, exactly as in the template (any letter case).</li>
+                <li>A size or colour row names its style in the parent_style_id column.</li>
                 <li>A column we don’t recognise stops the whole file, so the upload step lists every column first.</li>
                 <li>A SKU that already exists updates that product.</li>
                 <li data-testid="photos-rule">
                   {sheetPhotos
-                    ? 'Photos are downloaded from main_image and additional_images after the import. Separate several links with |.'
-                    : 'Photos are not read from the file. Add them on each product’s Media tab after the import.'}
+                    ? 'Photos are downloaded from main_image and additional_images after the upload. Separate several links with |.'
+                    : 'Photos are not read from the file. Add them on each product’s Photos tab after the upload.'}
                 </li>
               </ul>
-            </LaCard>
+            </Fold>
+            <Fold title="Package weight" text="in grams, or with a unit" testId="weight-help">
+              <p className="px-4 text-small text-ink-2" data-testid="weight-format">
+                Package weight in package_weight_g is whole grams (500). A package_weight column needs a unit (450 g or 0.45 kg).
+              </p>
+            </Fold>
           </div>
         ) : (
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_1.25fr]">
@@ -412,7 +416,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
                     Sheet
                   </label>
                   <Select value={sheet ?? undefined} onValueChange={pickSheet} disabled={sheetRead.isPending || upload.isPending}>
-                    <SelectTrigger id="bulk-sheet" size="sm" className="min-w-48" aria-label="Sheet to import">
+                    <SelectTrigger id="bulk-sheet" size="sm" className="min-w-48" aria-label="Sheet to read">
                       <SelectValue placeholder="Choose a sheet" />
                     </SelectTrigger>
                     <SelectContent>
@@ -423,7 +427,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
                       ))}
                     </SelectContent>
                   </Select>
-                  <span className="text-small text-ink-2">Only this sheet is imported.</span>
+                  <span className="text-small text-ink-2">Only this sheet is read.</span>
                 </div>
               ) : null}
               {problem ? (
@@ -449,7 +453,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
                   sub={
                     map
                       ? 'How each of your columns was matched. Check any match below 80% before the rows are read.'
-                      : 'What the import will do with each column. Matching is by name; it can’t be changed here.'
+                      : 'What Kuinn does with each column. Matching is by name; it can’t be changed here.'
                   }
                 />
               </div>
@@ -489,12 +493,12 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
             {sheetPhotos ? (
               <p>
                 {analysis.linkProblems.length ? 'A row with a bad link fails. Fix the link or clear it. ' : ''}
-                The photos download after the import. Each link’s result shows in the report.
+                The photos download after the upload. Each link’s result shows in the report.
               </p>
             ) : (
               <p>
                 {analysis.photoLinkRows > 0 ? 'Photo links are not used. Clear these columns: a bad link still fails the row. ' : ''}
-                Add photos on each product’s Media tab after the import.
+                Add photos on each product’s Photos tab after the upload.
               </p>
             )}
             {analysis.linkProblems.length ? (
@@ -524,7 +528,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               {serverErr.type === 'IMPORT_FAILED'
                 ? (serverErr.errorReport?.errors ?? []).map((e) => sentenceCase(e.message)).join(' ') || sentenceCase(serverErr.message)
                 : serverErr.type === 'RATE_LIMITED'
-                  ? 'Two imports are already running. Wait for one to finish.'
+                  ? 'Two uploads are already running. Wait for one to finish.'
                   : describeError(serverErr)}
             </p>
             <div className="mt-1">
@@ -605,7 +609,7 @@ function SkuCheck({ rows }: { rows: readonly CsvSkuRow[] }) {
       ) : null}
       {check.failed ? (
         <p className="text-small text-ink-2" role="status" data-testid="csv-sku-unknown">
-          Couldn’t check the SKUs against your products now. The import still checks each row.
+          Couldn’t check the SKUs against your products now. Each row is still checked after the upload.
         </p>
       ) : !check.taken ? (
         <p className="flex items-center gap-1.5 text-small text-ink-2" role="status" data-testid="csv-sku-checking">
@@ -816,7 +820,7 @@ function CheckAndSend({
     return (
       <div className="flex min-h-[calc(100svh-56px)] flex-col" aria-busy="true">
         <Page className="flex-1">
-          <PageHeader title="Bulk upload" description={<span aria-hidden className="skeleton inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />} />
+          <PageHeader title="Upload a spreadsheet" description={<span aria-hidden className="skeleton inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />} />
           <Stepper steps={STEPS} current={2} className="mb-6" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }, (_, i) => (
@@ -834,9 +838,9 @@ function CheckAndSend({
   if (report.error && !r)
     return (
       <Page>
-        <PageHeader title="Bulk upload" />
+        <PageHeader title="Upload a spreadsheet" />
         <LaCard pad="none">
-          <ErrorState error={report.error} title={isNotFound(report.error) ? 'This import no longer exists' : 'Couldn’t load this import'} onRetry={() => void report.refetch()} />
+          <ErrorState error={report.error} title={isNotFound(report.error) ? 'This upload no longer exists' : 'Couldn’t load this upload'} onRetry={() => void report.refetch()} />
         </LaCard>
       </Page>
     )
@@ -850,12 +854,12 @@ function CheckAndSend({
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
       <Page className="flex-1">
         <PageHeader
-          title="Bulk upload"
+          title="Upload a spreadsheet"
           description={`${name ? `${name} · ` : ''}${r ? rowsLabel(r.total_rows) : ''}`}
           actions={
             <Button variant="ghost" size="sm" asChild>
               <Link to="/imports/$importId" params={{ importId }} search={jobId ? { job: jobId } : {}}>
-                Full import report
+                Full upload report
               </Link>
             </Button>
           }
@@ -865,12 +869,12 @@ function CheckAndSend({
         {!done ? (
           <Banner tone={waiting ? 'neutral' : 'info'} role="status" className="mb-4" title={waiting ? 'Queued: processing starts soon' : 'Checking your rows…'}>
             {waiting
-              ? 'The import is accepted and will run when processing resumes. This page updates by itself.'
+              ? 'The upload is accepted and will run when processing resumes. This page updates by itself.'
               : `${job?.progress_pct ?? 0}% done. Counts show once every row is checked.`}
-            {waiting ? null : <ProgressBar value={(job?.progress_pct ?? 0) / 100} label="Import progress" className="mt-2" />}
+            {waiting ? null : <ProgressBar value={(job?.progress_pct ?? 0) / 100} label="Upload progress" className="mt-2" />}
           </Banner>
         ) : job && (job.status === 'failed' || job.status === 'dead_letter' || job.status === 'cancelled') ? (
-          <Banner tone="danger" role="alert" className="mb-4" title="The import did not finish">
+          <Banner tone="danger" role="alert" className="mb-4" title="The upload did not finish">
             {job.error?.errors?.[0]?.message ?? 'Open the full report for details.'}
           </Banner>
         ) : null}
@@ -915,7 +919,7 @@ function CheckAndSend({
               </Button>
             </div>
             {!done ? (
-              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Rows appear here once the import has run.</p>
+              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Rows appear here once every row is checked.</p>
             ) : failedRows.isPending ? (
               <div className="flex flex-col gap-2 border-t border-line p-4">
                 <Skeleton className="h-5 w-full" />

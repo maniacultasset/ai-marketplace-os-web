@@ -1,5 +1,5 @@
 /**
- * Marketplaces (p04 layout), Settings (Approvals and auto-fix, sub-nav, Imports history, Account, Sign-up
+ * Marketplaces (p04 layout), Settings (Approvals and auto-fix, sub-nav, Uploads, Account, Sign-up
  * requests) and Activity against the live backend. Read-only: nothing here connects, revokes or
  * changes data (the OAuth round trips live in marketplaces.spec.ts).
  *
@@ -100,7 +100,7 @@ test.describe('settings', () => {
     // The rare pages wait under Advanced, closed on an everyday page.
     await expect(nav.getByRole('link', { name: 'Marketplace rules' })).toBeHidden()
     await nav.getByRole('button', { name: 'Advanced' }).click()
-    for (const name of ['Brand profile', 'Legal details', 'Approvals and auto-fix', 'Marketplace rules', 'Imports history', 'Account']) {
+    for (const name of ['Brand profile', 'Legal details', 'Approvals and auto-fix', 'Marketplace rules', 'Uploads', 'Account']) {
       await expect(nav.getByRole('link', { name })).toBeVisible()
     }
     await expect(nav.getByRole('link', { name: 'Notifications' })).toHaveCount(0)
@@ -110,15 +110,15 @@ test.describe('settings', () => {
     await expect(nav.getByRole('link', { name: 'Sign-up requests' })).toHaveCount(0)
   })
 
-  test('Account and Imports history open inside Settings', async ({ page }) => {
+  test('Account and Uploads open inside Settings', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/account')
     await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Account' })).toHaveAttribute('data-status', 'active')
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
 
     await page.getByTestId('settings-advanced').click()
-    await page.getByTestId('settings-nav').getByRole('link', { name: 'Imports history' }).click()
+    await page.getByTestId('settings-nav').getByRole('link', { name: 'Uploads' }).click()
     await expect(page).toHaveURL(/\/settings\/imports$/)
-    await expect(page.getByRole('heading', { name: 'Imports history' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Uploads' })).toBeVisible()
     await expect(page.getByTestId('history-note')).toContainText('this browser only')
   })
 
