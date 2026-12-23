@@ -67,9 +67,19 @@ export function openForDrafts(ms: readonly Marketplace[], connected: readonly Ma
   return ms.filter((m) => draftOpen(m, connected))
 }
 
+/** When a draft can start: now, once AI drafting is back, or once the product has a category. */
+export type DraftStart = 'now' | 'ai_paused' | 'no_category'
+
+const DRAFT_START_TEXT: Record<DraftStart, (name: string) => string> = {
+  now: (name) => `${name} is ticked so Kuinn can write a draft now.`,
+  // Nothing starts by itself after a pause or a category: the seller starts the draft.
+  ai_paused: (name) => `${name} is ticked. AI drafting is paused, so start the draft once it is back.`,
+  no_category: (name) => `${name} is ticked. Choose a category after you save, then start the draft.`,
+}
+
 /** Why `m` can be ticked before it is connected, and what is still to do. */
-export const connectLaterText = (m: Marketplace) =>
-  `${MARKETPLACE_META[m].name} is ticked so Kuinn can write a draft now. You connect ${MARKETPLACE_META[m].name} before it is sent.`
+export const connectLaterText = (m: Marketplace, start: DraftStart = 'now') =>
+  `${DRAFT_START_TEXT[start](MARKETPLACE_META[m].name)} You connect ${MARKETPLACE_META[m].name} before it is sent.`
 
 /** Why drafts for `m` can't start yet. */
 export const draftClosedReason = (m: Marketplace) =>

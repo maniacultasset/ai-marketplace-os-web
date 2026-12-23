@@ -71,6 +71,7 @@ export function ListOnPicker({
   onChange,
   connected,
   connectedUnknown = false,
+  aiPaused = false,
   notes,
   className,
 }: {
@@ -79,6 +80,8 @@ export function ListOnPicker({
   connected: readonly Marketplace[] | null
   /** The accounts could not be read: nothing is said about what is connected. */
   connectedUnknown?: boolean
+  /** AI drafting is paused: the line under the choices never says a draft can be written now. */
+  aiPaused?: boolean
   /** W3C-42: a calm label per marketplace (listing-flow/publish-note); it never disables a choice. */
   notes?: Partial<Record<string, string>>
   className?: string
@@ -155,7 +158,7 @@ export function ListOnPicker({
       <div aria-live="polite">
         {connectLater.map((m) => (
           <p key={m} className="mt-2 text-small text-ink-2" data-testid={`list-on-connect-later-${m}`}>
-            {connectLaterText(m)}
+            {connectLaterText(m, aiPaused ? 'ai_paused' : 'now')}
           </p>
         ))}
       </div>

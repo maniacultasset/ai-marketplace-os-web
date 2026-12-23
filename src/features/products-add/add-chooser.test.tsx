@@ -4,7 +4,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
-const s = vi.hoisted(() => ({ amazon: true }))
+const s = vi.hoisted(() => ({ amazon: true, paused: false }))
+vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => s.paused }))
 vi.mock('@/features/marketplaces/api', () => ({
   useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: s.amazon ? { status: 'active' } : null, flipkart: null } }, error: null }),
 }))
@@ -15,6 +16,7 @@ afterEach(() => {
   cleanup()
   navigate.mockReset()
   s.amazon = true
+  s.paused = false
 })
 
 const view = () =>
@@ -46,6 +48,17 @@ describe('AddChooser', () => {
     expect(screen.getByTestId('list-on-connect-later-amazon')).toBeTruthy()
     fireEvent.click(screen.getByTestId('add-continue'))
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+  })
+
+  it('promises no draft now while AI drafting is paused', () => {
+    s.amazon = false
+    s.paused = true
+    view()
+    expect(screen.getByTestId('list-on-connect-later-amazon').textContent).toBe(
+      'Amazon is ticked. AI drafting is paused, so start the draft once it is back. You connect Amazon before it is sent.',
+    )
+    expect(screen.getByText('Nothing is sent yet. AI drafting is paused, so you start the draft once it is back.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/draft now|writes a draft first/)
   })
 
   it('an untick is kept: the link says none, and the bar says no listing is written', () => {

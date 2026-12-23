@@ -959,7 +959,7 @@ function CheckAndSend({
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} /> : null}
+        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} /> : null}
 
         {runBatch ? (
           <BatchProgress

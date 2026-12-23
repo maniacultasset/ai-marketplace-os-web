@@ -28,7 +28,12 @@ vi.mock('@/lib/auth', async (orig) => ({
   useMe: () => ({ data: undefined }),
 }))
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => false }))
+let aiPaused = false
+vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => aiPaused }))
+vi.mock('@/features/marketplaces/api', async (orig) => ({
+  ...(await orig<object>()),
+  useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: null, flipkart: null } }, error: null }),
+}))
 let suggestOn = false
 let lampsOn = false
 vi.mock('@/features/assist/flags', async (orig) => ({
@@ -80,6 +85,7 @@ function setup(listOn: ('amazon' | 'flipkart')[] = []) {
 beforeEach(() => {
   localStorage.clear()
   suggestOn = false
+  aiPaused = false
   lampsOn = false
   requestsOn = false
   amazonPaused = false
@@ -131,6 +137,30 @@ describe('Guided form category (SI14)', () => {
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     await userEvent.click(screen.getByRole('option', { name: 'T-shirts' }))
     expect(requirementsAsked()).toEqual(['uncategorized', 'tshirts'])
+  })
+})
+
+describe('Guided form: ticked before it is connected', () => {
+  const line = () => screen.getByTestId('guided-connect-later-amazon').textContent
+
+  it('says a draft can be written now only while one can start', async () => {
+    suggestOn = true
+    setup(['amazon'])
+    expect(line()).toMatch(/^Amazon is ticked so Kuinn can write a draft now\. You connect Amazon before it is sent\./)
+    // The product then saves with no category, so no draft starts until one is chosen.
+    await userEvent.click(screen.getByRole('switch'))
+    expect(line()).toMatch(/^Amazon is ticked\. Choose a category after you save, then start the draft\. You connect Amazon before it is sent\./)
+    await userEvent.click(screen.getByRole('switch'))
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.click(screen.getByTestId('category-not-listed'))
+    expect(line()).toMatch(/Choose a category after you save/)
+  })
+
+  it('says AI drafting is paused, as the button does', () => {
+    aiPaused = true
+    setup(['amazon'])
+    expect(line()).toMatch(/^Amazon is ticked\. AI drafting is paused, so start the draft once it is back\./)
+    expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
   })
 })
 

@@ -11,6 +11,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CONCEPT_ICON, FooterBar, IconTile, type IconSource } from '@/components/la'
 import { Button } from '@/components/ui/button'
+import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { cn } from '@/lib/utils'
 import type { Marketplace } from './catalog-model'
 import { defaultListOn, ListOnPicker, serializeListOn, useConnectedMarketplaces } from './list-on'
@@ -57,6 +58,7 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
 
 export function AddChooser() {
   const navigate = useNavigate()
+  const aiPaused = useAiPaused()
   const [route, setRoute] = useState<RouteId>('guided')
   const { connected, error: accountsError } = useConnectedMarketplaces()
   // The default is ticked until the person changes the choice; unticking all is kept (`on=none`).
@@ -93,14 +95,16 @@ export function AddChooser() {
             ? 'Rows are matched by seller SKU. A row whose SKU already exists updates that product instead of adding a second one.'
             : 'Each product needs its own seller SKU. A SKU that already exists is refused; the form links you to that product instead.'}
         </Banner>
-        <ListOnPicker className="mt-6" value={listOn ?? []} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} />
+        <ListOnPicker className="mt-6" value={listOn ?? []} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} />
       </Page>
       <FooterBar
         status={
           loadingMarketplaces
             ? 'Loading marketplaces…'
             : listOn.length
-              ? 'Nothing is sent yet. Kuinn writes a draft first.'
+              ? aiPaused
+                ? 'Nothing is sent yet. AI drafting is paused, so you start the draft once it is back.'
+                : 'Nothing is sent yet. Kuinn writes a draft first.'
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }
       >

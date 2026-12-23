@@ -430,6 +430,7 @@ export function GuidedForm({
   // Ticked by default before it is connected: said here too, for a seller who came straight from Home.
   const accounts = useConnectedMarketplaces()
   const connectLater = accounts.connected && !accounts.error ? listOn.filter((m) => !accounts.connected!.includes(m)) : []
+  const draftStart = aiPaused ? 'ai_paused' : !values.category.trim() && (values.kuinnSuggests || values.notListed) ? 'no_category' : 'now'
   // W3C-42: the backend's publishable for the ticked marketplaces, as a calm label only.
   const publishOpen = usePublishOpen()
   const categoryPublish = Object.values(publishNotes(catalogItems, values.category, listOn, publishOpen))
@@ -1231,7 +1232,7 @@ export function GuidedForm({
               )}
               {connectLater.map((m) => (
                 <p key={m} className="mt-3 text-small text-ink-2" data-testid={`guided-connect-later-${m}`}>
-                  {connectLaterText(m)}{' '}
+                  {connectLaterText(m, draftStart)}{' '}
                   <Link to="/add" className="font-semibold text-brand hover:underline">
                     Change marketplaces
                   </Link>
