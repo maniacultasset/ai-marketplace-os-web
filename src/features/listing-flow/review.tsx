@@ -167,7 +167,7 @@ function ReviewSkeleton() {
           </div>
         </div>
       </Page>
-      {can('listing:approve') ? <div aria-hidden className="h-[68px] border-t border-line bg-surface" /> : null}
+      {can('listing:approve') ? <div aria-hidden className="h-[112px] border-t border-line bg-surface lg:h-[68px]" /> : null}
     </div>
   )
 }
@@ -605,6 +605,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
 
       {listing.content && !busy && (actions.approve.show || actions.reject.show) ? (
         <FooterBar
+          statusRow
           status={
             <>
               <SelfApprovalNote
@@ -814,8 +815,10 @@ function ReadsAs({
   const removedShown = removedOpen ? removedWhere : removedWhere.slice(0, 2)
   const removedHidden = removedWhere.length - removedShown.length
   return (
-    <LaCard data-testid="reads-as">
+    <LaCard className="@container" data-testid="reads-as">
+      {/* In a narrow card (a phone, or beside the gates on a small laptop) the buttons sit under the title. */}
       <CardHead
+        className="@max-lg:flex-col"
         title={`How it will read on ${mp}`}
         sub={
           authorPending ? (
@@ -833,7 +836,7 @@ function ReadsAs({
           )
         }
         action={
-          <span className="flex flex-wrap items-center justify-end gap-1">
+          <span className="flex flex-wrap items-center gap-1 @lg:justify-end">
             <Button size="sm" variant="secondary" onClick={() => setLooks(true)} data-testid="mp-preview-open">
               <Icon name="eye" size={14} aria-hidden />
               Preview on {mp}
