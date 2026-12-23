@@ -37,15 +37,15 @@ const row = (over: Partial<Listing>): Listing =>
   }) as Listing
 
 describe('listing chip while Amazon publishing is paused', () => {
-  it('an approved Amazon listing says Approved · publishing paused, never Ready to list', () => {
+  it('an approved Amazon listing says Approved · publishing paused, never Approved, not sent', () => {
     expect(listingChip(row({}), PAUSED)).toEqual({ status: 'paused', label: APPROVED_PAUSED_LABEL })
     expect(APPROVED_PAUSED_LABEL).toBe('Approved · publishing paused')
   })
 
   it('publishing on, another marketplace, or another status: the chip is unchanged', () => {
-    expect(listingChip(row({})).label).toBe('Ready to list')
-    expect(listingChip(row({}), { amazonPublishingPaused: false }).label).toBe('Ready to list')
-    expect(listingChip(row({ marketplace: 'flipkart' }), PAUSED).label).toBe('Ready to list')
+    expect(listingChip(row({})).label).toBe('Approved, not sent')
+    expect(listingChip(row({}), { amazonPublishingPaused: false }).label).toBe('Approved, not sent')
+    expect(listingChip(row({ marketplace: 'flipkart' }), PAUSED).label).toBe('Approved, not sent')
     expect(listingChip(row({ status: 'validated' }), PAUSED).label).toBe('Ready to approve')
     expect(listingChip(row({ status: 'published', marketplace_state: 'live' }), PAUSED).label).toBe('Live')
   })

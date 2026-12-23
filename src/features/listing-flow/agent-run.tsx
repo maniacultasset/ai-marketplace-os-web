@@ -59,7 +59,7 @@ import { formatDuration } from '@/features/imports/format'
 import { useProduct } from '@/features/products/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, needsYourInfoLabel } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, needsYourInfoLabel, STATUS_WORD } from '@/lib/listing-chip'
 import { useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
@@ -67,7 +67,7 @@ import { useProductListings } from './api'
 import { clock, DRAFT_HINT, mpName } from './format'
 import { ListOnButton } from './list-on'
 import { liveProof } from './proof'
-import { publishLabel, useChipContext, usePublishGate } from './publishing'
+import { useChipContext, usePublishGate } from './publishing'
 import { runIsActive, runSteps } from './run-steps'
 import { ActionButton, CardSkeleton, HeadSkeleton, ScreenHead, stepTone, Timeline, TimelineItem, type DotTone } from './ui'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -195,7 +195,7 @@ function RunBody({
     )
 
   const p = product.data
-  const chip = active ? { status: 'working' as const, label: 'Working' } : listingChip(listing, chipCtx)
+  const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
   const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review')
   const sub = [
@@ -431,7 +431,7 @@ function FailedJobAction({
                 },
                 onError: (e) => {
                   keepOnNetwork(regenKey)(e)
-                  toastError(e, 'Couldn’t start writing again')
+                  toastError(e, 'Kuinn couldn’t start writing')
                 },
               },
             )
@@ -489,7 +489,7 @@ function FailedJobAction({
             )
           }
         >
-          {publish.isPending ? 'Sending…' : publishLabel(listing, mp)}
+          {publish.isPending ? 'Sending…' : actions.publish.label}
         </ActionButton>
       )
     case 'status':
@@ -506,6 +506,14 @@ function FailedJobAction({
 }
 
 /* ---------------------------------------------------------------------------------------------- */
+
+/** What a run at work is doing, in the status words every other screen uses. */
+export const runWord = (l: Pick<Listing, 'status'>, job: Pick<JobEnvelope, 'kind'>): string =>
+  l.status === 'publishing' || (job.kind === 'listing_publish' && l.status !== 'generating')
+    ? STATUS_WORD.sending
+    : l.status === 'generating' || job.kind === 'listing_generate'
+      ? STATUS_WORD.writing
+      : 'Working'
 
 function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   const at = clock(l.status_changed_at)
@@ -576,7 +584,7 @@ function Lanes({
     <ul className="m-0 mt-4 flex list-none flex-col p-0">
       {listings.map((l) => {
         const run = l.id === runListingId
-        const chip = run && active ? { status: 'working' as const, label: 'Working' } : listingChip(l, chipCtx)
+        const chip = run && active ? { status: 'working' as const, label: runWord(l, job) } : listingChip(l, chipCtx)
         return (
           <li key={l.id} data-lane={l.marketplace} className={LANE_ROW}>
             <MarketplaceTile id={l.marketplace} />

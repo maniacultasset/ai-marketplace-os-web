@@ -5,7 +5,6 @@
  */
 import { BUILT } from '@/api/capabilities'
 import { AMAZON_PUBLISHING_PAUSED_TEXT, useAmazonPublishing } from '@/features/brand/api'
-import { publishEvent, type ListingStatus } from '@/features/listings/model'
 import { APPROVED_PAUSED_LABEL, type ChipContext } from '@/lib/listing-chip'
 
 export interface PublishGate {
@@ -24,12 +23,6 @@ export function publishGate(
   const paused = amazonPublishing.paused
   // Publish waits for the read, so it is never shown and then taken back.
   return { paused, publishBuilt: built && amazonPublishing.known && !paused }
-}
-
-/** The send button's words, by what the request does now. Short on a retry: it sits in a narrow lane column. */
-export function publishLabel(l: { status: ListingStatus; status_reason?: string | null }, mp: string): string {
-  const event = publishEvent(l.status, l.status_reason)
-  return event === 'retry_publish' ? 'Send again' : event === 'resume_publish' ? 'Resume sending' : `Send to ${mp}`
 }
 
 /** publishGate for one listing's marketplace, with the shipped Publish capability. */

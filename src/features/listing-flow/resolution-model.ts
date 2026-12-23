@@ -154,7 +154,7 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
         : h('Kuinn stopped', 'Kuinn could not fix this on its own. Change the listing, or write it again.', 'danger')
     case 'live':
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
-      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, not buyable yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
+      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':
     default:

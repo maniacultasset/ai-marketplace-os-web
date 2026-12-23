@@ -92,7 +92,7 @@ export function RegenerateButton({
               if (isApiError(e) && !e.isNetwork) key.reset()
               // A pause shows in the app-wide banner instead.
               if (isAiPausedError(e)) return
-              toastError(e, 'Couldn’t start writing again')
+              toastError(e, 'Kuinn couldn’t start writing')
             },
           },
         )

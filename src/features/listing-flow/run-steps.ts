@@ -147,13 +147,13 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
     case 'blocked':
       if (reason === 'rejected') return upTo('approve', 'needs-you', 'Sent back by a reviewer')
       if (reason === 'marketplace_action_required') return upTo('submit', 'needs-you', `${mp} needs an action`)
-      if (reason === 'publish_attempts_exhausted') return upTo('submit', 'failed', 'All publish attempts used')
+      if (reason === 'publish_attempts_exhausted') return upTo('submit', 'failed', 'Every try at sending is used')
       return upTo('check', 'needs-you', checkSub ?? 'The checks found blocking issues')
     case 'failed':
-      if (reason === 'generation_failed') return upTo(genJob?.stage ? STAGE_STEP[genJob.stage] : 'write', 'failed', 'Generation failed')
+      if (reason === 'generation_failed') return upTo(genJob?.stage ? STAGE_STEP[genJob.stage] : 'write', 'failed', 'Writing failed')
       if (reason === 'publish_partial') return upTo('submit', 'failed', 'Some fields were not accepted')
       if (reason === 'marketplace_rejected') return upTo('submit', 'failed', `${mp} rejected it`)
-      return upTo('submit', 'failed', 'Publishing failed')
+      return upTo('submit', 'failed', 'Sending failed')
   }
 }
 

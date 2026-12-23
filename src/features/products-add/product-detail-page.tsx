@@ -74,8 +74,7 @@ import {
   variantAxis,
   matrixKey,
   mergeById,
-  OVERALL_CHIP,
-  overallStatus,
+  overallChip,
   sizeOnlyMatrix,
   variantMatrix,
   variantsSubtitle,
@@ -387,7 +386,7 @@ function LoadedDetail({
   const editing = session.editing
   const p = data.product
   const refreshViews = useRefreshProductViews(productId)
-  const overall = OVERALL_CHIP[overallStatus(Object.values(data.listings), useChipContext())]
+  const overall = overallChip(Object.values(data.listings), useChipContext())
   // The header's one primary action: the first listing a person has to look at, if any.
   const review = data.listingsPending || data.listingsFailed ? undefined : listingsIn(data).find(needsReview)
   const setTab = (t: string) =>

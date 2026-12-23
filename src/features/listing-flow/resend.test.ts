@@ -98,7 +98,7 @@ describe('approveThenPublish', () => {
   it('a maker-checker refusal on the item publishes nothing', async () => {
     const publish = vi.fn()
     const out = await approveThenPublish(L, { approve: async () => ({ items: [item({ http_status: 403, error: report('MAKER_CHECKER_VIOLATION') })] }) as BatchResult, publish })
-    expect(out).toMatchObject({ step: 'approve_failed', message: 'You generated or edited this version, so someone else must approve it.' })
+    expect(out).toMatchObject({ step: 'approve_failed', message: 'You asked for or edited this version, so someone else must approve it.' })
     expect(publish).not.toHaveBeenCalled()
   })
 
@@ -118,7 +118,7 @@ describe('approveThenPublish', () => {
       approve: async () => ok(),
       publish: async () => ({ batch_id: 'b', poll_url: '/x', items: [item({ http_status: 409, error: report('SUBMISSION_IN_FLIGHT') })] }) as BatchAccepted,
     })
-    expect(out).toMatchObject({ step: 'publish_failed', message: 'A submission of this listing is still open.' })
+    expect(out).toMatchObject({ step: 'publish_failed', message: 'This listing was sent and the marketplace has not answered yet.' })
   })
 })
 

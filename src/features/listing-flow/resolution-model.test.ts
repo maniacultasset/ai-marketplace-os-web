@@ -221,7 +221,7 @@ describe('resolutionAction and helpers', () => {
 describe('QA 2026-11-09: truthful resolution copy', () => {
   it('an inactive listing is on the marketplace, not "waiting to confirm"', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive' })
-    expect(h.title).toBe('On Amazon, not buyable yet')
+    expect(h.title).toBe('On Amazon, but cannot be bought yet')
     expect(h.line).not.toContain('Waiting')
   })
   it('a reviewer is not told the answer is theirs to give', () => {

@@ -103,7 +103,7 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
       }
     case 'not-buyable':
       return {
-        title: `${title} is on ${mp}, not buyable yet`,
+        title: `${title} is on ${mp} but cannot be bought yet`,
         line: mp === 'Amazon' ? NOT_BUYABLE_NEXT : `${mp} has the product page but is not selling it yet. Check its seller portal, then check status here.`,
       }
     case 'waiting':

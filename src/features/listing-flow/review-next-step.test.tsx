@@ -24,7 +24,7 @@ Element.prototype.scrollIntoView ??= () => {}
 const { routeTree } = await import('@/routeTree.gen')
 
 const AT = '2026-12-09T09:00:00Z'
-const REASON = 'Blocked listings can’t be approved. Fix the issues or regenerate first.'
+const REASON = 'Blocked listings can’t be approved. Fix the issues or write it again first.'
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
 const question = (id: string, over: Record<string, unknown> = {}) => ({
   id,

@@ -141,7 +141,7 @@ async function openFor(user: ReturnType<typeof userEvent.setup>, rows: number[],
   const table = screen.getByRole('table', { name: 'Products' })
   await waitFor(() => expect(within(table).getAllByRole('checkbox').length).toBeGreaterThan(1))
   // The brand's switches decide which way the drafts go.
-  if (health) await within(table).findByRole('columnheader', { name: 'Health' })
+  if (health) await within(table).findByRole('columnheader', { name: 'Health score' })
   for (const i of rows) await user.click(within(table).getAllByRole('checkbox')[i]!)
   await user.click(await screen.findByTestId('bulk-add-marketplace'))
   const dialog = await screen.findByRole('dialog', { name: 'Add marketplace' })

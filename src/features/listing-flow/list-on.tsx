@@ -80,7 +80,7 @@ export function ListOnButton({
             if (isAiPausedError(e)) return
             const msg = generateRefusal(e)
             if (msg) toastError(e, msg)
-            else toastError(e, `Couldn’t start writing for ${mpName(marketplace)}`)
+            else toastError(e, `Kuinn couldn’t start writing for ${mpName(marketplace)}`)
           },
         })
       }

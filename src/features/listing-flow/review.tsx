@@ -101,7 +101,7 @@ import { MarketplacePreviewDialog } from './marketplace-preview'
 import { AnswersBanner, RegenerateButton } from './answers-banner'
 import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
-import { publishLabel, useChipContext, usePublishGate } from './publishing'
+import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
 import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
@@ -496,7 +496,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             action={
               actions.publish.show ? (
                 <ActionButton state={actions.publish} size="sm" disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
-                  {publishing ? 'Sending…' : publishLabel(listing, mp)}
+                  {publishing ? 'Sending…' : actions.publish.label}
                 </ActionButton>
               ) : undefined
             }

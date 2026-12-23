@@ -150,7 +150,7 @@ test.describe('products table (p07)', () => {
     }
     await loginAs(page, USERS.acme.operator, '/products')
     const table = page.getByRole('table', { name: 'Products' })
-    await expect(table.getByRole('columnheader', { name: 'Health' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Health score' })).toBeVisible()
     for (const sku of skus) await table.getByRole('row').filter({ hasText: sku }).getByRole('checkbox', { name: 'Select row' }).click()
     await page.getByTestId('bulk-add-marketplace').click()
     const dialog = page.getByRole('dialog', { name: 'Add marketplace' })

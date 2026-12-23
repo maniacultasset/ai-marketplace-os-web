@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { publishGate, publishLabel } from './publishing'
+import { listingActions, type ListingStatus } from '@/features/listings/model'
+import { runWord } from './agent-run'
+import { publishGate } from './publishing'
 
 describe('publishGate (tenant capabilities)', () => {
   it('while Amazon publishing is off: the paused line, and no Publish or resend', () => {
@@ -20,10 +22,21 @@ describe('publishGate (tenant capabilities)', () => {
   })
 })
 
-describe('publishLabel', () => {
+describe('the send button', () => {
   it('says Send, with the marketplace, and what a retry does', () => {
-    expect(publishLabel({ status: 'approved' }, 'Amazon')).toBe('Send to Amazon')
-    expect(publishLabel({ status: 'failed', status_reason: 'publish_failed' }, 'Amazon')).toBe('Send again')
-    expect(publishLabel({ status: 'blocked', status_reason: 'marketplace_action_required' }, 'Amazon')).toBe('Resume sending')
+    const label = (status: ListingStatus, status_reason: string | null = null) =>
+      listingActions({ listing: { status, status_reason, marketplace: 'amazon', current_version_id: 'v1', approved_version_id: 'v1' }, validation: null, can: () => true, publishBuilt: true }).publish.label
+    expect(label('approved')).toBe('Send to Amazon')
+    expect(label('failed', 'publish_failed')).toBe('Send again')
+    expect(label('blocked', 'marketplace_action_required')).toBe('Resume sending')
+  })
+})
+
+describe('runWord', () => {
+  it('says what the run is doing: writing, or sending once the listing is on its way', () => {
+    expect(runWord({ status: 'generating' }, { kind: 'listing_generate' })).toBe('Writing')
+    expect(runWord({ status: 'publishing' }, { kind: 'listing_publish' })).toBe('Sending')
+    // The page of a finished writing run, while its listing is being sent.
+    expect(runWord({ status: 'publishing' }, { kind: 'listing_generate' })).toBe('Sending')
   })
 })

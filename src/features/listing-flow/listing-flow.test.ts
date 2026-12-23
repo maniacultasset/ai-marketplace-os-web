@@ -492,7 +492,7 @@ describe('agent log', () => {
     expect(out.map((e) => e.id)).toEqual(['e1', 'e2', 'j:end', 'j:start'])
     expect(out[0]!.text).toBe('Approved by you.')
     expect(out[1]).toMatchObject({ tone: 'need', text: 'Rejected by a teammate. Reason: Off-brand voice.' })
-    expect(out[2]).toMatchObject({ tone: 'bad', text: 'Generation failed. Model timed out' })
+    expect(out[2]).toMatchObject({ tone: 'bad', text: 'Writing failed. Model timed out' })
   })
   it('shows the reviewer note and drops internal reasons', () => {
     const out = logEntries(
@@ -506,7 +506,7 @@ describe('agent log', () => {
     )
     expect(out[0]!.text).toBe('Rejected by you. Reason: Inaccurate fact. Note: “The fabric is linen, not cotton.”')
     expect(out[1]!.text).toBe('Fixed automatically by Kuinn.')
-    expect(out[2]!.text).toBe('Asked to publish by you.')
+    expect(out[2]!.text).toBe('Asked to send by you.')
   })
 })
 
