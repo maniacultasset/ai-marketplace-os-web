@@ -541,7 +541,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
           </Banner>
         ) : null}
       </Page>
-      <FooterBar status={step === 0 ? 'Already have a filled file? Go straight to upload.' : 'This adds products only. Nothing goes to a marketplace from here.'}>
+      <FooterBar status={step === 0 ? 'Already have a filled file? Go straight to upload.' : 'This saves products only. Nothing goes to a marketplace from here.'}>
         {step === 1 ? (
           <Button variant="ghost" onClick={() => setStep(0)} disabled={upload.isPending}>
             Back
@@ -880,7 +880,7 @@ function CheckAndSend({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="bulk-counts">
-          <Tile pending={!done} value={r?.imported ?? 0} caption="rows added, ready for Kuinn" tone="success" />
+          <Tile pending={!done} value={r?.imported ?? 0} caption="rows imported, ready for Kuinn" tone="success" />
           <Tile pending={!rowCounts} value={needValue} caption="need a fix" tone={needValue ? 'attention' : undefined} />
           <Tile pending={!rowCounts} value={failedRows.isError && !failedList ? '–' : duplicates} caption="repeat a SKU in the file" />
           {usedMap ? (
@@ -928,7 +928,7 @@ function CheckAndSend({
             ) : failedRows.error ? (
               <ErrorState error={failedRows.error} compact onRetry={() => void failedRows.refetch()} />
             ) : failedRows.data.rows.length === 0 ? (
-              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Every row was added.</p>
+              <p className="border-t border-line px-4 py-6 text-small text-ink-2">Every row was imported.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-small" aria-label="Rows that need you">
@@ -944,7 +944,7 @@ function CheckAndSend({
                       <tr key={row.row_number} className="h-[46px] border-t border-line align-middle">
                         <td className="px-4 tabular-nums">{row.row_number}</td>
                         <td className="px-2">{row.sku ?? <span className="text-ink-3">No SKU</span>}</td>
-                        <td className="px-4 text-ink">{rowProblems(row.errors).map((e) => plainRowError(e)).join(' ') || 'Not added'}</td>
+                        <td className="px-4 text-ink">{rowProblems(row.errors).map((e) => plainRowError(e)).join(' ') || 'Not imported'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -978,8 +978,8 @@ function CheckAndSend({
           <div className="mt-4">
             <RunRefusal
               error={importDraft.error}
-              title="Drafting did not start"
-              nothingLeft="Nothing is left to draft: every product of this file already has a draft there."
+              title="No listing was started"
+              nothingLeft="Nothing is left to write: every product of this file already has a listing there."
             />
           </div>
         ) : null}

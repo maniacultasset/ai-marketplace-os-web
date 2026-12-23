@@ -381,7 +381,7 @@ const CATEGORY_CHIP = 'inline-block rounded-md border border-line bg-subtle px-1
 const INLINE_CODE = 'font-mono text-xs text-foreground'
 const ROW_RULES = [
   'An existing SKU is updated; new SKUs are added as drafts.',
-  'Bad rows fail on their own; the rest of the file is still added.',
+  'Bad rows fail on their own; the rest of the file still imports.',
   'Content and marketplace columns are accepted but not stored (warning).',
   'Barcodes: one column per row (ean, upc, gtin or barcode), or yes in identifier_exemption.',
 ]

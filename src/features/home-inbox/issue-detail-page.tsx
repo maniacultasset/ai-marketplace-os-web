@@ -204,7 +204,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
             the attempts and never pushes content that is already on screen. */}
         <div className="flex min-w-0 flex-col gap-4">
           <LaCard className="flex flex-col gap-3" data-testid="attempts-card">
-            <CardHead title={`Sent to ${marketplace}`} sub="Every try at sending this listing, oldest first." />
+            <CardHead title={`Tries at sending to ${marketplace}`} sub="Every try for this listing, oldest first." />
             {submissions.isPending ? (
               <div className="space-y-3">
                 <Skeleton className="h-4 w-2/3" />

@@ -817,7 +817,7 @@ const OUTCOME_TEXT: Record<Submission['outcome'], { tone: TimelineEntry['tone'];
   rejected: { tone: 'bad', text: 'Rejected by the marketplace.' },
   error: { tone: 'bad', text: 'Sending failed.' },
   live: { tone: 'ok', text: 'Confirmed live.' },
-  superseded: { tone: 'neutral', text: 'Replaced by a newer submission.' },
+  superseded: { tone: 'neutral', text: 'Replaced by a newer try.' },
 }
 
 /**

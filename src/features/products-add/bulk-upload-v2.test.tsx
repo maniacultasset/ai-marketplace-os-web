@@ -387,7 +387,7 @@ describe('Bulk upload, V2 on', () => {
     const send = await screen.findByTestId('bulk-send')
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false))
     await userEvent.click(send)
-    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('Nothing is left to draft')
+    expect((await screen.findByTestId('run-refusal-calm')).textContent).toContain('Nothing is left to write')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })

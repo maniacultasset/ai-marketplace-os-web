@@ -336,11 +336,11 @@ export const checkOnlyPlan = (listingIds: readonly string[]): RedraftPlanItem[] 
 
 /** Why a listing waits, in words. */
 export function heldReason(item: Pick<RedraftPlanItem, 'blocked' | 'openQuestions'>): string {
-  if (item.blocked === 'busy') return 'Already drafting.'
+  if (item.blocked === 'busy') return 'Kuinn is already writing it.'
   if (item.blocked === 'paused') return 'AI drafting is paused.'
   const q = item.openQuestions
   const open = q && q > 0 ? `${n(q)} ${q === 1 ? 'question' : 'questions'}` : 'questions'
-  return `Still has ${open} open. Kuinn redrafts it when they’re answered.`
+  return `Still has ${open} open. Kuinn writes it again when they’re answered.`
 }
 
 /* ------------------------------------------------------------------------------ Brand parties */
@@ -399,10 +399,10 @@ export function redraftSummary(results: readonly RedraftResult[]): { started: st
   const started = accepted + waiting
   return {
     started: started
-      ? `Redrafting ${n(started)} ${started === 1 ? 'listing' : 'listings'}.${waiting ? ` ${n(waiting)} ${waiting === 1 ? 'is' : 'are'} waiting for a free slot.` : ''}`
+      ? `Writing ${n(started)} ${started === 1 ? 'listing' : 'listings'} again.${waiting ? ` ${n(waiting)} ${waiting === 1 ? 'is' : 'are'} waiting for a free slot.` : ''}`
       : null,
     busy: busy ? `${busy === 1 ? 'One is' : `${n(busy)} are`} already being written.` : null,
-    failed: retry.length ? `Couldn’t start ${n(retry.length)} ${retry.length === 1 ? 'redraft' : 'redrafts'}. Try again in a few minutes.` : null,
+    failed: retry.length ? `Couldn’t start writing ${n(retry.length)} ${retry.length === 1 ? 'listing' : 'listings'} again. Try again in a few minutes.` : null,
     retry,
   }
 }
@@ -414,7 +414,7 @@ export function redraftSummary(results: readonly RedraftResult[]): { started: st
  */
 export function recheckSummary(closed: number | null, redrafting = false): string {
   if (closed === null) return 'Checked again.'
-  if (closed <= 0) return redrafting ? 'Checked again.' : 'Checked again. Nothing closed yet. Redraft the listings to use your answer.'
+  if (closed <= 0) return redrafting ? 'Checked again.' : 'Checked again. Nothing closed yet. Write the listings again to use your answer.'
   const done = `Checked again. ${n(closed)} ${closed === 1 ? 'item is' : 'items are'} done.`
-  return redrafting ? done : `${done} Redraft the rest to use your answer.`
+  return redrafting ? done : `${done} Write the rest again to use your answer.`
 }

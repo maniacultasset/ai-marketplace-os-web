@@ -169,7 +169,7 @@ Health glyphs (`la/health-model.ts`, V2) reuse the same set and the same meaning
 | Glyph | Family | StatusChip | Health |
 |---|---|---|---|
 | ● | good, done | Live | Healthy, Clear, check Passed |
-| ◐ | partway | In progress (brand) | Needs work, Medium severity (attention) |
+| ◐ | partway | Writing, Sending, Waiting (brand) | Needs work, Medium severity (attention) |
 | ▲ | look at this | Needs you | At risk (risk token), High severity, Issues, check Not checked with the marketplace |
 | ■ | blocked | Blocked (attention) | Critical band (danger), status and rules Blocked (attention, the same as StatusChip) |
 | ✕ | failed | Failed | check Failed; a stopped step on a Stepper (neutral) |
@@ -217,8 +217,11 @@ line; screens that still use an older word change when they are next worked on.
 - **Say only what is true.** No waiting time, email or result the product does not deliver.
 
 Pending, the owner decides. Keep today's words until then: the score band names (Healthy, Needs work, At risk,
-Critical), the coverage line ("Based on X% of the checks"), and the phrase for a marketplace Kuinn has switched
-off ("Publishing to {marketplace} is paused").
+Critical) and the coverage line ("Based on X% of the checks").
+
+Not renamed yet, so use them as they are: "Publishing to {marketplace} is paused" (one phrase on Home, Marketplaces,
+Review and bulk review, so it changes everywhere at once), "AI drafting is paused" and "Drafting" for a server run of
+many listings. A spreadsheet row is "imported", never "added": a row with a known SKU updates that product.
 
 ## Components
 
