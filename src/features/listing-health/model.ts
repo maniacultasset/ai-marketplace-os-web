@@ -22,16 +22,17 @@ export const TERMINAL_SCAN: readonly ScanStatus[] = ['succeeded', 'unavailable',
 export const isScanDone = (s: ScanStatus | null | undefined) => !!s && TERMINAL_SCAN.includes(s)
 
 type PickableScan = Pick<HealthScanSummary, 'status' | 'listing_version_id' | 'snapshot_id'>
-type ScannedListing = Pick<Schema<'ListingDetail'>, 'current_version_id' | 'status'>
+type ScannedListing = Pick<Schema<'ListingDetail'>, 'current_version_id' | 'status'> & { status_reason?: string | null }
 
 /**
- * Whether a scan is of the listing as it is now: of its current version, or, once published, of what
- * the marketplace shows (a snapshot scan carries no version).
+ * Whether a scan is of the listing as it is now: of its current version, or of what the marketplace
+ * shows (a snapshot scan carries no version) once published, or once a reviewer turned the last
+ * change down: the server then scans, and fixes from, the live listing again.
  */
 export const isCurrentScan = (scan: Omit<PickableScan, 'status'>, listing: ScannedListing | null | undefined) =>
   !!listing &&
   ((!!listing.current_version_id && scan.listing_version_id === listing.current_version_id) ||
-    (listing.status === 'published' && !!scan.snapshot_id))
+    (!!scan.snapshot_id && (listing.status === 'published' || (listing.status === 'blocked' && listing.status_reason === 'rejected'))))
 
 /**
  * The scan to show for a listing: the newest finished scan of it as it is now (`isCurrentScan`), else
