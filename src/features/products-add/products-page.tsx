@@ -11,7 +11,7 @@ import { useListingHealthEnabled } from '@/features/listing-health/api'
 import type { V1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import {
@@ -50,6 +50,7 @@ import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { APPROVED_PAUSED_LABEL, needsYourInfo } from '@/lib/listing-chip'
 import { cn } from '@/lib/utils'
+import { BatchProgress } from '@/features/bulk-draft/batch-progress'
 import { AddMarketplaceDialog } from './add-marketplace-dialog'
 import { archivedRows } from './archived-model'
 import { ArchivedProducts } from './archived-products'
@@ -562,6 +563,13 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const setCategory = (v: string | null) => setFilters({ category: v ?? undefined })
   const setMarketplace = (v: V1Marketplace | null) => setFilters({ marketplace: v ?? undefined })
   const [selection, setSelection] = useState<RowSelectionState>({})
+  // The drafting run a selection started (the URL's `batch`). Focus moves to it when it starts.
+  const batchId = healthOn ? (filters.batch ?? null) : null
+  const batchRef = useRef<HTMLElement | null>(null)
+  const [startedBatch, setStartedBatch] = useState<string | null>(null)
+  useEffect(() => {
+    if (startedBatch && startedBatch === batchId) batchRef.current?.focus()
+  }, [startedBatch, batchId])
   const [adding, setAdding] = useState<CatalogRow[] | null>(null)
   const [deleting, setDeleting] = useState<{ rows: CatalogRow[]; clear: () => void } | null>(null)
 
@@ -696,6 +704,17 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         }
       />
 
+      {batchId ? (
+        <section ref={batchRef} tabIndex={-1} aria-label="Drafts from your selection" className="mb-6 min-w-0 outline-none" data-testid="products-batch">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-h3 text-ink">Drafts from your selection</h2>
+            <Button variant="ghost" size="sm" onClick={() => setFilters({ batch: undefined })} data-testid="products-batch-close">
+              Close
+            </Button>
+          </div>
+          <BatchProgress key={batchId} batchId={batchId} onRetried={(id) => setFilters({ batch: id })} filename="products-failed-rows.csv" />
+        </section>
+      ) : null}
       <LoadCtx.Provider value={load}>
       {showArchived ? (
         <div className="flex flex-col gap-3" data-testid="products-archived-view">
@@ -876,6 +895,16 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
           }}
           products={adding.map((r) => r.product)}
           listingsOf={listingsOf}
+          onBatchStarted={
+            healthOn
+              ? (id) => {
+                  setAdding(null)
+                  setSelection({})
+                  setStartedBatch(id)
+                  setFilters({ batch: id })
+                }
+              : undefined
+          }
         />
       ) : null}
       {deleting ? (

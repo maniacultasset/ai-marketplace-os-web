@@ -22,6 +22,12 @@ describe('planGenerate', () => {
     // one key per item
     expect(new Set(plan.send.map((i) => i.key)).size).toBe(3)
   })
+
+  it('counts a failed listing only for the server’s own run, which writes it again', () => {
+    const listings = () => ({ amazon: { status: 'failed' as const } })
+    expect(planGenerate([p('a')], ['amazon'], listings).send).toHaveLength(0)
+    expect(planGenerate([p('a')], ['amazon'], listings, undefined, true).send).toHaveLength(1)
+  })
 })
 
 const item = (id: string): GenerateItem => ({ product: { id, sku: id, title: id }, marketplace: 'amazon', key: `key-${id}` })

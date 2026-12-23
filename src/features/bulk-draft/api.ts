@@ -4,6 +4,7 @@
  * answers 501 on all of these while it is off.
  *
  *   POST /imports/sheet-read                     multipart {file, sheet?} → {sheets, sheet, csv}; nothing stored
+ *   POST /listings/generate/batch                202 BatchDraftAccepted (Idempotency-Key) for selected products; 429 one run per brand
  *   POST /imports/{import_id}/draft              202 BatchDraftAccepted (Idempotency-Key); 429 one run per brand
  *   GET  /batches/{batch_id}                     per-row counts and `items.outcome`; poll >= 3 s
  *   GET  /batches/{batch_id}/failed-items        failed rows with reason and next step
@@ -43,6 +44,20 @@ export function useImportDraft(importId: string) {
         api.POST('/imports/{import_id}/draft', {
           params: { path: { import_id: importId }, header: idempotencyHeader(key) },
           body: { marketplaces },
+        }),
+      ),
+  })
+}
+
+/** POST /listings/generate/batch: draft the selected products (at most 200) on the server. */
+export function useSelectionDraft() {
+  return useMutation({
+    meta: { toast: false },
+    mutationFn: ({ productIds, marketplaces, key }: { productIds: string[]; marketplaces: Marketplace[]; key: string }): Promise<BatchAccepted> =>
+      unwrap(
+        api.POST('/listings/generate/batch', {
+          params: { header: idempotencyHeader(key) },
+          body: { product_ids: productIds, marketplaces },
         }),
       ),
   })

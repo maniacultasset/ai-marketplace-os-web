@@ -32,6 +32,8 @@ export const productsSearchSchema = z.object({
   health: z.enum(HEALTH_VALUES).optional().catch(undefined),
   /** V2: order by listing health (absent: the list's own order, newest first). Read only while Listing Health is on. */
   sort: z.enum(SORT_VALUES).optional().catch(undefined),
+  /** V2: the server's drafting run shown above the list, so a reload finds it again. Read only while Listing Health is on. */
+  batch: z.string().uuid().optional().catch(undefined),
 })
 export type ProductsSearch = z.infer<typeof productsSearchSchema>
 
@@ -45,5 +47,6 @@ export function cleanProductsSearch(s: ProductsSearch): ProductsSearch {
   if (s.q && s.q.trim() !== '') out.q = s.q
   if (s.health) out.health = s.health
   if (s.sort) out.sort = s.sort
+  if (s.batch) out.batch = s.batch
   return out
 }
