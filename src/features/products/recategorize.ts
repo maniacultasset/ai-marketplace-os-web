@@ -28,7 +28,7 @@ export function recategorizeState(listings: readonly Listing[]): RecategorizeSta
   if (!listings.length) return { kind: 'none' }
   const sent = listings.some((l) => l.status === 'publishing' || l.status === 'published' || l.marketplace_state !== 'not_submitted')
   if (sent) return { kind: 'refused', reason: SENT_REASON }
-  if (listings.some((l) => l.status === 'generating')) return { kind: 'refused', reason: 'A draft is being written. Try again when it finishes.' }
+  if (listings.some((l) => l.status === 'generating')) return { kind: 'refused', reason: 'Kuinn is writing a listing for it. Try again when it finishes.' }
   return { kind: 'open' }
 }
 

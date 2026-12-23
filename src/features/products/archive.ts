@@ -34,14 +34,14 @@ const REFUSAL: Record<string, string> = {
   VALIDATION_FAILED: 'A size is archived with its style.',
 }
 
-export const ARCHIVED_NOTE = 'Archived. It is out of your product list and nothing is drafted or sent for it.'
+export const ARCHIVED_NOTE = 'Archived. It is out of your product list and nothing is written or sent for it.'
 
 /** Every draft action on an archived product is off with this reason (generate answers 409 LISTING_ARCHIVED). */
-export const ARCHIVED_DRAFT_REASON = 'Archived. Unarchive it to draft.'
+export const ARCHIVED_DRAFT_REASON = 'Archived. Unarchive it to write a listing.'
 
 /** The read-only note under an archived style's variants: they are archived with it, never "a single item". */
 export function archivedFamilyNote(variants: number): string {
-  return `${variants} ${variants === 1 ? 'variant' : 'variants'}, archived with this product. Unarchive it to edit or draft them.`
+  return `${variants} ${variants === 1 ? 'variant' : 'variants'}, archived with this product. Unarchive it to edit or list them.`
 }
 
 /** Why drafting is off for this product because it is archived, or null. */
@@ -69,7 +69,7 @@ export function useArchiveProduct(productId: string, sku: string) {
       toast.success(archive ? `${sku} archived` : `${sku} is back`, {
         description: archive
           ? 'It left your product list and its open questions are closed. Find it under Archived in Products.'
-          : 'It is in your product list again. Draft it when you are ready.',
+          : 'It is in your product list again. Write its listing when you are ready.',
       })
     },
     onError: (err, archive) => {

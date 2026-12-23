@@ -1477,7 +1477,7 @@ function HistoryList({
       ) : h.rows.length === 0 ? (
         // This list records people's reviews and edits, and Kuinn's fixes; drafting is on the card above.
         <p className="mt-1 text-small text-ink-2">
-          No reviews or edits yet. Drafted <RelativeTime iso={listing.created_at} />.
+          No reviews or edits yet. Started <RelativeTime iso={listing.created_at} />.
         </p>
       ) : (
         <ol className="mt-1 flex flex-col">
