@@ -469,7 +469,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             tone="neutral"
             role="status"
             className="mb-4 animate-page-in"
-            title={listing.status === 'generating' ? 'The agent is writing this listing…' : `Sending to ${mp}…`}
+            title={listing.status === 'generating' ? 'Kuinn is writing this listing…' : `Sending to ${mp}…`}
             action={
               runJob ? (
                 <Button size="sm" variant="secondary" asChild>
@@ -530,7 +530,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         {!listing.content ? (
           <LaCard className="flex flex-col items-start gap-3" data-testid="review-empty">
             <h3 className="text-h3 text-ink">Nothing to review yet</h3>
-            <p className="text-body text-ink-2">The agent has not written this listing. Start it and it comes back here for approval.</p>
+            <p className="text-body text-ink-2">Kuinn has not written this listing yet. Once written, it comes back here for approval.</p>
             {listing.status === 'created' ? <ListOnButton productId={listing.product_id} marketplace={listing.marketplace} /> : null}
           </LaCard>
         ) : (
@@ -712,7 +712,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             setSendBack(false)
             if (rewrite && item.job_id) {
               rememberJob(listing.id, item.job_id)
-              toast.success('Sent back. The agent is rewriting it.')
+              toast.success('Sent back. Kuinn is rewriting it.')
               void navigate({ to: '/runs/$runId', params: { runId: item.job_id } })
             } else toast.success('Sent back. The listing is blocked until someone changes it.')
           }}
@@ -863,7 +863,7 @@ function ReadsAs({
             <span aria-hidden className="skeleton inline-block h-4 w-44 rounded-md bg-subtle align-middle" />
           ) : author === 'agent' && canonical.confidence_score != null ? (
             <span className="inline-flex items-center gap-1.5">
-              Written by the agent <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
+              Written by Kuinn <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
             </span>
           ) : author === 'team' ? (
             <span className="inline-flex items-center gap-1.5">
@@ -992,7 +992,7 @@ function ReadsAs({
         ) : null}
         {removed.length ? (
           <span className="mt-1 block" data-testid="removed-claims">
-            The agent left out {plural(removed.length, 'claim')} your product facts did not support ({removedShown.join(', ')}
+            Kuinn left out {plural(removed.length, 'claim')} your product facts did not support ({removedShown.join(', ')}
             {removedHidden ? `, and ${removedHidden} more` : ''}).
             {removedWhere.length > 2 ? (
               <Button variant="link" size="sm" className="ml-1 h-auto p-0 align-baseline text-caption" onClick={() => setRemovedOpen((o) => !o)} aria-expanded={removedOpen}>

@@ -110,7 +110,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
           tone="neutral"
           role="status"
           className="mb-3 animate-page-in"
-          title={listing.status === 'generating' ? 'The agent is rewriting this listing…' : `Sending to ${mp}…`}
+          title={listing.status === 'generating' ? 'Kuinn is rewriting this listing…' : `Sending to ${mp}…`}
           action={
             runJob ? (
               <Button size="sm" variant="secondary" asChild>

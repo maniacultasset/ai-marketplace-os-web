@@ -210,7 +210,7 @@ describe('Section cards', () => {
     const input = screen.getByTestId('section-title-input')
     await userEvent.clear(input)
     await userEvent.type(input, 'Blue cotton kurta set')
-    expect(screen.getByText(/The agent does not run/)).toBeTruthy()
+    expect(screen.getByText(/Kuinn writes nothing new/)).toBeTruthy()
     await userEvent.click(screen.getByTestId('section-title-save'))
     expect(lastBody()).toEqual({
       content: { title: 'Blue cotton kurta set', bullets: ['Soft cotton', 'Straight fit'], description: 'A cotton kurta set.' },

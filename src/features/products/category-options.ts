@@ -17,7 +17,7 @@ const LISTABLE: readonly string[] = [...APPAREL_CATEGORIES.map((c) => c.value), 
 /** Whether the agent has a listing template for this category. */
 export const isMappedCategory = (slug: string) => LISTABLE.includes(slug.trim())
 
-export const UNMAPPED_CATEGORY_HINT = 'The agent can’t list this category yet. Choose one from the list.'
+export const UNMAPPED_CATEGORY_HINT = 'Kuinn can’t list this category yet. Choose one from the list.'
 
 /** `note`: a calm word on the category's availability from the backend (W3C-41); absent on the built-in list. */
 export type CategoryOption = CategoryChoice & { mapped: boolean; group: CategoryGroup; note?: string }

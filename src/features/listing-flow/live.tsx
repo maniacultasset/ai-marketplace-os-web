@@ -397,7 +397,7 @@ function WhatKuinnDid({ listing, marketplaceState }: { listing: ListingDetail; m
   )
 }
 
-/** "What the agent did for you": only what the version and history prove. */
+/** "How this listing was written": only what the version and history prove. */
 function AgentDid({ listing }: { listing: ListingDetail }) {
   const history = useListingHistory(listing.id)
   const c = listing.content
@@ -412,10 +412,10 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
       tone: 'ok',
       text:
         author === 'agent'
-          ? `Wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
+          ? `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
           : author === 'team'
-            ? 'Wrote the first draft. Your team made the last change to this text'
-            : 'Wrote the first draft',
+            ? 'Kuinn wrote the first draft. Your team made the last change to this text'
+            : 'Kuinn wrote the first draft',
     })
   if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `Chose ${plural(c.keywords.search_terms.length, 'search term')}` })
   if (v && v.listing_version_id === listing.current_version_id)
@@ -431,14 +431,14 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   if (approved) items.push({ tone: 'ok', text: `Waited for approval (approved ${clock(approved.occurred_at)})` })
   return (
     <LaCard data-testid="agent-did">
-      <h3 className="text-h3 text-ink">What the agent did for you</h3>
+      <h3 className="text-h3 text-ink">How this listing was written</h3>
       {history.isPending ? (
         <div className="mt-4 flex flex-col gap-2" aria-hidden>
           <Skeleton className="h-4" />
           <Skeleton className="h-4 w-3/4" />
         </div>
       ) : items.length ? (
-        <Timeline className="mt-4" label="What the agent did">
+        <Timeline className="mt-4" label="How this listing was written">
           {items.map((t) => (
             <TimelineItem key={t.text} tone={t.tone}>
               <span className="text-ink">{t.text}</span>

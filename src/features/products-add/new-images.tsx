@@ -100,7 +100,7 @@ export function NewProductImages({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <p className="text-body text-ink-2">
-          {checklist ? 'The photos this category needs, so the agent reads each one the same way.' : 'The same four photos for every product, so the agent reads each one the same way.'}
+          {checklist ? 'The photos this category needs, so Kuinn reads each one the same way.' : 'The same four photos for every product, so Kuinn reads each one the same way.'}
         </p>
       </div>
       <PhotoSlotGrid>

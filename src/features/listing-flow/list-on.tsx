@@ -23,7 +23,7 @@ import { DRAFT_HINT, draftLabel, mpName } from './format'
 /** One sentence for a refused generate, or null to fall back to the generic error toast. */
 export function generateRefusal(error: unknown): string | null {
   if (!isApiError(error)) return null
-  if (error.type === 'LISTING_BUSY') return 'The agent is already working on this listing.'
+  if (error.type === 'LISTING_BUSY') return 'Kuinn is already working on this listing.'
   if (error.type === 'INVALID_STATUS_TRANSITION') return 'This product already has a listing on this marketplace. Open it instead.'
   if (error.type === 'BUDGET_EXCEEDED') return 'Today’s writing budget is used up. Try again later.'
   if (error.status === 422) {

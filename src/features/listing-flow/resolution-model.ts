@@ -57,7 +57,7 @@ export interface StepItem {
 
 export interface StepChange extends StepItem {
   kind: Change['kind']
-  /** An AI rewrite of the field (shows the "Rewritten by the agent" badge). */
+  /** An AI rewrite of the field (shows the "Rewritten by Kuinn" badge). */
   rewritten: boolean
 }
 

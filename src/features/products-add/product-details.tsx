@@ -227,7 +227,7 @@ export function ProductDetailsCard({
         title="Product details"
         sub={
           <>
-            What you told us. The agent uses these and never guesses the critical ones.
+            What you told us. Kuinn writes from these. Only you can give the critical ones.
             {summary ? (
               <span className="mt-1.5 flex" data-testid="details-needs-summary">
                 <SourceBadge source={{ kind: 'needed', detail: summary }} />

@@ -764,7 +764,7 @@ export function GuidedForm({
               onChange={(title) => set({ title })}
               onBlur={() => touch('title')}
               error={errors.title}
-              hint="What you call it. The agent writes marketplace titles."
+              hint="What you call it. Kuinn writes the marketplace titles."
               submitCount={submitCount}
               maxLength={TITLE_MAX * 2}
               autoFocus

@@ -63,7 +63,7 @@ import {
 import { ActionButton } from './ui'
 
 const fmt = (n: number) => n.toLocaleString('en-IN')
-const SAVE_NOTE = 'Saving keeps your text and locks it. The agent does not run.'
+const SAVE_NOTE = 'Saving keeps your text and locks it. Kuinn writes nothing new.'
 
 interface Shared {
   listing: ListingDetail
@@ -417,7 +417,7 @@ function SectionShell({
               variant="ghost"
               disabled={actions.regenerating}
               onClick={actions.regenerate}
-              title="The agent rewrites only this section. The new version waits for approval."
+              title="Kuinn rewrites only this section. The new version waits for approval."
               data-testid={`section-${section}-regenerate`}
             >
               <Icon name="refresh" size={14} />

@@ -345,7 +345,7 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
   // A dropdown of mapped categories: any other value (an old draft) would save but never list.
   if (!v.category.trim()) {
     if (!v.kuinnSuggests && !v.notListed) e.category = 'Choose a category.'
-  } else if (!(listable ? listable.includes(v.category.trim()) : isMappedCategory(v.category))) e.category = 'Choose a category from the list. The agent can’t list this one.'
+  } else if (!(listable ? listable.includes(v.category.trim()) : isMappedCategory(v.category))) e.category = 'Choose a category from the list. Kuinn can’t list this one.'
   const style = v.styleNumber.trim()
   if (style) {
     if (hasStrayControlChars(style)) e.style_number = CONTROL_MSG

@@ -4,7 +4,7 @@
  *   - Progress: run-steps.ts from the job stage and the listing status (never a fake bar);
  *   - Marketplaces: the product's listings (GET /listings?product_id=), the job's progress_pct on
  *     its own lane; supported marketplaces with no listing offer "Write for <marketplace>";
- *   - Agent log: GET /listings/{id}/history plus the job's own start and finish.
+ *   - History: GET /listings/{id}/history plus the job's own start and finish.
  * Pause has no API and is not shown.
  */
 import { useQueryClient } from '@tanstack/react-query'
@@ -91,7 +91,7 @@ export function AgentRun({ runId }: { runId: string }) {
     if (isNotFound(job.error) || job.error.status === 422)
       return (
         <Page>
-          <NotFound title="Run not found" description="There is no agent run with this ID in this brand." backTo="/products" backLabel="Back to products" />
+          <NotFound title="Run not found" description="There is no run with this ID in this brand." backTo="/products" backLabel="Back to products" />
         </Page>
       )
     return (
@@ -268,7 +268,7 @@ function RunBody({
         ) : null}
         {jobFailed ? (
           <Banner tone="danger" role="alert" className="animate-page-in" title={`${JOB_KIND_LABEL[job.kind] ?? 'The job'} failed.`}>
-            <span className="block">{job.error?.errors?.[0]?.message ?? 'The agent stopped before it finished.'}</span>
+            <span className="block">{job.error?.errors?.[0]?.message ?? 'Kuinn stopped before it finished.'}</span>
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
         ) : null}
@@ -632,7 +632,7 @@ export function eventTone(action: string): DotTone {
 }
 
 function actorPhrase(e: AuditEvent, meId: string | undefined): string {
-  if (e.actor_type === 'system') return 'by the agent'
+  if (e.actor_type === 'system') return 'by Kuinn'
   if (e.actor_type === 'staff') return 'by support'
   if (e.actor_user_id && e.actor_user_id === meId) return 'by you'
   // Item 17: the API names a member of this brand; older backends do not.
@@ -681,7 +681,7 @@ function AgentLog({ listingId, job }: { listingId: string; job: JobEnvelope }) {
   return (
     <LaCard data-testid="agent-log">
       <CardHead
-        title="Agent log"
+        title="History"
         action={
           <Segmented<LogFilter>
             label="Show"
@@ -701,11 +701,11 @@ function AgentLog({ listingId, job }: { listingId: string; job: JobEnvelope }) {
           <Skeleton className="h-9" />
         </div>
       ) : history.error ? (
-        <ErrorState error={history.error} compact title="Couldn’t load the log" onRetry={() => void history.refetch()} />
+        <ErrorState error={history.error} compact title="Couldn’t load the history" onRetry={() => void history.refetch()} />
       ) : shown.length === 0 ? (
-        <p className="mt-4 text-small text-ink-2">Nothing logged here yet. Edits, approvals and rejections show up as they happen.</p>
+        <p className="mt-4 text-small text-ink-2">Nothing here yet. Edits, approvals and rejections show up as they happen.</p>
       ) : (
-        <Timeline className="mt-4" label="Agent log">
+        <Timeline className="mt-4" label="History">
           {shown.map((e) => (
             <TimelineItem key={e.id} tone={e.tone}>
               <span className="block text-caption text-ink-3">{clock(e.at)}</span>

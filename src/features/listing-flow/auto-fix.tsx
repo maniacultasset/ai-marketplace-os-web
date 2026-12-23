@@ -107,7 +107,7 @@ export function FixedForYouCard({
 export function RewrittenBadge() {
   return (
     <span className="inline-flex h-[18px] shrink-0 items-center rounded-[5px] border border-brand-line bg-brand-bg px-1.5 text-[11px] leading-none font-semibold whitespace-nowrap text-brand">
-      Rewritten by the agent
+      Rewritten by Kuinn
     </span>
   )
 }

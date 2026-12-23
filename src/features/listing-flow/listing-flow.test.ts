@@ -505,7 +505,7 @@ describe('agent log', () => {
       'me',
     )
     expect(out[0]!.text).toBe('Rejected by you. Reason: Inaccurate fact. Note: “The fabric is linen, not cotton.”')
-    expect(out[1]!.text).toBe('Fixed automatically by the agent.')
+    expect(out[1]!.text).toBe('Fixed automatically by Kuinn.')
     expect(out[2]!.text).toBe('Asked to publish by you.')
   })
 })
