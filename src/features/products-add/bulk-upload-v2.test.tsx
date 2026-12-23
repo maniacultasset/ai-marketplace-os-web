@@ -207,6 +207,10 @@ describe('Bulk upload, V2 on', () => {
     expect(text).toContain('No drafts were made')
     expect(text).toContain('Not drafted')
     expect(text).toContain('Check the category on the product.')
+    // The next step after the fix; this run has no retry button, so the line does not mention one.
+    expect(text).toContain('select the product on the Products page and choose Add marketplace.')
+    expect(text).not.toContain('Trying this run again')
+    expect(screen.queryByTestId('retry-failed')).toBeNull()
     expect(text).toContain('200need attention')
     expect(text).toContain('0needed no draft')
     expect(text).not.toContain('Done')

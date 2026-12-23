@@ -94,9 +94,11 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
   const attention = `${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
   const split = `${v.ready.toLocaleString('en-IN')} ready for review, ${attention}`
   const blockedLine = v.blocked ? `${plural(v.blocked, 'draft is', 'drafts are')} blocked. Open ${v.blocked === 1 ? 'it' : 'each one'} to see what to do.` : null
-  // The API does not list these rows one by one, so the line says what to check.
+  // The API does not list these rows one by one, so the line says what to check and how to draft them after.
+  // Starting the run again (batches/{id}/retry-failed) sends failed and unsent rows only, never these.
+  const again = v.failed || v.waiting ? ` Trying this run again does not include ${v.noCategory === 1 ? 'it' : 'them'}.` : ''
   const categoryLine = v.noCategory
-    ? `${plural(v.noCategory, v.failed ? 'more row was' : 'row was', v.failed ? 'more rows were' : 'rows were')} not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product.`
+    ? `${plural(v.noCategory, v.failed ? 'more row was' : 'row was', v.failed ? 'more rows were' : 'rows were')} not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product. Once it is right, select the product on the Products page and choose Add marketplace.${again}`
     : null
   const withCategory = (text: string) => (categoryLine ? `${text} ${categoryLine}` : text)
   let headline: string

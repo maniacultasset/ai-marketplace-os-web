@@ -70,7 +70,7 @@ describe('batchView', () => {
 
   it('tells rows with a category problem apart from rows that needed no draft', () => {
     const driver = (skipped: Record<string, number>) => ({ job_id: 'j', status: 'succeeded' as const, sent: 0, skipped, not_sent: 0 })
-    const why = 'not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product.'
+    const why = 'not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product. Once it is right, select the product on the Products page and choose Add marketplace.'
 
     const all = batchView(batch({ item_count: 3, items: items({ skipped: 3 }, 'succeeded'), driver: driver({ no_category: 3 }) }))
     expect(all.headline).toBe('No drafts were made')
@@ -85,7 +85,11 @@ describe('batchView', () => {
     // Failed rows are listed below with their reason; these are not, so the line counts them apart.
     const partial = batchView(batch({ items: items({ drafted: 178, failed: 20, skipped: 2 }, 'partial'), driver: driver({ no_category: 2 }) }))
     expect(partial.headline).toBe('178 drafted, 22 need attention')
-    expect(partial.line).toBe(`Each row below says why and what to do. Fix them, then retry only those rows. 2 more rows were ${why}`)
+    expect(partial.line).toBe(`Each row below says why and what to do. Fix them, then retry only those rows. 2 more rows were ${why} Trying this run again does not include them.`)
+
+    // "Draft the remaining N" does not send them either.
+    const stopped = batchView(batch({ items: items({ drafted: 90, queued: 109, skipped: 1 }, 'stopped'), driver: driver({ no_category: 1 }) }))
+    expect(stopped.line).toContain(`1 row was ${why} Trying this run again does not include it.`)
   })
 
   it('never counts more category rows than the run skipped, and reads no reason as before', () => {
