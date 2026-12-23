@@ -19,6 +19,7 @@ export type DimensionResult = Schema<'DimensionResult'>
 export type HealthIssue = Schema<'HealthIssue'>
 export type CoverageNote = Schema<'CoverageNote'>
 export type CheckResult = Schema<'CheckResult'>
+export type EvidenceItem = Schema<'EvidenceItem'>
 /**
  * The low-coverage band (owner-approved 10 Dec): a scan that could check too little of the listing
  * reads "Not enough data", never a score band. The contract sends it on the report's `overall`
@@ -243,23 +244,58 @@ export function contentDimensions(dims: readonly DimensionResult[] | null | unde
   return CONTENT_DIMENSIONS.flatMap((id) => (by.has(id) ? [by.get(id)!] : []))
 }
 
-/** Compliance check names (2.5 C01-C05). */
+/**
+ * The one map from a check id to its short name (2.5), used wherever a check is named: the evidence
+ * lists, the issue cards, the Critical banner, the coverage notes and the compliance panel.
+ */
 // Topics, not outcomes: a name like "No rule violations" read as a pass next to a blocking C03.
-// The outcome is a separate word (`complianceCheckMeta`).
-export const COMPLIANCE_CHECK_NAME: Record<string, string> = {
+// The outcome is a separate word (`checkOutcomeMeta`).
+export const HEALTH_CHECK_NAME: Record<string, string> = {
+  T01: 'Product type in the title',
+  T02: 'Main keyword in the title',
+  T03: 'Key details in the title',
+  T04: 'Shopper search words in the title',
+  T05: 'How the title reads',
+  T06: 'Title claims',
+  T07: 'Title length',
+  T08: 'Repeated words and selling point in the title',
+  S01: 'What the product is and who it is for',
+  S02: 'Key details in the description',
+  S03: 'Benefits in the description',
+  S04: 'Uses and buying questions',
+  S05: 'How the description reads',
+  S06: 'Keyword use in the description',
+  S07: 'Description accuracy',
+  A01: 'Required attributes',
+  A02: 'Recommended attributes',
+  A03: 'Attribute values and format',
+  A04: 'Attributes against your product facts',
+  A05: 'Title, description and attributes compared',
+  A06: 'Category and product type',
+  A07: 'Size and colour variants',
+  A08: 'Barcode or exemption',
+  K01: 'Main keywords in the title and bullets',
+  K02: 'Material, fit and style keywords',
+  K03: 'Words shoppers search with',
+  K04: 'Keywords for the wrong product',
+  K05: 'Keyword repetition',
+  K06: 'Backend search terms',
   C01: 'Live and buyable',
   C02: 'Marketplace errors',
   C03: 'Rule violations',
   C04: 'Category and brand approval',
-  C05: 'Marketplace schema',
+  C05: 'Marketplace format',
 }
 
+/** A check id in words ("C03" → "Rule violations"); an id this build does not know stays as it is. */
+export const healthCheckName = (id: string) => lookup<string>(HEALTH_CHECK_NAME, id, id)
+
 /**
- * One compliance check's outcome as a glyph and a word, from the report's C dimension. A check
+ * One check's outcome as a glyph and a word, from the report's dimensions. A check
  * the server did not run (`not_applicable`, e.g. live status on a draft, or `no_data`) says so,
  * so its name never reads as a pass. `undefined` when the report has no result for the id.
  */
-export function complianceCheckMeta(check: CheckResult | undefined): Meta | undefined {
+export function checkOutcomeMeta(check: CheckResult | undefined): Meta | undefined {
   if (!check) return undefined
   if (check.result === 'not_applicable') return { label: 'Not applicable', glyph: '–', tone: 'neutral' }
   if (check.result === 'no_data') return { label: 'Not checked', glyph: '○', tone: 'neutral' }
@@ -269,6 +305,38 @@ export function complianceCheckMeta(check: CheckResult | undefined): Meta | unde
   // A result or status this build does not know: say so, never a pass.
   if (check.result !== 'score' || check.status != null) return UNKNOWN_META
   return undefined
+}
+
+/** Where a piece of evidence comes from. `unavailable` has no source: its text says why there is no data. */
+export const EVIDENCE_SOURCE: Record<EvidenceItem['source_type'], string | null> = {
+  marketplace_observed: 'Seen on the marketplace',
+  kuinn_draft: 'Your draft',
+  seller_entered: 'You entered',
+  kuinn_inferred: 'Kuinn’s reading',
+  unavailable: null,
+}
+
+/** "Fabric type · Your draft", "Seen on the marketplace · 9 Dec, 15:30": the field, the source and when it was read. */
+export function evidenceSource(e: EvidenceItem): string {
+  const read = e.fetched_at ? new Date(e.fetched_at) : null
+  const at =
+    read && !Number.isNaN(read.getTime())
+      ? `${read.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${read.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+      : null
+  return [e.field_path ? fieldLabel(e.field_path) : null, lookup<string | null>(EVIDENCE_SOURCE, e.source_type, null), at].filter(Boolean).join(' · ')
+}
+
+/** The evidence in the server's words, with only its own field key made readable ("fabric_type" → "fabric type"). */
+export function evidenceText(e: EvidenceItem): string {
+  const key = e.field_path?.split('.').pop()?.replace(/\[\d+\]$/, '')
+  return key?.includes('_') ? e.text.replaceAll(key, key.replace(/_/g, ' ')) : e.text
+}
+
+/** What cost the check points; everything it holds when nothing is marked (a check with no data). */
+export function whyEvidence(check: CheckResult): EvidenceItem[] {
+  const all = check.evidence ?? []
+  const cost = all.filter((e) => e.penalised !== false)
+  return cost.length ? cost : all
 }
 
 export const SEVERITY_META: Record<Severity, Meta> = {
@@ -299,9 +367,6 @@ export const ROOT_CAUSE: Record<NonNullable<HealthIssue['root_cause']>, string> 
 
 export const issueLabel = (l: string | null | undefined) => lookup<string>(ISSUE_LABEL, l, 'Issue')
 export const rootCauseText = (r: string | null | undefined) => lookup<string | null>(ROOT_CAUSE, r, null)
-
-/** A gate id in words ("C03" → "Rule violations"); an unknown id stays as it is. */
-export const gateName = (id: string) => COMPLIANCE_CHECK_NAME[id] ?? id
 
 /** A "not measured" item as a sentence-case line ("images (V3)" → "Images: not scored in V2"). */
 export function notMeasuredText(item: string): string {

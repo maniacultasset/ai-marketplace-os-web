@@ -22,10 +22,15 @@ export interface BatchView {
   outcome: BatchOutcome
   total: number
   drafted: number
+  /** Drafted rows whose listing is blocked right now (0 on a backend that does not count them). */
+  blocked: number
+  /** Drafted rows that are not blocked. */
+  ready: number
   failed: number
   skipped: number
-  /** Queued or drafting now. */
+  /** Queued or drafting now; on a stopped run, the rows it never sent. */
   waiting: number
+  /** Failed rows and blocked drafts: the ones a person has to act on. */
   needsAttention: number
   /** Finished rows (drafted, failed or skipped) over all rows, 0..1. */
   progress: number
@@ -47,18 +52,22 @@ export function batchView(b: Batch): BatchView {
     const waiting = n(c.queued) + n(c.running)
     const done = waiting === 0 && !!b.driver && JOB_DONE.includes(b.driver.status)
     const outcome: BatchOutcome = !done ? 'running' : failed === 0 ? 'succeeded' : drafted === 0 ? 'failed' : 'partial'
-    return finish({ outcome, total, drafted, failed, skipped: 0, waiting, needsAttention: failed }, b)
+    return finish({ outcome, total, drafted, blocked: 0, ready: drafted, failed, skipped: 0, waiting, needsAttention: failed }, b)
   }
   const c = b.items.counts ?? {}
+  const drafted = n(c.drafted)
+  const blocked = Math.min(drafted, n(b.items.drafted_blocked))
   return finish(
     {
       outcome: b.items.outcome,
       total,
-      drafted: n(c.drafted),
+      drafted,
+      blocked,
+      ready: drafted - blocked,
       failed: n(c.failed),
       skipped: n(c.skipped),
       waiting: n(c.queued) + n(c.drafting),
-      needsAttention: b.items.needs_attention,
+      needsAttention: n(c.failed) + blocked,
     },
     b,
   )
@@ -69,6 +78,9 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
   const progress = v.total > 0 ? Math.max(0, Math.min(1, finished / v.total)) : 0
   const done = v.outcome !== 'running'
   const stopped = b.driver?.stopped_reason
+  const attention = `${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
+  const split = `${v.ready.toLocaleString('en-IN')} ready for review, ${attention}`
+  const blockedLine = v.blocked ? `${plural(v.blocked, 'draft is', 'drafts are')} blocked. Open ${v.blocked === 1 ? 'it' : 'each one'} to see what to do.` : null
   let headline: string
   let line: string
   switch (v.outcome) {
@@ -77,25 +89,29 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
       line = 'Drafting runs on the server. You can close this tab; it keeps going and this page picks up where it is.'
       break
     case 'succeeded':
-      headline = `${plural(v.drafted, 'draft')} ready for review`
-      line = v.skipped ? `${plural(v.skipped, 'product')} needed no new draft.` : 'Every product was drafted. A person approves each one before it is sent.'
+      headline = v.blocked ? split : `${plural(v.drafted, 'draft')} ready for review`
+      line = blockedLine ?? (v.skipped ? `${plural(v.skipped, 'product')} needed no new draft.` : 'Every product was drafted. A person approves each one before it is sent.')
       break
     case 'partial':
-      headline = `${v.drafted.toLocaleString('en-IN')} drafted, ${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
-      line = 'Each row below says why and what to do. Fix them, then retry only those rows.'
+      headline = v.blocked ? split : `${v.drafted.toLocaleString('en-IN')} drafted, ${attention}`
+      line = v.blocked
+        ? `${blockedLine} ${plural(v.failed, 'row was', 'rows were')} not drafted: see why below, fix, then retry.`
+        : 'Each row below says why and what to do. Fix them, then retry only those rows.'
       break
     case 'failed':
       headline = 'No drafts were made'
       line = 'Each row below says why. Fix them, then retry the failed rows.'
       break
     case 'stopped':
-      headline = `Stopped after ${plural(v.drafted, 'draft')}`
+      headline = v.blocked ? `Stopped: ${split}` : `Stopped after ${plural(v.drafted, 'draft')}`
+      // Nothing continues a stopped run by itself: a person starts it again (batches/{id}/retry-failed).
       line =
         stopped === 'budget'
-          ? 'Today’s AI allowance for this brand is used. The rest waits; retry tomorrow.'
+          ? // Started before the reset it is usually accepted, drafts nothing and stops again: the run stops a little under the cap.
+            'The AI allowance for the day was used. The rest waits until someone starts it again. Do that after 5:30 am IST, when the allowance resets. If you start sooner, it will probably stop again.'
           : stopped === 'ai_paused'
-            ? 'AI drafting is paused. The rest waits and starts again once AI is back.'
-            : 'The run stopped before every row was drafted. The rest waits.'
+            ? 'AI drafting was paused. The rest waits until someone starts it again, once AI is back.'
+            : 'The run stopped before every row was drafted. The rest waits until someone starts it again.'
       break
   }
   return { ...v, progress, done, headline, line }

@@ -141,10 +141,10 @@ function fieldWords(g: Pick<InboxGroup, 'field'>): string {
  * The card title: "34 products need a manufacturer", "34 products need a barcode", "12 products
  * need the gender", "34 photos need replacing", else "5 listings: Value not allowed".
  */
-export function groupTitle(g: Pick<InboxGroup, 'item_kind' | 'scope' | 'field' | 'task_kind' | 'error_code' | 'products' | 'listings' | 'count'>): string {
+export function groupTitle(g: Pick<InboxGroup, 'item_kind' | 'scope' | 'field' | 'task_kind' | 'error_code' | 'products' | 'listings' | 'count'> & Partial<Pick<InboxGroup, 'sample_issue'>>): string {
   if (g.item_kind === 'issue') {
     const listings = Math.max(g.listings, 1)
-    return `${n(listings)} ${listings === 1 ? 'listing' : 'listings'}: ${g.error_code ? issueTitle({ error_code: g.error_code }) : 'Something to fix'}`
+    return `${n(listings)} ${listings === 1 ? 'listing' : 'listings'}: ${g.error_code ? issueTitle({ error_code: g.error_code, source: g.sample_issue?.source }) : 'Something to fix'}`
   }
   const p = Math.max(g.products, 1)
   if (g.task_kind === 'image_replacement') return `${n(g.count)} ${g.count === 1 ? 'photo needs' : 'photos need'} replacing`

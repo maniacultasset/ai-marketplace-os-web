@@ -16,7 +16,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, gateName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
+import { complianceUnmeasured, healthCheckName, isCritical, noChangeNeeded, notMeasuredText, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -159,6 +159,7 @@ function HealthReportView({
   const report = scan.report!
   const critical = isCritical(report)
   const issues = report.issues ?? []
+  const checks = (report.dimensions ?? []).flatMap((d) => d.checks ?? [])
   const noChange = noChangeNeeded(issues)
   // Ungraded (too little checked, or only compliance unmeasured) or unmeasured compliance: an empty
   // fix list is not a clean bill of health, and the words say which.
@@ -177,7 +178,7 @@ function HealthReportView({
       {critical ? (
         <Banner tone="danger" role="status" title="Critical: a verified problem blocks this listing" data-testid="critical-banner">
           <p>{firstCritical?.recommendation ?? 'Fix the first issue below before anything else.'}</p>
-          {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(gateName).join(', ')}</p> : null}
+          {report.hard_gates?.length ? <p className="mt-1 text-small">Blocking checks: {report.hard_gates.map(healthCheckName).join(', ')}</p> : null}
         </Banner>
       ) : null}
       {report.data_as_of ? <p className="text-small text-ink-2">Data as of {clock(report.data_as_of)}.</p> : null}
@@ -196,7 +197,7 @@ function HealthReportView({
               <ol className="mt-4 flex flex-col gap-3" aria-label="Fixes in order">
                 {issues.map((issue, i) => (
                   <li key={issue.issue_key}>
-                    <IssueCard issue={issue} position={i + 1} />
+                    <IssueCard issue={issue} position={i + 1} checks={checks} />
                   </li>
                 ))}
               </ol>

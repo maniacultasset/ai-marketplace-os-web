@@ -33,6 +33,7 @@ import { canDismiss, isAutoFix, issueHeadline, MARKETPLACE_LABEL, RESOLUTION_LAB
 import { useListing, useListingSubmissions } from '@/features/listings/api'
 import { FIXED_FOR_YOU_HASH } from '@/features/listing-flow/auto-fix-model'
 import { useListingResolution } from '@/features/listing-flow/api'
+import { HealthLink } from '@/features/listing-health/health-link'
 import type { FixContext } from '@/features/listing-flow/lanes'
 import { ScreenHead } from '@/features/listing-flow/ui'
 import { useProduct } from '@/features/products/api'
@@ -48,6 +49,7 @@ import {
   issueAffects,
   issueChip,
   issueClassLine,
+  isHealthIssue,
   isMarketplaceResponse,
   rawMarketplaceText,
   sentenceCase,
@@ -190,6 +192,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
                 </Link>
               </Button>
             ) : null}
+            {isHealthIssue(issue) ? <HealthLink listingId={listingId} label="Open health" variant="secondary" /> : null}
             {canDismiss(issue, can('listing:approve')) ? <DismissIssueButton issue={issue} /> : null}
             <Button asChild variant="ghost" data-testid="issue-ask-support">
               <a href={supportMailto(`Help with ${issue.error_code}`, `Issue ${issue.id}${l ? ` on listing ${l.id}` : ''}.\n\n`)}>Ask support</a>

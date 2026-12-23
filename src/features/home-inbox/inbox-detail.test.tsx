@@ -21,6 +21,10 @@ vi.mock('@/features/listing-flow/api', async (orig) => ({ ...(await orig<object>
 // Item 17: owner approval off (the brand read needs a QueryClient these tests do not mount).
 vi.mock('@/features/team-account/approver', async (orig) => ({ ...(await orig<object>()), useOwnerMayApproveOwn: () => false }))
 
+// The health link reads the brand's switch.
+const health = vi.hoisted(() => ({ on: true }))
+vi.mock('@/features/listing-health/api', () => ({ useListingHealthEnabled: () => health.on }))
+
 const { InboxDetail } = await import('./inbox-detail')
 
 afterEach(cleanup)
@@ -58,6 +62,27 @@ function show(issue: Issue) {
 }
 
 describe('Inbox issue pane', () => {
+  it('a health issue reads "Listing health" and opens the health page, never its code', () => {
+    show({ ...base, source: 'health', error_code: 'HEALTH_CONTENT_WEAK', message: 'Fix the open errors on Amazon.' })
+    const pane = screen.getByTestId('issue-pane')
+    expect(screen.getByRole('heading', { name: 'Listing health' })).toBeTruthy()
+    expect(pane.textContent).not.toContain('Health content weak')
+    const link = screen.getByTestId('open-health')
+    expect(link.textContent).toBe('Open health')
+    expect(link.getAttribute('href')).toBe('/listings/$listingId/health')
+  })
+
+  it('shows no health link for another issue, or while Listing Health is off', () => {
+    const { unmount } = show(base)
+    expect(screen.queryByTestId('open-health')).toBeNull()
+    unmount()
+    health.on = false
+    show({ ...base, source: 'health', error_code: 'UNSUPPORTED_CLAIM' })
+    health.on = true
+    expect(screen.getByRole('heading', { name: 'Listing health' })).toBeTruthy()
+    expect(screen.queryByTestId('open-health')).toBeNull()
+  })
+
   it('shows an auto-fixed issue as resolved, with what Kuinn changed', () => {
     show({
       ...base,

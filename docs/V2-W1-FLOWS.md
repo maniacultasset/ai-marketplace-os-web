@@ -46,8 +46,11 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
 - 202 with a fix: the change-state stepper (Proposed, Checked, Approved, Published, Live) follows
   `GET /listing-health/fixes/{fix_id}`; the four safety checks (deterministic, marketplace,
   re-score, regression) and their reasons come from `GET /listing-health/fixes/{fix_id}/history`.
-  Before and after: the before and after scores, the changed fields, and the current text of
-  those fields. The earlier text is kept by the backend but has no read yet, so the page says so.
+  Before and after: the before and after scores, then each changed field with its old and new text
+  (`changes` on the single-fix read), also after the listing has moved on. A field without them (an
+  older backend, or a version that could not be read) shows its current text while the fix's version
+  is still the listing's current one, else a line that the new text can't be shown here. The page
+  also says the earlier text can't be shown.
 - 202 with no fix: "Nothing to fix yet", with the questions sent to the Inbox and the skipped
   issues in plain words. A calm state.
 - 501: "Fixes are not available yet". A calm state.
@@ -96,6 +99,12 @@ template ─► upload (CSV, or XLSX when on) ─► check rows ─► Send N to
 ```
 
 A stopped run (`budget`, `ai_paused`) says why and that the rest waits; it never reads as failed.
+Nothing continues it by itself, so it offers "Draft the remaining N" (the same retry-failed call,
+which also puts the failed rows back to waiting; the page says so and points to the CSV first).
+After a `budget` stop it asks to start again after 5:30 am IST: started sooner, the call is usually
+accepted (202), drafts nothing and stops again.
+A finished run splits its drafts with `items.drafted_blocked`: "167 ready for review, 33 need
+attention". "Review the drafts" opens the bulk list on All, "See blocked listings" on Blocked.
 A run saved with the import (URL or history) is used only while the switch is on: switched off,
 the import drafts the V1 way and no `/batches` read is made. Refusals that are states (nothing
 left to draft, another run going, today's allowance, AI paused) read calm.
@@ -117,6 +126,7 @@ filter (status, marketplace) ─► multi-select (page of up to 200) ─► Appr
                                      hides a refusal
 ```
 
+Each row shows its newest health scan as Products does (score, band, Provisional, "Not scanned").
 Approve shows only for a role with `listing:approve`; the server still refuses an item the same
 person made (`MAKER_CHECKER_VIOLATION`) and the result says so. Publish shows only for a role with
 `listing:publish` and only for marketplaces whose publishing is open (`publishGate`: Amazon

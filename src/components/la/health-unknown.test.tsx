@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { BandChip, CompliancePanel, ComplianceChip, DimensionBars, IssueCard, ScanScoreLine, ScoreSummary, SeverityChip } from './health'
 import {
   bandMeta,
-  complianceCheckMeta,
+  checkOutcomeMeta,
   complianceMeta,
   complianceUnmeasured,
   confidenceWord,
@@ -132,8 +132,8 @@ describe('values this build does not know', () => {
     expect(dimensionName('Z')).toBe('Z')
     expect(issueLabel(future)).toBe('Issue')
     expect(rootCauseText(future)).toBeNull()
-    expect(complianceCheckMeta({ id: 'C09', result: future, status: null } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
-    expect(complianceCheckMeta({ id: 'C09', result: 'score', status: future } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
+    expect(checkOutcomeMeta({ id: 'C09', result: future, status: null } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
+    expect(checkOutcomeMeta({ id: 'C09', result: 'score', status: future } as unknown as CheckResult)).toMatchObject({ tone: 'neutral' })
     expect(scoreSentence({ score: '80', band: future, coverage: '1', confidence: future })).toBe(
       'Content Quality not scored. Not known yet. Based on 100% of the checks. Unknown confidence.',
     )

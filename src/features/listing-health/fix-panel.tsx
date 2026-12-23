@@ -47,6 +47,7 @@ import {
   valueText,
   type HealthFix,
   type HealthFixAccepted,
+  type HealthFixDetail,
 } from './model'
 
 const OUTCOME_TONE = {
@@ -146,14 +147,26 @@ function ScanQuality({ listingId, scanId, label }: { listingId: string; scanId: 
   )
 }
 
+function ChangeText({ label, text, muted = false }: { label: string; text: string | null | undefined; muted?: boolean }) {
+  return (
+    <div className={cn('min-w-0 rounded-control border border-line p-2', muted ? 'bg-subtle' : 'bg-surface')}>
+      <dt className="text-caption text-ink-3">{label}</dt>
+      <dd className={cn('mt-0.5 text-small break-words whitespace-pre-line', muted ? 'text-ink-2' : 'text-ink')}>{text || 'Empty'}</dd>
+    </div>
+  )
+}
+
 /**
- * Before and after: both scores with their coverage and confidence, the changed fields, and the
- * new text while the fix's version is the listing's current one. The earlier text is kept by the
- * backend with the fix, but the API has no read for it yet, so the panel says so.
+ * Before and after: both scores with their coverage and confidence, then each changed field with its
+ * old and new text (`changes`), also once the listing has moved on. A field without them (an older
+ * backend, or a version that could not be read) shows the new text while the fix's version is the
+ * listing's current one, else says it can't be shown (Review has only the current text). The panel
+ * says the earlier text can't be shown.
  */
-export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fix: HealthFix; listing: ListingDetail | null | undefined }) {
+export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fix: HealthFixDetail; listing: ListingDetail | null | undefined }) {
   const current = !!listing && !!fix.after_version_id && fix.after_version_id === listing.current_version_id
   const paths = fix.changed_paths ?? []
+  const changes = new Map((fix.changes ?? []).map((c) => [c.path, c]))
   return (
     <div className="flex flex-col gap-3" data-testid="before-after">
       <div className="grid gap-3 md:grid-cols-2">
@@ -166,25 +179,37 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
             {paths.length === 1 ? 'One field changed' : `${paths.length} fields changed`}; nothing else was touched.
           </p>
           <ul className="mt-2 flex flex-col gap-2" aria-label="Changed fields">
-            {paths.map((p) => (
-              <li key={p} className="rounded-tile border border-line bg-surface p-3">
-                <p className="text-caption font-bold text-ink-3">{fieldLabel(p)}</p>
-                {current ? (
-                  <p className="mt-1 text-small whitespace-pre-line text-ink">{valueText(valueAt(listing!.content, p))}</p>
-                ) : (
-                  <p className="mt-1 text-small text-ink-2">The new text is on the version this fix wrote; open Review to read it.</p>
-                )}
-              </li>
-            ))}
+            {paths.map((p) => {
+              const change = changes.get(p)
+              return (
+                <li key={p} className="rounded-tile border border-line bg-surface p-3">
+                  <p className="text-caption font-bold text-ink-3">{fieldLabel(p)}</p>
+                  {change ? (
+                    <dl className="mt-1.5 grid gap-2 md:grid-cols-2">
+                      <ChangeText label="Before" text={change.before} muted />
+                      <ChangeText label="After" text={change.after} />
+                    </dl>
+                  ) : current ? (
+                    <p className="mt-1 text-small whitespace-pre-line text-ink">{valueText(valueAt(listing!.content, p))}</p>
+                  ) : (
+                    <p className="mt-1 text-small text-ink-2">The new text can’t be shown here.</p>
+                  )}
+                </li>
+              )
+            })}
           </ul>
-          <p className="mt-2 text-caption text-ink-3">The earlier text is kept with the fix. It can’t be shown here yet.</p>
+          {paths.every((p) => changes.has(p)) ? null : (
+            <p className="mt-2 text-caption text-ink-3">
+              {changes.size ? 'Some of the earlier text is kept with the fix but can’t be shown here.' : 'The earlier text is kept with the fix. It can’t be shown here yet.'}
+            </p>
+          )}
         </div>
       ) : null}
     </div>
   )
 }
 
-function FixStatus({ listingId, fix, listing }: { listingId: string; fix: HealthFix; listing: ListingDetail | null | undefined }) {
+function FixStatus({ listingId, fix, listing }: { listingId: string; fix: HealthFixDetail; listing: ListingDetail | null | undefined }) {
   const can = useCan()
   // The same read as ValidationResults (one query): a stopped fix's step and words come from its events.
   const events = useFixEvents(listingId, fix)

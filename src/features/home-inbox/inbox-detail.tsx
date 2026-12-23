@@ -20,6 +20,7 @@ import { useListingResolution } from '@/features/listing-flow/api'
 import { AnswerCard, AnswerResult, type AnswerOutcome } from '@/features/photo-facts/answer-card'
 import { factKey, isBlockingTask, isPhotoQuestion, taskImageId } from '@/features/photo-facts/answer-spec'
 import { fieldLabel } from '@/features/listing-flow/format'
+import { HealthLink } from '@/features/listing-health/health-link'
 import { usePublishGate } from '@/features/listing-flow/publishing'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews } from '@/features/products/image-views'
@@ -54,6 +55,7 @@ import {
   itemKey,
   parseItemKey,
   isIdentifierTask,
+  isHealthIssue,
   isMarketplaceResponse,
   rawMarketplaceText,
   sentenceCase,
@@ -753,6 +755,7 @@ function IssuePane({ issue, position, product }: { issue: Issue; position: strin
               Open issue details
             </Link>
           </Button>
+          {isHealthIssue(issue) ? <HealthLink listingId={issue.listing_id} label="Open health" variant="secondary" /> : null}
           {product ? (
             <Button asChild variant="secondary" data-testid="issue-open-product">
               <Link to="/products/$productId" params={{ productId: product.id }}>

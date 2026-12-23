@@ -9,7 +9,10 @@ import {
   contentDimensions,
   coverageText,
   fieldLabel,
-  gateName,
+  healthCheckName,
+  HEALTH_CHECK_NAME,
+  evidenceSource,
+  evidenceText,
   isCritical,
   noChangeNeeded,
   notMeasuredText,
@@ -18,6 +21,7 @@ import {
   scoreText,
   SEVERITY_META,
   toNumber,
+  type CheckResult,
   type HealthReport,
 } from './health-model'
 
@@ -106,6 +110,10 @@ describe('ScoreSummary', () => {
     expect(screen.getByTestId('coverage-confidence').textContent).toContain('Low confidence: status data is 2 days old')
     expect(screen.getByText(/scan again or add the missing facts/i)).toBeTruthy()
     expect(screen.getByText('1 check did not count')).toBeTruthy()
+    // The check is named, never a bare code.
+    const notes = screen.getByRole('list', { name: 'Checks that did not count' })
+    expect(within(notes).getByText('Live and buyable')).toBeTruthy()
+    expect(notes.textContent).not.toContain('C01')
     expect(screen.getByText('(Data older than 24 hours)')).toBeTruthy()
   })
 
@@ -194,6 +202,98 @@ describe('CompliancePanel', () => {
   })
 })
 
+const evidence = (text: string, over: Partial<NonNullable<CheckResult['evidence']>[number]> = {}) => ({ text, source_type: 'kuinn_draft' as const, penalised: true, ...over })
+const result = (id: string, over: Partial<CheckResult> = {}): CheckResult => ({ id, result: 'score', status: 'fail', score: 0, source: 'code', evidence: [], ...over })
+
+describe('evidence', () => {
+  it('says where each kind of evidence comes from, with its field and the time it was read', () => {
+    expect(evidenceSource(evidence('x', { field_path: 'attributes.fabric_type' }))).toBe('Fabric type · Your draft')
+    expect(evidenceSource(evidence('x', { source_type: 'seller_entered' }))).toBe('You entered')
+    expect(evidenceSource(evidence('x', { source_type: 'kuinn_inferred' }))).toBe('Kuinn’s reading')
+    expect(evidenceSource(evidence('x', { source_type: 'marketplace_observed', fetched_at: '2026-12-09T10:00:00Z' }))).toMatch(/^Seen on the marketplace · .*Dec, \d\d:\d\d$/)
+    // No data has no source, and neither has a source this build does not know.
+    expect(evidenceSource(evidence('x', { source_type: 'unavailable' }))).toBe('')
+    expect(evidenceSource(evidence('x', { source_type: 'later' as never }))).toBe('')
+  })
+
+  it('makes only the field key readable, and leaves the rest of the text as sent', () => {
+    expect(evidenceText(evidence('Required attribute fabric_type is missing', { field_path: 'attributes.fabric_type' }))).toBe('Required attribute fabric type is missing')
+    expect(evidenceText(evidence('SKU ks_001 is refused', { field_path: 'attributes.color' }))).toBe('SKU ks_001 is refused')
+  })
+
+  it('a dimension lists its checks with outcome and evidence, closed by default', () => {
+    render(<DimensionBars dimensions={healthy.dimensions ?? []} confidence="high" />)
+    const title = within(screen.getByTestId('dimension-T'))
+    expect((title.getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    const checks = title.getByRole('list', { name: 'Checks for Title', hidden: true })
+    expect(checks.children).toHaveLength(4)
+    expect(checks.children[1]!.textContent).toContain('Key details in the title')
+    expect(checks.children[1]!.textContent).toContain('Failed')
+    expect(checks.children[1]!.textContent).toContain('Facts say fit_type=Straight; the title omits it')
+    expect(checks.children[1]!.textContent).toContain('Title · Your draft')
+    expect(checks.textContent).not.toContain('T03')
+  })
+
+  it('an issue card shows what its checks found: every missing attribute of a root-cause issue', () => {
+    const issue = { ...healthy.issues![0]!, check_ids: ['A01', 'S02'], recommendation: 'Fill the missing required attributes' }
+    const checks = [
+      result('A01', {
+        evidence: [
+          evidence('Required attribute fabric_type is missing', { field_path: 'attributes.fabric_type' }),
+          evidence('Required attribute fabric_type is missing', { field_path: 'attributes.fabric_type' }),
+          evidence('Colour is filled', { penalised: false }),
+        ],
+      }),
+      result('S02', { result: 'no_data', status: null, score: null, evidence: [evidence('The rules could not run', { source_type: 'unavailable', penalised: false })] }),
+      result('K01', { evidence: [evidence('Not of this issue')] }),
+    ]
+    render(<IssueCard issue={issue} position={2} checks={checks} />)
+    const card = screen.getByTestId('issue-card')
+    expect((within(card).getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    expect(within(card).getAllByText('Required attribute fabric type is missing')).toHaveLength(2)
+    expect(within(card).getByText('The rules could not run')).toBeTruthy()
+    expect(within(card).getByText('for fix 2')).toBeTruthy()
+    expect(card.textContent).toContain('Required attributes · Key details in the description')
+    // What did not cost the check points is no reason, and another check's evidence is not shown.
+    expect(card.textContent).not.toContain('Colour is filled')
+    expect(card.textContent).not.toContain('Not of this issue')
+    expect(card.textContent).not.toMatch(/A01|S02/)
+  })
+
+  it('shows the marketplace errors behind C02, and no control when there is no evidence', () => {
+    const issue = { ...healthy.issues![0]!, check_ids: ['C02'] }
+    const seen = { source_type: 'marketplace_observed' as const, fetched_at: '2026-12-09T10:00:00Z' }
+    const { rerender } = render(
+      <IssueCard issue={issue} checks={[result('C02', { evidence: [evidence('The marketplace reports an error on this listing', seen), evidence('The main image is missing', seen)] })]} />,
+    )
+    expect(screen.getByText('The main image is missing')).toBeTruthy()
+    expect(screen.getAllByText(/^Seen on the marketplace · /)).toHaveLength(2)
+    rerender(<IssueCard issue={issue} checks={[result('C02')]} />)
+    expect(screen.queryByTestId('check-evidence')).toBeNull()
+    rerender(<IssueCard issue={issue} />)
+    expect(screen.queryByTestId('check-evidence')).toBeNull()
+  })
+
+  it('the compliance panel says beside "Not checked" why, and keeps the other evidence closed', () => {
+    render(
+      <CompliancePanel
+        compliance={{ state: 'issues', coverage: '0.6', checks: ['C03', 'C05'] }}
+        results={[
+          result('C03', { evidence: [evidence('Title is longer than 200 characters')] }),
+          result('C05', { result: 'no_data', status: null, score: null, evidence: [evidence('The marketplace check could not run', { source_type: 'unavailable', penalised: false })] }),
+        ]}
+      />,
+    )
+    const list = screen.getByRole('list', { name: 'Compliance checks' })
+    expect(list.children[1]!.textContent).toContain('Not checked')
+    expect(list.children[1]!.textContent).toContain('The marketplace check could not run')
+    expect(list.textContent).not.toContain('Title is longer')
+    const closed = screen.getByTestId('check-evidence') as HTMLDetailsElement
+    expect(closed.open).toBe(false)
+    expect(closed.textContent).toContain('Title is longer than 200 characters')
+  })
+})
+
 describe('DimensionBars', () => {
   it('labels each content dimension as a meter, and says images are not scored in V2', () => {
     render(<DimensionBars dimensions={healthy.dimensions ?? []} confidence="medium" />)
@@ -236,12 +336,20 @@ describe('ScanScoreLine', () => {
   })
 })
 
-describe('notMeasuredText and gateName', () => {
-  it('words not-measured items and gate ids', () => {
+describe('notMeasuredText and healthCheckName', () => {
+  it('words not-measured items and check ids', () => {
     expect(notMeasuredText('images (V3)')).toBe('Images: not scored in V2')
     expect(notMeasuredText('sales and traffic')).toBe('Sales and traffic')
-    expect(gateName('C03')).toBe('Rule violations')
-    expect(gateName('T06')).toBe('T06')
+    expect(healthCheckName('C03')).toBe('Rule violations')
+    expect(healthCheckName('T06')).toBe('Title claims')
+    expect(healthCheckName('C05')).toBe('Marketplace format')
+    expect(healthCheckName('Z99')).toBe('Z99')
+  })
+
+  it('names every check of the plan once, as a topic', () => {
+    const ids = [['T', 8], ['S', 7], ['A', 8], ['K', 6], ['C', 5]].flatMap(([d, n]) => Array.from({ length: Number(n) }, (_, i) => `${d}0${i + 1}`))
+    expect(Object.keys(HEALTH_CHECK_NAME).sort()).toEqual(ids.sort())
+    expect(new Set(Object.values(HEALTH_CHECK_NAME)).size).toBe(ids.length)
   })
 })
 

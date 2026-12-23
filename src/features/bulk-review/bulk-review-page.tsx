@@ -22,7 +22,8 @@ import { describeError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
-import { Banner, BulkBar, LaCard, ProgressBar, Segmented, StatusChip } from '@/components/la'
+import { BandChip, Banner, BulkBar, LaCard, ProgressBar, ProvisionalTag, Segmented, StatusChip } from '@/components/la'
+import { confidenceWord, isProvisional, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
@@ -51,7 +52,7 @@ import { fetchListingsPage, usePublishListings, useReviewListings } from '@/feat
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
-import type { Product } from '@/features/products-add/catalog-model'
+import { isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -98,6 +99,7 @@ const columns = col.columns([
     ),
   }),
   col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
+  col.display({ id: 'health', header: 'Health', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
     id: 'open',
@@ -129,6 +131,26 @@ function RowChip({ row }: { row: ReviewRow }) {
   return <StatusChip status={chip.status}>{chip.label}</StatusChip>
 }
 
+/**
+ * The listing's newest health scan, as the Products list shows it: the score beside its band,
+ * Provisional on low confidence, no number under an ungraded band, "Not scanned" without a scan.
+ */
+function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
+  const h = row.latest_health
+  if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
+  return (
+    <span
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
+      data-testid="health-cell"
+      title={h.confidence ? `${confidenceWord(h.confidence)} confidence` : undefined}
+    >
+      {isGradedHealth(h) ? <b className="text-small font-semibold text-ink tabular-nums">{scoreText(h.score)}</b> : null}
+      <BandChip band={(h.band ?? 'unknown') as Band} />
+      {isProvisional(h.confidence) ? <ProvisionalTag /> : null}
+    </span>
+  )
+}
+
 function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selected: boolean; toggle: (v: boolean) => void; canSelect: boolean }) {
   return (
     <LaCard pad="sm" emphasis={selected ? 'selected' : 'default'} className="flex items-start gap-3">
@@ -139,6 +161,10 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
           {mpName(row.marketplace)} · {clock(row.updated_at)}
         </p>
         <PublishNote category={row.category} marketplace={row.marketplace} />
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
+          <span className="shrink-0">Health</span>
+          <RowHealth row={row} />
+        </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <RowChip row={row} />
           <Link to="/listings/$listingId/review" params={{ listingId: row.id }} className="text-small font-semibold text-brand hover:underline">

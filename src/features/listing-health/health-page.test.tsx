@@ -166,7 +166,13 @@ describe('HealthPage', () => {
     })
     const banner = await screen.findByTestId('critical-banner')
     expect(banner.textContent).toContain('Critical')
-    expect(banner.textContent).toContain('T06')
+    // The gate is named, never a bare code.
+    expect(banner.textContent).toContain('Blocking checks: Title claims')
+    expect(banner.textContent).not.toContain('T06')
+    // The report's own evidence is behind the first fix's closed "See why".
+    const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
+    expect((within(first).getByTestId('check-evidence') as HTMLDetailsElement).open).toBe(false)
+    expect(within(first).getByText("'Organic' is not backed by a certification fact")).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!.getAttribute('data-severity')).toBe('critical')
   })
 
@@ -339,6 +345,70 @@ describe('HealthPage', () => {
     const changed = screen.getByRole('list', { name: 'Changed fields' })
     expect(changed.textContent).toContain('Organic cotton kurta set')
     expect(screen.queryByRole('button', { name: /^approve|^publish/i })).toBeNull()
+  })
+
+  describe('the text before and after a fix', () => {
+    const fix = {
+      id: 'f1',
+      listing_id: 'l1',
+      state: 'validated',
+      before_version_id: 'v0',
+      after_version_id: 'v1',
+      before_scan_id: 's1',
+      after_scan_id: 's1',
+      proposed_at: '2026-12-09T10:01:00Z',
+      changed_paths: ['content.title', 'content.description'],
+    }
+    const changes = [
+      { path: 'content.title', before: 'Kurta set', after: 'Cotton kurta set for women' },
+      { path: 'content.description', before: null, after: 'A cotton kurta set.' },
+    ]
+    const open = async (over: Record<string, unknown>) => {
+      setup({
+        // The list never carries the text; only the single read does.
+        'GET /listing-health/fixes': () => json(200, page([fix])),
+        'GET /listing-health/fixes/f1': () => json(200, { ...fix, ...over }),
+        'GET /listing-health/fixes/f1/history': () => json(200, { listing_id: 'l1', fix_id: 'f1', events: [] }),
+      })
+      return screen.findByRole('list', { name: 'Changed fields' })
+    }
+
+    it.each([
+      ['a current fix', { changes }],
+      ['a fix the listing has moved on from', { changes, state: 'verify_failed', verify_failed_reason: 'superseded', after_version_id: 'v-old' }],
+    ])('shows both texts per field for %s', async (_, over) => {
+      const list = await open(over)
+      const [title, description] = [...list.children] as HTMLElement[]
+      expect(within(title!).getAllByRole('term').map((t) => t.textContent)).toEqual(['Before', 'After'])
+      expect(within(title!).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Kurta set', 'Cotton kurta set for women'])
+      expect(within(description!).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Empty', 'A cotton kurta set.'])
+      expect(screen.getByTestId('before-after').textContent).not.toContain('can’t be shown')
+      expect(list.textContent).not.toContain('The new text can’t be shown here.')
+    })
+
+    it('says the earlier text can’t be shown when the backend does not send it', async () => {
+      const list = await open({})
+      expect(within(list).queryAllByRole('term')).toHaveLength(0)
+      expect(list.textContent).toContain('Organic cotton kurta set')
+      expect(screen.getByTestId('before-after').textContent).toContain('The earlier text is kept with the fix. It can’t be shown here yet.')
+    })
+
+    it.each([
+      ['no changes', {}, 2],
+      ['one field left out of changes', { changes: changes.slice(0, 1) }, 1],
+    ])('says the new text can’t be shown once the listing has moved on, with %s', async (_, over, missing) => {
+      const list = await open({ ...over, state: 'verify_failed', verify_failed_reason: 'superseded', after_version_id: 'v-old' })
+      expect(within(list).getAllByText('The new text can’t be shown here.')).toHaveLength(missing)
+      // Review and the current listing hold another version's text, not this fix's.
+      expect(list.textContent).not.toContain('Review')
+      expect(list.textContent).not.toContain('Organic cotton kurta set')
+    })
+
+    it('keeps the line while one changed field has no text', async () => {
+      const list = await open({ changes: changes.slice(0, 1) })
+      expect(within(list).getAllByRole('term')).toHaveLength(2)
+      expect(screen.getByTestId('before-after').textContent).toContain('Some of the earlier text is kept with the fix but can’t be shown here.')
+    })
   })
 
   it('says the brand could not be read instead of "not on" when GET /tenants/me fails', async () => {

@@ -509,8 +509,14 @@ export function positionLabel(items: readonly InboxItem[], key: string): string 
 /* Issues: presentation                                                                            */
 /* ---------------------------------------------------------------------------------------------- */
 
-/** Short title for an issue row: the humanized error code ("Value not allowed"). */
-export const issueTitle = (i: Pick<Issue, 'error_code'>) => humanizeCode(i.error_code)
+/** An issue a listing health scan (or its fix) opened: it is explained on the listing's health page. */
+export const isHealthIssue = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => i.source === 'health' || i.error_code === 'HEALTH_CONTENT_WEAK'
+
+/**
+ * Short title for an issue row: the humanized error code ("Value not allowed"). A health issue reads
+ * "Listing health", never its code ("Health content weak").
+ */
+export const issueTitle = (i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source'>>) => (isHealthIssue(i) ? 'Listing health' : humanizeCode(i.error_code))
 
 type LaneFields = Partial<Pick<Issue, 'resolution' | 'lane' | 'marketplace' | 'resolved_at'>>
 
