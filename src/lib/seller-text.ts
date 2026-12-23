@@ -12,3 +12,8 @@ export function withoutApiText(text: string): string {
   // only around what was taken out: "gender (PATCH ...)." -> "gender."
   return out === text ? text : out.replace(/\s+([.,;:])/g, '$1').trim()
 }
+
+/** MRP, SKU, HSN and GST in capitals, however a key or a server sentence writes them ("mrp is required"). */
+export function withAcronyms(text: string): string {
+  return text.replace(/\b(?:mrp|sku|hsn|gst)\b/gi, (w) => w.toUpperCase())
+}

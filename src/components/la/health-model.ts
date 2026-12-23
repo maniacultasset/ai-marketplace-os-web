@@ -11,6 +11,7 @@
  * A value this build does not know yet reads neutrally through `lookup`, so no screen crashes on it.
  */
 import type { Schema } from '@/api/types'
+import { withAcronyms } from '@/lib/seller-text'
 
 export type HealthReport = Schema<'HealthReportOut'>
 export type ContentQuality = Schema<'ContentQuality'>
@@ -171,6 +172,7 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
   clear: { label: 'Clear', glyph: '●', tone: 'success', line: 'No open compliance or status issue.' },
   // "Issues" can still sit beside a listing that is blocked elsewhere (a V1 gate such as a missing
   // barcode), so this line never says the listing is not blocked; the Review screen owns that answer.
+  // Under the Critical banner, which already says the listing is blocked, `complianceLine` drops it.
   issues: {
     label: 'Issues',
     glyph: '▲',
@@ -189,6 +191,13 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
     tone: 'neutral',
     line: 'No compliance or status check could run on this scan, so this is not a pass.',
   },
+}
+
+/** The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above says the listing is blocked. */
+export function complianceLine(state: ComplianceState, { hasChecks, critical }: { hasChecks: boolean; critical: boolean }): string {
+  if (critical && state === 'issues') return hasChecks ? 'Compliance problems found. See each check below.' : 'Compliance problems found.'
+  const meta = complianceMeta(state)
+  return !hasChecks && meta.lineNoChecks ? meta.lineNoChecks : meta.line
 }
 
 const COMPLIANCE_FALLBACK = { ...UNKNOWN_META, line: 'Kuinn could not read this compliance state, so this is not a pass.' }
@@ -291,6 +300,18 @@ export const HEALTH_CHECK_NAME: Record<string, string> = {
 export const healthCheckName = (id: string) => lookup<string>(HEALTH_CHECK_NAME, id, id)
 
 /**
+ * An issue's recommendation as the seller reads it. A leading "Fix what fails A01:" goes when the
+ * code is a check this build names (the card and the banner already say which check it is); any other
+ * code stays, so nothing is hidden by a guess. Field keys lose their underscores, MRP is in capitals.
+ */
+export function recommendationText(text: string): string {
+  const m = /^Fix what fails ([A-Z]\d{2}):\s*(\S[\s\S]*)$/.exec(text)
+  const said = m && Object.hasOwn(HEALTH_CHECK_NAME, m[1]!) ? m[2]! : text
+  const plain = withAcronyms(said.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (key) => key.replace(/_/g, ' ')))
+  return plain ? plain[0]!.toUpperCase() + plain.slice(1) : text
+}
+
+/**
  * One check's outcome as a glyph and a word, from the report's dimensions. A check
  * the server did not run (`not_applicable`, e.g. live status on a draft, or `no_data`) says so,
  * so its name never reads as a pass. `undefined` when the report has no result for the id.
@@ -383,12 +404,24 @@ export function notMeasuredText(item: string): string {
  */
 export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids'>) => issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id))
 
-/** Effort 1-3 (2.6): who does the work. */
-export function effortText(effort: number): string {
-  if (effort <= 1) return 'Kuinn can fix this now'
-  if (effort === 2) return 'Needs an answer from you'
-  return 'Needs new photos or documents'
+/** The checks a missing or unclear product fact fails: Kuinn asks the seller for it (`FIX_ROUTES`). */
+const FACT_CHECKS: ReadonlySet<string> = new Set(['A01', 'A02', 'A04'])
+
+/**
+ * Who does the work. Effort 1-3 is the server's (2.6), but effort 1 also comes with problems Kuinn
+ * never rewrites, such as a missing MRP: those say they need the seller.
+ */
+export function whoText(issue: Pick<HealthIssue, 'effort' | 'check_ids' | 'root_cause'>): string {
+  if (issue.effort > 2) return 'Needs new photos or documents'
+  if (issue.effort === 2) return 'Needs an answer from you'
+  if (kuinnCanFix(issue)) return 'Kuinn can fix this now'
+  const missingFact = issue.root_cause === 'facts_incomplete' || issue.root_cause === 'required_attribute_missing' || issue.check_ids.some((id) => FACT_CHECKS.has(id))
+  return missingFact ? 'Needs an answer from you' : 'Needs you'
 }
+
+/** The issue waits for the seller in the Inbox: only Critical and High ones are listed there. */
+export const waitsInInbox = (issue: Pick<HealthIssue, 'severity' | 'effort' | 'check_ids'>) =>
+  (issue.severity === 'critical' || issue.severity === 'high') && (issue.effort > 1 || !kuinnCanFix(issue))
 
 /** "No change needed" (2.6): no issue reaches Medium. A filter on the server's severities, never a score. */
 export function noChangeNeeded(issues: readonly Pick<HealthIssue, 'severity'>[] | null | undefined): boolean {

@@ -24,6 +24,7 @@ import {
   bandMeta,
   checkOutcomeMeta,
   COMPLIANCE_META,
+  complianceLine,
   complianceMeta,
   COMPLIANCE_UNGRADED_LINE,
   confidenceWord,
@@ -31,7 +32,6 @@ import {
   coverageReason,
   coverageText,
   dimensionName,
-  effortText,
   evidenceSource,
   evidenceText,
   fieldLabel,
@@ -43,6 +43,7 @@ import {
   LOW_COVERAGE_LINE,
   percentText,
   PROVISIONAL_LINE,
+  recommendationText,
   rootCauseText,
   scoreSentence,
   scoreShown,
@@ -51,6 +52,7 @@ import {
   shownBand,
   toNumber,
   ungradedReason,
+  whoText,
   whyEvidence,
   type Band,
   type CheckResult,
@@ -375,16 +377,18 @@ export function CompliancePanel({
   compliance,
   hardGates = [],
   results = [],
+  critical = false,
   className,
 }: {
   compliance: Pick<ComplianceStatus, 'coverage' | 'checks'> & { state: ComplianceState }
   hardGates?: readonly string[]
   /** The report's C-dimension check results, for each check's outcome word and evidence. */
   results?: readonly CheckResult[]
+  /** The report is Critical: the page's banner says the listing is blocked, so this card never points elsewhere for it. */
+  critical?: boolean
   className?: string
 }) {
-  const meta = complianceMeta(compliance.state)
-  const line = !compliance.checks?.length && meta.lineNoChecks ? meta.lineNoChecks : meta.line
+  const line = complianceLine(compliance.state, { hasChecks: !!compliance.checks?.length, critical })
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   const byId = new Map(results.map((r) => [r.id, r]))
   const shown = (compliance.checks ?? []).flatMap((id) => byId.get(id) ?? [])
@@ -497,27 +501,31 @@ export function DimensionBars({
 /**
  * One fix-list item. `position` is its place in the server's order (1-based); the card never
  * re-sorts. `checks` are the report's check results: the card shows the evidence of its own ones
- * under "See why". `action` is optional (Fix with Kuinn lives on the page, not here).
+ * under "See why". `inbox` is the page's link to the Inbox, for an issue that waits for the seller.
+ * `action` is optional (Fix with Kuinn lives on the page, not here).
  */
 export function IssueCard({
   issue,
   position,
   checks = [],
+  inbox,
   action,
   className,
 }: {
   issue: HealthIssue
   position?: number
   checks?: readonly CheckResult[]
+  inbox?: ReactNode
   action?: ReactNode
   className?: string
 }) {
+  const recommendation = recommendationText(issue.recommendation)
   return (
     <article
       className={cn('rounded-tile border border-line bg-surface p-4', issue.severity === 'critical' && 'border-danger-line', className)}
       data-testid="issue-card"
       data-severity={issue.severity}
-      aria-label={`${position ? `Fix ${position}: ` : ''}${issue.recommendation}`}
+      aria-label={`${position ? `Fix ${position}: ` : ''}${recommendation}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         {position ? (
@@ -528,7 +536,7 @@ export function IssueCard({
         <SeverityChip severity={issue.severity} />
         <TagChip tone="tag">{issueLabel(issue.label)}</TagChip>
       </div>
-      <p className="mt-2 text-body font-semibold text-ink">{issue.recommendation}</p>
+      <p className="mt-2 text-body font-semibold text-ink">{recommendation}</p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-small text-ink-2 sm:grid-cols-[auto_1fr]">
         {rootCauseText(issue.root_cause) ? (
           <>
@@ -537,7 +545,10 @@ export function IssueCard({
           </>
         ) : null}
         <dt className="text-ink-3">Who</dt>
-        <dd>{effortText(issue.effort)}</dd>
+        <dd>
+          {whoText(issue)}
+          {inbox ? <> · {inbox}</> : null}
+        </dd>
         {issue.fix ? (
           <>
             <dt className="text-ink-3">Changes</dt>
