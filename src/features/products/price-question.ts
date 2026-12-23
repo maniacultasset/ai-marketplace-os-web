@@ -32,6 +32,12 @@ export function priceQuestion(task: Task): PriceQuestion | null {
   return { field, productId: task.product_id, name: NAME[field], verb, label: `${verb} ${NAME[field]}` }
 }
 
+/** A missing price that is on the product by now: only a new version of the listing uses it. */
+export function priceGiven(task: Task, product: Partial<Record<PriceField, string | null>> | null | undefined): boolean {
+  const q = priceQuestion(task)
+  return q?.verb === 'Add' && !!product?.[q.field]
+}
+
 /** The product page with its editor open on that price. */
 export function priceEditLink(q: Pick<PriceQuestion, 'field' | 'productId'>) {
   return { to: '/products/$productId' as const, params: { productId: q.productId }, search: { edit: q.field } }

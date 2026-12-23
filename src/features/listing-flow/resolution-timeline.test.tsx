@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { at, attempt, resolution } from '@/test/resolution-fixtures'
+import { priceQuestion } from '@/features/products/price-question'
 import { resolutionView, type Resolution } from './resolution-model'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -69,6 +70,25 @@ describe('ResolutionCard ("What Kuinn did")', () => {
     expect(within(step).getByTestId('resolution-needs-you').textContent).toContain('Fabric type')
   })
 
+  it('a price the marketplace asked for is set on the product, not in the Inbox', () => {
+    card(
+      resolution({
+        state: 'needs_you',
+        attempts: [
+          attempt({
+            failed: [
+              { field: 'facts.mrp', message: 'The MRP is required.', lane: 'seller', cause: 'seller_fact' },
+              { field: 'attributes.fabric_type', message: 'Fabric type is required.', lane: 'seller', cause: 'seller_fact' },
+            ],
+          }),
+        ],
+      }),
+    )
+    const [mrp, fabric] = within(screen.getByTestId('resolution-needs-you')).getAllByRole('listitem')
+    expect(mrp!.textContent).toBe('MRPSet it on the product.')
+    expect(fabric!.textContent).toContain('in your Inbox.')
+  })
+
   it('10 attempts: the newest three, oldest first, and the rest one click away', async () => {
     const attempts = Array.from({ length: 10 }, (_, i) => attempt({ number: 10 - i, at: at(20 - i), outcome: i === 0 ? 'pending' : 'rejected' }))
     card(resolution({ state: 'resubmitted', cycles_used: 3, attempts }))
@@ -102,6 +122,18 @@ describe('ResolutionActionLink', () => {
   it('opens the question in the Inbox', () => {
     render(<ResolutionActionLink action={{ kind: 'answer', taskId: '11111111-1111-1111-1111-111111111111' }} listingId="l1" marketplace="amazon" />)
     expect(screen.getByTestId('resolution-answer').getAttribute('href')).toBe('/inbox?item=task%3A11111111-1111-1111-1111-111111111111')
+  })
+
+  it('opens the price field in the product editor when the question is a price', () => {
+    const price = priceQuestion({ kind: 'missing_fact', product_id: 'p1', target_path: 'facts.mrp', question: 'Add the mrp on the product.' })
+    const action = { kind: 'answer', taskId: 't1' } as const
+    const { unmount } = render(<ResolutionActionLink action={action} listingId="l1" marketplace="amazon" productId="p1" price={price} />)
+    expect(screen.getByTestId('resolution-answer').textContent).toBe('Add the MRP')
+    expect(screen.getByTestId('resolution-answer').getAttribute('href')).toBe('/products/p1?edit=mrp')
+    unmount()
+    // Someone who cannot edit the product still gets the question itself.
+    render(<ResolutionActionLink action={action} listingId="l1" marketplace="amazon" productId={null} price={price} />)
+    expect(screen.getByTestId('resolution-answer').getAttribute('href')).toBe('/inbox?item=task%3At1')
   })
 
   it('names the marketplace step', () => {

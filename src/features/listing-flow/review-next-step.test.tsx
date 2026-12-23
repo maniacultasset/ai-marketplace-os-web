@@ -1,10 +1,10 @@
 /**
- * Review's bottom bar while Approve is off: the reason in words and the same next step as "What
- * Kuinn did". The real route tree over a fake API.
+ * Review's next step: while Approve is off the bottom bar says why, with the same step as "What
+ * Kuinn did"; a price question goes straight to its field. The real route tree over a fake API.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
@@ -144,5 +144,33 @@ describe('why Approve is off, beside the button', () => {
     await vi.waitFor(() => expect(screen.getByTestId('approve').getAttribute('aria-disabled')).toBeNull(), wait)
     expect(screen.queryByTestId('approve-off')).toBeNull()
     expect(screen.getByText('Publishing sends Amazon only.')).toBeTruthy()
+  }, 20_000)
+})
+
+describe('a price question goes straight to the field', () => {
+  const mrp = question('q1', { target_path: 'facts.mrp', question: 'Add the mrp on the product.' })
+  const selling = question('q2', { target_path: 'facts.selling_price', question: 'Add the selling price on the product.' })
+
+  it('on the card, in the bar and on each checks row; any other question still opens the Inbox', async () => {
+    open({ tasks: [selling, mrp, question('q3')] })
+    const card = await screen.findByTestId('resolution-answer', {}, wait)
+    expect(card.textContent).toBe('Add the MRP')
+    expect(card.getAttribute('href')).toBe('/products/p1?edit=mrp')
+    const bar = screen.getByTestId('approve-off-link')
+    expect([bar.textContent, bar.getAttribute('href')]).toEqual(['Add the MRP', '/products/p1?edit=mrp'])
+    const rows = within(await screen.findByTestId('gates-questions', {}, wait)).getAllByRole('link')
+    expect(rows.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Add the selling price', '/products/p1?edit=selling_price'],
+      ['Add the MRP', '/products/p1?edit=mrp'],
+      ['Answer in the Inbox', '/inbox?view=questions'],
+    ])
+  }, 20_000)
+
+  it('once the price is on the product, asks to generate again instead of asking for it twice', async () => {
+    open({ tasks: [mrp], product: { mrp: '1999.00' } })
+    expect((await screen.findByTestId('approve-off-link', {}, wait)).textContent).toBe('Generate again')
+    expect(screen.queryByTestId('resolution-answer')).toBeNull()
+    expect(screen.queryByTestId('gates-questions')).toBeNull()
+    expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.')
   }, 20_000)
 })

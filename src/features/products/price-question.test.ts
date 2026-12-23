@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { priceEditLink, priceQuestion } from './price-question'
+import { priceEditLink, priceGiven, priceQuestion } from './price-question'
 
 const task = (over: Partial<Parameters<typeof priceQuestion>[0]> = {}) => ({
   kind: 'missing_fact' as const,
@@ -32,5 +32,18 @@ describe('priceQuestion', () => {
     { kind: 'image_replacement' as const },
   ])('leaves every other question alone: %o', (over) => {
     expect(priceQuestion(task(over))).toBeNull()
+  })
+})
+
+describe('priceGiven', () => {
+  it('a missing price is given once the product has it', () => {
+    expect(priceGiven(task(), { mrp: null })).toBe(false)
+    expect(priceGiven(task(), { mrp: '1999.00' })).toBe(true)
+    expect(priceGiven(task({ target_path: 'facts.selling_price' }), { mrp: '1999.00', selling_price: null })).toBe(false)
+  })
+
+  it('a refused price still needs a look, and an unread product answers nothing', () => {
+    expect(priceGiven(task({ question: 'Check the mrp and the selling price on the product.' }), { mrp: '1999.00' })).toBe(false)
+    expect(priceGiven(task(), undefined)).toBe(false)
   })
 })

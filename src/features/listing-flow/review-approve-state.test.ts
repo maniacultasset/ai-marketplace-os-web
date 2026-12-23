@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approveOffAction, approveOffReason, reviewApproveState } from './review-model'
+import { answerStep, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
 
 const on = { show: true, enabled: true } as const
 const off = { show: true, enabled: false, reason: 'You edited this version, so another reviewer must approve it.' } as const
@@ -48,5 +48,28 @@ describe('why Approve is off, in the bottom bar', () => {
   it('offers no step on a listing that is not stuck', () => {
     expect(approveOffAction('approved', { kind: 'marketplace', taskId: 't1' }, [])).toBeNull()
     expect(approveOffAction('published', { kind: 'change' }, [])).toBeNull()
+  })
+})
+
+describe('answerStep: where "answer" goes', () => {
+  const ask = (id: string, target_path: string, question = 'Add it on the product.') => ({ id, kind: 'missing_fact' as const, product_id: 'p1', target_path, question })
+  const color = ask('c', 'facts.attributes.color')
+  const selling = ask('s', 'facts.selling_price')
+  const mrp = ask('m', 'facts.mrp')
+
+  it('opens the price field for a price, MRP first', () => {
+    expect(answerStep(['s', 'm'], [selling, mrp], {})).toMatchObject({ given: false, price: { field: 'mrp', label: 'Add the MRP' } })
+    expect(answerStep(['s', 'm'], [selling, mrp], { mrp: '1999.00' })).toMatchObject({ given: false, taskId: 's', price: { field: 'selling_price' } })
+  })
+
+  it('opens the Inbox for any other question, and for one that is not loaded', () => {
+    expect(answerStep(['c'], [color], {})).toEqual({ given: false, taskId: 'c', price: null })
+    expect(answerStep(['x'], [mrp], {})).toEqual({ given: false, taskId: 'x', price: null })
+    expect(answerStep([], [], {})).toEqual({ given: false, taskId: null, price: null })
+  })
+
+  it('is given once every price asked for is on the product', () => {
+    expect(answerStep(['s', 'm'], [selling, mrp], { mrp: '1999.00', selling_price: '999.00' })).toEqual({ given: true })
+    expect(answerStep(['m', 'c'], [mrp, color], { mrp: '1999.00' })).toEqual({ given: false, taskId: 'c', price: null })
   })
 })

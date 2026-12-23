@@ -13,6 +13,7 @@ import { StatusChip, TagChip } from '@/components/la/status-chip'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { GtinExemptionHelp } from '@/features/products/gtin-exemption'
+import { priceEditLink, type PriceQuestion } from '@/features/products/price-question'
 import { cn } from '@/lib/utils'
 import { RewrittenBadge } from './auto-fix'
 import { clock, mpName } from './format'
@@ -131,7 +132,7 @@ function StepBody({ step, marketplace, current }: { step: ResolutionStep; market
         <Section title="What needs you" testId="resolution-needs-you">
           {step.needsYou.map((f, i) => (
             <Line key={`${f.fieldPath}:${i}`} field={f.field} fieldPath={f.fieldPath}>
-              Answer the question about this in your Inbox.
+              {/(?:^|\.)(?:mrp|selling_price)$/.test(f.fieldPath) ? 'Set it on the product.' : 'Answer the question about this in your Inbox.'}
             </Line>
           ))}
         </Section>
@@ -185,18 +186,27 @@ export function ResolutionActionLink({
   marketplace,
   productId = null,
   inline = false,
+  price = null,
 }: {
   action: ResolutionAction
   listingId: string
   marketplace: string
   productId?: string | null
   inline?: boolean
+  /** The open question is this price: the step opens its field in the product editor (Review). */
+  price?: PriceQuestion | null
 }) {
   const mp = mpName(marketplace)
   const look = (variant: 'primary' | 'secondary') => (inline ? 'link' : variant)
   const testId = (id: string) => (inline ? 'approve-off-link' : id)
   switch (action.kind) {
     case 'answer':
+      if (price && productId)
+        return (
+          <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-answer')}>
+            <Link {...priceEditLink(price)}>{price.label}</Link>
+          </Button>
+        )
       return (
         <Button size="sm" variant={look('primary')} asChild data-testid={testId('resolution-answer')}>
           <Link to="/inbox" search={action.taskId ? { item: `task:${action.taskId}` } : { view: 'questions' }}>
