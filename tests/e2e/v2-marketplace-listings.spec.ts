@@ -111,7 +111,10 @@ test.describe('V2 marketplace listings', V2, () => {
     await expect(cell.getByTestId('check-health')).toBeVisible({ timeout: 60_000 })
     if (status !== 'succeeded') {
       await expect(cell.getByTestId('check-note')).toBeVisible()
-      if (status === 'failed') {
+      // A check whose job ended early is in no list, so only a listed failure has its link after a reload.
+      const past = await page.request.get(`/api/v1/listing-health/scans?snapshot_id=${id}&limit=1`, { headers: auth(token) })
+      const newest = ((await past.json()) as PageBody<{ id: string; status: string }>).data[0]
+      if (newest?.id === scan.id && newest.status === 'failed') {
         // After a reload the row does not know the reason; its report page does.
         await page.reload()
         await cell.getByTestId('see-report').click()

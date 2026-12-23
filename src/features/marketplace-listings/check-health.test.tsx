@@ -144,6 +144,16 @@ describe('Check health on a row', () => {
     expect(calls.filter((x) => x.path === '/listings')).toHaveLength(1)
   })
 
+  it('a Kuinn row whose finished check has no band still ends its loading', async () => {
+    setup({
+      'GET /listing-health/snapshots': () => json(200, page([snap('s1', { in_kuinn: true, listing_id: 'l1' })])),
+      'GET /listing-health/scans': () => json(200, page([scan('A', 's1', 'succeeded', { band: null, score: null })])),
+      'GET /listings': () => json(200, page([{ id: 'l1', status: 'published', latest_health: null }])),
+    })
+    const [a] = await cells()
+    await waitFor(() => expect(a!.textContent).toContain('Not checked since the last read'))
+  })
+
   it('two quick presses start one check, which the row follows to its score', async () => {
     let done = false
     const { calls } = setup({

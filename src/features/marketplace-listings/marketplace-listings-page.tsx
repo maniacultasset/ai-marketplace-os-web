@@ -324,8 +324,12 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const checks = useSnapshotChecks()
   const recent = useRecentScans()
   const known = useMemo(() => scansBySnapshot(recent.data?.rows ?? []), [recent.data])
-  // The Kuinn rows whose own read has no finished check show the listing's newest one instead.
-  const kuinnHealth = useKuinnHealth(!recent.isPending && list.rows.some((s) => s.in_kuinn && !known.has(s.id)))
+  // The Kuinn rows with nothing to show for their own read show the listing's newest check instead.
+  const nothingOwn = (s: ListingSnapshot) => {
+    const own = checkView(undefined, known.get(s.id))
+    return !own.score && !own.note
+  }
+  const kuinnHealth = useKuinnHealth(!recent.isPending && list.rows.some((s) => s.in_kuinn && nothingOwn(s)))
   const canCheck = useScanSelectedShown() && !checks.hidden
   const [selection, setSelection] = useState<RowSelectionState>({})
   /** The selection being asked for (its size), then the rows as they were asked for: a check can replace the read it was asked of. */
