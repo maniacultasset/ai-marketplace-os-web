@@ -329,7 +329,13 @@ function NewAccountForm({
             className={TOUCH_TEXT}
             aria-invalid={!!errors.display_name}
             aria-describedby={fieldHintId('invite-name')}
-            {...form.register('display_name', { deps: ['password'] })}
+            {...form.register('display_name', {
+              // A password refused for holding the name is checked again as the name changes. Only then:
+              // a password box nobody has reached must not show an error.
+              onChange: () => {
+                if (errors.password) void form.trigger('password')
+              },
+            })}
           />
         </LaField>
         <LaField label="Password" htmlFor="invite-password" error={errors.password?.message} submitCount={submitCount}>
