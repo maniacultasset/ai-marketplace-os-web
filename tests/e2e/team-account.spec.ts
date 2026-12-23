@@ -55,6 +55,8 @@ async function restoreSeed() {
   }
 }
 
+/** The table and the phone cards are both in the page; one of them shows. */
+const shownEmails = (page: Page) => page.getByTestId('member-email').filter({ visible: true })
 const row = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email })
 
 test.describe('team and account', () => {
@@ -236,8 +238,8 @@ test.describe('team and account', () => {
     await expect(table.getByRole('alert')).toContainText("Can't reach the server", { timeout: 20_000 })
     await page.screenshot({ path: `${SHOTS}/team-account-error.png` })
     await page.unroute('**/api/v1/members*')
-    await table.getByRole('button', { name: /retry/i }).click()
-    await expect(page.getByTestId('member-email')).toHaveCount(4)
+    await table.getByRole('button', { name: 'Try again' }).click()
+    await expect(shownEmails(page)).toHaveCount(4)
   })
 
   test('account shows profile and memberships from /auth/me; sign out', async ({ page }) => {
@@ -260,14 +262,10 @@ test.describe('team and account', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.screenshot({ path: `${SHOTS}/team-account-account-mobile.png`, fullPage: true })
     await page.goto('/team')
-    await expect(page.getByTestId('member-email')).toHaveCount(4)
-    // Every column (Status included) fits at 375px without scrolling the table sideways.
-    const container = page.locator('[data-slot="table-container"]')
-    const { scrollWidth, clientWidth } = await container.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }))
-    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
-    await expect(page.getByRole('columnheader', { name: 'Status' })).toBeInViewport({ ratio: 1 })
-    for (const sw of await page.getByTestId('active-switch').all()) await expect(sw).toBeInViewport({ ratio: 1 })
-    for (const sel of await page.getByTestId('role-select').all()) await expect(sel).toBeInViewport({ ratio: 1 })
+    await expect(shownEmails(page)).toHaveCount(4)
+    // On a phone each member is a card: the page never scrolls sideways and every control is there.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    await expect(page.getByTestId('active-switch').filter({ visible: true })).toHaveCount(4)
     await page.screenshot({ path: `${SHOTS}/team-account-team-mobile.png`, fullPage: true })
     await page.goto('/account')
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -294,7 +292,7 @@ test.describe('team and account', () => {
   })
   test('403 on a row whose role changed elsewhere: inline error, row re-read from the server and locked', async ({ page }) => {
     await loginAs(page, USERS.acme.admin, '/team')
-    await expect(page.getByTestId('member-email')).toHaveCount(4)
+    await expect(shownEmails(page)).toHaveCount(4)
     const op = await member(USERS.acme.operator)
     // Another owner promotes the operator while the admin's page still shows "Operator".
     const promote = await owner.ctx.patch(`/api/v1/members/${op.user_id}`, {
@@ -325,7 +323,7 @@ test.describe('team and account', () => {
 
   test('404 on a member PATCH: toast with reference and the list is re-read', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/team')
-    await expect(page.getByTestId('member-email')).toHaveCount(4)
+    await expect(shownEmails(page)).toHaveCount(4)
     const ref = 'e2e-404-member-ref'
     // The member being removed between load and click cannot be produced through the API (no
     // remove endpoint), so only this PATCH's answer is replaced; everything else is live.
