@@ -48,8 +48,8 @@ import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
 import { AdoptDialog, AdoptResults, useAdoptFlow } from './adopt'
 import { useCatalogImportEnabled, useSnapshots, useStartCatalogImport } from './api'
-import { useRecentScans, useSnapshotChecks } from './checks-api'
-import { checkView, scansBySnapshot } from './checks-model'
+import { useKuinnHealth, useRecentScans, useSnapshotChecks } from './checks-api'
+import { checkView, scansBySnapshot, uncheckedView } from './checks-model'
 import { HealthCell } from './health-cell'
 import {
   importJobView,
@@ -320,6 +320,8 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   const checks = useSnapshotChecks()
   const recent = useRecentScans()
   const known = useMemo(() => scansBySnapshot(recent.data?.rows ?? []), [recent.data])
+  // The Kuinn rows whose own read has no finished check show the listing's newest one instead.
+  const kuinnHealth = useKuinnHealth(!recent.isPending && list.rows.some((s) => s.in_kuinn && !known.has(s.id)))
   const canCheck = useScanSelectedShown() && !checks.hidden
   const [selection, setSelection] = useState<RowSelectionState>({})
   /** The selection being asked for (its size), then the listings whose checks the result lists. */
@@ -383,10 +385,12 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
   }
 
   const itemOf = new Map(checks.items.map((i) => [i.targetId, i]))
+  const scansRead = { data: recent.data?.rows ?? null, failed: recent.isError, truncated: !!recent.data?.truncated }
+  const kuinnRead = { data: kuinnHealth.data?.byId ?? null, failed: kuinnHealth.isError, truncated: !!kuinnHealth.data?.truncated }
   const healthCell = (s: ListingSnapshot) => (
     <HealthCell
       view={checkView(itemOf.get(s.id), known.get(s.id))}
-      checks={recent.data ? 'ready' : recent.isError ? 'error' : 'loading'}
+      unchecked={uncheckedView(s, scansRead, kuinnRead)}
       name={rowName(s)}
       canCheck={canCheck}
       starting={checks.starting.has(s.id)}

@@ -19,12 +19,12 @@ import { useEffect, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
-import type { Page } from '@/api/types'
+import type { Page, Schema } from '@/api/types'
 import { followScans } from '@/features/bulk-review/scan-api'
 import { isScanPending, matchScans, scanOff, scanSummary, SCAN_MAX, type ScanItem, type ScanRead } from '@/features/bulk-review/scan-model'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import type { HealthScanSummary } from '@/features/listing-health/model'
-import { walkPages } from '@/features/products-add/catalog'
+import { WALK_PAGE_SIZE, walkPages } from '@/features/products-add/catalog'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { useKeys } from '@/lib/query-keys'
 import { useCatalogImportEnabled } from './api'
@@ -43,6 +43,22 @@ export function useRecentScans() {
     enabled: listOn && healthOn,
     queryFn: () =>
       walkPages<HealthScanSummary>((cursor) => unwrap(api.GET('/listing-health/scans', { params: { query: { limit: 200, cursor } } })), RECENT_PAGES),
+  })
+}
+
+/**
+ * The newest check of each Kuinn listing, whichever read of it was checked (GET /listings
+ * `latest_health`): for the Kuinn rows whose own snapshot has none, so off until there is one.
+ */
+export function useKuinnHealth(enabled: boolean) {
+  const keys = useKeys()
+  return useQuery({
+    queryKey: [...keys.listings.lists(), 'latest-health'] as const,
+    enabled,
+    queryFn: async () => {
+      const { rows, truncated } = await walkPages<Schema<'ListingOut'>>((cursor) => unwrap(api.GET('/listings', { params: { query: { limit: WALK_PAGE_SIZE, cursor } } })))
+      return { byId: new Map(rows.map((l) => [l.id, l.latest_health ?? null])), truncated }
+    },
   })
 }
 

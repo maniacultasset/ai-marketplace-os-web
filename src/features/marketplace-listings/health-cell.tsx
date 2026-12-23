@@ -7,15 +7,11 @@ import { ScanScoreLine } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import type { CheckView } from './checks-model'
-
-export type RowChecks =
-  /** The finished checks are still being read, or could not be: the row claims neither a score nor none. */
-  'loading' | 'error' | 'ready'
+import type { CheckView, Unchecked } from './checks-model'
 
 export function HealthCell({
   view,
-  checks,
+  unchecked,
   name,
   canCheck,
   starting,
@@ -24,7 +20,8 @@ export function HealthCell({
   why,
 }: {
   view: CheckView
-  checks: RowChecks
+  /** What to say while `view` has neither a score nor a note. */
+  unchecked: Unchecked
   /** The listing's name, for the button's accessible name. */
   name: string
   canCheck: boolean
@@ -37,11 +34,14 @@ export function HealthCell({
   why?: ReactNode
 }) {
   const checking = view.checking || starting
-  const known = view.score || view.note
+  const other = view.score || view.note || unchecked.loading ? null : unchecked
+  const score = view.score ?? other?.score
+  const known = score || view.note
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5 whitespace-normal" data-testid="health-cell">
       <div aria-live="polite" className="flex min-w-0 flex-col items-start gap-1">
-        {view.score ? <ScanScoreLine summary={view.score} className="items-start text-left" /> : null}
+        {score ? <ScanScoreLine summary={score} className="items-start text-left" /> : null}
+        {other?.score ? <span className="text-caption text-ink-3">{other.line}</span> : null}
         {checking ? (
           // The button says it to the eye; this says it once to a screen reader.
           <span className={canCheck ? 'sr-only' : 'text-small text-ink-2'}>Checking…</span>
@@ -49,13 +49,13 @@ export function HealthCell({
           <span className="max-w-72 text-caption text-ink-2" data-testid="check-note">
             {view.note}
           </span>
-        ) : view.score ? null : checks === 'loading' ? (
-          <Skeleton className="h-4 w-24" />
+        ) : score ? null : other ? (
+          <span className="text-caption text-ink-3">{other.line}</span>
         ) : (
-          <span className="text-caption text-ink-3">{checks === 'error' ? 'Couldn’t load earlier checks' : 'No recent check'}</span>
+          <Skeleton className="h-4 w-24" />
         )}
       </div>
-      {view.score ? report : view.askWhy && !checking ? why : null}
+      {score ? report : view.askWhy && !checking ? why : null}
       {canCheck ? (
         // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
         <Button

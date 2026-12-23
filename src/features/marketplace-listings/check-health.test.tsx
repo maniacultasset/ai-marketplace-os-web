@@ -110,7 +110,7 @@ afterEach(() => {
 })
 
 describe('Check health on a row', () => {
-  it('shows the newest band and score of each row from one read, and "No recent check" without one', async () => {
+  it('shows the newest band and score of each row from one read, and says so when this read has none', async () => {
     const { calls } = setup({
       'GET /listing-health/scans': () => json(200, page([scan('B', 's1', 'succeeded'), scan('A', 's1', 'succeeded', { score: '10.0' })])),
     })
@@ -118,10 +118,30 @@ describe('Check health on a row', () => {
     await waitFor(() => expect(a!.textContent).toContain('Content score 72'))
     expect(a!.textContent).toContain('Needs work')
     expect(within(a!).getByTestId('check-health').textContent).toBe('Check again Kurta s1')
-    expect(b!.textContent).toContain('No recent check')
+    expect(b!.textContent).toContain('Not checked since the last read')
     expect(within(b!).getByTestId('check-health').textContent).toBe('Check health Kurta s2')
     // One read for every row, not one per row: the brand's 120 requests a minute are shared.
     expect(calls.filter((c) => c.path === '/listing-health/scans' && c.method === 'GET')).toHaveLength(1)
+    // No row is in Kuinn, so the Kuinn listings are not read.
+    expect(calls.some((c) => c.path === '/listings')).toBe(false)
+  })
+
+  it('a Kuinn row whose read was replaced keeps the score of the listing, and links to its health page', async () => {
+    const { calls } = setup({
+      // The check was of an earlier read (s0): the list has only the newest one.
+      'GET /listing-health/snapshots': () => json(200, page([snap('s1', { in_kuinn: true, listing_id: 'l1' }), snap('s2', { in_kuinn: true, listing_id: 'l2' }), snap('s3')])),
+      'GET /listing-health/scans': () => json(200, page([scan('A', 's0', 'succeeded', { score: '64.0' })])),
+      'GET /listings': () =>
+        json(200, page([{ id: 'l1', status: 'published', latest_health: { scan_id: 'A', band: 'needs_work', score: '64.0', coverage: '0.8', confidence: 'high', finished_at: '2026-12-12T08:00:00Z' } }, { id: 'l2', status: 'published', latest_health: null }])),
+    })
+    const [a, b, c] = await cells()
+    await waitFor(() => expect(a!.textContent).toContain('Content score 64'))
+    expect(a!.textContent).toContain('Last check in Kuinn: 12 Dec')
+    expect(within(a!).getByTestId('see-report').getAttribute('href')).toBe('/listings/l1/health')
+    expect(within(a!).getByTestId('check-health').textContent).toContain('Check again')
+    for (const cell of [b, c]) expect(cell!.textContent).toContain('Not checked since the last read')
+    // One read of the listings for every row.
+    expect(calls.filter((x) => x.path === '/listings')).toHaveLength(1)
   })
 
   it('two quick presses start one check, which the row follows to its score', async () => {
@@ -256,7 +276,7 @@ describe('Check health on a row', () => {
     setup({ 'GET /listing-health/scans': () => envelope(403, 'PERMISSION_DENIED') })
     const [a] = await cells()
     await waitFor(() => expect(a!.textContent).toContain('Couldn’t load earlier checks'))
-    expect(a!.textContent).not.toContain('No recent check')
+    expect(a!.textContent).not.toContain('Not checked')
   })
 
   it('the phone card has the same score and button', async () => {

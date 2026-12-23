@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { scanCapLine, scanHeadline, scanItemView, scanStartRefusal, type ScanItem } from '@/features/bulk-review/scan-model'
 import type { HealthScanSummary } from '@/features/listing-health/model'
-import { checkView, scansBySnapshot } from './checks-model'
+import { checkView, scansBySnapshot, uncheckedView } from './checks-model'
 
 const scan = (id: string, snapshot_id: string | null, over: Partial<HealthScanSummary> = {}): HealthScanSummary => ({
   id,
@@ -20,6 +20,48 @@ const item = (id: string, status: string | null, over: Record<string, unknown> =
   targetId: 's1',
   scan: status ? ({ id, status, listing_id: null, ...over } as ScanItem['scan']) : null,
   lost,
+})
+
+describe('a row whose own read has no finished check', () => {
+  const read = { in_kuinn: false, listing_id: null, fetched_at: '2026-12-20T09:00:00Z' }
+  const inKuinn = { ...read, in_kuinn: true, listing_id: 'l1' }
+  const scans = (rows: HealthScanSummary[], truncated = false) => ({ data: rows, failed: false, truncated })
+  const pending = { data: null, failed: false, truncated: false }
+  const failed = { data: null, failed: true, truncated: false }
+  const health = { scan_id: 'K', band: 'needs_work' as const, score: '64.0', coverage: '0.9', confidence: 'high' as const, finished_at: '2026-12-12T08:00:00Z' }
+  const kuinn = (h: typeof health | null, truncated = false) => ({ data: new Map([['l1', h]]), failed: false, truncated })
+  const line = (...a: Parameters<typeof uncheckedView>) => {
+    const v = uncheckedView(...a)
+    return v.loading ? 'loading' : v.line
+  }
+
+  it('speaks of the last read, never of "no check"', () => {
+    expect(line(read, scans([]), pending)).toBe('Not checked since the last read')
+    expect(line(inKuinn, scans([]), kuinn(null))).toBe('Not checked since the last read')
+  })
+
+  it('shows a Kuinn listing’s own newest check, and whose it is', () => {
+    const v = uncheckedView(inKuinn, scans([]), kuinn(health))
+    expect(v).toMatchObject({ loading: false, score: { band: 'needs_work', score: '64.0' } })
+    expect(line(inKuinn, scans([]), kuinn(health))).toMatch(/^Last check in Kuinn: 12 Dec/)
+    // The scores of the reads failed: the listing's own is still known.
+    expect(line(inKuinn, failed, kuinn(health))).toMatch(/^Last check in Kuinn/)
+  })
+
+  it('does not claim a check is missing when the reads stopped early', () => {
+    const last = (finished_at: string) => scans([scan('A', 's9', { finished_at })], true)
+    expect(line(read, last('2026-12-20T10:00:00Z'), pending)).toBe('There may be an older check')
+    // The listing was read after the oldest check here ended, so every check of this read is here.
+    expect(line(read, last('2026-12-20T08:00:00Z'), pending)).toBe('Not checked since the last read')
+    expect(line({ ...inKuinn, listing_id: 'l2' }, scans([]), kuinn(health, true))).toBe('There may be an older check')
+  })
+
+  it('waits for the reads, and says when one failed', () => {
+    expect(line(read, pending, pending)).toBe('loading')
+    expect(line(inKuinn, scans([]), pending)).toBe('loading')
+    expect(line(read, failed, pending)).toBe('Couldn’t load earlier checks')
+    expect(line(inKuinn, scans([]), failed)).toBe('Couldn’t load earlier checks')
+  })
 })
 
 describe('health checks of marketplace listings', () => {
