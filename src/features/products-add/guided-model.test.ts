@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptySizeRow } from '@/features/products/intake-model'
 import { missingNeeds, type Requirements } from '@/features/products/needs'
-import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
+import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, sectionOfError, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
 
 const filled = () => ({ ...emptyGuided(), sku: 'FSH-TEE-001', title: 'Relaxed Cotton Tee', category: 'tshirts' })
 
@@ -365,6 +365,12 @@ describe('SI12 tax and shipping', () => {
 })
 
 describe('product itself and the packed box limits (item 15)', () => {
+  it('takes a wrong product size to Tax and shipping, where its field is', () => {
+    expect(['item', 'item.length', 'item.weight'].map(sectionOfError)).toEqual(['shipping', 'shipping', 'shipping'])
+    const { fields } = mapCreateErrors({ status: 422, type: 'VALIDATION_FAILED', details: [{ loc: ['body', 'item', 'weight_g'], msg: 'm' }] }, filled())
+    expect(fields).toEqual({ 'item.weight': 'm' })
+  })
+
   it('sends the product size as item, apart from the package', () => {
     const v = { ...filled(), pkg: { length: '35', breadth: '25', height: '5', weight: '600' }, item: { length: '30', breadth: '15', height: '12.5', weight: '420' } }
     expect(validateGuided(v)).toEqual({})

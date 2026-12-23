@@ -225,6 +225,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `Stepper`, `ProgressBar`, `ProgressRing` | `la/progress` | Use the stepper only for real sequences (setup, bulk). The ring is 56px with a 7px stroke and shows "3/4". |
 | `DataTable` | `components/data-table` | Raised md container, 38px sunken header (sticky), quiet rows (hairline, `bg-sunken` hover), rows 48 or `density="tall"` 68, `bg-brand-bg` selection. `renderCard` turns rows into cards below 1024px (required for catalog tables). `bulkBar` renders a `BulkBar` (sticky, raised lg, floating) while rows are selected. |
 | `FooterBar` | `la/footer-bar` | Pinned footer for setup, guided and bulk screens: save state on the left, Back and the primary action on the right. `statusRow` (Review only) gives the text its own full row above the buttons below lg. |
+| `OptionalGroup` | `features/products-add/optional-group` | The guided form's optional fields behind one line that says why they can wait. It opens by itself on a value, an error, or a field a chosen marketplace needs, and an error inside keeps it open. |
 | Toast | `lib/toast` | 360px wide, radius 12, raised lg. Success toasts auto-dismiss after 6s, error toasts after 10s. Toasts sit above pinned footer bars (`--toast-clear`). |
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
@@ -388,8 +389,10 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15; a missing barcode or price instead gets one working button to
   the field on the product, never a disabled answer box),
   "Choose category" on issues (p16), and the Notifications and Audit log settings.
-- **"Join waitlist" disabled, plus a Not available chip:** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
-  waitlist API does not exist, so the waitlist cannot capture interest yet.
+- **"Join waitlist" disabled, reading "On the roadmap":** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
+  waitlist API does not exist, so the waitlist cannot capture interest yet. On Marketplaces, set-up step 3 and
+  `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
+  rows. It opens by itself when one of them is the selected row.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the
   only mode with a one-line explanation), "Change in Settings" on p13, Kuinn's confidence when the API returns none,
   and "Live" without `marketplace_state: live`.

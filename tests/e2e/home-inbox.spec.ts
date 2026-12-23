@@ -122,6 +122,11 @@ test.describe('home', () => {
       await expect(page.getByTestId('setup-compliance')).toHaveCount(0)
       await expect(page.getByTestId('setup-manufacturer')).toBeVisible()
       await expect(page.getByTestId('setup-approver')).toBeVisible()
+      // A saved product with no draft is the next step itself; the ways to add stay below it.
+      const p = await page.request.get('/api/v1/products?limit=1', { headers: auth(access_token) })
+      const saved = ((await p.json()) as PageBody<unknown>).data.length > 0
+      await expect(page.getByTestId('first-run-draft')).toHaveCount(saved ? 1 : 0)
+      await expect(page.getByRole('heading', { name: saved ? 'Add another product' : 'Fastest ways to your first listing' })).toBeVisible()
       // The first-run buttons open the V1 add screens.
       await page.getByTestId('route-photos').click()
       await page.getByTestId('first-run-add').click()

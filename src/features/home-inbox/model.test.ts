@@ -334,26 +334,29 @@ describe('first run', () => {
     expect(brandProfileDone({ tone: null, guidelines: ['No slang'] })).toBe(true)
   })
   const base = { brandDone: true, manufacturerDone: false, activeAccounts: 1, approverDone: false, hasProducts: false }
-  it('every step comes from a real read and is counted; the first open step is Next', () => {
+  it('every step comes from a real read; the product is the one Next, and the brand profile is not counted', () => {
     const steps = setupSteps(base)
     expect(steps.map((s) => [s.id, s.state, s.chip])).toEqual([
       ['brand', 'done', 'Done'],
-      ['manufacturer', 'next', 'Next'],
+      ['manufacturer', 'todo', 'To do'],
       ['marketplace', 'done', 'Done'],
       ['approver', 'todo', 'To do'],
-      ['product', 'todo', 'To do'],
+      ['product', 'next', 'Next'],
     ])
-    expect(setupProgress(steps)).toEqual({ done: 2, total: 5, line: '3 steps left' })
+    expect(setupProgress(steps)).toEqual({ done: 1, total: 4, line: '3 steps left' })
+    const open = setupSteps({ ...base, brandDone: false })
+    expect(open[0]).toMatchObject({ state: 'todo', chip: 'Optional' })
+    expect(setupProgress(open)).toEqual(setupProgress(steps))
+    expect(setupSteps({ ...base, hasProducts: true }).some((s) => s.state === 'next')).toBe(false)
   })
   it('a teammate who can approve is its own step', () => {
     const steps = setupSteps({ ...base, manufacturerDone: true })
-    expect(steps.find((s) => s.id === 'approver')).toMatchObject({ label: 'Add a teammate who approves', state: 'next' })
+    expect(steps.find((s) => s.id === 'approver')).toMatchObject({ label: 'Add a teammate who approves', state: 'todo' })
     expect(setupProgress(setupSteps({ ...base, manufacturerDone: true, approverDone: true, hasProducts: true })).line).toBe('All done')
   })
-  it('marketplace step reads To do, Next and Done like the others, never a count', () => {
+  it('marketplace step reads To do and Done like the others, never a count', () => {
     const steps = setupSteps({ ...base, manufacturerDone: true, activeAccounts: 0 })
-    expect(steps[2]).toMatchObject({ state: 'next', chip: 'Next' })
-    expect(setupSteps({ ...base, activeAccounts: 0 })[2]).toMatchObject({ state: 'todo', chip: 'To do' })
+    expect(steps[2]).toMatchObject({ state: 'todo', chip: 'To do' })
     expect(setupSteps({ ...base, activeAccounts: 2 })[2]).toMatchObject({ state: 'done', chip: 'Done' })
     expect(setupProgress(steps).line).toBe('3 steps left')
   })
