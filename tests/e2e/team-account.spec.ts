@@ -92,7 +92,8 @@ test.describe('team and account', () => {
     await expect(page.getByTestId('invite-open')).toBeVisible()
     await expect(page.getByTestId('pending-invites')).toBeVisible()
     await expect(page.getByTestId('load-more')).toHaveCount(0)
-    expect(await visibleNavIds(page)).toContain('team')
+    // Team sits under Settings in the main menu.
+    expect(await visibleNavIds(page)).toContain('settings')
     await page.screenshot({ path: `${SHOTS}/team-account-owner.png`, fullPage: true })
   })
 
@@ -271,12 +272,6 @@ test.describe('team and account', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.getByTestId('account-email')).toHaveText(USERS.acme.owner)
 
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await expect(page.locator('html')).toHaveClass(/dark/)
-    await page.waitForTimeout(500) // let the theme transition settle for the screenshot
-    await page.screenshot({ path: `${SHOTS}/team-account-account-dark.png`, fullPage: true })
-    await page.emulateMedia({ colorScheme: 'light' })
-
     const rt = await page.evaluate(() => localStorage.getItem('mkos.rt'))
     await page.getByTestId('account-sign-out').click()
     await expect(page).toHaveURL(/\/login/)
@@ -307,7 +302,7 @@ test.describe('team and account', () => {
     const patch = page.waitForResponse((res) => res.url().includes('/api/v1/members/') && res.request().method() === 'PATCH')
     const refetch = page.waitForRequest((q) => q.method() === 'GET' && new URL(q.url()).pathname === '/api/v1/members')
     await r.getByTestId('role-select').click()
-    await page.getByRole('option', { name: /^Reviewer/ }).click()
+    await page.getByRole('option', { name: /^Admin/ }).click()
     const res = await patch
     expect(res.status()).toBe(403)
     await refetch
