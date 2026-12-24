@@ -79,9 +79,9 @@ export const draftSchema = z
     product_id: z.string().regex(UUID_RE, 'Product ID must be a UUID. Press New draft ID to make one.'),
     title: nonBlank(LIMITS.title, 'Title'),
     bullets: z
-      .array(z.object({ value: nonBlank(LIMITS.bullet, 'Bullet', 'this bullet') }))
-      .min(LIMITS.bulletsMin, 'Add at least one bullet.')
-      .max(LIMITS.bulletsMax, `Use ${LIMITS.bulletsMax} bullets or fewer.`),
+      .array(z.object({ value: nonBlank(LIMITS.bullet, 'Key feature', 'this key feature') }))
+      .min(LIMITS.bulletsMin, 'Add at least one key feature.')
+      .max(LIMITS.bulletsMax, `Use ${LIMITS.bulletsMax} key features or fewer.`),
     description: nonBlank(LIMITS.description, 'Description'),
     search_terms: z.array(nonBlank(LIMITS.term, 'Term', 'each term')).max(LIMITS.terms, `Use ${LIMITS.terms} terms or fewer.`),
     hidden_terms: z.array(nonBlank(LIMITS.term, 'Term', 'each term')).max(LIMITS.terms, `Use ${LIMITS.terms} terms or fewer.`),

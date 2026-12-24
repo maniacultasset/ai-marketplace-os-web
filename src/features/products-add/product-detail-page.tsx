@@ -1202,7 +1202,7 @@ function ContentTab({ data }: { data: DetailData }) {
   if (!ls.length) return <NoListings data={data} />
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-ink-2">Title, bullets and description are written per marketplace and reviewed before anything is sent.</p>
+      <p className="text-small text-ink-2">Title, key features and description are written per marketplace and reviewed before anything is sent.</p>
       <div className="grid gap-4 md:grid-cols-2">
         {ls.map((l) => {
           const chip = cellChip(l, chipCtx)

@@ -351,7 +351,7 @@ test.describe('rules dry run', () => {
     // Errors are linked to their inputs, so a screen reader reads them on focus.
     await expect(page.getByTestId('draft-title')).toHaveAccessibleDescription("Title can't be blank.")
     await expect(page.getByLabel('Category')).toHaveAccessibleDescription(/Lowercase letters/)
-    await expect(page.getByTestId('draft-bullet-0')).toHaveAccessibleDescription("Bullet can't be blank.")
+    await expect(page.getByTestId('draft-bullet-0')).toHaveAccessibleDescription("Key feature can't be blank.")
     await page.getByTestId('add-attribute').click()
     await page.getByTestId('attr-key-0').fill('Bad Key')
     await page.getByTestId('run-dry-run').click()

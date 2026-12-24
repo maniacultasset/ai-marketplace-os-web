@@ -49,7 +49,7 @@ function statusLine(status: JobEnvelope['status'], kind: string, timedOut: boole
   }
 }
 
-/** The pipeline stage in plain words ("Writing the title, bullets and description…"); unknown stages say nothing. */
+/** The pipeline stage in plain words ("Writing the title, key features and description…"); unknown stages say nothing. */
 function stageLine(stage: JobEnvelope['stage'] | undefined): string | null {
   return stage && stage in STAGE_SUB ? STAGE_SUB[stage] : null
 }

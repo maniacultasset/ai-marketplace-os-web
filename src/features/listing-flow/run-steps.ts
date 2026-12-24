@@ -58,7 +58,7 @@ export const STAGE_STEP: Record<Stage, StepId> = {
 export const STAGE_SUB: Record<Stage, string> = {
   load_context: 'Reading the product record…',
   retrieve_brand: 'Reading your brand guidelines…',
-  content_agent: 'Writing the title, bullets and description…',
+  content_agent: 'Writing the title, key features and description…',
   keyword_agent: 'Choosing search terms…',
   attribute_agent: 'Filling attributes…',
   image_agent: 'Checking photos…',

@@ -249,7 +249,7 @@ describe('run steps', () => {
     const listing = { ...baseListing, status: 'generating' } as Listing
     expect(runSteps({ job: job({ status: 'queued', waiting_for_slot: true }), listing })[0]).toMatchObject({ state: 'now', sub: 'Waiting for a free slot' })
     expect(runSteps({ job: job({ status: 'queued', waiting_for_slot: false }), listing })[0]).toMatchObject({ sub: 'Waiting to start…' })
-    expect(runSteps({ job: job({ stage: 'content_agent', waiting_for_slot: false }), listing })[1]).toMatchObject({ state: 'now', sub: 'Writing the title, bullets and description…' })
+    expect(runSteps({ job: job({ stage: 'content_agent', waiting_for_slot: false }), listing })[1]).toMatchObject({ state: 'now', sub: 'Writing the title, key features and description…' })
   })
 
   it('stops at approval after generation (approval is always on)', () => {
