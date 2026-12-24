@@ -295,12 +295,6 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
   const refetchAll = all.refetch
   const refetchArchived = archivedQ.refetch
   const refetchListings = listingsQ.refetch
-  const tabsRef = useRef<HTMLDivElement>(null)
-
-  // Keep the active tab in view when the row scrolls sideways (phones). 'nearest' never moves the page.
-  useEffect(() => {
-    tabsRef.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
-  }, [tab])
 
   const data = useMemo<DetailData | null>(() => {
     if (!q.data) return null
@@ -353,7 +347,7 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} tabsRef={tabsRef} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} />
 }
 
 /**
@@ -364,7 +358,6 @@ function LoadedDetail({
   data,
   tab,
   edit,
-  tabsRef,
 }: {
   data: DetailData
   tab: DetailTab
@@ -373,7 +366,6 @@ function LoadedDetail({
    * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
    */
   edit?: string
-  tabsRef: React.RefObject<HTMLDivElement | null>
 }) {
   const navigate = useNavigate()
   const can = useCan()
@@ -517,7 +509,7 @@ function LoadedDetail({
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList ref={tabsRef} variant="line" aria-label="Product sections">
+        <TabsList variant="line" aria-label="Product sections">
           {DETAIL_TABS.map((t) => (
             <TabsTrigger key={t} value={t} data-testid={`tab-${t}`}>
               {TAB_LABEL[t]}

@@ -76,6 +76,7 @@ import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useKeys } from '@/lib/query-keys'
 import { toast } from '@/lib/toast'
 import { focusFirstInvalid } from '@/lib/validation'
+import { scrollRow } from '@/lib/scroll-row'
 import { cn } from '@/lib/utils'
 import { useAllProducts } from './catalog'
 import type { Marketplace, Product } from './catalog-model'
@@ -262,7 +263,6 @@ export function GuidedForm({
   const [busy, setBusy] = useState<'next' | 'send' | null>(null)
   /** What saving is doing right now: the product, its photos, their checks, then each draft. */
   const [phase, setPhase] = useState<SavePhase | null>(null)
-  const navRef = useRef<HTMLUListElement>(null)
   /**
    * The existing product behind a 409 SKU_CONFLICT. POST /products has no Idempotency-Key, so a
    * retry after a lost response (status 0) answers 409 for the product the first attempt created
@@ -709,7 +709,6 @@ export function GuidedForm({
   // Desktop: the form pane scrolls on its own; a new section starts at its top.
   const firstSection = useRef(true)
   useEffect(() => {
-    navRef.current?.querySelector<HTMLElement>('[aria-current="step"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
     if (firstSection.current) firstSection.current = false
     else bodyRef.current?.scrollTo?.({ top: 0 })
   }, [section])
@@ -1163,7 +1162,7 @@ export function GuidedForm({
       <div className="grid flex-1 grid-cols-1 content-start lg:min-h-0 lg:grid-cols-[190px_minmax(0,1fr)_290px] lg:content-stretch">
         <ScrollPane as="nav" scrollId="guided-sections" aria-label="Sections" className="border-b border-line bg-canvas px-3.5 py-4 lg:border-r lg:border-b-0 lg:py-6">
           <h2 className="mb-2 px-2.5 font-display text-h3 text-ink">Sections</h2>
-          <ul ref={navRef} className="relative flex gap-0.5 overflow-x-auto lg:flex-col">
+          <ul ref={scrollRow} className="max-lg:scroll-row relative -m-1 flex gap-0.5 p-1 lg:flex-col">
             {order.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button

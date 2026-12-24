@@ -602,6 +602,35 @@
   background-color: var(--subtle);
   box-shadow: var(--shadow-inset-sm);
 }
+/* One line of controls that swipes sideways when it does not fit (tabs, step chips, thumbnails).
+   Never a bar: `overflow-x: auto` alone also turns on a vertical one, and where bars are always
+   visible the two cover the controls. The edge fades only on a side that has more
+   (`scrollRow` in lib/scroll-row.ts sets the marks). A data table keeps its bar: do not use this there. */
+@utility scroll-row {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &[data-more-start] {
+    --fade-start: 24px;
+  }
+  &[data-more-end] {
+    --fade-end: 24px;
+  }
+  &[data-more-start],
+  &[data-more-end] {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  }
+  /* The box cuts what is painted outside a control, so the ring sits inside it. */
+  & :focus-visible {
+    outline-offset: -2px;
+  }
+}
 /* Tactile motion: transform, opacity, shadow and colour only, 160ms. */
 @utility tactile {
   transition-property: transform, opacity, box-shadow, background-color, border-color, color;

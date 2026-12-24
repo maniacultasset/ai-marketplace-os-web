@@ -29,7 +29,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Playwright hides scrollbars by default, so a bar that covers a control was never seen.
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } }],
   webServer: {
     command: 'pnpm dev',
     url: BASE_URL,

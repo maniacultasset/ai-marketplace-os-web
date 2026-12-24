@@ -275,7 +275,7 @@ function TrendCard({
           const next = METRICS.find((m) => m.id === v)
           if (next) setMetricId(next.id)
         }}>
-          <TabsList aria-label="Trend metric" className="max-w-full overflow-x-auto">
+          <TabsList aria-label="Trend metric">
             {METRICS.map((m) => (
               <TabsTrigger key={m.id} value={m.id} className="px-2 text-caption">
                 {m.id === 'generated' ? 'Written' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'Passed first time' : 'Accepted'}

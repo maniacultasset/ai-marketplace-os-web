@@ -173,7 +173,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
         ) : null}
         <Segmented<InboxView>
           label="Show"
-          className="w-full"
+          fill
           value={view}
           onChange={(v) => onSearch({ view: v === 'all' ? undefined : v, item: undefined }, { replace: true })}
           options={[
