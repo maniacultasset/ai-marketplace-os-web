@@ -419,7 +419,7 @@ test.describe('add products (p08-p11)', () => {
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
   })
 
-  test('guided form creates the product with only the filled attributes, then opens variants', async ({ page }) => {
+  test('guided form creates the product with only the filled attributes, then opens variants', { tag: '@smoke' }, async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.operator, '/add/guided')
     const sku = `PW-G-${RUN}`
     await skuField(page).fill(sku)

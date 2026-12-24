@@ -20,6 +20,8 @@ import { auth, expectNoAlert, makeListing, session, V2, watchApi, type PageBody 
  */
 
 const OWNER = USERS.acme.owner
+/** In the CI smoke run too: production's switches change, and both states must hold. */
+const SMOKE = { tag: [V2.tag, '@smoke'] }
 
 async function anyListing(request: APIRequestContext, token: string) {
   const res = await request.get('/api/v1/listings?limit=1', { headers: auth(token) })
@@ -42,7 +44,7 @@ const HEALTH_LINKED: Area[] = [
 ]
 
 for (const a of HEALTH_LINKED) {
-  test.describe(`V2 switch: ${a.name}`, V2, () => {
+  test.describe(`V2 switch: ${a.name}`, SMOKE, () => {
     test(`off: no link on the health page, a calm page, no ${a.name} request, and a 501`, async ({ page }) => {
       test.setTimeout(120_000)
       const { token, caps } = await session(page.request, OWNER)
@@ -80,7 +82,7 @@ for (const a of HEALTH_LINKED) {
   })
 }
 
-test.describe('V2 switch: profit', V2, () => {
+test.describe('V2 switch: profit', SMOKE, () => {
   test('off: no Profit check link, no Fee tables item, calm pages, no profit request, and a 501', async ({ page }) => {
     test.setTimeout(120_000)
     const { token, caps } = await session(page.request, OWNER)

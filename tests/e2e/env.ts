@@ -27,6 +27,8 @@ export const BACKEND_DIR = process.env.E2E_BACKEND_DIR ? path.resolve(process.en
  */
 export const PLATFORM_ADMIN_EMAIL = process.env.E2E_PLATFORM_ADMIN_EMAIL ?? ''
 export const PLATFORM_ADMIN_PASSWORD = process.env.E2E_PLATFORM_ADMIN_PASSWORD ?? PASSWORD
+/** Optional folder outside the repo: the journey spec saves each step there at 1280 and 360 px. */
+export const SHOTS_DIR = process.env.E2E_SHOTS_DIR ? path.resolve(process.env.E2E_SHOTS_DIR) : ''
 export const ARTIFACTS = path.resolve(import.meta.dirname, '../../test-results/artifacts')
 
 /** Empty the backend's local rate limiter. Returns false when no backend checkout is configured. */

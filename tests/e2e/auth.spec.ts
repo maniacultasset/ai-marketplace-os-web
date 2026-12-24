@@ -12,7 +12,7 @@ import {
 } from './fixtures'
 
 test.describe('auth', () => {
-  test('login succeeds and the shell shows tenant and role from /auth/me', async ({ page }) => {
+  test('login succeeds and the shell shows tenant and role from /auth/me', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/login')
     const loginResponse = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/login'))
     await loginViaUi(page, USERS.acme.owner)
