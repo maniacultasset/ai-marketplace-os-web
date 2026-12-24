@@ -1,7 +1,7 @@
 /**
  * Keywords page (V2 Week 2) against the real client and a fake fetch: the switch, 501 and 404,
- * the empty state, clusters in the server order with relevance and source (no volumes), the
- * stale notice, and the apply with its result and each refusal.
+ * the empty states, clusters in the server order with relevance and source (no volumes), the
+ * stale notice, how full the search terms are, and the apply with its result and each refusal.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -17,8 +17,8 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, 'data-testid': testId }: { children: ReactNode; to?: string; 'data-testid'?: string }) => (
-    <a href={to} data-testid={testId}>
+  Link: ({ children, to, hash, 'data-testid': testId }: { children: ReactNode; to?: string; hash?: string; 'data-testid'?: string }) => (
+    <a href={hash ? `${to}#${hash}` : to} data-testid={testId}>
       {children}
     </a>
   ),
@@ -74,7 +74,19 @@ const keywordSet = (over: Partial<Schema<'KeywordSetOut'>> = {}): Schema<'Keywor
   ],
   ...over,
 })
-const read = (set: Schema<'KeywordSetOut'> | null): Schema<'KeywordsOut'> => ({ listing_id: 'l1', keyword_set: set })
+/** As a backend from before the two new fields answers: they are not there at all. */
+const read = (set: Schema<'KeywordSetOut'> | null) => ({ listing_id: 'l1', keyword_set: set }) as Schema<'KeywordsOut'>
+const readNow = (set: Schema<'KeywordSetOut'> | null, over: Partial<Schema<'KeywordsOut'>> = {}): Schema<'KeywordsOut'> => ({
+  listing_id: 'l1',
+  keyword_set: set,
+  scanned_without_keywords: false,
+  search_terms_space: null,
+  ...over,
+})
+const space = (used_bytes: number) => ({ search_terms_space: { used_bytes, limit_bytes: 250 } })
+const APPLY = 'POST /keywords/listings/l1/apply'
+const READ = 'GET /keywords/listings/l1'
+const REVIEW_TERMS = '/listings/$listingId/review#section-keywords'
 
 function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; role?: string; ownApproval?: boolean } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
@@ -125,6 +137,34 @@ describe('KeywordsPage', () => {
     const empty = await screen.findByTestId('keywords-empty')
     expect(empty.textContent).toContain('No keywords yet')
     expect(within(empty).getByText('Go to listing health')).toBeTruthy()
+  })
+
+  it.each([
+    ['an older backend', read(null)],
+    ['a listing never scanned', readNow(null)],
+  ])('asks for a scan for %s', async (_, body) => {
+    setup({ [READ]: () => json(200, body) })
+    expect((await screen.findByTestId('keywords-empty')).textContent).toContain('Kuinn finds keywords when it scans the listing')
+    expect(screen.queryByTestId('keywords-none-found')).toBeNull()
+  })
+
+  it('after a scan that found none it says so, and does not promise that another scan helps', async () => {
+    setup({ [READ]: () => json(200, readNow(null, { scanned_without_keywords: true, ...space(120) })) })
+    const none = await screen.findByTestId('keywords-none-found')
+    expect(none.textContent).toContain('No keywords found for this listing')
+    expect(none.textContent).toContain('Scanning the same text again will normally not help.')
+    // The scan stays within reach: another day can give another answer.
+    expect(within(none).getByText('Go to listing health').getAttribute('href')).toBe('/listings/$listingId/health')
+    expect(within(none).getByText('Open Review').getAttribute('href')).toBe('/listings/$listingId/review')
+    expect(screen.queryByTestId('keywords-empty')).toBeNull()
+    expect(screen.queryByTestId('search-space')).toBeNull()
+  })
+
+  it('an old set whose new text was scanned with no result does not ask for another scan', async () => {
+    setup({ [READ]: () => json(200, readNow(keywordSet({ stale: true }), { scanned_without_keywords: true })) })
+    const banner = await screen.findByTestId('keywords-stale')
+    expect(banner.textContent).toContain('A scan of the new text found no keywords')
+    expect(banner.textContent).not.toContain('for a fresh set')
   })
 
   it('shows the clusters in the server order, each term with relevance and source, and no search volumes', async () => {
@@ -291,5 +331,128 @@ describe('KeywordsPage', () => {
     expect(await screen.findByTestId('apply-no-permission')).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByTestId('apply-keywords')).toBeNull()
+  })
+
+  describe('room in the search terms', () => {
+    const panel = () => within(screen.getByTestId('apply-panel'))
+    const withKeywords = (search_terms: string[], hidden_terms: string[] = []) => ({ ...listing, content: { ...listing.content, keywords: { search_terms, hidden_terms } } })
+
+    it('shows how full they are where terms are picked, with a word beside the bar', async () => {
+      setup({ [READ]: () => json(200, readNow(keywordSet(), space(100))) })
+      await screen.findByTestId('apply-panel')
+      const meter = panel().getByTestId('search-space')
+      expect(meter.textContent).toContain('Amazon search terms')
+      expect(meter.textContent).toContain('●Has room')
+      expect(meter.textContent).toContain('100 of 250 bytes used')
+      expect(within(meter).getByRole('progressbar', { name: 'Amazon search terms used' }).getAttribute('aria-valuenow')).toBe('40')
+      expect(screen.queryByTestId('space-problem')).toBeNull()
+      // Below lg the panel sits under the groups, so the same meter shows above them. One at any width.
+      expect(screen.getAllByTestId('search-space')).toHaveLength(2)
+      expect(screen.getByTestId('space-on-phone').className).toContain('lg:hidden')
+      expect(panel().getByTestId('space-in-panel').className).toContain('max-lg:hidden')
+    })
+
+    it.each([
+      ['no limit is known', readNow(keywordSet())],
+      ['the backend is older', read(keywordSet())],
+    ])('shows no meter while %s, and a pick can be added as before', async (_, body) => {
+      const { user } = setup({ [READ]: () => json(200, body) })
+      await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+      expect(screen.queryByTestId('search-space')).toBeNull()
+      expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    it('a person who cannot add terms sees no meter', async () => {
+      setup({ [READ]: () => json(200, readNow(keywordSet(), space(250))) }, { role: 'reviewer' })
+      expect(await screen.findByTestId('apply-no-permission')).toBeTruthy()
+      expect(screen.queryByTestId('search-space')).toBeNull()
+    })
+
+    it('says before the click that the picks do not fit, in the panel and in the bar, and sends nothing', async () => {
+      const { user, calls } = setup({ [READ]: () => json(200, readNow(keywordSet(), space(230))) })
+      await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+      expect(panel().getByTestId('search-space').textContent).toContain('245 with your pick')
+      expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+
+      await user.click(screen.getByRole('checkbox', { name: 'kurta for women' }))
+      const problem = panel().getByTestId('space-problem')
+      expect(problem.textContent).toContain('These terms do not fit')
+      expect(problem.textContent).toContain('Pick fewer, or remove some search terms on Review first.')
+      expect(within(problem).getByText('Open Review').getAttribute('href')).toBe(REVIEW_TERMS)
+      const button = screen.getByTestId('apply-keywords') as HTMLButtonElement
+      expect(button.disabled).toBe(true)
+      const bar = within(screen.getByTestId('apply-bar'))
+      expect(bar.getByTestId('space-problem').textContent).toContain('These terms do not fit')
+      expect((bar.getByRole('button', { name: 'Add to search terms' }) as HTMLButtonElement).disabled).toBe(true)
+      expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/apply'))).toBe(false)
+
+      // One pick fewer and it fits again.
+      await user.click(screen.getByRole('checkbox', { name: 'kurta for women' }))
+      expect(screen.queryByTestId('space-problem')).toBeNull()
+      expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    it('a full field says so before anything is picked', async () => {
+      setup({ [READ]: () => json(200, readNow(keywordSet(), space(250))) })
+      await screen.findByTestId('apply-panel')
+      expect(panel().getByTestId('search-space').textContent).toContain('■Full')
+      expect(panel().getByTestId('space-problem').textContent).toContain('Remove some search terms on Review first, then add terms here.')
+    })
+
+    it('says when the terms are already over what the marketplace takes', async () => {
+      setup({ [READ]: () => json(200, readNow(keywordSet(), space(266))) })
+      await screen.findByTestId('apply-panel')
+      expect(panel().getByTestId('search-space').textContent).toContain('■Over the limit')
+      expect(panel().getByTestId('space-problem').textContent).toContain('16 bytes too long')
+    })
+
+    it('a term the listing already has needs no room', async () => {
+      const { user } = setup({
+        'GET /listings/l1': () => json(200, withKeywords(['Organic Cotton']), { ETag: 'W/"1"' }),
+        [READ]: () => json(200, readNow(keywordSet(), space(250))),
+      })
+      await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+      expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    it('says the same when the server refuses for room, and reads the room again', async () => {
+      const report = { status: 'failed', error_code: 'VALIDATION_FAILED', errors: [{ field: 'keywords.search_terms', error_code: 'BYTE_BUDGET_EXCEEDED', message: 'x', source: 'schema', retryable: false }] }
+      const { user, calls } = setup({
+        [READ]: () => json(200, read(keywordSet())),
+        [APPLY]: () =>
+          json(422, {
+            error: { type: 'VALIDATION_FAILED', message: 'm', status: 422, correlation_id: 'req-test', details: [{ loc: ['body', 'keywords', 'search_terms'], msg: 'x' }], error_report: report },
+          }),
+      })
+      await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+      const reads = () => calls.filter((c) => c.path === '/keywords/listings/l1' && c.method === 'GET').length
+      const before = reads()
+      await user.click(screen.getByTestId('apply-keywords'))
+      const refused = await screen.findByTestId('apply-no-room')
+      expect(refused.textContent).toContain('No room for these terms')
+      expect(refused.textContent).toContain('Nothing was saved. Remove some search terms on Review first')
+      expect(refused.textContent).not.toContain('Pick fewer terms or other ones')
+      expect(within(refused).getByText('Open Review').getAttribute('href')).toBe(REVIEW_TERMS)
+      await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    })
+
+    it('reads the room again each time the page opens, so terms removed on Review count at once', async () => {
+      const { calls } = setup({ [READ]: [() => json(200, readNow(keywordSet(), space(250))), () => json(200, readNow(keywordSet(), space(40)))] })
+      await screen.findByTestId('apply-panel')
+      expect(panel().getByTestId('search-space').textContent).toContain('250 of 250')
+      cleanup()
+      render(
+        <QueryClientProvider client={queryClient}>
+          <KeywordsPage listingId="l1" />
+        </QueryClientProvider>,
+      )
+      await waitFor(() => expect(panel().getByTestId('search-space').textContent).toContain('40 of 250'))
+      expect(calls.filter((c) => c.path === '/keywords/listings/l1')).toHaveLength(2)
+    })
+  })
+
+  it('an operator still needs someone else while owners may approve their own', async () => {
+    setup({}, { role: 'operator', ownApproval: true })
+    expect((await screen.findByTestId('apply-panel')).textContent).toContain('Someone else must approve it')
   })
 })

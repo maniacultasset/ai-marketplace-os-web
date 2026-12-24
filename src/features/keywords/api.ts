@@ -4,7 +4,8 @@
  * KEYWORDS_ENABLED and LISTING_HEALTH_ENABLED): while it is false nothing here is read, and the
  * routes answer 501 anyway.
  *
- *   GET  /keywords/listings/{listing_id}        the latest keyword set (or null) and its coverage map
+ *   GET  /keywords/listings/{listing_id}        the latest keyword set (or null) and its coverage map; whether a
+ *                                               scan found none; the room left in the search terms
  *   POST /keywords/listings/{listing_id}/apply  200 {added, skipped, version_id} (Idempotency-Key)
  *
  * The keys live under listings.detail(id), so an apply that writes a new version refreshes the
@@ -22,13 +23,17 @@ export function useKeywordsEnabled(): boolean {
   return useBrandProfile().data?.data.capabilities?.keywords_enabled === true
 }
 
-/** The listing's latest keyword set and its coverage map. */
+/**
+ * The listing's latest keyword set, its coverage map and how full the search terms are. Read again
+ * each time the page opens: a seller sent to Review to remove terms comes back to the new count.
+ */
 export function useListingKeywords(listingId: string) {
   const keys = useKeys()
   const enabled = useKeywordsEnabled()
   return useQuery({
     queryKey: keys.listings.keywords(listingId),
     enabled,
+    staleTime: 0,
     queryFn: (): Promise<KeywordsRead> =>
       unwrap(api.GET('/keywords/listings/{listing_id}', { params: { path: { listing_id: listingId } } })),
   })

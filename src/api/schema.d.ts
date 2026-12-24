@@ -1190,9 +1190,10 @@ export interface paths {
         /**
          * Read the listing's comparable products and their prices from Amazon again
          * @description Read the listing's comparable products and their prices from Amazon again. Nothing is
-         *     changed on Amazon. 202 names the job (a refresh already queued or running is returned). At
-         *     most one refresh every 6 hours after a success, 15 minutes after a failure, and 3 at a time
-         *     per workspace (429 with Retry-After). Poll `GET /jobs/{job_id}`.
+         *     changed on Amazon. 202 names the job (a refresh already queued or running is returned). Soon
+         *     after the last refresh, or with too many running in the workspace, it is 429 with Retry-After;
+         *     the wait is shorter after a refresh that failed, stopped or came back incomplete. Poll
+         *     `GET /jobs/{job_id}`, then read `last_refresh` on the listing's competitors.
          */
         post: operations["competitors_listing_refresh"];
         delete?: never;
@@ -1399,6 +1400,27 @@ export interface paths {
          * @description The image's compliance status and per-marketplace `ImageReport`s.
          */
         get: operations["images_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The brand's spreadsheet imports, newest first
+         * @description Every spreadsheet import of the brand, whoever uploaded it and from any device, newest
+         *     first, each with its newest bulk draft run.
+         */
+        get: operations["imports_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1871,7 +1893,9 @@ export interface paths {
          * The listing's latest keyword clusters, their coverage and whether they are stale
          * @description The listing's latest keyword clusters and their coverage map, `stale` once the listing
          *     changed after the scan that found them; `keyword_set` is null before the first scan with
-         *     keywords. Terms are labelled with their source and carry no search volumes.
+         *     keywords, and `scanned_without_keywords` says that a scan of the current version found none.
+         *     Terms are labelled with their source and carry no search volumes. `search_terms_space` is how
+         *     many bytes of the marketplace's limit the search terms use, null when no limit is known.
          */
         get: operations["keywords_listing_get"];
         put?: never;
@@ -1896,7 +1920,9 @@ export interface paths {
          * @description Add chosen terms of the listing's latest keyword set to its backend search terms, as a
          *     seller edit: one new version that another member approves. A term that is not in the set,
          *     low or wrong, already there or past 50 terms is skipped with its reason. Nothing added: no
-         *     new version, `version_id` is the current one.
+         *     new version, `version_id` is the current one. Terms a check refuses are a 422
+         *     `VALIDATION_FAILED` at `keywords.search_terms` and nothing is saved; when they do not fit the
+         *     marketplace's byte limit, `error_report.errors` has the code `BYTE_BUDGET_EXCEEDED`.
          */
         post: operations["keywords_listing_apply"];
         delete?: never;
@@ -2021,8 +2047,9 @@ export interface paths {
          *     already had, is reported and does not stop it. 202 names the new fix (`rollback_of`); poll
          *     `GET /listing-health/fixes/{fix_id}`. 409 `INVALID_STATUS_TRANSITION` says why it cannot
          *     start (`details.loc`: `fix`, then `not_sent`, `still_checking`, `already_back`,
-         *     `text_changed`, `was_empty`, `locked` or `unreadable`); `STALE_VERSION`: scan the listing
-         *     again first. The fix it names never changes state.
+         *     `text_changed`, `was_empty`, `locked` or `unreadable`; or `listing`, `unpublished_edit`: the
+         *     listing's newest version is not published yet, and a new scan does not help);
+         *     `STALE_VERSION`: scan the listing again first. The fix it names never changes state.
          */
         post: operations["listing_health_fixes_rollback"];
         delete?: never;
@@ -5283,17 +5310,36 @@ export interface components {
             price_position?: components["schemas"]["PricePositionOut"] | null;
             /**
              * Pricing
+             * @description `role_missing`: Amazon refused the price read for this account, so no prices are shown. Connecting the same Amazon account again may help: it can be done while the account is still active, and a new refresh is not held for the long wait. `partial`: some prices could not be read.
              * @enum {string}
              */
             pricing: "ok" | "partial" | "role_missing";
             /** Query */
             query?: string[];
         };
+        /** CompetitorRefreshOut */
+        CompetitorRefreshOut: {
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            status: components["schemas"]["JobState"];
+            /**
+             * Stopped
+             * @description Set on a `succeeded` refresh that read nothing, so `comparables` is an earlier set or null. `no_item`: the listing has no item on Amazon yet. `switch_off`: competitor reads were turned off.
+             */
+            stopped?: ("no_item" | "switch_off") | null;
+        };
         /** CompetitorsOut */
         CompetitorsOut: {
             /** Cannot Measure */
             cannot_measure?: ("reviews" | "ratings" | "product_type" | "sales_rank" | "price" | "currency" | "too_few_prices" | "pricing_role_missing" | "marketplace_unsupported" | "marketplace_access_pending")[];
             comparables?: components["schemas"]["ComparableSetOut"] | null;
+            /** @description The newest refresh of this listing; null when there was none. After a `cancelled`, `failed` or `dead_letter` refresh, or one with `stopped` set, `comparables` is still the earlier set. */
+            last_refresh?: components["schemas"]["CompetitorRefreshOut"] | null;
             /**
              * Listing Id
              * Format: uuid
@@ -7137,6 +7183,55 @@ export interface components {
             marketplaces: components["schemas"]["Marketplace"][];
         };
         /**
+         * ImportListItem
+         * @description One import of the brand. The counts are 0 and `total_rows` is null until it ends: read
+         *     `GET /imports/{import_id}` for the live counts.
+         */
+        ImportListItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Draft Batch Id
+             * @description The newest bulk draft run of this import (`GET /batches/{batch_id}`); null when its products were never drafted together.
+             */
+            draft_batch_id?: string | null;
+            /** Failed */
+            failed: number;
+            /** Filename */
+            filename: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /** Imported */
+            imported: number;
+            /**
+             * Job Id
+             * Format: uuid
+             * @description The job that owns the import now (`GET /jobs/{job_id}`).
+             */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "partial" | "failed" | "cancelled";
+            /** Total Rows */
+            total_rows?: number | null;
+        };
+        /** ImportPage */
+        ImportPage: {
+            /** Data */
+            data: components["schemas"]["ImportListItem"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /**
          * ImportPhotoTotals
          * @description G2: the photo links of one import, by outcome (`total` = waiting + saved + failed +
          *     skipped).
@@ -7165,6 +7260,11 @@ export interface components {
         };
         /** ImportReport */
         ImportReport: {
+            /**
+             * Draft Batch Id
+             * @description The newest bulk draft run of this import (`GET /batches/{batch_id}`), whoever started it and on whatever device; null when its products were never drafted together.
+             */
+            draft_batch_id?: string | null;
             error?: components["schemas"]["ErrorReport"] | null;
             /** Failed */
             failed: number;
@@ -7959,6 +8059,14 @@ export interface components {
              * Format: uuid
              */
             listing_id: string;
+            /**
+             * Scanned Without Keywords
+             * @description A scan has looked for keywords in the listing's current version and found none, so the same scan again finds none either. False when no scan has looked yet (with no keyword set: scan the listing), and while the keyword set is current.
+             * @default false
+             */
+            scanned_without_keywords: boolean;
+            /** @description How full the listing's search terms are, by the rule that refuses an apply; null when no limit is known for the listing's marketplace or category. */
+            search_terms_space?: components["schemas"]["SearchTermsSpaceOut"] | null;
         };
         /** ListingContent */
         ListingContent: {
@@ -10293,6 +10401,24 @@ export interface components {
              * @example 9.600000
              */
             spend_usd: string;
+        };
+        /**
+         * SearchTermsSpaceOut
+         * @description The marketplace's limit on the listing's search and hidden terms, which it takes as one
+         *     value: the terms joined by single spaces, a repeated term counted once, in UTF-8 bytes. A new
+         *     term therefore costs its own bytes plus one for the space.
+         */
+        SearchTermsSpaceOut: {
+            /**
+             * Limit Bytes
+             * @description The most bytes the marketplace takes. One more is refused.
+             */
+            limit_bytes: number;
+            /**
+             * Used Bytes
+             * @description Bytes the current version uses; may be over the limit.
+             */
+            used_bytes: number;
         };
         /** SecurityOut */
         SecurityOut: {
@@ -28990,6 +29116,11 @@ export interface operations {
                      *           "cotton kurta"
                      *         ]
                      *       },
+                     *       "last_refresh": {
+                     *         "finished_at": "2026-12-18T09:30:00Z",
+                     *         "job_id": "4e1a9c7b-2d3f-4a5b-8c6d-7e8f9a0b1c2d",
+                     *         "status": "succeeded"
+                     *       },
                      *       "listing_id": "5b2d7c1e-3f4a-4b6c-8d9e-0a1b2c3d4e5f"
                      *     }
                      */
@@ -33378,6 +33509,301 @@ export interface operations {
             };
         };
     };
+    imports_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1..200 (default 50). */
+                limit?: number;
+                /** @description Opaque `page.next_cursor` from the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "created_at": "2026-10-05T09:30:00Z",
+                     *           "draft_batch_id": "0b1c2d3e-0000-4000-8000-000000000801",
+                     *           "failed": 1,
+                     *           "filename": "kurtas-december.csv",
+                     *           "finished_at": "2026-10-05T09:31:00Z",
+                     *           "import_id": "0b1c2d3e-0000-4000-8000-000000000401",
+                     *           "imported": 2,
+                     *           "job_id": "0b1c2d3e-0000-4000-8000-000000000301",
+                     *           "status": "partial",
+                     *           "total_rows": 3
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "has_more": false,
+                     *         "limit": 50
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ImportPage"];
+                };
+            };
+            /** @description The request could not be parsed. Codes: `VALIDATION_FAILED`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "VALIDATION_FAILED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "VALIDATION_FAILED",
+                     *               "field": "request",
+                     *               "message": "The request could not be parsed.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "The request could not be parsed.",
+                     *         "status": 400,
+                     *         "type": "VALIDATION_FAILED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication required. Codes: `UNAUTHENTICATED`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "UNAUTHENTICATED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "UNAUTHENTICATED",
+                     *               "field": "request",
+                     *               "message": "Authentication required.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Authentication required.",
+                     *         "status": 401,
+                     *         "type": "UNAUTHENTICATED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request body too large. Codes: `PAYLOAD_TOO_LARGE`. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "PAYLOAD_TOO_LARGE",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "PAYLOAD_TOO_LARGE",
+                     *               "field": "request",
+                     *               "message": "Request body too large.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Request body too large.",
+                     *         "status": 413,
+                     *         "type": "PAYLOAD_TOO_LARGE"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed. Codes: `VALIDATION_FAILED`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "details": [
+                     *           {
+                     *             "loc": [
+                     *               "body",
+                     *               "field"
+                     *             ],
+                     *             "msg": "Field required"
+                     *           }
+                     *         ],
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "VALIDATION_FAILED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "VALIDATION_FAILED",
+                     *               "field": "request",
+                     *               "message": "Request validation failed.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Request validation failed.",
+                     *         "status": 422,
+                     *         "type": "VALIDATION_FAILED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too many requests. Codes: `RATE_LIMITED`. */
+            429: {
+                headers: {
+                    /**
+                     * @description Whole seconds to wait before retrying. Every 429 carries it: the limiter's window, the rest of a per-listing window, or a fixed hint for a per-tenant cap.
+                     * @example 30
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "RATE_LIMITED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "RATE_LIMITED",
+                     *               "field": "request",
+                     *               "message": "Too many requests.",
+                     *               "retryable": true,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": true,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Too many requests.",
+                     *         "status": 429,
+                     *         "type": "RATE_LIMITED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Any other failure, in the same envelope: 405 `METHOD_NOT_ALLOWED`, 500 `INTERNAL_ERROR`. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "INTERNAL_ERROR",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "INTERNAL_ERROR",
+                     *               "field": "request",
+                     *               "message": "Internal server error.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.0.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Internal server error.",
+                     *         "status": 500,
+                     *         "type": "INTERNAL_ERROR"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     imports_column_map_create: {
         parameters: {
             query?: never;
@@ -34987,6 +35413,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "draft_batch_id": "0b1c2d3e-0000-4000-8000-000000000801",
                      *       "failed": 1,
                      *       "import_id": "0b1c2d3e-0000-4000-8000-000000000401",
                      *       "imported": 2,
@@ -41433,7 +41860,12 @@ export interface operations {
                      *         "scan_id": "0b1c2d3e-0000-4000-8000-0000000000c3",
                      *         "stale": false
                      *       },
-                     *       "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c1"
+                     *       "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c1",
+                     *       "scanned_without_keywords": false,
+                     *       "search_terms_space": {
+                     *         "limit_bytes": 250,
+                     *         "used_bytes": 236
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["KeywordsOut"];
@@ -54716,6 +55148,7 @@ export interface operations {
                      * @example {
                      *       "attributes": [
                      *         {
+                     *           "held_by_variants": true,
                      *           "key": "color",
                      *           "level": "required",
                      *           "value_type": "text"

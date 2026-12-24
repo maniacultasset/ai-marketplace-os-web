@@ -51,9 +51,16 @@ export interface Listing {
  * A fresh product and its Amazon draft (stub AI), made through the API as listing-flow.spec does.
  * Kurta sets, as the backend's listing_health.sh: the seeded category with a current Amazon
  * template and evaluation definitions (other categories end a scan `failed`). No price is sent.
- * `facts` replaces product fields (undefined leaves one out).
+ * `facts` replaces product fields (undefined leaves one out). `beforeDraft` runs on the product before
+ * Kuinn writes it (its photos): without any, the draft is blocked and refuses an edit.
  */
-export async function makeListing(request: APIRequestContext, token: string, label = 'V2', facts: Record<string, unknown> = {}) {
+export async function makeListing(
+  request: APIRequestContext,
+  token: string,
+  label = 'V2',
+  facts: Record<string, unknown> = {},
+  beforeDraft?: (productId: string) => Promise<void>,
+) {
   const sku = `E2E-${label}-${RUN}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
   const title = `E2E ${label} ${sku}`
   const p = await request.post('/api/v1/products', {
@@ -70,6 +77,7 @@ export async function makeListing(request: APIRequestContext, token: string, lab
   })
   expect(p.status(), await p.text()).toBe(201)
   const product = (await p.json()) as { id: string }
+  await beforeDraft?.(product.id)
   const g = await request.post('/api/v1/listings/generate', {
     headers: { ...auth(token), 'Idempotency-Key': randomUUID() },
     data: { product_id: product.id, marketplace: 'amazon', force_regenerate: false },
