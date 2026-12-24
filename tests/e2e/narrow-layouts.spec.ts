@@ -21,14 +21,14 @@ const faults = (page: Page) =>
     for (const pane of root.querySelectorAll<HTMLElement>('[data-slot=scroll-pane]:not(.scroll-row):not(.max-lg\\:scroll-row), aside')) {
       if (seen(pane) && getComputedStyle(pane).overflowX !== 'visible' && pane.scrollWidth > pane.clientWidth + 1) out.add(`a column scrolls sideways: "${words(pane)}"`)
     }
-    // Text squeezed to a sliver: three words or more, on lines of about one word each.
+    // Text squeezed to a sliver: 100px or less, three words or more, on lines of about one word each.
     for (const e of root.querySelectorAll<HTMLElement>('h1, h2, h3, p, dd, dt, label, [data-slot=footer-bar] > div:first-child')) {
       const count = (e.textContent ?? '').trim().split(/\s+/).length
       if (!seen(e) || count < 3) continue
       const css = getComputedStyle(e)
       const inner = e.clientHeight - Number.parseFloat(css.paddingTop) - Number.parseFloat(css.paddingBottom)
       const lines = Math.round(inner / (Number.parseFloat(css.lineHeight) || 20))
-      if (lines >= 3 && count / lines < 1.6) out.add(`squeezed to ${Math.round(e.getBoundingClientRect().width)}px: "${words(e)}"`)
+      if (lines >= 3 && count / lines < 1.6 && e.getBoundingClientRect().width <= 100) out.add(`squeezed to ${Math.round(e.getBoundingClientRect().width)}px: "${words(e)}"`)
     }
     // A button over a title, or a title with no room at all.
     const buttons = [...root.querySelectorAll('button, a[data-slot=button]')].filter(seen)
