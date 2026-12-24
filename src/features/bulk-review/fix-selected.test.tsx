@@ -166,7 +166,7 @@ describe('Fix selected', () => {
     await user.click(fixButton)
     const result = await screen.findByTestId('fix-result')
     expect(result.textContent).toContain('1 being fixed · 1 refused · 2 skipped')
-    expect(within(result).getByTestId('fix-refused').textContent).toContain('The listing changed after its last health check')
+    expect(within(result).getByTestId('fix-refused').textContent).toContain('The listing or Kuinn’s checks changed after its last health check')
     const skipped = within(result).getByTestId('fix-skipped').textContent
     expect(skipped).toContain('Its last health check failed. Check the listing again.')
     expect(skipped).toContain('No health check yet')

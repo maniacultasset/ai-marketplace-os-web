@@ -327,6 +327,7 @@ const ENGINE_SENTENCE: Record<string, string> = {
   'Confirm the fact with the seller, then fix every field that states it.': 'One product fact does not match across the listing. Check it and correct it.',
   // A listing already sent keeps its category, so this asks to look at it, never to choose another.
   'Re-classify the product into the right category and product type, then regenerate.': 'The category may be wrong. Check it on the product.',
+  'Move the product to the right category and product type, then write the listing again.': 'The category may be wrong. Check it on the product.',
   'Re-run keywords, then rewrite the title and bullets with them.': 'Use the main search words in the title and key features.',
 }
 

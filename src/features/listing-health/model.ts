@@ -618,7 +618,7 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
   if (nothingFixable(e))
     return { title: 'Nothing to fix yet', line: 'No issue in this report is one Kuinn can rewrite or ask you about.', testId: 'fix-nothing' }
   if (e.type === 'STALE_VERSION')
-    return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
+    return { title: 'Scan again first', line: 'The listing or Kuinn’s checks changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
   if (e.type === 'LISTING_BUSY')
     return { title: 'Already working on this listing', line: 'Kuinn is fixing or writing it now. This page shows it once it is done.', testId: 'fix-busy' }
   if (e.type === 'LISTING_NOT_IN_KUINN')
