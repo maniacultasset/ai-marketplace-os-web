@@ -177,7 +177,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             className="animate-page-in"
           />
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 sm:basis-64">
           {/* A Skeleton is a div: it replaces the heading while loading, never sits inside it. */}
           {reading || product.isPending ? (
             <Skeleton className="my-0.5 h-[22px] w-72 max-w-full" />

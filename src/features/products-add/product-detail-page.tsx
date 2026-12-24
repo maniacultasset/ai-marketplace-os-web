@@ -1038,7 +1038,7 @@ export function VariantStatusCard({ data }: { data: Pick<DetailData, 'product' |
               role="grid"
               aria-label={sizeOnly ? 'Variants by size' : 'Variants by colour and size'}
               className="-mx-1 mt-3 grid items-center gap-1.5 overflow-x-auto p-1"
-              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(84px, 1fr))` }}
+              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(max-content, 1fr))` }}
             >
               <div role="row" className="contents">
                 <span role="columnheader">{sizeOnly ? null : <span className="sr-only">Colour</span>}</span>
@@ -1056,7 +1056,7 @@ export function VariantStatusCard({ data }: { data: Pick<DetailData, 'product' |
                   {matrix.sizes.map((s) => {
                     const v = matrix.cells.get(matrixKey(c, s))
                     return (
-                      <div key={s} role="gridcell" className="min-w-0">
+                      <div key={s} role="gridcell" className="min-w-11">
                         {v ? (
                           <Link
                             to="/products/$productId"

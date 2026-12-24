@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, loginAs, showBars, test, USERS } from './fixtures'
 
 /**
  * Rows of controls (tabs, filters, steps) on the real pages, with scrollbars that take space as they do
@@ -7,17 +7,6 @@ import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
  * is more (`scrollRow`). The Inbox tabs were covered by two bars at 478, 201 and 537 items (24 Dec 2026).
  */
 const PAGES = ['/inbox', '/products', '/marketplace-listings', '/listings/bulk', '/analytics', '/settings', '/monitoring']
-
-/**
- * Bars that take 11px on every computer. macOS lays them over the page unless a mouse is plugged in, so
- * the real ones would make this test pass or fail by the desk it runs on.
- */
-const showBars = () =>
-  addEventListener('DOMContentLoaded', () => {
-    const style = document.createElement('style')
-    style.textContent = '* { scrollbar-width: auto !important; scrollbar-color: auto !important } ::-webkit-scrollbar { width: 11px; height: 11px }'
-    document.head.append(style)
-  })
 
 /** Every fault on the page, in words; empty when each row is right. */
 const faults = (page: Page) =>

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, loginAs, showBars, test, USERS } from './fixtures'
 
 /**
  * Pages whose columns and buttons once took all the room from the text beside them: the sidebar takes
@@ -47,11 +47,28 @@ const faults = (page: Page) =>
         if (Math.min(a.right, r.right) - Math.max(a.left, r.left) > 2 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 2) out.add(`"${words(b)}" sits on "${words(h)}"`)
       }
     }
+    // A pinned bar: toasts, and a control the keyboard moves to, stay above it.
+    const bar = document.querySelector<HTMLElement>('[data-slot=footer-bar]')
+    if (bar && seen(bar)) {
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:absolute;height:var(--toast-clear)'
+      document.body.append(probe)
+      const clear = probe.offsetHeight
+      probe.remove()
+      const scroller = innerWidth < 768 ? document.documentElement : root
+      const pad = Number.parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0
+      if (bar.offsetHeight > clear) out.add(`the ${bar.offsetHeight}px bar covers a toast (${clear}px)`)
+      if (bar.offsetHeight > pad && bar.closest('#main')) out.add(`the ${bar.offsetHeight}px bar covers a focused field (${pad}px)`)
+    }
+    const nav = document.querySelector<HTMLElement>('[data-testid=settings-nav]')
+    const title = root.querySelector('h1:not(.sr-only)')
+    if (nav && title && innerWidth < 1024 && title.getBoundingClientRect().top < Math.max(...[...nav.querySelectorAll('a')].map((a) => a.getBoundingClientRect().bottom))) out.add('the title lies over the settings menu')
     return [...out]
   })
 
 test('pages keep their words readable beside the sidebar', { tag: '@smoke' }, async ({ page }) => {
   test.setTimeout(240_000)
+  await page.addInitScript(showBars)
   const { access_token } = await apiLogin(page.request, USERS.acme.owner)
   const headers = { Authorization: `Bearer ${access_token}` }
   const sku = `E2E-NL-${randomUUID().slice(0, 8).toUpperCase()}`
@@ -78,17 +95,13 @@ test('pages keep their words readable beside the sidebar', { tag: '@smoke' }, as
   ]
   await loginAs(page, USERS.acme.owner, '/home')
   const found: Record<string, string[]> = {}
-  const landed = new Set<string>()
-  for (const width of (process.env.WIDTHS ?? '1024,768,390').split(',').map(Number)) {
+  for (const width of [1024, 768, 390]) {
     await page.setViewportSize({ width, height: 800 })
     for (const path of pages) {
       await page.goto(path)
       await expect(page.locator('h1, h2').first()).toBeAttached()
       await page.waitForLoadState('networkidle')
-      landed.add(`${path} -> ${new URL(page.url()).pathname}`)
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${path.replace(/[0-9a-f-]{36}/, 'id').replaceAll('/', '_')}-${width}.png` })
       const look = async (what: string) => {
-        if (process.env.SHOTS && what !== path) await page.screenshot({ path: `${process.env.SHOTS}/${what.replaceAll(/[ /]/g, '_')}-${width}.png` })
         await expect.poll(() => faults(page), { timeout: 1_500 }).toEqual([]).catch(async () => {
           found[`${what.replace(/[0-9a-f-]{36}/, 'id')} at ${width}px`] = await faults(page)
         })
@@ -105,6 +118,5 @@ test('pages keep their words readable beside the sidebar', { tag: '@smoke' }, as
       }
     }
   }
-  if (process.env.SHOTS) console.log([...landed].join('\n'))
   expect(found).toEqual({})
 })
