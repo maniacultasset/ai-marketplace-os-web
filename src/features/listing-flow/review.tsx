@@ -959,7 +959,7 @@ function ReadsAs({
       </div>
       {problems ? (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-attention-bg px-3 py-2 text-small text-attention-ink" data-testid="mapping-problems">
-          <span className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="flex min-w-0 flex-1 basis-44 items-start gap-2">
             <Icon name="alert" size={16} className="mt-0.5 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">
               <b>{problems.count}:</b> {sentenceCase(plainMessage(problems.first.message))}

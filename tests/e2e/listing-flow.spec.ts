@@ -156,6 +156,20 @@ test.describe('listing flow', () => {
     }
   })
 
+  test('mobile: the note on what Amazon would refuse keeps a readable width at 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { access_token } = await loginAs(page, USERS.acme.owner, '/home')
+    const product = await createProduct(page.request, access_token)
+    const { job_id, listing_id } = await generate(page.request, access_token, product.id, 'amazon')
+    await waitForJob(page.request, access_token, job_id)
+    await page.goto(`/listings/${listing_id}/review`)
+    const note = page.getByTestId('mapping-problems')
+    await expect(note).toBeVisible()
+    // The link beside the text goes to its own row instead of squeezing the text to a word a line.
+    const text = await note.locator(':scope > span').boundingBox()
+    expect(text!.width).toBeGreaterThan(200)
+  })
+
   test('mobile: review and run have no horizontal scroll at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const { access_token } = await loginAs(page, USERS.acme.owner, '/home')
