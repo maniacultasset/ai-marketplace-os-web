@@ -91,12 +91,15 @@ function TermRow({
       ) : (
         <span aria-hidden className="size-[18px] shrink-0" />
       )}
-      <label htmlFor={selectable ? id : undefined} className="min-w-0 flex-1 text-body text-ink">
+      <label htmlFor={selectable ? id : undefined} className="min-w-0 flex-1 text-body break-words text-ink" data-testid="keyword-name">
         {term.term}
       </label>
-      <RelevanceChip relevance={term.relevance} />
-      <span className="text-caption text-ink-3">{sourceLabel(term.source)}</span>
-      {term.covered ? <span className="text-caption text-ink-2">Already in the copy</span> : null}
+      {/* On a phone the match and the source sit under the term, so the term keeps the row. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full max-sm:pl-[30px]" data-testid="keyword-meta">
+        <RelevanceChip relevance={term.relevance} />
+        <span className="text-caption text-ink-3">{sourceLabel(term.source)}</span>
+        {term.covered ? <span className="text-caption text-ink-2">Already in the copy</span> : null}
+      </div>
     </li>
   )
 }

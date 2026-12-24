@@ -91,7 +91,7 @@ test.describe('V2 keywords', V2, () => {
       stale: false,
       clusters: [
         { kind: 'primary', terms: terms(Array.from({ length: 14 }, (_, i) => `cotton kurta set ${i + 1}`), 'high') },
-        { kind: 'wrong_intent', terms: terms(['kurta pattern'], 'wrong') },
+        { kind: 'wrong_intent', terms: terms(['ethnic wear kurta set sewing pattern'], 'wrong') },
       ],
       coverage: [
         { kind: 'primary', covered_in: ['title'] },
@@ -103,6 +103,11 @@ test.describe('V2 keywords', V2, () => {
         const p = await context.newPage()
         await p.route(`**/api/v1/keywords/listings/${id}`, (route) => route.fulfill({ json: { listing_id: id, keyword_set: set } }))
         await loginAs(p, OWNER, `/listings/${id}/keywords`)
+        // The term keeps the row: its match and source sit under it, never over it.
+        const last = p.getByTestId('keyword-term').last()
+        const name = (await last.getByTestId('keyword-name').boundingBox())!
+        expect((await last.getByTestId('keyword-meta').boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height)
+        expect(name.width).toBeGreaterThan(200)
         await p.getByRole('checkbox').first().click()
         const bar = p.getByTestId('apply-bar')
         await expect(bar.getByText('1 of 20 chosen')).toBeInViewport()

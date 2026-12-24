@@ -152,7 +152,7 @@ export function PhotoTile({
             className="absolute inset-0 size-full bg-sunken text-ink-3"
           />
         ) : (
-          <span className={cn('absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center', !large && (state.filled ? 'pb-7' : 'pb-7 max-sm:pb-12'))}>
+          <span className={cn('absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center', !large && (wanted ? 'pb-7 max-sm:pb-12' : 'pb-7'))}>
             <span
               className={cn(
                 'flex items-center justify-center rounded-tile bg-surface text-ink-2 shadow-raised-sm',
@@ -191,7 +191,8 @@ export function PhotoTile({
               Required
             </span>
           ) : showLevel && !def.required && !state.filled && !state.satisfied ? (
-            <span className="shrink-0 rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption text-ink-2" data-testid="photo-slot-level">
+            // A phone's small tile has no room for the word; the line under the tiles names the recommended ones.
+            <span className={cn('shrink-0 rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption text-ink-2', !large && 'max-sm:sr-only')} data-testid="photo-slot-level">
               {def.requirement === 'recommended' ? 'Recommended' : 'Optional'}
             </span>
           ) : null}

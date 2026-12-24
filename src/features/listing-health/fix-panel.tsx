@@ -262,7 +262,8 @@ function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonl
   const asks = (out.asks ?? []).filter((a) => a.task_id)
   const yours = (out.asks ?? []).filter((a) => !a.task_id)
   const skipped = out.skipped ?? []
-  const named = new Map(issues.map((i) => [i.issue_key, recommendationText(i.recommendation)]))
+  // a colon follows the name, so its full stop goes
+  const named = new Map(issues.map((i) => [i.issue_key, recommendationText(i.recommendation).replace(/\.$/, '')]))
   return (
     <Calm title="Nothing to fix yet" testId="fix-nothing">
       {asks.length ? (
