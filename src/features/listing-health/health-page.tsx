@@ -238,7 +238,7 @@ export function HealthReportView({
     ? { title: 'Fixes, most important first', sub: 'Grouped by cause and ordered by Kuinn. Critical issues always come first.' }
     : quiet
       ? { title: quiet.title, sub: quiet.head }
-      : { title: 'No change needed', sub: 'No issue reaches Medium. Kuinn proposes nothing for a listing that is already good.' }
+      : { title: 'No change needed', sub: 'Kuinn found nothing important to fix.' }
   const changeThere = `Change it on ${marketplace ?? 'the marketplace'}.`
   const invalidate = useInvalidateHealth(listingId ?? 'none')
   const asOf = dataAsOf(report)
@@ -251,8 +251,8 @@ export function HealthReportView({
       {critical ? (
         <Banner tone="danger" role="status" title={past ? 'Critical: Kuinn found a serious problem in this scan' : 'Critical: Kuinn found a serious problem'} data-testid="critical-banner">
           <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
-          {/* Kuinn cannot rewrite it, so the Fix button is not the way: say who acts, and where. */}
-          {!past && firstCritical && (!listingId || !kuinnCanFix(firstCritical)) ? (
+          {/* The same rule as its fix card: when the seller acts first, say so, and where. */}
+          {!past && firstCritical && (!listingId || sellerPlace(firstCritical, scan.reason) !== null) ? (
             <p className="mt-1" data-testid="critical-needs-you">
               This one needs you.{' '}
               {listingId ? (
@@ -290,7 +290,7 @@ export function HealthReportView({
           </LaCard>
           {/* A fix is for the listing as it is now, never for a past report. */}
           {past || !listingId ? null : (
-            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} kuinnHasWork={issues.some((i) => i.severity !== 'low' && kuinnCanFix(i))} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
           )}
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance." />

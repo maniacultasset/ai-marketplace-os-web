@@ -36,6 +36,7 @@ import {
   FIX_STEPS,
   fixIsWorking,
   fixStepView,
+  checkReasons,
   fixUnavailable,
   noChangeView,
   earlierStops,
@@ -69,12 +70,13 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
   return (
     <div data-testid="validation-results">
       <p className="text-small text-ink-2">
-        Safety checks{round.round ? `, round ${round.round}` : ''} · {clock(round.at)}
+        Safety checks{round.round ? `, try ${round.round}` : ''} · {clock(round.at)}
       </p>
       <ol className="mt-2 flex flex-col gap-2" aria-label="Safety checks">
         {round.checks.map((c) => {
           const meta = outcomeMeta(c.outcome)
           const line = outcomeLine(c)
+          const reasons = checkReasons(c)
           return (
             <li key={c.check} className="rounded-tile border border-line bg-surface px-3 py-2" data-testid={`check-${c.check}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,9 +89,9 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
                 </span>
               </div>
               {line ? <p className="mt-1 text-caption text-ink-2">{line}</p> : null}
-              {c.reasons?.length ? (
+              {reasons.length ? (
                 <ul className="mt-1 list-disc pl-4 text-caption text-ink-2">
-                  {c.reasons.map((r) => (
+                  {reasons.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
                 </ul>
@@ -104,7 +106,7 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
           <ul className="mt-1 flex flex-col gap-2" aria-label="Earlier tries">
             {earlier.map((e, i) => (
               <li key={e.round ?? i} className="text-caption text-ink-2">
-                {e.round ? `Round ${e.round}, ` : ''}
+                {e.round ? `Try ${e.round}, ` : ''}
                 {checkName(e.check)}
                 <ul className="mt-1 list-disc pl-4">
                   {e.reasons.map((r) => (
@@ -158,8 +160,8 @@ function ChangeText({ label, text, muted = false }: { label: string; text: strin
 }
 
 /**
- * Before and after: both scores with their coverage and confidence, then each changed field with its
- * old and new text (`changes`), also once the listing has moved on. A field without them (an older
+ * Before and after: each changed field with its old and new text (`changes`), also once the listing has
+ * moved on, then both scores with their coverage and confidence. A field without them (an older
  * backend, or a version that could not be read) shows the new text while the fix's version is the
  * listing's current one, else says it can't be shown (Review has only the current text). The panel
  * says the earlier text can't be shown.
@@ -170,10 +172,6 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
   const changes = new Map((fix.changes ?? []).map((c) => [c.path, c]))
   return (
     <div className="flex flex-col gap-3" data-testid="before-after">
-      <div className="grid gap-3 md:grid-cols-2">
-        <ScanQuality listingId={listingId} scanId={fix.before_scan_id} label="Before" />
-        <ScanQuality listingId={listingId} scanId={fix.after_scan_id} label="After" />
-      </div>
       {paths.length ? (
         <div>
           <p className="text-small font-semibold text-ink">
@@ -206,6 +204,10 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
           )}
         </div>
       ) : null}
+      <div className="grid gap-3 md:grid-cols-2">
+        <ScanQuality listingId={listingId} scanId={fix.before_scan_id} label="Before" />
+        <ScanQuality listingId={listingId} scanId={fix.after_scan_id} label="After" />
+      </div>
     </div>
   )
 }
@@ -238,8 +240,10 @@ function FixStatus({ listingId, fix, listing }: { listingId: string; fix: Health
           {mayApprove ? null : <p className="mt-1.5 text-caption text-ink-3">A teammate who can approve takes it from there.</p>}
         </div>
       ) : null}
-      <ValidationResults listingId={listingId} fix={fix} />
+      {/* A fix that passed leads with what changed; one still checked or stopped leads with the checks. */}
+      {fix.state === 'proposed' || fix.state === 'rejected' ? <ValidationResults listingId={listingId} fix={fix} /> : null}
       <BeforeAfter listingId={listingId} fix={fix} listing={listing} />
+      {fix.state === 'proposed' || fix.state === 'rejected' ? null : <ValidationResults listingId={listingId} fix={fix} />}
     </div>
   )
 }
@@ -288,6 +292,7 @@ export function FixPanel({
   listing,
   issues = [],
   noChange,
+  kuinnHasWork = true,
   ungraded = null,
   complianceUnmeasured = false,
   onFixMoved,
@@ -299,6 +304,8 @@ export function FixPanel({
   issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
+  /** At least one important issue is one Kuinn rewrites. False: asking can only send the seller questions. */
+  kuinnHasWork?: boolean
   /** Why the report is ungraded (`ungradedReason`): too little checked, or only compliance unmeasured. */
   ungraded?: UngradedReason | null
   /** Compliance & Status was not measured: "no change" is then not a full pass. */
@@ -366,7 +373,8 @@ export function FixPanel({
     <Button
       size="sm"
       // One primary per view: while a checked fix waits on Review, that link is the primary.
-      variant={fix.data?.state === 'validated' ? 'secondary' : 'primary'}
+      // Nor is it the way when only the seller can act.
+      variant={fix.data?.state === 'validated' || !kuinnHasWork ? 'secondary' : 'primary'}
       onClick={ask}
       disabled={request.isPending || working}
       data-testid="fix-with-kuinn"
@@ -379,8 +387,13 @@ export function FixPanel({
   return (
     <LaCard data-testid="fix-panel">
       <CardHead
+        className="max-sm:flex-col"
         title="Fix with Kuinn"
-        sub="Kuinn rewrites only the fields the issues name. Every fix passes four safety checks, then a person approves it."
+        sub={
+          action && !notAvailable && !kuinnHasWork
+            ? 'These need you. Kuinn can only ask for what is missing.'
+            : 'Kuinn rewrites only the fields the issues name. Every fix passes four safety checks, then a person approves it.'
+        }
         action={notAvailable ? null : action}
       />
       <div className="mt-4 flex flex-col gap-4">
@@ -389,14 +402,13 @@ export function FixPanel({
             <p>The fix list below is still right. You can change the listing yourself on the Review screen.</p>
           </Calm>
         ) : noChange && !fix.data ? (
-          quiet ? (
+          quiet?.panel ? (
             <Calm title={quiet.title} testId={quiet.testId}>
               <p>{quiet.panel}</p>
             </Calm>
           ) : (
-            <Calm title="No change needed" testId="fix-no-change">
-              <p>No issue reaches Medium, so Kuinn proposes nothing.</p>
-            </Calm>
+            // The score card and the fix list say why.
+            <Calm title="Kuinn has nothing to rewrite here." testId={quiet?.testId ?? 'fix-no-change'} />
           )
         ) : null}
         {calm ? (

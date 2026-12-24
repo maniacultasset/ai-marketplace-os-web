@@ -201,6 +201,34 @@ describe('HealthPage', () => {
     expect(within(screen.getByTestId('fix-list')).queryByRole('link', { name: 'Open the Inbox' })).toBeNull()
   })
 
+  it('the banner and the fix card agree: a title fix that needs an answer first is the seller’s in both', async () => {
+    const ask = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['T03'], effort: 2, fix: null } : i)) }
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', ask, { band: 'critical' })) })
+    expect((await screen.findByTestId('critical-needs-you')).textContent).toBe('This one needs you. Open the Inbox')
+    const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
+    expect(first.textContent).toContain('Needs an answer from you')
+  })
+
+  it('Fix with Kuinn steps back when every important issue needs the seller, and leads when one is Kuinn’s', async () => {
+    const issue = { ...critical.issues[0]!, severity: 'high', fix: null }
+    const open = (issues: unknown[]) => setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', { ...report, issues })) })
+    open([{ ...issue, check_ids: ['A01'] }, { ...issue, issue_key: 'low', check_ids: ['T03'], severity: 'low' }])
+    expect((await screen.findByTestId('fix-with-kuinn')).getAttribute('data-variant')).toBe('secondary')
+    expect(screen.getByTestId('fix-panel').textContent).toContain('These need you. Kuinn can only ask for what is missing.')
+    cleanup()
+    queryClient.clear()
+    open([{ ...issue, check_ids: ['A01'] }, { ...issue, issue_key: 'two', check_ids: ['T03'], effort: 2 }])
+    expect((await screen.findByTestId('fix-with-kuinn')).getAttribute('data-variant')).toBe('primary')
+    expect(screen.getByTestId('fix-panel').textContent).not.toContain('These need you')
+  })
+
+  it('a good listing hears once that nothing important is wrong, in words without a scoring term', async () => {
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', { ...report, issues: [] })) })
+    expect((await screen.findByTestId('fix-no-change')).textContent).toBe('Kuinn has nothing to rewrite here.')
+    expect(screen.getByTestId('fix-list').textContent).toContain('Kuinn found nothing important to fix.')
+    expect(document.body.textContent).not.toContain('reaches Medium')
+  })
+
   it('says when it was scanned and how the score moved, beside the score', async () => {
     setup({ 'GET /listing-health/scans': () => json(200, page([summary('s1', { score_change: 8 }), summary('s0', { score_change: -40 })])) })
     const line = await screen.findByTestId('scanned-at')
@@ -402,6 +430,12 @@ describe('HealthPage', () => {
     const changed = screen.getByRole('list', { name: 'Changed fields' })
     expect(changed.textContent).toContain('Organic cotton kurta set')
     expect(screen.queryByRole('button', { name: /^approve|^publish|^send/i })).toBeNull()
+    // What changed comes first, then the scores, then the checks behind it.
+    const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(changed, await screen.findByRole('heading', { name: 'Health score before' }))).toBe(true)
+    expect(after(screen.getByTestId('before-after'), checks)).toBe(true)
+    expect(screen.getByTestId('validation-results').textContent).toContain('Safety checks, try 1')
+    expect(screen.getByTestId('check-rescore').textContent).toContain('New health score')
   })
 
   describe('the text before and after a fix', () => {
@@ -525,8 +559,8 @@ describe('HealthPage', () => {
     expect(fixList.textContent).toContain('not a full pass')
     expect(screen.getByTestId('compliance-chip').textContent).toContain('Not measured yet')
     const panel = await screen.findByTestId('fix-compliance-unmeasured')
-    expect(panel.textContent).toContain('No text change needed')
-    expect(panel.textContent).toContain('not a full pass')
+    // Why is said once, in the fix list.
+    expect(panel.textContent).toBe('Kuinn has nothing to rewrite here.')
     expect(screen.queryByTestId('fix-no-change')).toBeNull()
   })
 
@@ -561,11 +595,11 @@ describe('HealthPage', () => {
     expect(screen.queryByText('Healthy')).toBeNull()
     const fixList = screen.getByTestId('fix-list')
     expect(fixList.textContent).toContain('Not graded yet')
+    expect(fixList.textContent).toContain('does not grade this listing yet')
     expect(fixList.textContent).not.toContain('could check too little')
     expect(fixList.textContent).not.toContain('already good')
     const panel = await screen.findByTestId('fix-not-graded')
-    expect(panel.textContent).toContain('Not graded yet')
-    expect(panel.textContent).toContain('not a pass')
+    expect(panel.textContent).toBe('Kuinn has nothing to rewrite here.')
     expect(screen.queryByTestId('fix-thin-data')).toBeNull()
     expect(screen.queryByTestId('fix-no-change')).toBeNull()
     // The content was graded on enough checks, so the dimension numbers carry no "not a grade" note.
