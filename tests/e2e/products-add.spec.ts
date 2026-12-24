@@ -152,6 +152,22 @@ test.describe('products table (p07)', () => {
     expect(sum).toBe(styles.length)
   })
 
+  test('at 1280 px every column is in view, Issues and Activity too, with no sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // Layout only: long names and SKUs in every row.
+    await page.route(/\/api\/v1\/products\?/, async (route) => {
+      const res = await route.fetch()
+      const body = (await res.json()) as { data: ProductOut[] }
+      const data = body.data.map((p) => ({ ...p, sku: `KTEST-V2-17980159382541-${p.sku}`, title: `${p.title} with Straight Fit and Regular Sleeves for Women` }))
+      await route.fulfill({ response: res, json: { ...body, data } })
+    })
+    await loginAs(page, USERS.acme.owner, '/products')
+    const table = page.getByRole('table', { name: 'Products' })
+    await expect(table).toContainText('KTEST-V2-17980159382541-')
+    await expect.poll(() => table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+    for (const name of ['Issues', 'Activity']) await expect(table.getByRole('columnheader', { name })).toBeInViewport({ ratio: 1 })
+  })
+
   test('search filters loaded rows by name or SKU', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.reviewer, '/products')
     const [first] = (await walk<ProductOut>(page.request, tokens.access_token, '/products')).filter((p) => !p.parent_product_id)
