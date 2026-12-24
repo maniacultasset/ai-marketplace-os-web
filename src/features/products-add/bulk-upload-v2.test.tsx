@@ -128,6 +128,28 @@ describe('Bulk upload, V2 on', () => {
     expect(fd.get('sheet')).toBe('Products')
   })
 
+  it('a refused upload (429) names the two-upload limit and the wait, true for either limit', async () => {
+    serve()
+    const csv = 'seller_sku,product_name,category\nKS-1,Kurta,ethnic_wear_kurta_sets\n'
+    const body = { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'req-cap', details: null, error_report: null } }
+    post.mockImplementation((path: string) => {
+      if (path === '/imports/sheet-read') return ok({ sheets: ['Products'], sheet: 'Products', csv })
+      if (path === '/imports/column-maps') return notImplemented()
+      if (path === '/products/bulk')
+        return Promise.resolve({ data: undefined, error: body, response: new Response(JSON.stringify(body), { status: 429, headers: { 'Retry-After': '30' } }) })
+      return new Promise(() => {})
+    })
+    renderBulk({ importId: null, jobId: null })
+    await userEvent.click(screen.getByTestId('bulk-next'))
+    await userEvent.upload(await screen.findByLabelText('CSV or Excel file'), new File(['PK'], 'catalog.xlsx', { type: XLSX }))
+    await waitFor(() => expect(screen.getByTestId('bulk-upload').textContent).toBe('Upload 1 row'))
+    await userEvent.click(screen.getByTestId('bulk-upload'))
+    const alert = await screen.findByText('The file was refused')
+    expect(alert.closest('[role="alert"]')!.textContent).toContain(
+      'Kuinn runs two uploads at a time. Wait for one to finish. If none is running, try again in 30 seconds.',
+    )
+  })
+
   it('an Excel file waits in the neutral "Matching columns" state until its column match is back', async () => {
     serve()
     const csv = 'SKU,Product Title,category\nKS-1,Kurta,ethnic_wear_kurta_sets\n'

@@ -35,12 +35,11 @@ import { ErrorReportList } from './error-report-list'
 import { useImportHistory } from './history'
 import { useSheetPhotos } from './sheet-photos'
 import { markJobLive } from './use-import-job'
+import { uploadLimitMessage } from './upload-limit'
 
 type Problem =
   | { kind: 'client'; message: string }
   | { kind: 'server'; message: string; error: ApiError }
-
-const IMPORT_CAP_MESSAGE = 'Two uploads are already running. Wait for one to finish.'
 
 function serverMessage(err: ApiError): string {
   switch (err.type) {
@@ -51,7 +50,7 @@ function serverMessage(err: ApiError): string {
     case 'IDEMPOTENCY_KEY_REUSED':
       return 'This upload conflicted with an earlier one. Please submit again.'
     case 'RATE_LIMITED':
-      return err.retryAfter === null ? IMPORT_CAP_MESSAGE : `Too many requests. Retry in ${err.retryAfter} s.`
+      return uploadLimitMessage(err.retryAfter)
     case 'NETWORK':
       return "Can't reach the server. Your file was kept; upload again when you're back online."
     default:

@@ -28,8 +28,7 @@ import { ImportRowsTable, type RowsTab } from './import-rows'
 import { JobProgress } from './job-progress'
 import { photoTotalsDelay, photoTotalsText, useRetryImportPhotos, useSheetPhotos, type ImportPhotoTotals } from './sheet-photos'
 import { markJobLive, useImportJob } from './use-import-job'
-
-const IMPORT_CAP_MESSAGE = 'Two uploads are already running. Wait for one to finish.'
+import { uploadLimitMessage } from './upload-limit'
 
 /** Consecutive unchanged fetches after which counts of an import with no known job count as settled. */
 const SETTLE_FETCHES = 3
@@ -154,8 +153,8 @@ export function ImportReportView({
         if (jobId) void qc.invalidateQueries({ queryKey: keys.jobs.detail(jobId) })
         return
       }
-      if (isApiError(err) && err.status === 429 && err.retryAfter === null) {
-        setRetryMsg(IMPORT_CAP_MESSAGE)
+      if (isApiError(err) && err.status === 429) {
+        setRetryMsg(uploadLimitMessage(err.retryAfter))
         return
       }
       toastError(err, "Couldn't retry failed rows")

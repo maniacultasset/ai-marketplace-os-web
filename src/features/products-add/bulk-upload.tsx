@@ -54,6 +54,7 @@ import { useImportHistory } from '@/features/imports/history'
 import { useImportReport } from '@/features/imports/import-report'
 import { useSheetPhotos } from '@/features/imports/sheet-photos'
 import { markJobLive, useImportJob } from '@/features/imports/use-import-job'
+import { uploadLimitMessage } from '@/features/imports/upload-limit'
 import { useLampsEnabled } from '@/features/assist/flags'
 import { CategoryCodes } from '@/features/products/category-select'
 import { useCan } from '@/lib/permissions'
@@ -528,7 +529,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               {serverErr.type === 'IMPORT_FAILED'
                 ? (serverErr.errorReport?.errors ?? []).map((e) => sentenceCase(e.message)).join(' ') || sentenceCase(serverErr.message)
                 : serverErr.type === 'RATE_LIMITED'
-                  ? 'Two uploads are already running. Wait for one to finish.'
+                  ? uploadLimitMessage(serverErr.retryAfter)
                   : describeError(serverErr)}
             </p>
             <div className="mt-1">

@@ -486,8 +486,8 @@ test.describe('imports', () => {
       await page.getByRole('button', { name: 'Upload the file' }).click()
       const capRes = await res
       expect(capRes.status()).toBe(429)
-      expect(capRes.headers()['retry-after']).toBeUndefined()
-      await expect(page.getByTestId('upload-problem')).toContainText('Two uploads are already running. Wait for one to finish.')
+      expect(capRes.headers()['retry-after']).toBe('30')
+      await expect(page.getByTestId('upload-problem')).toContainText('Kuinn runs two uploads at a time. Wait for one to finish.')
       await expect(page.getByTestId('upload-problem').getByTestId('error-reference')).toBeVisible()
       await expect(page).toHaveURL(/\/imports\/new$/)
     } finally {
