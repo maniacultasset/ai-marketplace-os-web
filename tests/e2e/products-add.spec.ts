@@ -52,6 +52,34 @@ test('on a phone every field is 16 px, so iOS does not zoom, and the form does n
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
+test('on a phone a photo that waits for its check keeps its name, with the badge and the buttons under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const tokens = await loginAs(page, USERS.acme.owner, '/products')
+  const product = (await walk<ProductOut>(page.request, tokens.access_token, '/products')).find((p) => !p.parent_product_id)!
+  // Layout only: the product read carries one photo whose check has not started.
+  const imageId = '33333333-3333-4333-8333-333333333331'
+  await page.route(`**/api/v1/products/${product.id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const res = await route.fetch()
+    const image = { image_id: imageId, slot: 'main', position: 0, status: 'ready', origin: 'seller', compliance_status: 'pending' }
+    await route.fulfill({ response: res, json: { ...(await res.json()), images: [`t/p/images/${imageId}`], image_details: [image] } })
+  })
+  await page.route(`**/api/v1/images/${imageId}/report`, (route) =>
+    route.fulfill({ json: { image_id: imageId, product_id: product.id, compliance_status: 'pending', reports: null } }),
+  )
+  await page.goto(`/products/${product.id}?tab=media`)
+  const row = page.getByTestId('image-row').first()
+  await expect(row.getByTestId('compliance-badge')).toContainText('Waiting to be checked')
+  const name = (await row.getByTestId('image-title').boundingBox())!
+  const badge = (await row.getByTestId('compliance-badge').boundingBox())!
+  const card = (await row.boundingBox())!
+  const remove = (await row.getByTestId('image-delete').boundingBox())!
+  expect(name.width).toBeGreaterThan(150)
+  expect(badge.y).toBeGreaterThan(name.y + name.height)
+  expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test.describe('products table (p07)', () => {
   test('counts come from the API and sum to All', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.reviewer, '/products')

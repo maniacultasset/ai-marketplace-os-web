@@ -465,6 +465,12 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
     live = true
   })
 
+  it('puts the question on its own line, outside the row that holds the badge and the buttons', () => {
+    setup(withMatch(match('mismatch')))
+    expect(within(blackRow()).getByTestId('photo-match-question')).toBeTruthy()
+    expect(within(within(blackRow()).getByTestId('image-meta')).queryByTestId('photo-match')).toBeNull()
+  })
+
   it('says a matched photo shows its colour, quietly', () => {
     setup(withMatch(match('match')))
     const note = within(blackRow()).getByTestId('photo-match')
@@ -667,3 +673,26 @@ describe('ProductImagesCard no fix on a failed Front (B2)', () => {
   })
 })
 
+
+describe('ProductImagesCard rows on a phone', () => {
+  beforeEach(() => {
+    live = true
+  })
+
+  it('says a photo that waits for its check is waiting, in words that fit beside the buttons', async () => {
+    answers.set('/images/{image_id}/report', () => ok({ image_id: I1, product_id: P, compliance_status: 'pending', reports: null }))
+    setup({ ...product, colourways: [] })
+    const badges = await screen.findAllByTestId('compliance-badge')
+    expect(badges[0]!.textContent).toContain('Waiting to be checked')
+  })
+
+  it('says why an upload failed on its own line, never cut', async () => {
+    uploadImage.mockRejectedValue(new Error('The photo could not be saved because the connection dropped.'))
+    setup({ ...product, colourways: [] })
+    await userEvent.upload(screen.getByLabelText('Front photo file'), new File(['x'], 'front.jpg', { type: 'image/jpeg' }))
+    const alert = await within(await screen.findByTestId('image-upload')).findByRole('alert')
+    const reason = alert.lastElementChild!
+    expect(reason.textContent).not.toContain('·')
+    expect(alert.className + reason.className).not.toContain('truncate')
+  })
+})

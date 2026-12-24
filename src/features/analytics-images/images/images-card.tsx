@@ -70,7 +70,7 @@ import { useImageCandidates } from './candidates-api'
 import { aiLimitHit, candidatesUnsupported, keptOriginals, noFixCopy, openCandidates, originBadge, type CandidateKind, type FixUnavailable } from './candidates-model'
 import { AppliedNote, CandidateBlock, OriginBadges } from './candidate-review'
 import { useCandidateSession } from './candidate-session'
-import { matchTile, openQuestions, type PhotoMatch } from './photo-match'
+import { matchNote, matchTile, openQuestions, type PhotoMatch } from './photo-match'
 import { PhotoMatchNote } from './photo-match-note'
 import { ChangeViewMenu } from './change-view-menu'
 import { useSheetPhotos } from '@/features/imports/sheet-photos'
@@ -827,6 +827,7 @@ function Thumb({ src, alt, onError }: { src?: string | null; alt: string; onErro
 function UploadRow({ upload, onRetry, onDismiss }: { upload: SessionUpload; onRetry: () => void; onDismiss: () => void }) {
   const { stage, file } = upload
   const err = stage.kind === 'failed' ? stage.error : null
+  const what = `${SLOT_LABEL[upload.slot]} · ${formatBytes(file.size)}`
   return (
     <li className="flex items-center gap-3 px-5 py-3" data-testid="image-upload" data-stage={stage.kind}>
       <Thumb src={stage.kind === 'invalid' ? undefined : upload.previewUrl} alt="" />
@@ -834,13 +835,17 @@ function UploadRow({ upload, onRetry, onDismiss }: { upload: SessionUpload; onRe
         <p className="truncate text-sm font-medium" title={file.name}>
           {file.name}
         </p>
-        <p
-          className={cn('truncate text-xs tabular-nums', stage.kind === 'uploading' ? 'text-muted-foreground' : 'text-destructive')}
-          role={stage.kind === 'uploading' ? 'status' : 'alert'}
-        >
-          {SLOT_LABEL[upload.slot]} · {formatBytes(file.size)} ·{' '}
-          {stage.kind === 'invalid' ? stage.message : stage.kind === 'failed' ? describeError(err) : 'Uploading…'}
-        </p>
+        {stage.kind === 'invalid' || stage.kind === 'failed' ? (
+          // The reason has its own line and wraps: it is what the seller must read to try again.
+          <div className="text-xs [overflow-wrap:anywhere] whitespace-normal text-destructive tabular-nums" role="alert">
+            <p>{what}</p>
+            <p>{stage.kind === 'invalid' ? stage.message : describeError(err)}</p>
+          </div>
+        ) : (
+          <p className="truncate text-xs text-muted-foreground tabular-nums" role="status">
+            {what} · Uploading…
+          </p>
+        )}
         {isApiError(err) && err.correlationId ? <ReferenceId id={err.correlationId} className="mt-0.5" /> : null}
       </div>
       {stage.kind === 'uploading' ? (
@@ -943,7 +948,8 @@ function ImageRow({
   return (
     <li data-testid="image-row" data-image-id={imageId} data-compliance={report.data?.compliance_status}>
       <Collapsible open={open} onOpenChange={setOpen}>
-        <div className="flex min-h-16 items-center gap-3 px-5 py-3">
+        {/* On a phone the badge and the buttons take their own line under the name. */}
+        <div className="flex min-h-16 items-center gap-3 px-5 py-3 max-sm:flex-wrap">
           <Thumb
             src={upload?.previewUrl ?? viewUrl}
             alt={upload ? `${title} image ${upload.file.name}` : `${title} image`}
@@ -963,10 +969,8 @@ function ImageRow({
             </p>
             {badges ? <div className="mt-1.5 flex flex-wrap gap-1.5">{badges}</div> : null}
             <PhotoQaChips warnings={photoQaWarnings(report.data)} className="mt-1.5" />
-            {/* One keep key per check: a later re-check asks again with a fresh key. */}
-            <PhotoMatchNote key={match?.checked_at ?? match?.status ?? 'none'} match={match} onKeep={onKeep} onRemove={onDelete ? () => setConfirm(true) : undefined} />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 max-sm:basis-full max-sm:justify-end">
             {live && (report.isPending || !settled) ? (
               <Skeleton className="h-[22px] w-24 rounded-full" />
             ) : report.error ? (
@@ -1012,6 +1016,19 @@ function ImageRow({
             ) : null}
           </div>
         </div>
+        {matchNote(match) ? (
+          // From sm it starts under the name (20 padding, 40 photo, 12 gap).
+          <div className="-mt-2 px-5 pb-3 sm:pl-18">
+            {/* One keep key per check: a later re-check asks again with a fresh key. */}
+            <PhotoMatchNote
+              key={match?.checked_at ?? match?.status ?? 'none'}
+              match={match}
+              onKeep={onKeep}
+              onRemove={onDelete ? () => setConfirm(true) : undefined}
+              className="mt-0"
+            />
+          </div>
+        ) : null}
         {confirm ? (
           <div className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-tile border border-danger-line bg-danger-bg px-3 py-2" role="alert">
             <p className="text-small text-ink">
@@ -1098,7 +1115,7 @@ function ComplianceBadge({
   return (
     <Badge variant="muted" data-testid="compliance-badge" title="Compliance checks run in the background.">
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current motion-safe:animate-pulse" />
-      Queued: processing starts soon
+      Waiting to be checked
     </Badge>
   )
 }
