@@ -531,14 +531,17 @@ export function FixPanel({
   const stalled = !!currentJob && jobEnded === currentJob && isTerminalJob(job.job?.status)
   const mayFix = can(OP_ACTION['POST /listing-health/scans/{scan_id}/fix'])
   const mayRollback = can(OP_ACTION['POST /listing-health/fixes/{fix_id}/rollback'])
-  const err = request.error
+  // A refusal is about the scan it was asked on: it is gone once the listing was scanned again.
+  const askedHere = !request.variables || request.variables.scanId === scanId
+  const err = askedHere ? request.error : null
   // Keyed on the type: 501 NOT_IMPLEMENTED (Listing Health off) and 409 NOT_IMPLEMENTED (no fix step
   // installed) both read "not available yet"; other 409s are the stale and busy states below.
-  const notAvailable = fixesOff || fixUnavailable(err) !== null || (isNotImplemented(latest.error) && !asked)
+  const notAvailable = fixesOff || fixUnavailable(request.error) !== null || (isNotImplemented(latest.error) && !asked)
   const calm = calmRefusal(err)
   const working = fixIsWorking(fix.data?.state) && !stalled
 
-  const ask = () =>
+  const ask = () => {
+    if (!askedHere) intent.reset() // another scan is another request, never a retry of the last one
     request.mutate(
       { scanId, key: intent.get() },
       {
@@ -551,6 +554,7 @@ export function FixPanel({
         },
       },
     )
+  }
 
   // No action when nothing reaches Medium (the "No change needed" block says why).
   const action = !mayFix || noChange ? null : aiPaused ? (

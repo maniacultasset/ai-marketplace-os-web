@@ -354,6 +354,25 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('Fix with Kuinn: "Scan again first" goes away once the listing was scanned again, and the next ask is a new one', async () => {
+    const { user, fetchMock } = setup({
+      'POST /listing-health/scans/s1/fix': () => envelope(409, 'STALE_VERSION'),
+      'POST /listing-health/scans/s9/fix': () => envelope(409, 'LISTING_BUSY'),
+      'GET /listing-health/scans': [() => json(200, page([summary('s1')])), () => json(200, page([summary('s9', { created_at: '2026-12-10T10:00:00Z' }), summary('s1')]))],
+      'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+      'GET /listing-health/scans/s9': () => json(200, scan('s9', report, { created_at: '2026-12-10T10:00:00Z' })),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    await screen.findByTestId('fix-stale')
+    await user.click(screen.getByTestId('scan-now'))
+    await waitFor(() => expect(screen.queryByTestId('fix-stale')).toBeNull(), { timeout: 4000 })
+    await user.click(screen.getByTestId('fix-with-kuinn'))
+    await screen.findByTestId('fix-busy')
+    const keys = fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.url.endsWith('/fix')).map((r) => r.headers.get('Idempotency-Key'))
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
   it('Fix with Kuinn: a fix or draft already running reads as busy, calmly', async () => {
     const { user } = setup({ 'POST /listing-health/scans/s1/fix': () => envelope(409, 'LISTING_BUSY') })
     await user.click(await screen.findByTestId('fix-with-kuinn'))
