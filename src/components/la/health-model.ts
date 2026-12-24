@@ -444,6 +444,22 @@ export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids'>) => issue.chec
 const FACT_CHECKS: ReadonlySet<string> = new Set(['A01', 'A02', 'A04'])
 
 /**
+ * Whether Fix with Kuinn opens a question in the Inbox for this issue (backend `route_issue` and
+ * `deliver_asks`). The strictest check decides: one Kuinn leaves alone (A03, a C check, an unknown one)
+ * stops the question. Then the first attribute check has to be about a fact, and the issue's fix has to
+ * name that fact: A05 to A08 count as asked there, but open nothing the seller can answer.
+ */
+export function kuinnAsks(issue: Pick<HealthIssue, 'check_ids' | 'fix'>): boolean {
+  const first = issue.check_ids.find((id) => id.startsWith('A'))
+  return (
+    issue.check_ids.every((id) => /^(?:[TSK]\d|A0[124-8]$)/.test(id)) &&
+    first !== undefined &&
+    FACT_CHECKS.has(first) &&
+    /^(?:attributes|facts|variants\[.+\]\.facts)\./.test(issue.fix?.target ?? '')
+  )
+}
+
+/**
  * Who does the work. Effort 1-3 is the server's (2.6), but effort 1 also comes with problems Kuinn
  * never rewrites, such as a missing MRP: those say they need the seller.
  */

@@ -20,7 +20,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, FoldCard, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -290,7 +290,7 @@ export function HealthReportView({
           </LaCard>
           {/* A fix is for the listing as it is now, never for a past report. */}
           {past || !listingId ? null : (
-            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} kuinnHasWork={issues.some((i) => i.severity !== 'low' && kuinnCanFix(i))} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} kuinnHasWork={issues.some((i) => i.severity !== 'low' && kuinnCanFix(i))} kuinnCanAsk={issues.some((i) => i.severity !== 'low' && kuinnAsks(i))} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
           )}
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance." />

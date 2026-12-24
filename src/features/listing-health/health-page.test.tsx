@@ -212,7 +212,7 @@ describe('HealthPage', () => {
   it('Fix with Kuinn steps back when every important issue needs the seller, and leads when one is Kuinn’s', async () => {
     const issue = { ...critical.issues[0]!, severity: 'high', fix: null }
     const open = (issues: unknown[]) => setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', { ...report, issues })) })
-    open([{ ...issue, check_ids: ['A01'] }, { ...issue, issue_key: 'low', check_ids: ['T03'], severity: 'low' }])
+    open([{ ...issue, check_ids: ['A01'], fix: { target: 'attributes.fabric_type' } }, { ...issue, issue_key: 'low', check_ids: ['T03'], severity: 'low' }])
     expect((await screen.findByTestId('fix-with-kuinn')).getAttribute('data-variant')).toBe('secondary')
     expect(screen.getByTestId('fix-panel').textContent).toContain('These need you. Kuinn can only ask for what is missing.')
     cleanup()
@@ -220,6 +220,22 @@ describe('HealthPage', () => {
     open([{ ...issue, check_ids: ['A01'] }, { ...issue, issue_key: 'two', check_ids: ['T03'], effort: 2 }])
     expect((await screen.findByTestId('fix-with-kuinn')).getAttribute('data-variant')).toBe('primary')
     expect(screen.getByTestId('fix-panel').textContent).not.toContain('These need you')
+  })
+
+  it('never says Kuinn can ask when no important issue is one it asks about', async () => {
+    const issue = { ...critical.issues[0]!, severity: 'high', fix: null }
+    // A marketplace error, a rule, and a value the backend never fixes; the missing fact is a Low one.
+    const issues = [
+      { ...issue, check_ids: ['C02'] },
+      { ...issue, issue_key: 'rule', check_ids: ['C03'] },
+      { ...issue, issue_key: 'value', check_ids: ['A03'], fix: { target: 'attributes.material' } },
+      { ...issue, issue_key: 'low', check_ids: ['A01'], severity: 'low', fix: { target: 'attributes.fit' } },
+    ]
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', { ...report, issues })) })
+    expect((await screen.findByTestId('fix-with-kuinn')).getAttribute('data-variant')).toBe('secondary')
+    const panel = screen.getByTestId('fix-panel').textContent
+    expect(panel).toContain('These need you. Kuinn can’t change them.')
+    expect(panel).not.toContain('ask for what is missing')
   })
 
   it('a good listing hears once that nothing important is wrong, in words without a scoring term', async () => {

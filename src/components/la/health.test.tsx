@@ -22,6 +22,7 @@ import {
   scoreText,
   SEVERITY_META,
   toNumber,
+  kuinnAsks,
   sellerPlace,
   whoText,
   type CheckResult,
@@ -458,6 +459,20 @@ describe('IssueCard', () => {
     expect(sellerPlace({ ...base, check_ids: ['C01'] }, 'manual')).toBe('review')
     // Fix with Kuinn is the way.
     expect(sellerPlace({ ...base, check_ids: ['T03'] }, 'manual')).toBeNull()
+  })
+
+  it('says Kuinn asks only where the backend opens a question: a known fact, and no check it leaves alone', () => {
+    const on = (check_ids: string[], target: string | null) => kuinnAsks({ check_ids, fix: target ? ({ target } as never) : null })
+    expect(on(['A01'], 'attributes.fabric_type')).toBe(true)
+    expect(on(['A02'], 'facts.mrp')).toBe(true)
+    expect(on(['T03', 'A04'], 'variants[K-S].facts.size')).toBe(true)
+    // The strictest check decides, and an unknown check is never fixed.
+    for (const other of ['A03', 'C01', 'C03', 'A09', 'Z01']) expect(on(['A01', other], 'attributes.fabric_type')).toBe(false)
+    // No fact is named, so no question opens.
+    expect(on(['A01'], null)).toBe(false)
+    expect(on(['A01'], 'content.title')).toBe(false)
+    for (const id of ['A05', 'A06', 'A07', 'A08']) expect(on([id], 'attributes.fabric_type')).toBe(false)
+    expect(on(['T03'], 'attributes.color')).toBe(false)
   })
 
   it('names the field a fix touches', () => {

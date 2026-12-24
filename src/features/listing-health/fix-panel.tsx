@@ -293,6 +293,7 @@ export function FixPanel({
   issues = [],
   noChange,
   kuinnHasWork = true,
+  kuinnCanAsk = true,
   ungraded = null,
   complianceUnmeasured = false,
   onFixMoved,
@@ -304,8 +305,10 @@ export function FixPanel({
   issues?: readonly HealthIssue[]
   /** No issue reaches Medium: nothing is proposed. */
   noChange: boolean
-  /** At least one important issue is one Kuinn rewrites. False: asking can only send the seller questions. */
+  /** At least one important issue is one Kuinn rewrites. False: every one of them needs the seller. */
   kuinnHasWork?: boolean
+  /** At least one important issue is one Kuinn asks the seller about. Read only without work of its own. */
+  kuinnCanAsk?: boolean
   /** Why the report is ungraded (`ungradedReason`): too little checked, or only compliance unmeasured. */
   ungraded?: UngradedReason | null
   /** Compliance & Status was not measured: "no change" is then not a full pass. */
@@ -391,7 +394,9 @@ export function FixPanel({
         title="Fix with Kuinn"
         sub={
           action && !notAvailable && !kuinnHasWork
-            ? 'These need you. Kuinn can only ask for what is missing.'
+            ? kuinnCanAsk
+              ? 'These need you. Kuinn can only ask for what is missing.'
+              : 'These need you. Kuinn can’t change them.'
             : 'Kuinn rewrites only the fields the issues name. Every fix passes four safety checks, then a person approves it.'
         }
         action={notAvailable ? null : action}
