@@ -9,7 +9,9 @@
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
 import { lookup } from '@/components/la/health-model'
-import { utf8Bytes } from '@/features/listing-flow/sections-model'
+import { keywordKey, utf8Bytes } from '@/features/listing-flow/sections-model'
+
+export { keywordKey }
 
 export type KeywordsRead = Schema<'KeywordsOut'>
 export type KeywordSet = Schema<'KeywordSetOut'>
@@ -19,6 +21,7 @@ export type ClusterCoverage = Schema<'ClusterCoverage'>
 export type KeywordApplyOut = Schema<'KeywordApplyOut'>
 export type KeywordSkip = Schema<'KeywordSkipOut'>
 export type SearchTermsSpace = Schema<'SearchTermsSpaceOut'>
+export type ListingStatus = Schema<'ListingStatus'>
 export type ClusterKind = KeywordCluster['kind']
 export type Relevance = KeywordTerm['relevance']
 export type TermSource = KeywordTerm['source']
@@ -78,12 +81,6 @@ export const PLACEMENT_NAME: Record<Placement, string> = {
 export function isSelectable(kind: string, term: Pick<KeywordTerm, 'relevance'>): boolean {
   return kind !== 'wrong_intent' && (term.relevance === 'high' || term.relevance === 'medium')
 }
-
-/**
- * The form the server compares two terms by (backend `keyword_key`: NFKC, trimmed, case folded),
- * so `Linen` and ` linen ` are one term.
- */
-export const keywordKey = (term: string) => term.normalize('NFKC').trim().toLowerCase()
 
 /** One term a person may pick: its key, the spelling sent, and where its checkbox sits. */
 export type PickableTerm = { key: string; term: string; at: string }
@@ -197,6 +194,12 @@ export function searchSpace({
   return { used, limit, chip, withChosen: added > 0 ? used + added : null, problem }
 }
 
+/**
+ * A blocked listing whose edit is refused if it stays blocked (the backend moves it only out of the
+ * block). One blocked by failed checks is the exception: an edit of it is saved either way.
+ */
+export const mayRefuseEdit = (l: { status: ListingStatus; status_reason?: string | null }) => l.status === 'blocked' && l.status_reason !== 'validation_errors'
+
 /** What the coverage map says for a group no copy should use, when none does. */
 export const NOT_USED = 'Not used, as it should be'
 
@@ -253,12 +256,13 @@ const noRoom = (e: ApiError) => !!e.errorReport?.errors?.some((i) => i.error_cod
 
 /**
  * A refused apply in plain words (backend services/market_data/keywords.py): 409 for a stale
- * read, a busy, paused or archived listing, or a blocked one that stays blocked; 422 at the search terms when
- * the rules or the marketplace check refuse them (nothing saved), told apart by the code in the
- * report. Null for anything else, which reads as an error with its reference. `review`: the next
- * step is on the Review screen, at its search terms or anywhere on it.
+ * read, a busy, paused or archived listing, one being sent, or a blocked one that stays blocked;
+ * 422 at the search terms when the rules or the marketplace check refuse them (nothing saved),
+ * told apart by the code in the report. Null for anything else, which reads as an error with its
+ * reference. `status`: the listing's, which tells one being sent from a blocked one. `review`: the
+ * next step is on the Review screen, at its search terms or anywhere on it.
  */
-export function applyRefusal(err: unknown): { title: string; line: string; testId: string; review?: 'terms' | 'page' } | null {
+export function applyRefusal(err: unknown, status?: ListingStatus): { title: string; line: string; testId: string; review?: 'terms' | 'page' } | null {
   if (!isApiError(err)) return null
   const e: ApiError = err
   if (e.type === 'STALE_VERSION')
@@ -275,14 +279,15 @@ export function applyRefusal(err: unknown): { title: string; line: string; testI
       line: 'Kuinn doesn’t change a listing in this state. Nothing was changed.',
       testId: 'apply-listing-state',
     }
-  if (e.type === 'INVALID_STATUS_TRANSITION')
-    // The button needs a written listing, so this is one the edit would leave blocked.
-    return {
-      title: 'This listing can’t take new terms yet',
-      line: 'Nothing was saved. Fix what holds the listing back on Review first, then add terms here.',
-      testId: 'apply-listing-state',
-      review: 'page',
-    }
+  if (e.type === 'INVALID_STATUS_TRANSITION') {
+    const testId = 'apply-listing-state'
+    if (status === 'publishing')
+      return { title: 'This listing is being sent', line: 'It is on its way to the marketplace. Nothing was saved. Try again when that is done.', testId }
+    const title = 'This listing can’t take new terms yet'
+    if (status === 'blocked')
+      return { title, line: 'Nothing was saved. Fix what holds the listing back on Review first, then add terms here.', testId, review: 'page' }
+    return { title, line: 'Nothing was saved. The listing is changing. Try again in a moment.', testId }
+  }
   if (searchTermsRefused(e) && noRoom(e))
     return { title: 'No room for these terms', line: `Nothing was saved. ${REMOVE_FIRST}`, testId: 'apply-no-room', review: 'terms' }
   if (searchTermsRefused(e))

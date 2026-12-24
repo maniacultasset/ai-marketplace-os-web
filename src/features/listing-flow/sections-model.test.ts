@@ -22,6 +22,7 @@ import {
   sectionOf,
   sectionPatch,
   splitTerms,
+  submittedKeywords,
   unlockPatch,
   utf8Bytes,
   validateBullets,
@@ -106,7 +107,7 @@ describe('sections model', () => {
     ])
     expect(sectionRules('bullets', AMAZON).lines).toEqual(['Up to 5 key features, each up to 500 characters.'])
     expect(sectionRules('description', AMAZON).lines).toEqual(['Up to 2,000 characters.'])
-    expect(sectionRules('keywords', AMAZON).lines).toEqual(['Backend keywords: up to 250 bytes in all, counted with one space between terms.'])
+    expect(sectionRules('keywords', AMAZON).lines).toEqual(['Search terms and backend keywords: up to 250 bytes in all, counted with one space between terms.'])
     expect(sectionRules('bullets', FLIPKART)).toEqual({ lines: [], banned: [] })
     expect(sectionRules('title', null)).toEqual({ lines: [], banned: [] })
   })
@@ -143,6 +144,13 @@ describe('sections model', () => {
     expect(validateTerms(Array.from({ length: 51 }, () => 't'))).toBe('Use 50 terms or fewer.')
     expect(splitTerms('a, b\n c,,')).toEqual(['a', 'b', 'c'])
     expect(utf8Bytes('कुर्ता')).toBe(18)
+  })
+
+  it('joins the search and backend terms as the marketplace gets them: trimmed, a repeat once', () => {
+    expect(submittedKeywords(['kurta', ' linen '], ['KURTA', 'ethnic'])).toBe('kurta linen ethnic')
+    // The first spelling is the one sent, full-width letters are the same term, blanks are dropped.
+    expect(submittedKeywords(['Ｋurta', ' '], ['kurta'])).toBe('Ｋurta')
+    expect(submittedKeywords([], [])).toBe('')
   })
 
   it('reads and parses attribute values in their own type', () => {

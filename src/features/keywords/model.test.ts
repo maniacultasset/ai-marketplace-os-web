@@ -95,7 +95,7 @@ describe('keywords model', () => {
     expect(applyRefusal(await err(409, 'LISTING_PAUSED'))?.title).toBe('The listing is paused')
     expect(applyRefusal(await err(409, 'LISTING_ARCHIVED'))?.title).toBe('The listing is archived')
     // A blocked listing has its text, so it must not read as "nothing written yet".
-    expect(applyRefusal(await err(409, 'INVALID_STATUS_TRANSITION'))).toEqual({
+    expect(applyRefusal(await err(409, 'INVALID_STATUS_TRANSITION'), 'blocked')).toEqual({
       title: 'This listing can’t take new terms yet',
       line: 'Nothing was saved. Fix what holds the listing back on Review first, then add terms here.',
       testId: 'apply-listing-state',
@@ -107,6 +107,22 @@ describe('keywords model', () => {
     expect(applyRefusal(await err(422, 'VALIDATION_FAILED'))).toBeNull()
     expect(applyRefusal(await err(409, 'IDEMPOTENCY_KEY_REUSED'))).toBeNull()
     expect(applyRefusal(new Error('x'))).toBeNull()
+  })
+
+  it('words a listing that takes no edit now by its status, and sends only a blocked one to Review', async () => {
+    const e = await err(409, 'INVALID_STATUS_TRANSITION')
+    expect(applyRefusal(e, 'publishing')).toEqual({
+      title: 'This listing is being sent',
+      line: 'It is on its way to the marketplace. Nothing was saved. Try again when that is done.',
+      testId: 'apply-listing-state',
+    })
+    // Moving on, or a page that has not read the new status yet: nothing is known to need fixing.
+    for (const status of ['approved', 'published', undefined] as const)
+      expect(applyRefusal(e, status)).toEqual({
+        title: 'This listing can’t take new terms yet',
+        line: 'Nothing was saved. The listing is changing. Try again in a moment.',
+        testId: 'apply-listing-state',
+      })
   })
 
   it('tells terms that do not fit from any other rule by the code in the report', async () => {

@@ -174,6 +174,8 @@ test.describe('V2 keywords', V2, () => {
     await page.getByTestId('apply-no-room').getByRole('link', { name: 'Open Review' }).click()
     const card = page.getByTestId('section-keywords')
     await expect(card).toBeInViewport()
+    // The card counts what the marketplace gets, so it reads as full as the page the seller came from.
+    await expect(card.getByTestId('section-keywords-count')).toHaveText(`${limit} / ${limit} bytes`)
     await card.getByTestId('section-keywords-edit').click()
     const box = card.getByTestId('section-keywords-search')
     await box.fill((await box.inputValue()).split(', ').slice(3).join(', '))

@@ -51,6 +51,7 @@ import {
   sectionRules,
   setOnVariants,
   splitTerms,
+  submittedKeywords,
   unlockPatch,
   utf8Bytes,
   validateBullets,
@@ -715,7 +716,9 @@ function KeywordsCard(props: Shared) {
   const mp = mpName(listing.marketplace)
   const searchTerms = draft ? splitTerms(draft.search) : search
   const hiddenTerms = draft ? splitTerms(draft.hidden) : hidden
-  const bytes = utf8Bytes(hiddenTerms.join(' '))
+  const bytes = utf8Bytes(submittedKeywords(searchTerms, hiddenTerms))
+  // Kuinn's own check reads the backend list alone and counts a repeat in it.
+  const hiddenBytes = utf8Bytes(hiddenTerms.join(' '))
   const searchError = tried ? validateTerms(searchTerms) : undefined
   const hiddenError = tried ? validateTerms(hiddenTerms) : undefined
   const { notes, placed } = fieldNotes(props.findings, actions.refusal)
@@ -741,7 +744,10 @@ function KeywordsCard(props: Shared) {
           <Counter count={terms} limit={null} unit={terms === 1 ? 'term' : 'terms'} pending={requirements === undefined} />
         )
       }
-      warning={overLimit(bytes, limits.hiddenBytes, mp, 'bytes of backend keywords')}
+      warning={
+        overLimit(bytes, limits.hiddenBytes, mp, 'bytes of search terms and backend keywords together') ??
+        overLimit(hiddenBytes, limits.hiddenBytes, mp, 'bytes of backend keywords')
+      }
       editing={draft !== null}
       onEdit={() => setDraft({ search: search.join(', '), hidden: hidden.join(', ') })}
       onCancel={close}

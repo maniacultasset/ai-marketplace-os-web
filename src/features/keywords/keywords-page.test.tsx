@@ -278,6 +278,49 @@ describe('KeywordsPage', () => {
     expect((await screen.findByTestId('apply-busy')).textContent).toContain('Already working on this listing')
   })
 
+  it('a listing being sent asks the seller to wait, by the status read after the refusal', async () => {
+    const at = (status: string) => () => json(200, { ...listing, status }, { ETag: 'W/"1"' })
+    const { user } = setup({ 'GET /listings/l1': [at('approved'), at('publishing')], [APPLY]: () => envelope(409, 'INVALID_STATUS_TRANSITION', 'm') })
+    await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+    await user.click(screen.getByTestId('apply-keywords'))
+    await waitFor(() => expect(screen.getByTestId('apply-listing-state').textContent).toContain('This listing is being sent'))
+    const notice = screen.getByTestId('apply-listing-state')
+    expect(notice.textContent).toContain('Try again when that is done.')
+    expect(within(notice).queryByText('Open Review')).toBeNull()
+  })
+
+  describe('a blocked listing', () => {
+    const blocked = (status_reason: string) => ({ 'GET /listings/l1': () => json(200, { ...listing, status: 'blocked', status_reason }, { ETag: 'W/"1"' }) })
+
+    it.each(['human_task_open', 'rejected', 'corrections_exhausted', 'marketplace_action_required', 'publish_attempts_exhausted'])(
+      'says before the click that terms may be refused (%s), and Add still works',
+      async (reason) => {
+        const { user } = setup({ ...blocked(reason), [APPLY]: () => envelope(409, 'INVALID_STATUS_TRANSITION', 'm') })
+        const notice = await screen.findByTestId('apply-may-be-refused')
+        expect(notice.textContent).toContain('New terms may be refused')
+        expect(notice.textContent).toContain('Something is holding this listing back. Fix it on Review first')
+        expect(within(notice).getByText('Open Review').getAttribute('href')).toBe('/listings/$listingId/review')
+        await user.click(screen.getByRole('checkbox', { name: 'organic cotton' }))
+        expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+        // The refusal takes its place, so the same thing is not said twice.
+        await user.click(screen.getByTestId('apply-keywords'))
+        expect((await screen.findByTestId('apply-listing-state')).textContent).toContain('Fix what holds the listing back on Review first')
+        expect(screen.queryByTestId('apply-may-be-refused')).toBeNull()
+      },
+    )
+
+    it('says nothing when only failed checks block it (an edit is saved then), or to a person who cannot add', async () => {
+      setup(blocked('validation_errors'))
+      await screen.findByTestId('apply-panel')
+      expect(screen.queryByTestId('apply-may-be-refused')).toBeNull()
+      cleanup()
+      queryClient.clear()
+      setup(blocked('rejected'), { role: 'reviewer' })
+      await screen.findByTestId('apply-no-permission')
+      expect(screen.queryByTestId('apply-may-be-refused')).toBeNull()
+    })
+  })
+
   it('a 422 says the rules or the marketplace refused the terms and nothing was saved', async () => {
     const { user } = setup({ 'POST /keywords/listings/l1/apply': () => envelope(422, 'VALIDATION_FAILED', 'The edit breaks a blocking check on this field; nothing was saved.', [{ loc: ['body', 'keywords', 'search_terms'], msg: 'x' }]) })
     await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
@@ -346,6 +389,7 @@ describe('KeywordsPage', () => {
       expect(meter.textContent).toContain('Amazon search terms')
       expect(meter.textContent).toContain('●Has room')
       expect(meter.textContent).toContain('100 of 250 bytes used')
+      expect(meter.textContent).toContain('Amazon limits search terms and backend keywords together. An English letter uses 1 byte, a Hindi letter or sign uses 3.')
       expect(within(meter).getByRole('progressbar', { name: 'Amazon search terms used' }).getAttribute('aria-valuenow')).toBe('40')
       expect(screen.queryByTestId('space-problem')).toBeNull()
       // Below lg the panel sits under the groups, so the same meter shows above them. One at any width.
@@ -362,6 +406,13 @@ describe('KeywordsPage', () => {
       await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
       expect(screen.queryByTestId('search-space')).toBeNull()
       expect((screen.getByTestId('apply-keywords') as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    it('names the field as Review does', async () => {
+      setup()
+      const text = (await screen.findByTestId('apply-panel')).textContent
+      expect(text).toContain('Strong and good matches can be added to the listing’s search terms.')
+      expect(text).not.toContain('hidden')
     })
 
     it('a person who cannot add terms sees no meter', async () => {

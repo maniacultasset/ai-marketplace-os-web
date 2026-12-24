@@ -43,6 +43,7 @@ import {
   clusterName,
   coverageRows,
   MAX_APPLY_TERMS,
+  mayRefuseEdit,
   NOT_USED,
   PLACEMENT_NAME,
   PLACEMENTS,
@@ -55,6 +56,7 @@ import {
   type KeywordApplyOut,
   type KeywordSet,
   type KeywordTerm,
+  type ListingStatus,
   type SearchSpaceView,
   type SpaceProblem,
 } from './model'
@@ -115,7 +117,7 @@ function SearchSpaceMeter({ view, mp, picks }: { view: SearchSpaceView; mp: stri
       <p className="mt-2 text-small text-ink-2 tabular-nums">
         {view.used} of {view.limit} bytes used{view.withChosen !== null ? `, ${view.withChosen} with your ${picks === 1 ? 'pick' : 'picks'}` : ''}
       </p>
-      <p className="text-caption text-ink-3">Counts your search terms and backend keywords.</p>
+      <p className="text-caption text-ink-3">{mp} limits search terms and backend keywords together. An English letter uses 1 byte, a Hindi letter or sign uses 3.</p>
     </div>
   )
 }
@@ -263,14 +265,14 @@ function ApplyOutcome({ out, listingId, ownApproval }: { out: KeywordApplyOut; l
   )
 }
 
-function ApplyError({ error, listingId }: { error: unknown; listingId: string }) {
+function ApplyError({ error, listingId, status }: { error: unknown; listingId: string; status?: ListingStatus }) {
   if (isNotImplemented(error))
     return (
       <Banner tone="neutral" role="status" title="Adding terms is not available yet" data-testid="apply-not-available">
         Nothing was changed.
       </Banner>
     )
-  const calm = applyRefusal(error)
+  const calm = applyRefusal(error, status)
   if (calm)
     return (
       <Banner tone="attention" role="status" title={calm.title} data-testid={calm.testId}>
@@ -361,6 +363,8 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
             void read.refetch()
             void listing.refetch()
           }
+          // The listing moved since the page loaded: what to say depends on where it is now.
+          if (isApiError(e) && e.type === 'INVALID_STATUS_TRANSITION') void listing.refetch()
         },
       },
     )
@@ -483,9 +487,17 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                     : 'These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.'}
                 </Banner>
               ) : null}
+              {detail && canApply && versionId && mayRefuseEdit(detail) && !apply.error ? (
+                <Banner tone="attention" role="status" title="New terms may be refused" data-testid="apply-may-be-refused">
+                  <p>Something is holding this listing back. Fix it on Review first, or adding terms may not work.</p>
+                  <p className="mt-2">
+                    <ReviewLink listingId={listingId} at="page" />
+                  </p>
+                </Banner>
+              ) : null}
               <div ref={answer} className="flex scroll-mt-4 flex-col gap-4 empty:hidden">
                 {result ? <ApplyOutcome out={result} listingId={listingId} ownApproval={ownApproval} /> : null}
-                {apply.error ? <ApplyError error={apply.error} listingId={listingId} /> : null}
+                {apply.error ? <ApplyError error={apply.error} listingId={listingId} status={detail?.status} /> : null}
               </div>
               {/* Below lg the panel sits under the groups, so how full the terms are shows before them. */}
               {space ? (
@@ -535,7 +547,7 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                 </div>
                 <div className="flex min-w-0 flex-col gap-4">
                   <LaCard data-testid="apply-panel">
-                    <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s hidden search terms." />
+                    <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s search terms." />
                     {canApply && !versionId ? (
                       <p className="mt-3 text-small text-ink-2" data-testid="apply-no-draft">
                         The listing has no draft to add terms to yet.
