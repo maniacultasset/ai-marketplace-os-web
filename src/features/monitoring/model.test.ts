@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertSeverity, canAcknowledge, EVENT_LABEL, eventDetail, eventLabel, lifecycleMeta, lifecycleSteps, openAlertsView } from './model'
+import { alertSeverity, canAcknowledge, EVENT_LABEL, eventCode, eventDetail, eventLabel, lifecycleMeta, lifecycleSteps, openAlertsView } from './model'
 
 describe('monitoring model', () => {
   it('words every lifecycle with a glyph, and an unknown one plainly', () => {
@@ -39,10 +39,13 @@ describe('monitoring model', () => {
     expect(eventDetail({ kind: 'price_change', detail: { from: '499.00', to: '549.00' } })).toBe('Was 499.00, now 549.00.')
     expect(eventDetail({ kind: 'status_change', detail: { from: ['BUYABLE', 'DISCOVERABLE'], to: ['DISCOVERABLE'] } })).toBe('Before: can be bought, shows in search. Now: shows in search.')
     expect(eventDetail({ kind: 'buyable_lost', detail: { from: ['BUYABLE'], to: [] } })).toBe('Before: can be bought. Now: neither.')
-    expect(eventDetail({ kind: 'status_change', detail: { from: [], to: ['NEW_TOKEN'] } })).toBe('Before: neither. Now: NEW_TOKEN.')
+    expect(eventDetail({ kind: 'status_change', detail: { from: [], to: ['NEW_TOKEN'] } })).toBe('Before: neither. Now: a status Kuinn does not know yet.')
     expect(eventDetail({ kind: 'content_drift', detail: { paths: ['content.title', 'content.bullets'] } })).toBe('2 fields changed.')
     expect(eventDetail({ kind: 'score_drop', detail: { score: '61.5', baseline: '74.0' } })).toBe('Now 61.5, was 74.0.')
-    expect(eventDetail({ kind: 'marketplace_error', detail: { raw_code: '8541', error_code: null } })).toBe('Code: 8541')
+    expect(eventDetail({ kind: 'marketplace_error', detail: { raw_code: '8541', error_code: null } })).toBe('Check this listing on the marketplace to see why.')
+    expect(eventCode({ kind: 'marketplace_error', detail: { raw_code: '8541', error_code: null } })).toBe('8541')
+    expect(eventCode({ kind: 'marketplace_error', detail: { raw_code: null, error_code: 'UNKNOWN' } })).toBe('UNKNOWN')
+    expect(eventCode({ kind: 'price_change', detail: { raw_code: '1' } })).toBeNull()
     expect(eventDetail({ kind: 'suppressed', detail: { first: true } })).toContain('first time')
     expect(eventDetail({ kind: 'price_change', detail: {} })).toBeNull()
     expect(eventDetail({ kind: 'mystery', detail: { a: 1 } })).toBeNull()

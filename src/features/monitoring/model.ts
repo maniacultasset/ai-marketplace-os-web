@@ -86,13 +86,13 @@ export const EVENT_LABEL: Record<EventKind, string> = {
 
 export const eventLabel = (kind: string) => lookup<string>(EVENT_LABEL, kind, 'Something changed on the marketplace')
 
-/** The marketplace's status tokens in plain words; a token this build does not know shows as sent. */
+/** The marketplace's status tokens in plain words; one this build does not know is said to be unknown. */
 export const MARKETPLACE_STATUS_WORDS: Record<string, string> = {
   BUYABLE: 'can be bought',
   DISCOVERABLE: 'shows in search',
 }
 
-const statusWords = (tokens: readonly string[]) => (tokens.length ? tokens.map((t) => MARKETPLACE_STATUS_WORDS[t] ?? t).join(', ') : 'neither')
+const statusWords = (tokens: readonly string[]) => (tokens.length ? tokens.map((t) => MARKETPLACE_STATUS_WORDS[t] ?? 'a status Kuinn does not know yet').join(', ') : 'neither')
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null)
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x): x is string => !!x) : [])
@@ -124,10 +124,8 @@ export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string
       const n = list(d.paths).length
       return n ? `${n} ${n === 1 ? 'field' : 'fields'} changed.` : null
     }
-    case 'marketplace_error': {
-      const code = str(d.raw_code) ?? str(d.error_code)
-      return code ? `Code: ${code}` : null
-    }
+    case 'marketplace_error':
+      return 'Check this listing on the marketplace to see why.'
     case 'score_drop': {
       const score = str(d.score)
       const base = str(d.baseline)
@@ -136,6 +134,13 @@ export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string
     default:
       return null
   }
+}
+
+/** The marketplace's own error code, for support only (`SupportDetails`). */
+export function eventCode(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string | null {
+  if (e.kind !== 'marketplace_error') return null
+  const d = (e.detail ?? {}) as Record<string, unknown>
+  return str(d.raw_code) ?? str(d.error_code)
 }
 
 /** A stable key for an event (the contract gives events no id). */

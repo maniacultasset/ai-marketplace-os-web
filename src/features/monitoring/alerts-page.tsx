@@ -160,17 +160,18 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         </Banner>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {canAck && canAcknowledge(a) ? (
-          <Button onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
-            {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-            Mark as seen
-          </Button>
-        ) : null}
-        <Button variant="ghost" asChild>
+        {/* The way to the problem leads: marking an alert as seen fixes nothing. */}
+        <Button asChild>
           <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
             Open listing health
           </Link>
         </Button>
+        {canAck && canAcknowledge(a) ? (
+          <Button variant="secondary" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
+            {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            Mark as seen
+          </Button>
+        ) : null}
       </div>
       {canAck && canAcknowledge(a) ? (
         <p className="mt-2 text-caption text-ink-3">This tells your team you have seen it. The alert closes by itself once the marketplace shows it is fixed.</p>

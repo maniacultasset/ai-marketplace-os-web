@@ -127,7 +127,13 @@ describe('MKT-11: "supported" means "has an adapter"', () => {
 describe('autonomy', () => {
   it('keeps the five designed auto-fix rows in order, each with its live mode (prod QA 9 Nov)', () => {
     expect(AUTO_FIX_SCOPE).toHaveLength(5)
-    expect(AUTO_FIX_SCOPE[0]!.label).toMatch(/^Map values/)
+    expect(AUTO_FIX_SCOPE.map((r) => r.label)).toEqual([
+      'Match colours and sizes to the marketplace’s own list',
+      'Fix the format of units and barcodes',
+      'Work out values that follow from others',
+      'Group sizes and colours under one product again',
+      'Rewrite titles that break a marketplace rule',
+    ])
     // data fixes run on their own; content waits for a person; the rest is planned
     expect(AUTO_FIX_SCOPE.map((r) => r.mode)).toEqual(['auto', 'auto', 'planned', 'planned', 'approval'])
     expect(AUTO_FIX_TRIES).toBe(3)
@@ -176,12 +182,12 @@ describe('Activity: what the marketplace said', () => {
 })
 
 describe('regionText (Chrome pass 2: Region read "—")', () => {
-  it('names the API region and marketplace id', () => {
-    expect(regionText({ marketplace: 'amazon', region: 'India', marketplace_id: 'A21TJRUUN4KGV' })).toBe('India · A21TJRUUN4KGV')
+  it('names the API region only: the marketplace id is a code for support', () => {
+    expect(regionText({ marketplace: 'amazon', region: 'India' })).toBe('India')
   })
   it('falls back to the one region Kuinn connects when the API has none', () => {
     expect(regionText({ marketplace: 'amazon', region: null })).toBe('India')
-    expect(regionText({ marketplace: 'flipkart', region: '  ', marketplace_id: null })).toBe('India')
+    expect(regionText({ marketplace: 'flipkart', region: '  ' })).toBe('India')
   })
 })
 

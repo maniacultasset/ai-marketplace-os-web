@@ -52,14 +52,12 @@ export function defaultSelection(current: CurrentAccounts | undefined): V1Market
 /**
  * The account's region in words (Chrome pass 2: Region read "—"). The API's `region`, else the
  * deployment's one marketplace for it: Kuinn connects Amazon India (marketplace A21TJRUUN4KGV)
- * and Flipkart India only. With the API's `marketplace_id`, the id follows ("India · A21TJRUUN4KGV").
+ * and Flipkart India only. The API's `marketplace_id` is a code for support, not part of this text.
  */
 export const DEFAULT_REGION: Record<Marketplace, string> = { amazon: 'India', flipkart: 'India', myntra: 'India', meesho: 'India', nykaa: 'India' }
 
-export function regionText(account: Pick<MarketplaceAccount, 'marketplace' | 'region' | 'marketplace_id'>): string {
-  const region = account.region?.trim() || DEFAULT_REGION[account.marketplace]
-  const id = account.marketplace_id?.trim()
-  return id ? `${region} · ${id}` : region
+export function regionText(account: Pick<MarketplaceAccount, 'marketplace' | 'region'>): string {
+  return account.region?.trim() || DEFAULT_REGION[account.marketplace]
 }
 
 export const PUBLISHING_PAUSED_NOTE = (name: string) =>
@@ -117,10 +115,10 @@ export const WAITLIST: readonly WaitlistRow[] = MARKETPLACES.filter((m) => !m.su
 export type AutoFixMode = 'auto' | 'approval' | 'planned'
 
 export const AUTO_FIX_SCOPE: readonly { label: string; mode: AutoFixMode }[] = [
-  { label: "Map values to the marketplace's accepted list (colour, size)", mode: 'auto' },
-  { label: 'Fix formatting problems (units, barcode format)', mode: 'auto' },
-  { label: 'Calculate derived fields', mode: 'planned' },
-  { label: 'Rebuild parent and child variants from your matrix', mode: 'planned' },
+  { label: 'Match colours and sizes to the marketplace’s own list', mode: 'auto' },
+  { label: 'Fix the format of units and barcodes', mode: 'auto' },
+  { label: 'Work out values that follow from others', mode: 'planned' },
+  { label: 'Group sizes and colours under one product again', mode: 'planned' },
   { label: 'Rewrite titles that break a marketplace rule', mode: 'approval' },
 ]
 

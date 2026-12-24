@@ -3,7 +3,7 @@
  * the server's events in the server's order with plain labels, cursor paging and the empty state.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -99,6 +99,16 @@ describe('TimelineCard', () => {
     expect(rows[1]!.textContent).toContain('Critical')
     expect(rows[2]!.textContent).toContain('Something changed on the marketplace')
     expect(rows[3]!.textContent).toContain('Now 61.5, was 74.0.')
+  })
+
+  it('a marketplace error says where to look, with its code kept for support', async () => {
+    setup({ [TIMELINE]: () => json(200, page([event('marketplace_error', '2026-12-10T10:00:00Z', { raw_code: '8541' }, 'high')])) })
+    const row = await screen.findByTestId('timeline-event')
+    expect(row.textContent).toContain('Check this listing on the marketplace to see why.')
+    expect(row.textContent).not.toContain('Code: 8541')
+    const support = within(row).getByTestId('support-details')
+    expect((support as HTMLDetailsElement).open).toBe(false)
+    expect(support.textContent).toContain('8541')
   })
 
   it('pages older changes with the server cursor, and an empty first page with more is not "no changes"', async () => {

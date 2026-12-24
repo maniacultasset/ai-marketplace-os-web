@@ -7,13 +7,14 @@
 import { Link } from '@tanstack/react-router'
 import { isNotFound, isNotImplemented } from '@/api/errors'
 import { CardHead, LaCard } from '@/components/la'
+import { SupportDetails } from '@/components/la/support-details'
 import { severityMeta } from '@/components/la/health-model'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { clock } from '@/features/listing-flow/format'
 import { useListingTimeline, useMonitoringEnabled } from './api'
-import { eventDetail, eventKey, eventLabel } from './model'
+import { eventCode, eventDetail, eventKey, eventLabel } from './model'
 
 /**
  * `notSent`: the listing was never sent to the marketplace (`marketplace_state` not_submitted), so
@@ -47,6 +48,7 @@ export function TimelineCard({ listingId, notSent = false }: { listingId: string
           {events.map((e, i) => {
             const sev = severityMeta(e.severity)
             const extra = eventDetail(e)
+            const code = eventCode(e)
             return (
               <li key={eventKey(e, i)} className="flex flex-col gap-0.5 border-b border-line py-2 last:border-b-0" data-testid="timeline-event" data-kind={e.kind}>
                 <span className="flex items-start justify-between gap-3">
@@ -58,6 +60,7 @@ export function TimelineCard({ listingId, notSent = false }: { listingId: string
                   {sev.label}
                   {extra ? ` · ${extra}` : ''}
                 </span>
+                {code ? <SupportDetails rows={[{ label: 'Marketplace error code', value: code, copy: 'error code' }]} /> : null}
               </li>
             )
           })}
