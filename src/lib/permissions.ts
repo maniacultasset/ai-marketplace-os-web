@@ -193,6 +193,7 @@ export const OP_ACTION = {
   // V2 Week 2: catalog import (capabilities.catalog_import_enabled) and bulk "Fix selected".
   'POST /listing-health/catalog-imports': 'product:import',
   'POST /listing-health/fixes': 'listing:regenerate',
+  'POST /listing-health/fixes/{fix_id}/rollback': 'listing:regenerate',
   // V2 Week 2: keywords (capabilities.keywords_enabled) and monitoring (capabilities.monitoring_enabled).
   'GET /keywords/listings/{listing_id}': 'tenant:read',
   'POST /keywords/listings/{listing_id}/apply': 'listing:edit',
