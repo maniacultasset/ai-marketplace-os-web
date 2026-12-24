@@ -336,6 +336,23 @@ export function rollbackTarget(fix: Pick<HealthFix, 'id' | 'state' | 'rollback_o
  */
 export const rollbackWaits = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): boolean => fix.state === 'published' && fix.rollback_of === null
 
+/**
+ * The change "Put the earlier text back" means when the shown fix never went out: the newest sent fix
+ * (`fixes` newest first) that is not a rollback itself and that no sent rollback undid. Null while that
+ * one is still checked live, so an older change is never offered in its place.
+ *
+ * Null too when a newer fix wrote a draft (`after_version_id`) that was turned down. That draft is the
+ * listing's current version, and the server (health_fix_rollback.py `find_scan`) may start the undo from
+ * its scan and so bring the turned-down text along. A fix its safety checks dropped wrote no draft.
+ */
+export function lastSentFix<T extends Pick<HealthFix, 'id' | 'state' | 'rollback_of' | 'after_version_id'>>(fixes: readonly T[]): T | null {
+  const isSent = (f: T) => f.state === 'published' || CHECKED_LIVE.includes(f.state)
+  const undone = new Set(fixes.filter(isSent).map((f) => f.rollback_of))
+  const last = fixes.find((f) => isSent(f) && f.rollback_of === null && !undone.has(f.id))
+  if (!last || !CHECKED_LIVE.includes(last.state)) return null
+  return fixes.slice(0, fixes.indexOf(last)).some((f) => !isSent(f) && f.after_version_id) ? null : last
+}
+
 /** What a rollback is, above its steps. Only its own state says whether the text went back. */
 export const rollbackNote = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): string | null =>
   !fix.rollback_of
@@ -344,15 +361,18 @@ export const rollbackNote = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): str
       ? 'You asked for the text from before an earlier change. It was not put back.'
       : 'This change puts back the text from before an earlier change.'
 
-/** The one sentence before the seller confirms: what changes, who approves, and that nothing is sent yet. */
-export function rollbackSentence(paths: readonly string[] | null | undefined): string {
+/**
+ * The one sentence before the seller confirms: what changes, who approves, and that nothing is sent yet.
+ * `askedAt` names the change it undoes, when that is not the one on screen.
+ */
+export function rollbackSentence(paths: readonly string[] | null | undefined, askedAt?: string): string {
   const names = [...new Set((paths ?? []).map(fieldLabel))].map((n) => n[0]!.toLowerCase() + n.slice(1))
   const what = !names.length
     ? 'the earlier text'
     : names.length > 3
       ? `the earlier text of the ${names.length} changed fields`
       : `the earlier ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)}`
-  return `Kuinn will bring back ${what}; a person approves it first, and nothing is sent until then.`
+  return `Kuinn will bring back ${what}${askedAt ? `, from before ${changeAt(askedAt)}` : ''}; a person approves it first, and nothing is sent until then.`
 }
 
 /** Poll the fix while Kuinn is still working on it; after that a person moves it. */
@@ -461,7 +481,7 @@ const ROLLBACK_STATE_WORD: Partial<Record<FixState, string>> = {
 }
 
 /** "the change of 9 Dec, 10:00", by when it was asked for; "an earlier change" when that is not in the list. */
-function changeAt(at: string | undefined): string {
+export function changeAt(at: string | undefined): string {
   const t = clock(at)
   return t ? `the change of ${t.includes(',') ? t : `today, ${t}`}` : 'an earlier change'
 }

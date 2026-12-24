@@ -88,6 +88,11 @@ Put the earlier text back: `POST /listing-health/fixes/{fix_id}/rollback` (Idemp
   and the page never says the text is back before this one is sent.
 - A rollback that was turned down or stopped says the text was not put back, and offers the button
   again for the fix it was undoing. One that was sent offers nothing more.
+- When the newest fix was dropped by its safety checks, the button is about the last change that was sent
+  (`lastSentFix`, from the listing's newest 100 fixes): a line names that change, and so does the
+  question. Known limit: it is not offered over a draft a reviewer turned down, because the server may
+  start the undo from that draft and carry its other changes along. Lift the limit once the server
+  starts every rollback from the live text.
 - Refusals are calm lines by the button (`rollbackRefusal`): 409 INVALID_STATUS_TRANSITION by the cause
   in `details.loc` (`fix`, then `not_sent`, `still_checking`, `already_back`, `text_changed`,
   `was_empty`, `locked`, `unreadable`; or `listing`, `unpublished_edit`: send the newest version first),

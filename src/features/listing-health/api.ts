@@ -173,6 +173,17 @@ export function useLatestFix(listingId: string, opts: { enabled?: boolean } = {}
   })
 }
 
+/** The listing's newest 100 fixes, newest first: read only to find an earlier one that was sent (`lastSentFix`). */
+export function useRecentFixes(listingId: string, opts: { enabled: boolean }) {
+  const keys = useKeys()
+  const enabled = useListingHealthEnabled() && opts.enabled
+  return useQuery({
+    queryKey: [...keys.listings.healthFixes(listingId), 'recent'] as const,
+    enabled,
+    queryFn: async () => (await unwrap(api.GET('/listing-health/fixes', { params: { query: { listing_id: listingId, limit: 100 } } }))).data,
+  })
+}
+
 /** A published fix is re-read this often until the live check settles it. */
 export const PUBLISHED_FIX_POLL_MS = 45_000
 

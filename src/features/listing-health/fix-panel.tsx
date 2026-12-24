@@ -9,6 +9,7 @@
  *
  * A fix that was sent offers "Put the earlier text back" (RollbackAction): a new fix, followed here the
  * same way, that restores the text the sent one replaced. Nothing changes until a person approves it.
+ * When the newest fix never went out, the button is about the change that was sent before it (`lastSentFix`).
  *
  * "Not available yet" shows up front, with no button, while GET /tenants/me
  * `capabilities.listing_health_fixes_enabled` is false (the switch "Fix selected" reads). The 501 and
@@ -43,9 +44,10 @@ import type { ListingDetail } from '@/features/listings/model'
 import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix, useRollbackFix } from './api'
+import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRecentFixes, useRequestFix, useRollbackFix } from './api'
 import {
   calmRefusal,
+  changeAt,
   checkName,
   FIX_STEPS,
   fixIsWorking,
@@ -53,6 +55,7 @@ import {
   fixUnavailable,
   noChangeView,
   earlierStops,
+  lastSentFix,
   latestRound,
   outcomeLine,
   outcomeMeta,
@@ -351,7 +354,11 @@ function FixStatus({
   const can = useCan()
   const statusRef = useRef<HTMLDivElement>(null)
   const note = rollbackNote(fix)
-  const target = rollback ? rollbackTarget(fix, rollback.stalled) : null
+  // A fix that never went out (not a rollback) may stand in front of one that did: undo that one.
+  const neverSent = !!rollback && fix.rollback_of === null && (fix.state === 'rejected' || rollback.stalled)
+  const older = useRecentFixes(listingId, { enabled: neverSent })
+  const earlier = neverSent && older.data ? lastSentFix(older.data) : null
+  const target = rollback ? (rollbackTarget(fix, rollback.stalled) ?? earlier?.id ?? null) : null
   // The same read as ValidationResults (one query): a stopped fix's step and words come from its events.
   const events = useFixEvents(listingId, fix)
   const view = fixStepView(fix, events.data?.events)
@@ -384,16 +391,23 @@ function FixStatus({
         </div>
       ) : null}
       {rollback && target ? (
-        <RollbackAction
-          key={target}
-          listingId={listingId}
-          scanId={rollback.scanId}
-          fixId={target}
-          sentence={rollbackSentence(fix.changed_paths)}
-          disabled={rollback.disabled}
-          statusRef={statusRef}
-          onAsked={rollback.onAsked}
-        />
+        <div className="flex flex-col gap-2">
+          {earlier ? (
+            <p className="text-small text-ink-2" data-testid="rollback-earlier">
+              This fix never went out. You can still undo {changeAt(earlier.proposed_at)}, which was sent.
+            </p>
+          ) : null}
+          <RollbackAction
+            key={target}
+            listingId={listingId}
+            scanId={rollback.scanId}
+            fixId={target}
+            sentence={earlier ? rollbackSentence(earlier.changed_paths, earlier.proposed_at) : rollbackSentence(fix.changed_paths)}
+            disabled={rollback.disabled}
+            statusRef={statusRef}
+            onAsked={rollback.onAsked}
+          />
+        </div>
       ) : rollback && rollbackWaits(fix) ? (
         <p className="text-small text-ink-2" data-testid="rollback-waits">
           You can put the earlier text back once that check is done.

@@ -10,6 +10,7 @@ import {
   fixStepView,
   fixUnavailable,
   historyRows,
+  lastSentFix,
   healthSentence,
   earlierStops,
   latestRound,
@@ -417,6 +418,40 @@ describe('put the earlier text back', () => {
     for (const s of ['proposed', 'validated', 'approved', 'rejected', 'verified_live', 'verify_failed']) expect(rollbackWaits(fix(s))).toBe(false)
   })
 
+  describe('behind a fix that never went out', () => {
+    // `after_version_id`: the version it wrote. A fix dropped by its safety checks wrote none.
+    const at = (id: string, state: string, rollback_of: string | null = null, after_version_id: string | null = state === 'rejected' ? null : `v-${id}`) => ({ id, state: state as never, rollback_of, after_version_id })
+    const last = (...fixes: ReturnType<typeof at>[]) => lastSentFix(fixes)?.id ?? null
+
+    it('finds the newest sent change, past the ones its safety checks dropped', () => {
+      expect(last(at('f3', 'rejected'), at('f2', 'rejected'), at('f1', 'verified_live'), at('f0', 'verified_live'))).toBe('f1')
+      expect(last(at('f2', 'rejected'), at('f1', 'verify_failed'))).toBe('f1')
+      expect(last(at('f2', 'rejected'), at('f1', 'rejected'))).toBeNull()
+      expect(last()).toBeNull()
+    })
+    it('skips a change that a sent rollback undid, and the rollback itself', () => {
+      expect(last(at('f2', 'rejected'), at('r1', 'verified_live', 'f1'), at('f1', 'verified_live'))).toBeNull()
+      expect(last(at('f2', 'rejected'), at('r1', 'verify_failed', 'f1'), at('f1', 'verified_live'), at('f0', 'verified_live'))).toBe('f0')
+    })
+    it('a rollback that was turned down undid nothing', () => {
+      expect(last(at('f2', 'rejected'), at('r1', 'rejected', 'f1'), at('f1', 'verified_live'))).toBe('f1')
+    })
+    it('offers nothing over a draft a reviewer turned down: the server would build the undo on that draft', () => {
+      expect(last(at('f2', 'rejected', null, 'v2'), at('f1', 'verified_live'))).toBeNull()
+      // Also behind a newer fix that wrote nothing, and when the draft was a rollback.
+      expect(last(at('f3', 'rejected'), at('f2', 'rejected', null, 'v2'), at('f1', 'verified_live'))).toBeNull()
+      expect(last(at('f2', 'rejected'), at('r1', 'rejected', 'f1', 'v3'), at('f1', 'verified_live'))).toBeNull()
+      // A draft from before the sent change is no longer the listing's text.
+      expect(last(at('f2', 'rejected'), at('f1', 'verified_live'), at('f0', 'rejected', null, 'v0'))).toBe('f1')
+    })
+    it('waits for a change still checked live, and never offers an older one in its place', () => {
+      expect(last(at('f2', 'rejected'), at('f1', 'published'), at('f0', 'verified_live'))).toBeNull()
+    })
+    it('finds nothing on a backend that does not know rollbacks', () => {
+      expect(lastSentFix([{ id: 'f1', state: 'verified_live' }])).toBeNull()
+    })
+  })
+
   it('says in one sentence what changes, that a person approves it, and that nothing is sent until then', () => {
     const end = '; a person approves it first, and nothing is sent until then.'
     expect(rollbackSentence(['content.title'])).toBe(`Kuinn will bring back the earlier title${end}`)
@@ -427,6 +462,9 @@ describe('put the earlier text back', () => {
       `Kuinn will bring back the earlier text of the 4 changed fields${end}`,
     )
     expect(rollbackSentence([])).toBe(`Kuinn will bring back the earlier text${end}`)
+    expect(rollbackSentence(['content.title'], '2026-12-09T10:00:00Z')).toMatch(
+      /^Kuinn will bring back the earlier title, from before the change of 9 Dec, \d\d:\d\d; a person approves it first, and nothing is sent until then\.$/,
+    )
   })
 
   it('words the steps of a rollback by the earlier text, and only its own stop says it did not go back', () => {

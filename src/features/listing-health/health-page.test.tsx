@@ -535,7 +535,7 @@ describe('HealthPage', () => {
     it.each([
       ['a fix still being checked', { state: 'proposed' }, {}],
       ['a fix that waits for approval', { state: 'validated' }, {}],
-      ['a fix that was turned down', { state: 'rejected' }, {}],
+      ['a fix that was turned down, with nothing sent before it', { state: 'rejected' }, {}],
       ['a change that already put the earlier text back', { rollback_of: 'f0' }, {}],
       ['a role that may not ask for a fix', {}, { role: 'admin' as const }],
       ['a brand with fixes switched off', {}, { fixes: false }],
@@ -654,6 +654,48 @@ describe('HealthPage', () => {
       // The change it asks to undo is the first one, not the rollback that stopped.
       await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(['/listing-health/fixes/f1/rollback']))
       await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('proposed'))
+    })
+
+    describe('when the newest fix never went out', () => {
+      const dropped = { ...sent, id: 'f2', state: 'rejected', after_version_id: null, after_scan_id: null, changed_paths: ['content.bullets'], proposed_at: '2026-12-11T10:01:00Z' }
+      const list = (...fixes: unknown[]) => ({
+        // The newest one alone (limit=1), or the listing's fixes.
+        'GET /listing-health/fixes': ((c) => json(200, page(c.query.includes('limit=1&') || c.query.endsWith('limit=1') ? fixes.slice(0, 1) : fixes))) as Handler,
+        'GET /listing-health/fixes/f2/history': none('f2'),
+      })
+
+      it('offers the undo of the change that was sent, says which one, and asks for that one', async () => {
+        const { user, calls } = open(dropped, { ...list(dropped, { ...sent, changed_paths: ['content.title'] }), [POST]: () => json(202, { fix: undo, asks: [], skipped: [] }) })
+        await user.click(await screen.findByTestId('fix-rollback'))
+        expect(screen.getByTestId('rollback-earlier').textContent).toMatch(/^This fix never went out\. You can still undo the change of 9 Dec, \d\d:\d\d, which was sent\.$/)
+        // The fields named are those of the sent change, not of the dropped fix.
+        expect((await screen.findByRole('alertdialog')).textContent).toMatch(/Kuinn will bring back the earlier title, from before the change of 9 Dec, \d\d:\d\d;/)
+        await user.click(screen.getByTestId('rollback-confirm'))
+        await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(['/listing-health/fixes/f1/rollback']))
+        await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('proposed'))
+        expect(screen.queryByTestId('rollback-earlier')).toBeNull()
+      })
+
+      it.each([
+        ['the sent change was already undone', {}, [{ ...undo, state: 'verified_live' }, sent], {}],
+        ['it left a draft that a reviewer turned down', { after_version_id: 'v2' }, [sent], {}],
+        ['this role may not ask for it', {}, [sent], { role: 'admin' as const }],
+      ])('offers nothing when %s', async (_, over, older, opts) => {
+        const newest = { ...dropped, ...over }
+        const { calls } = open(newest, list(newest, ...older), opts)
+        await screen.findByTestId('fix-status')
+        await screen.findByTestId('checks-pending')
+        if (!('role' in opts)) await waitFor(() => expect(calls.filter((c) => c.path === '/listing-health/fixes')).toHaveLength(2))
+        expect(screen.queryByTestId('fix-rollback')).toBeNull()
+        expect(screen.queryByTestId('rollback-earlier')).toBeNull()
+      })
+
+      it('reads the older fixes only then', async () => {
+        const { calls } = open(sent)
+        await screen.findByTestId('fix-rollback')
+        await screen.findByTestId('checks-pending')
+        expect(calls.filter((c) => c.path === '/listing-health/fixes')).toHaveLength(1)
+      })
     })
 
     it('the history says which change undid which', async () => {
