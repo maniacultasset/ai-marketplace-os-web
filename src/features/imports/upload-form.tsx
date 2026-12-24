@@ -152,7 +152,7 @@ export function UploadForm() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <Card className="gap-0 py-0">
           <div className="p-4 sm:p-5">
             <div
@@ -243,7 +243,7 @@ export function UploadForm() {
             </div>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-line bg-sunken px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
+          <div className="flex flex-col-reverse gap-2 border-t border-line bg-sunken px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-5">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="sm" className="self-start text-muted-foreground sm:-ml-2">
@@ -263,7 +263,7 @@ export function UploadForm() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-col-reverse gap-2 sm:ml-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               {file ? (
                 <Button type="button" variant="ghost" onClick={dz.open} disabled={upload.isPending}>
                   Choose another file

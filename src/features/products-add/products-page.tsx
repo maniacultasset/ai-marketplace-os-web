@@ -647,29 +647,27 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const aiPaused = useAiPaused()
 
   const statusFilter = (
-    <div className="max-w-full overflow-x-auto">
-      <Segmented
-        label="Overall status"
-        value={status}
-        onChange={setBucket}
-        options={[
-          { value: 'all', label: 'All', count: countsReady ? counts.all : undefined },
-          ...(catalog.listingsState === 'error'
-            ? []
-            : BUCKETS.map((b) => ({
-                value: b.value,
-                label: (
-                  <>
-                    <Glyph status={BUCKET_GLYPH[b.value].status} className={BUCKET_GLYPH[b.value].className} />
-                    {b.label}
-                  </>
-                ),
-                count: countsReady && listingsReady ? counts[b.value] : undefined,
-              }))),
-          { value: 'archived', label: 'Archived', count: archivedTotal },
-        ]}
-      />
-    </div>
+    <Segmented
+      label="Overall status"
+      value={status}
+      onChange={setBucket}
+      options={[
+        { value: 'all', label: 'All', count: countsReady ? counts.all : undefined },
+        ...(catalog.listingsState === 'error'
+          ? []
+          : BUCKETS.map((b) => ({
+              value: b.value,
+              label: (
+                <>
+                  <Glyph status={BUCKET_GLYPH[b.value].status} className={BUCKET_GLYPH[b.value].className} />
+                  {b.label}
+                </>
+              ),
+              count: countsReady && listingsReady ? counts[b.value] : undefined,
+            }))),
+        { value: 'archived', label: 'Archived', count: archivedTotal },
+      ]}
+    />
   )
   const searchBox = (
       <div className="relative w-full sm:w-[260px]">

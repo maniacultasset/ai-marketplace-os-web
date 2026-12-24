@@ -127,7 +127,7 @@ export function SolutionSection() {
         </div>
 
         {/* Step tabs: the active one carries the dwell bar while the slider plays. */}
-        <div data-reveal role="tablist" aria-label="Steps" className="snap-rail mt-12 -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible">
+        <div data-reveal role="tablist" aria-label="Steps" className="snap-rail mt-11 -mb-1 -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1 lg:flex-wrap lg:overflow-visible">
           {SOLUTION_STEPS.map((s, i) => {
             const on = i === active
             return (

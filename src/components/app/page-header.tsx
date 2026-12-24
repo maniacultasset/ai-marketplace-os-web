@@ -9,7 +9,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { cn } from '@/lib/utils'
-import { STICKY_ASIDE } from './split-layout'
+import { STICKY_ASIDE_WIDE_PAGE } from './split-layout'
 
 export interface Crumb {
   label: string
@@ -53,8 +53,9 @@ export function PageHeader({
           </BreadcrumbList>
         </Breadcrumb>
       ) : null}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0">
+      {/* From sm the title keeps 16rem: actions that do not fit beside it go under it. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4">
+        <div className="min-w-0 sm:flex-1 sm:basis-64">
           <h1
             className="line-clamp-2 font-display text-h1 break-words text-balance text-ink"
             title={typeof title === 'string' ? title : undefined}
@@ -64,7 +65,7 @@ export function PageHeader({
           {description ? <p className="mt-1 max-w-[70ch] text-body [overflow-wrap:anywhere] text-ink-2">{description}</p> : null}
         </div>
         {/* -2px: a 36px button centres on the 32px first line of the title. */}
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full sm:-mt-0.5">{actions}</div> : null}
+        {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full sm:-mt-0.5">{actions}</div> : null}
       </div>
     </header>
   )
@@ -85,10 +86,11 @@ export function Page({ children, className }: { children: ReactNode; className?:
 }
 
 /**
- * Two-column page body at lg: the main column (forms, detail content) and a side column
+ * Two-column page body once the page itself is 56rem wide (not the window: the sidebar and the
+ * settings menu take their share first): the main column (forms, detail content) and a side column
  * (summary, help, related records from real data). The aside stays at the top of the page's scroll
  * container while the main column scrolls (it scrolls inside itself when taller than the screen).
- * Below lg the aside stacks under the main column (or above it with `asideFirst`).
+ * Below that the aside stacks under the main column (or above it with `asideFirst`).
  *
  *   <PageColumns aside={<SummaryCard … />}>
  *     <FormCard … />
@@ -110,16 +112,18 @@ export function PageColumns({
   className?: string
 }) {
   const cols = {
-    sm: 'lg:grid-cols-[minmax(0,1fr)_18rem]',
-    md: 'lg:grid-cols-[minmax(0,1fr)_20rem]',
-    lg: 'lg:grid-cols-[minmax(0,1fr)_24rem]',
+    sm: '@min-[56rem]:grid-cols-[minmax(0,1fr)_18rem]',
+    md: '@min-[56rem]:grid-cols-[minmax(0,1fr)_20rem]',
+    lg: '@min-[56rem]:grid-cols-[minmax(0,1fr)_24rem]',
   }[asideWidth]
   return (
-    <div className={cn('grid items-start gap-5 lg:gap-6', cols, className)}>
-      <div className={cn('flex min-w-0 flex-col gap-5', asideFirst && 'order-2 lg:order-1')}>{children}</div>
-      <aside className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE, asideFirst && 'order-1 lg:order-2')}>
-        {aside}
-      </aside>
+    <div className="@container">
+      <div className={cn('grid items-start gap-5 lg:gap-6', cols, className)}>
+        <div className={cn('flex min-w-0 flex-col gap-5', asideFirst && 'order-2 @min-[56rem]:order-1')}>{children}</div>
+        <aside className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE_WIDE_PAGE, asideFirst && 'order-1 @min-[56rem]:order-2')}>
+          {aside}
+        </aside>
+      </div>
     </div>
   )
 }

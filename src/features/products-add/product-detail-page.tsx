@@ -295,12 +295,6 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
   const refetchAll = all.refetch
   const refetchArchived = archivedQ.refetch
   const refetchListings = listingsQ.refetch
-  const tabsRef = useRef<HTMLDivElement>(null)
-
-  // Keep the active tab in view when the row scrolls sideways (phones). 'nearest' never moves the page.
-  useEffect(() => {
-    tabsRef.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
-  }, [tab])
 
   const data = useMemo<DetailData | null>(() => {
     if (!q.data) return null
@@ -353,7 +347,7 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} tabsRef={tabsRef} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} />
 }
 
 /**
@@ -364,7 +358,6 @@ function LoadedDetail({
   data,
   tab,
   edit,
-  tabsRef,
 }: {
   data: DetailData
   tab: DetailTab
@@ -373,7 +366,6 @@ function LoadedDetail({
    * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
    */
   edit?: string
-  tabsRef: React.RefObject<HTMLDivElement | null>
 }) {
   const navigate = useNavigate()
   const can = useCan()
@@ -517,7 +509,7 @@ function LoadedDetail({
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList ref={tabsRef} variant="line" aria-label="Product sections">
+        <TabsList variant="line" aria-label="Product sections">
           {DETAIL_TABS.map((t) => (
             <TabsTrigger key={t} value={t} data-testid={`tab-${t}`}>
               {TAB_LABEL[t]}
@@ -715,7 +707,7 @@ export function MoreMarketplaces() {
 function PendingMarketplaceCard({ m, detailed }: { m: MarketplaceInfo; detailed?: boolean }) {
   return (
     <LaCard pad="sm" className={CARD_FRAME} aria-busy="true">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={m.id} />
         <Skeleton className="h-[22px] w-20 rounded-full" />
       </div>
@@ -758,7 +750,7 @@ function MarketplaceCard({
   if (!l && connected !== null && comingSoon(id, connected)) {
     return (
       <DashedCard pad="sm" className={CARD_FRAME} data-testid={`marketplace-card-${id}`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <MarketplaceName id={m.id} />
           <ComingSoon />
         </div>
@@ -771,7 +763,7 @@ function MarketplaceCard({
   if (!l) {
     return (
       <DashedCard pad="sm" className={CARD_FRAME}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <MarketplaceName id={m.id} />
           <StatusChip status="not-listed" />
         </div>
@@ -843,7 +835,7 @@ function MarketplaceCard({
     ) : null
   return (
     <Frame pad="sm" className={CARD_FRAME} data-testid={`marketplace-card-${id}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={m.id} />
         <span title={`Listing ${l.id}`} className="shrink-0">
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
@@ -1045,8 +1037,8 @@ export function VariantStatusCard({ data }: { data: Pick<DetailData, 'product' |
             <div
               role="grid"
               aria-label={sizeOnly ? 'Variants by size' : 'Variants by colour and size'}
-              className="mt-4 grid items-center gap-1.5 overflow-x-auto"
-              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(44px, 1fr))` }}
+              className="-mx-1 mt-3 grid items-center gap-1.5 overflow-x-auto p-1"
+              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(max-content, 1fr))` }}
             >
               <div role="row" className="contents">
                 <span role="columnheader">{sizeOnly ? null : <span className="sr-only">Colour</span>}</span>
@@ -1064,7 +1056,7 @@ export function VariantStatusCard({ data }: { data: Pick<DetailData, 'product' |
                   {matrix.sizes.map((s) => {
                     const v = matrix.cells.get(matrixKey(c, s))
                     return (
-                      <div key={s} role="gridcell" className="min-w-0">
+                      <div key={s} role="gridcell" className="min-w-11">
                         {v ? (
                           <Link
                             to="/products/$productId"
@@ -1208,7 +1200,7 @@ function ContentTab({ data }: { data: DetailData }) {
           const chip = cellChip(l, chipCtx)
           return (
             <LaCard key={l.id} className={CARD_FRAME}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <MarketplaceName id={l.marketplace} />
                 <StatusChip status={chip.status}>{chip.label}</StatusChip>
               </div>
@@ -1296,7 +1288,7 @@ function ValidationCard({
   const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing blocks approval' : null
   return (
     <LaCard className={CARD_FRAME} aria-busy={pending || undefined}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={listing.marketplace} />
         {pending ? (
           <Skeleton className="h-[22px] w-20 rounded-full" />

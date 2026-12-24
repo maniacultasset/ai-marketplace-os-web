@@ -592,7 +592,7 @@ export function SizeChartEditor({
 
       {value.rows.length ? (
         <div className="flex flex-col gap-2">
-          <div className="max-w-full overflow-x-auto rounded-card border border-line bg-surface shadow-raised-sm">
+          <div className="relative max-w-full overflow-x-auto rounded-card border border-line bg-surface shadow-raised-sm">
             <table className="w-full min-w-max text-small" aria-labelledby={titleId}>
               <caption id={titleId} className="sr-only">
                 Size chart in {value.unit === 'in' ? 'inches' : value.unit === 'cm' ? 'centimetres' : 'a unit not chosen yet'}, measured on the {value.basis}
@@ -736,39 +736,41 @@ export function PartyFields({
     </LaField>
   )
   return (
-    <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
-      {field('legal_name', { autoComplete: 'organization', maxLength: 600 }, 'As registered, for the label and the marketplace.', 'md:col-span-2')}
-      {field('address_line1', { autoComplete: 'address-line1', maxLength: 600 }, undefined, 'md:col-span-2')}
-      {field('address_line2', { autoComplete: 'address-line2', maxLength: 600 }, 'Optional.', 'md:col-span-2')}
-      {field('city', { autoComplete: 'address-level2', maxLength: 200 })}
-      <LaField label={PARTY_LABEL.state_code} htmlFor={`${id}-state_code`} error={errors.state_code} submitCount={submitCount} confirmFix>
-        <Select
-          value={value.state_code}
-          onValueChange={(state_code) => {
-            onChange({ ...value, state_code })
-            onBlur?.('state_code')
-          }}
-          disabled={disabled}
-        >
-          <SelectTrigger
-            id={`${id}-state_code`}
-            className="w-full"
-            aria-invalid={errors.state_code ? true : undefined}
-            aria-describedby={fieldHintId(`${id}-state_code`)}
+    <div className="@container">
+      <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
+        {field('legal_name', { autoComplete: 'organization', maxLength: 600 }, 'As registered, for the label and the marketplace.', '@md:col-span-2')}
+        {field('address_line1', { autoComplete: 'address-line1', maxLength: 600 }, undefined, '@md:col-span-2')}
+        {field('address_line2', { autoComplete: 'address-line2', maxLength: 600 }, 'Optional.', '@md:col-span-2')}
+        {field('city', { autoComplete: 'address-level2', maxLength: 200 })}
+        <LaField label={PARTY_LABEL.state_code} htmlFor={`${id}-state_code`} error={errors.state_code} submitCount={submitCount} confirmFix>
+          <Select
+            value={value.state_code}
+            onValueChange={(state_code) => {
+              onChange({ ...value, state_code })
+              onBlur?.('state_code')
+            }}
+            disabled={disabled}
           >
-            <SelectValue placeholder="Choose the state" />
-          </SelectTrigger>
-          <SelectContent>
-            {IN_STATES.map((s) => (
-              <SelectItem key={s.code} value={s.code}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </LaField>
-      {field('postal_code', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 8, className: 'tabular-nums' })}
-      {field('gstin', { autoCapitalize: 'characters', spellCheck: false, maxLength: 20, className: 'font-mono uppercase' }, 'Optional. 15 characters.')}
+            <SelectTrigger
+              id={`${id}-state_code`}
+              className="w-full"
+              aria-invalid={errors.state_code ? true : undefined}
+              aria-describedby={fieldHintId(`${id}-state_code`)}
+            >
+              <SelectValue placeholder="Choose the state" />
+            </SelectTrigger>
+            <SelectContent>
+              {IN_STATES.map((s) => (
+                <SelectItem key={s.code} value={s.code}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </LaField>
+        {field('postal_code', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 8, className: 'tabular-nums' })}
+        {field('gstin', { autoCapitalize: 'characters', spellCheck: false, maxLength: 20, className: 'font-mono uppercase' }, 'Optional. 15 characters.')}
+      </div>
     </div>
   )
 }

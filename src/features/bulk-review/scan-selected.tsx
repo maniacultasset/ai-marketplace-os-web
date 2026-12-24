@@ -120,7 +120,7 @@ export function ScanResult({
         }
       >
         <p>{working ? `This updates by itself while the ${kind === 'snapshot' ? 'checks' : 'scans'} run. Nothing on the listings changes.` : 'Nothing on the listings changed. Open one to see its report.'}</p>
-        <ul className="mt-2 flex max-h-96 flex-col gap-2 overflow-y-auto text-small" aria-label={kind === 'snapshot' ? 'Health checks' : 'Scans'} data-testid="scan-items">
+        <ul className="-mx-1 mt-1 flex max-h-96 flex-col gap-2 overflow-y-auto p-1 text-small" aria-label={kind === 'snapshot' ? 'Health checks' : 'Scans'} data-testid="scan-items">
           {items.map((it, i) => {
             const v = scanItemView(it, kind)
             const s = it.scan

@@ -275,7 +275,7 @@ function TrendCard({
           const next = METRICS.find((m) => m.id === v)
           if (next) setMetricId(next.id)
         }}>
-          <TabsList aria-label="Trend metric" className="max-w-full overflow-x-auto">
+          <TabsList aria-label="Trend metric">
             {METRICS.map((m) => (
               <TabsTrigger key={m.id} value={m.id} className="px-2 text-caption">
                 {m.id === 'generated' ? 'Written' : m.id === 'approval' ? 'Approval' : m.id === 'validation' ? 'Passed first time' : 'Accepted'}
@@ -324,8 +324,11 @@ function ColumnChart({ points, metric }: { points: TrendPoint[]; metric: MetricD
     metric.kind === 'rate' ? RATE_TICKS : countTicks(Math.max(0, ...values.map((v) => v ?? 0)))
   const top = ticks[ticks.length - 1] || 1
   const [active, setActive] = useState<number | null>(null)
-  // Label every bucket when they fit, else every other one (the tooltip and table carry the rest).
-  const labelEvery = points.length > 9 ? 2 : 1
+  // Label every bucket when they fit, else every other one, and at most six on a narrow card, so each
+  // date is whole. Counted back from the newest (the tooltip and table carry the rest).
+  const labelled = (i: number, every: number) => (points.length - 1 - i) % every === 0
+  const wideEvery = points.length > 9 ? 2 : 1
+  const narrowEvery = Math.ceil(points.length / 6)
   const fmtTick = (t: number) => (metric.kind === 'rate' ? `${Math.round(t * 100)}%` : formatCount(t))
   const describe = (i: number) => {
     const v = values[i] ?? null
@@ -353,7 +356,7 @@ function ColumnChart({ points, metric }: { points: TrendPoint[]; metric: MetricD
         if (e.target === e.currentTarget && active == null) setActive(points.length - 1)
       }}
       onBlur={() => setActive(null)}
-      className="focus-ring m-0 rounded-md"
+      className="focus-ring @container m-0 rounded-md"
     >
       <figcaption id={titleId} className="sr-only">
         {metric.label} per period
@@ -418,8 +421,10 @@ function ColumnChart({ points, metric }: { points: TrendPoint[]; metric: MetricD
       {/* x axis */}
       <div className="flex pt-2 pl-12 text-caption text-ink-3" aria-hidden>
         {points.map((p, i) => (
-          <span key={p.range.from} className="flex-1 truncate text-center">
-            {i % labelEvery === 0 || i === points.length - 1 ? bucketLabel(p.range) : ''}
+          <span key={p.range.from} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
+            {labelled(i, wideEvery) || labelled(i, narrowEvery) ? (
+              <span className={cn(!labelled(i, narrowEvery) && 'hidden @lg:inline', !labelled(i, wideEvery) && '@lg:hidden')}>{bucketLabel(p.range)}</span>
+            ) : null}
           </span>
         ))}
       </div>

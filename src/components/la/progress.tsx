@@ -34,7 +34,7 @@ export function Stepper({
 }) {
   const halted = stopped !== undefined && stopped !== null
   return (
-    <ol className={cn('flex gap-3', className)} aria-label="Progress">
+    <ol className={cn('@container flex gap-3', className)} aria-label="Progress">
       {steps.map((s, i) => {
         const isDone = done ? !!done[i] && (halted || i !== current) : i < current
         const state = halted && i === stopped ? 'stopped' : isDone ? 'done' : !halted && i === current ? 'on' : 'todo'
@@ -44,7 +44,7 @@ export function Stepper({
             key={s.label}
             aria-current={state === 'on' ? 'step' : undefined}
             className={cn(
-              'flex min-w-0 flex-1 items-center gap-2.5 border-t-[3px] pt-3 font-semibold',
+              'flex min-w-0 flex-1 flex-col items-start gap-x-2.5 gap-y-1.5 border-t-[3px] @xl:flex-row @xl:items-center pt-3 font-semibold',
               state === 'done' && 'border-success text-success',
               state === 'on' && 'border-brand text-ink',
               state === 'todo' && 'border-line-strong text-ink-3',
@@ -69,7 +69,7 @@ export function Stepper({
                 i + 1
               )}
             </span>
-            <span className="truncate">
+            <span className="max-w-full min-w-0 leading-snug break-words">
               {s.label}
               {state === 'done' ? <span className="sr-only"> (done)</span> : null}
               {state === 'stopped' ? <span className="sr-only"> (stopped)</span> : null}

@@ -132,3 +132,14 @@ export async function openUploads(page: Page) {
   await uploads.click()
   await expect(page).toHaveURL(/\/settings\/imports$/)
 }
+
+/**
+ * Bars that take 11px on every computer. macOS lays them over the page unless a mouse is plugged in, so
+ * the real ones would make this test pass or fail by the desk it runs on.
+ */
+export const showBars = () =>
+  addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style')
+    style.textContent = '* { scrollbar-width: auto !important; scrollbar-color: auto !important } ::-webkit-scrollbar { width: 11px; height: 11px }'
+    document.head.append(style)
+  })

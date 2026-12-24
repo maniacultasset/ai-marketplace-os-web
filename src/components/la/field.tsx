@@ -153,7 +153,8 @@ export function LaField({
         ) : null}
         {label}
         {critical ? <span className="sr-only"> ({criticalText})</span> : null}
-        {requiredText ? <RequiredMark text={requiredText} /> : null}
+        {/* The space lets the mark go under a long label in a narrow column. */}
+        {requiredText ? <> <RequiredMark text={requiredText} className="ml-1" /></> : null}
       </label>
       <div
         ref={controlRef}

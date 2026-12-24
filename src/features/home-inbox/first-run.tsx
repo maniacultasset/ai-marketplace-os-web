@@ -188,7 +188,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
 
       <LaCard className="mt-4">
         <CardHead title="What happens after you add a product" />
-        <Stepper steps={afterSteps(selfApproval)} current={saved ? 1 : 0} className="mt-4 max-md:flex-col" />
+        <Stepper steps={afterSteps(selfApproval)} current={saved ? 1 : 0} className="mt-4 max-md:flex-col max-md:[&>li]:flex-row max-md:[&>li]:items-center" />
         <p className="mt-3 text-small text-ink-2" data-testid="after-steps-rule">
           {selfApproval
             ? 'Kuinn asks you only if a fact is missing. Every listing waits for a person’s approval before it is sent. Owner approval is on, so an owner can approve their own listings, and each one is recorded.'

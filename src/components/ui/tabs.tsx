@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { scrollRow } from "@/lib/scroll-row"
 import { cn } from "@/lib/utils"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
@@ -18,7 +19,7 @@ function Tabs({
     <TabsPrimitive.Root
       data-slot="tabs"
       data-orientation={orientation}
-      className={cn("group/tabs flex gap-2 data-horizontal:flex-col", className)}
+      className={cn("group/tabs flex max-w-full min-w-0 gap-2 data-horizontal:flex-col", className)}
       {...props}
     />
   )
@@ -27,9 +28,9 @@ function Tabs({
 const tabsListVariants = cva("group/tabs-list inline-flex items-center text-ink-2", {
   variants: {
     variant: {
-      default: "h-[34px] w-fit gap-0.5 rounded-[10px] inset-track p-[3px]",
-      // Below xl the row can be wider than the screen: the end fades so it reads as scrollable.
-      line: "mb-5 w-full gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] max-xl:pr-6 max-xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]",
+      default: "scroll-row h-[34px] w-fit max-w-full gap-0.5 rounded-[10px] inset-track p-[3px]",
+      // The row can be wider than the screen: it swipes, and the side that has more fades.
+      line: "scroll-row mb-5 w-full gap-1 border-b border-line",
     },
   },
   defaultVariants: {
@@ -44,6 +45,7 @@ function TabsList({
 }: React.ComponentProps<typeof TabsPrimitive.List> & VariantProps<typeof tabsListVariants>) {
   return (
     <TabsPrimitive.List
+      ref={scrollRow}
       data-slot="tabs-list"
       data-variant={variant}
       className={cn(tabsListVariants({ variant }), className)}

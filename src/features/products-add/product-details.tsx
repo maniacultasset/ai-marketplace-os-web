@@ -912,7 +912,7 @@ export function ProductDetailsEditor({
             The changes you made here are not saved yet.
           </Banner>
         ) : null}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 rounded-b-card border-t border-line bg-surface px-5 py-3">
+        <div className="sticky bottom-0 z-20 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 rounded-b-card border-t border-line bg-surface px-5 py-3">
           <p className="text-caption text-ink-3" aria-live="polite">
             {session.unitPending === 'choose'
               ? 'Choose the size chart unit to save'

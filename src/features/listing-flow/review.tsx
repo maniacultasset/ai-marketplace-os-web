@@ -79,6 +79,7 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { withAcronyms } from '@/lib/seller-text'
 import { toast, toastError } from '@/lib/toast'
+import { scrollRow } from '@/lib/scroll-row'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
@@ -763,7 +764,7 @@ function MarketplaceTabs({
   const chipCtx = useChipContext()
   const sorted = [...siblings].sort((a, b) => a.marketplace.localeCompare(b.marketplace))
   return (
-    <nav aria-label="Marketplaces" className="mb-5 flex w-full gap-1 overflow-x-auto border-b border-line" data-testid="review-tabs">
+    <nav ref={scrollRow} aria-label="Marketplaces" className="scroll-row mb-5 flex w-full gap-1 border-b border-line" data-testid="review-tabs">
       {sorted.map((l) => {
         const on = l.id === currentId
         const chip = listingChip(l, chipCtx)

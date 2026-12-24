@@ -184,7 +184,7 @@ export function VariantCell({
     onToggle && 'focus-ring cursor-pointer',
     className,
   )
-  const body = unavailable ? 'not made' : status ? <Glyph status={status} className="text-[12px]" /> : children
+  const body = unavailable ? 'not made' : status ? <Glyph status={status} className="text-[12px]" /> : <span className="min-w-0 truncate" title={typeof children === 'string' ? children : undefined}>{children}</span>
   const name = label ?? (status ? CHIP_META[status].label : undefined)
   if (onToggle) {
     return (

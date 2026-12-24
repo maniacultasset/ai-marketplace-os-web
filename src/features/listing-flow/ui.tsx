@@ -54,22 +54,22 @@ export function ScreenHead({
 }) {
   const centred = (align ?? (tile ? 'center' : 'start')) === 'center'
   return (
-    <header className={cn('mb-5 flex flex-col gap-3 sm:flex-row sm:justify-between sm:gap-4', centred ? 'sm:items-center' : 'sm:items-start')}>
-      <div className="flex min-w-0 items-center gap-3.5">
+    <header className={cn('mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-between sm:gap-x-4', centred ? 'sm:items-center' : 'sm:items-start')}>
+      <div className="flex min-w-0 items-center gap-3.5 sm:flex-1 sm:basis-72">
         {tile ? <ProductTile /> : null}
         <div className="min-w-0">
           {/* A Skeleton is a div: render it in place of the heading, never inside it. */}
           {title == null ? (
             <Skeleton className="h-8 w-72 max-w-[60vw]" data-testid="screen-title-loading" />
           ) : (
-            <h1 className="font-display text-h1 break-words text-ink sm:truncate" data-testid="screen-title">
+            <h1 className="font-display text-h1 break-words text-ink sm:truncate" title={typeof title === 'string' ? title : undefined} data-testid="screen-title">
               {title}
             </h1>
           )}
           {sub ? <p className="mt-1 text-body text-ink-2">{sub}</p> : null}
         </div>
       </div>
-      {right ? <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div> : null}
+      {right ? <div className="flex min-w-0 flex-wrap items-center gap-2">{right}</div> : null}
     </header>
   )
 }
