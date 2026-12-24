@@ -144,6 +144,7 @@ test('on a phone a row with no listing written shows its reason and next step st
   await loginAs(page, USERS.acme.owner, `/products?batch=${batchId}`)
   const row = page.getByTestId('failed-row-stacked')
   await expect(row).toBeVisible()
+  await expect(row).toContainText('Item 1 · KS-')
   await expect(row).toContainText('Next step: Retry the row.')
   await expect(page.getByTestId('failed-row')).toBeHidden()
   const box = (await row.boundingBox())!

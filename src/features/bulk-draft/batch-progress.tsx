@@ -134,7 +134,8 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
             {list.map((r) => (
               <li key={r.item_id} className="border-t border-line px-4 py-3 text-small first:border-t-0" data-testid="failed-row-stacked">
                 <p className="font-semibold [overflow-wrap:anywhere] text-ink">
-                  {r.sku ?? 'No SKU'} · {mpName(r.marketplace)}
+                  {/* The item number tells two rows without a SKU apart. */}
+                  Item {r.position + 1} · {r.sku ?? 'No SKU'} · {mpName(r.marketplace)}
                 </p>
                 <p className="mt-0.5 [overflow-wrap:anywhere] text-ink">{r.reason}</p>
                 <p className="mt-0.5 [overflow-wrap:anywhere] text-ink-2">Next step: {r.next_step}</p>
