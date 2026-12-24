@@ -37,6 +37,10 @@ export const PANE_SCROLL =
 export const STICKY_ASIDE =
   'lg:sticky lg:top-5 lg:self-start lg:max-h-[calc(100svh-var(--topbar-h)-var(--banner-h,0px)-2.5rem)] lg:overflow-y-auto lg:-m-2 lg:p-2 lg:*:shrink-0'
 
+/** `STICKY_ASIDE` for a side column that sits beside the page once the page is 56rem wide (`PageColumns`). */
+export const STICKY_ASIDE_WIDE_PAGE =
+  '@min-[56rem]:sticky @min-[56rem]:top-5 @min-[56rem]:self-start @min-[56rem]:max-h-[calc(100svh-var(--topbar-h)-var(--banner-h,0px)-2.5rem)] @min-[56rem]:overflow-y-auto @min-[56rem]:-m-2 @min-[56rem]:p-2 @min-[56rem]:*:shrink-0'
+
 /** `STICKY_ASIDE` for a side column that only sits beside the page from 1536px. */
 export const STICKY_ASIDE_2XL =
   '2xl:sticky 2xl:top-5 2xl:self-start 2xl:max-h-[calc(100svh-var(--topbar-h)-var(--banner-h,0px)-2.5rem)] 2xl:overflow-y-auto 2xl:-m-2 2xl:p-2 2xl:*:shrink-0'

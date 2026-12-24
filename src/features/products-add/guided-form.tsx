@@ -771,7 +771,7 @@ export function GuidedForm({
   )
 
   const compositionField = (
-    <div className="md:col-span-2">
+    <div className="@md:col-span-2">
       <CompositionEditor
         id="g-composition"
         quiet
@@ -794,7 +794,7 @@ export function GuidedForm({
     switch (section) {
       case 'identity':
         return (
-          <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+          <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
             <TextField
               id="g-title"
               label="Product name"
@@ -807,7 +807,7 @@ export function GuidedForm({
               submitCount={submitCount}
               maxLength={TITLE_MAX * 2}
               autoFocus
-              className="md:col-span-2"
+              className="@md:col-span-2"
             />
             <BrandField
               id="g-brand_name"
@@ -819,7 +819,7 @@ export function GuidedForm({
               defaultName={storeName}
               error={errors.brand_name}
               submitCount={submitCount}
-              className="md:col-span-2"
+              className="@md:col-span-2"
             />
             <TextField
               id="g-style_number"
@@ -854,14 +854,14 @@ export function GuidedForm({
               onBlur={() => touch('barcode')}
               error={errors.barcode}
               submitCount={submitCount}
-              className="md:col-span-2"
+              className="@md:col-span-2"
             />
-            <IdGuide className="md:col-span-2" />
+            <IdGuide className="@md:col-span-2" />
           </div>
         )
       case 'category':
         return (
-          <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+          <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
             <div className="flex flex-col gap-2.5">
               <CategorySelect
                 id="g-category"
@@ -944,7 +944,7 @@ export function GuidedForm({
       case 'fabric':
         return (
           <div className="flex flex-col gap-5">
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
               {allFabric.filter((f) => f.key === 'fabric_type' && !folded.has(f.key)).map(attrField)}
               {folded.has('composition') ? null : compositionField}
               {restFabric.filter((f) => !moreFabric.includes(f)).map(attrField)}
@@ -957,7 +957,7 @@ export function GuidedForm({
                 error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
                 testId="more-details"
               >
-                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
+                <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">{moreFabric.map(attrField)}</div>
               </OptionalGroup>
             ) : null}
             {folded.size ? (
@@ -968,7 +968,7 @@ export function GuidedForm({
                 testId="fabric-details"
               >
                 <div className="flex flex-col gap-4">
-                  <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+                  <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
                     {foldedFabric.filter((f) => f.key === 'fabric_type').map(attrField)}
                     {folded.has('composition') ? compositionField : null}
                     {foldedFabric.filter((f) => f.key !== 'fabric_type').map(attrField)}
@@ -1020,7 +1020,7 @@ export function GuidedForm({
       case 'price':
         return (
           <div className="flex flex-col gap-4">
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
               <MoneyField
                 id="g-mrp"
                 label="MRP"
@@ -1053,7 +1053,7 @@ export function GuidedForm({
       case 'shipping':
         return (
           <div className="flex flex-col gap-5">
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">
               <HsnField
                 id="g-hsn"
                 value={values.hsn}
@@ -1117,7 +1117,7 @@ export function GuidedForm({
         return (
           <div className="flex flex-col gap-5">
             {foldedCare.length < careFields.length ? (
-              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{careFields.filter((f) => !folded.has(f.key)).map(attrField)}</div>
+              <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">{careFields.filter((f) => !folded.has(f.key)).map(attrField)}</div>
             ) : null}
             {foldedCare.length ? (
               <OptionalGroup
@@ -1126,7 +1126,7 @@ export function GuidedForm({
                 error={hasError(...foldedCare.map((f) => `attr.${f.key}`))}
                 testId="care-details"
               >
-                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{foldedCare.map(attrField)}</div>
+                <div className="grid gap-x-5 gap-y-4 @md:grid-cols-2">{foldedCare.map(attrField)}</div>
               </OptionalGroup>
             ) : null}
             <ManufacturerChoice
@@ -1159,7 +1159,7 @@ export function GuidedForm({
     // From 1024px the sections list, the form and the summary scroll on their own above the pinned
     // footer, so the short columns never scroll away with a long section.
     <SplitLayout className="flex min-h-[calc(100svh-56px)] flex-col lg:min-h-0">
-      <div className="grid flex-1 grid-cols-1 content-start lg:min-h-0 lg:grid-cols-[190px_minmax(0,1fr)_290px] lg:content-stretch">
+      <div className="grid flex-1 grid-cols-1 content-start lg:min-h-0 lg:grid-cols-[168px_minmax(0,1fr)_232px] xl:grid-cols-[190px_minmax(0,1fr)_290px] lg:content-stretch">
         <ScrollPane as="nav" scrollId="guided-sections" aria-label="Sections" className="border-b border-line bg-canvas px-3.5 py-4 lg:border-r lg:border-b-0 lg:py-6">
           <h2 className="mb-2 px-2.5 font-display text-h3 text-ink">Sections</h2>
           <ul ref={scrollRow} className="max-lg:scroll-row relative -m-1 flex gap-0.5 p-1 lg:flex-col">
@@ -1188,7 +1188,7 @@ export function GuidedForm({
           scrollId="guided-form"
           resetOnNavigate
           aria-labelledby="g-heading"
-          className="flex flex-col gap-5 px-4 py-6 md:px-7"
+          className="@container flex flex-col gap-5 px-4 py-6 md:px-7"
         >
           <div className="min-w-0">
             <h1 id="g-heading" className="truncate font-display text-h1 text-ink">
@@ -1576,7 +1576,7 @@ function ExtraAttributes({
   return (
     <div className="flex flex-col gap-3">
       {values.extra.map((x, i) => (
-        <div key={i} className="grid items-end gap-x-5 gap-y-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div key={i} className="grid items-end gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <LaField label={`Attribute ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
             <Input
               id={`g-extra-${i}-key`}

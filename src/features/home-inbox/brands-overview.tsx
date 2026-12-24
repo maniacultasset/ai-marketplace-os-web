@@ -76,7 +76,7 @@ const COLUMNS: { key: 'live' | 'progress' | 'needsYou' | 'products'; label: stri
   { key: 'products', label: 'Products', unit: ['product', 'products'] },
 ]
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_repeat(4,6.5rem)] sm:items-center'
+const ROW = 'grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 xl:grid-cols-[minmax(0,1fr)_repeat(4,6.5rem)] xl:items-center'
 
 function ColumnHead({ label, definition }: { label: string; definition: string }) {
   return (
@@ -97,9 +97,9 @@ function ColumnHead({ label, definition }: { label: string; definition: string }
 
 function Count({ value, unit, attention }: { value: string; unit: string; attention?: boolean }) {
   return (
-    <span className="text-small text-ink-2 sm:text-right">
+    <span className="text-small text-ink-2 xl:text-right">
       <span className={cn('font-semibold tabular-nums text-ink', attention && 'text-attention-ink')}>{value}</span>
-      <span className="sm:sr-only"> {unit}</span>
+      <span className="xl:sr-only"> {unit}</span>
     </span>
   )
 }
@@ -134,7 +134,7 @@ function BrandRow({ row, pending, onOpen }: { row: BrandRowView; pending: boolea
           <span className="shrink-0 text-caption text-ink-3 capitalize">{row.role}</span>
           {pending ? <Spinner className="size-4 shrink-0" /> : null}
         </span>
-        <span className="flex flex-wrap gap-x-3 gap-y-1 sm:contents">
+        <span className="flex flex-wrap gap-x-3 gap-y-1 xl:contents">
           {cell('live')}
           {cell('progress')}
           {cell('needsYou')}
@@ -149,7 +149,7 @@ function Frame({ sub, children }: { sub?: ReactNode; children: ReactNode }) {
   return (
     <LaCard data-testid="brands-overview">
       <CardHead title="All my brands" sub={sub} />
-      <div className={cn(ROW, 'mt-4 hidden px-2 pb-2 text-caption font-semibold text-ink-3 sm:grid')} aria-hidden>
+      <div className={cn(ROW, 'mt-4 hidden px-2 pb-2 text-caption font-semibold text-ink-3 xl:grid')} aria-hidden>
         <span>Brand</span>
         <ColumnHead label="Live" definition={BRAND_DEFINITION.live} />
         <ColumnHead label="In progress" definition={BRAND_DEFINITION.progress} />
@@ -167,7 +167,7 @@ export function BrandsOverview({ onScope }: { onScope: (s: BrandScope) => void }
   if (brands.isPending) {
     return (
       <Frame sub={<Skeleton className="h-4 w-40" />}>
-        <ul aria-busy className="mt-2 sm:mt-0">
+        <ul aria-busy className="mt-2 xl:mt-0">
           {[0, 1, 2].map((i) => (
             <li key={i} className="border-b border-line px-2 py-3.5 last:border-b-0">
               <Skeleton className="h-5 w-full max-w-md" />
@@ -187,7 +187,7 @@ export function BrandsOverview({ onScope }: { onScope: (s: BrandScope) => void }
   const rows = brandRows(brands.data)
   return (
     <Frame sub={<span data-testid="brands-summary">{brandsSummary(brands.data)}</span>}>
-      <ul className="mt-2 sm:mt-0">
+      <ul className="mt-2 xl:mt-0">
         {rows.map((row) => (
           <BrandRow key={row.tenantId} row={row} pending={pending === row.tenantId} onOpen={() => (row.current ? onScope(undefined) : open(row.tenantId))} />
         ))}

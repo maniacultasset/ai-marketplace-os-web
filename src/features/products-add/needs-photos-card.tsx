@@ -28,7 +28,7 @@ export function NeedsPhotosCard({ products, photosWaiting = 0 }: { products: rea
   if (!missing.length && !unknown) return null
   const shown = missing.slice(0, 20)
   return (
-    <LaCard pad="none" className="mt-4 overflow-hidden" data-testid="needs-photos">
+    <LaCard pad="none" className="mt-4" data-testid="needs-photos">
       <div className="p-4">
         <CardHead
           title={missing.length ? `${missing.length} ${missing.length === 1 ? 'product needs' : 'products need'} photos` : 'Photos'}
@@ -44,12 +44,12 @@ export function NeedsPhotosCard({ products, photosWaiting = 0 }: { products: rea
       {shown.length ? (
         <ul className="divide-y divide-line border-t border-line" aria-label="Products that need photos">
           {shown.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="group">
               <Link
                 to="/products/$productId"
                 params={{ productId: p.id }}
                 search={{ tab: 'media' }}
-                className="focus-ring tactile flex min-h-[46px] items-center justify-between gap-3 px-4 py-2 hover:bg-sunken"
+                className="focus-ring tactile flex min-h-[46px] items-center justify-between gap-3 px-4 py-2 group-last:rounded-b-card hover:bg-sunken focus-visible:relative focus-visible:z-10"
                 data-testid="needs-photos-row"
               >
                 <span className="min-w-0">

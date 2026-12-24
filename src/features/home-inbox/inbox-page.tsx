@@ -414,7 +414,7 @@ function ItemCard({
           <p className="line-clamp-2 font-bold text-ink">{title}</p>
           {/* Time on every card, so a card keeps its height when it is selected. */}
           <div className="flex items-baseline justify-between gap-2">
-            <p className="min-w-0 truncate text-caption text-ink-2">{meta}</p>
+            <p className="min-w-0 truncate text-caption text-ink-2" title={typeof meta === 'string' ? meta : undefined}>{meta}</p>
             <time dateTime={item.at} className="shrink-0 text-caption text-ink-3 tabular-nums">
               {formatDistanceToNowStrict(new Date(item.at), { addSuffix: true })}
             </time>

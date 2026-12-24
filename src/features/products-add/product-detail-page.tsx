@@ -707,7 +707,7 @@ export function MoreMarketplaces() {
 function PendingMarketplaceCard({ m, detailed }: { m: MarketplaceInfo; detailed?: boolean }) {
   return (
     <LaCard pad="sm" className={CARD_FRAME} aria-busy="true">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={m.id} />
         <Skeleton className="h-[22px] w-20 rounded-full" />
       </div>
@@ -750,7 +750,7 @@ function MarketplaceCard({
   if (!l && connected !== null && comingSoon(id, connected)) {
     return (
       <DashedCard pad="sm" className={CARD_FRAME} data-testid={`marketplace-card-${id}`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <MarketplaceName id={m.id} />
           <ComingSoon />
         </div>
@@ -763,7 +763,7 @@ function MarketplaceCard({
   if (!l) {
     return (
       <DashedCard pad="sm" className={CARD_FRAME}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <MarketplaceName id={m.id} />
           <StatusChip status="not-listed" />
         </div>
@@ -835,7 +835,7 @@ function MarketplaceCard({
     ) : null
   return (
     <Frame pad="sm" className={CARD_FRAME} data-testid={`marketplace-card-${id}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={m.id} />
         <span title={`Listing ${l.id}`} className="shrink-0">
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
@@ -1037,8 +1037,8 @@ export function VariantStatusCard({ data }: { data: Pick<DetailData, 'product' |
             <div
               role="grid"
               aria-label={sizeOnly ? 'Variants by size' : 'Variants by colour and size'}
-              className="mt-4 grid items-center gap-1.5 overflow-x-auto"
-              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(44px, 1fr))` }}
+              className="-mx-1 mt-3 grid items-center gap-1.5 overflow-x-auto p-1"
+              style={{ gridTemplateColumns: `minmax(64px, max-content) repeat(${matrix.sizes.length}, minmax(84px, 1fr))` }}
             >
               <div role="row" className="contents">
                 <span role="columnheader">{sizeOnly ? null : <span className="sr-only">Colour</span>}</span>
@@ -1200,7 +1200,7 @@ function ContentTab({ data }: { data: DetailData }) {
           const chip = cellChip(l, chipCtx)
           return (
             <LaCard key={l.id} className={CARD_FRAME}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <MarketplaceName id={l.marketplace} />
                 <StatusChip status={chip.status}>{chip.label}</StatusChip>
               </div>
@@ -1288,7 +1288,7 @@ function ValidationCard({
   const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing blocks approval' : null
   return (
     <LaCard className={CARD_FRAME} aria-busy={pending || undefined}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <MarketplaceName id={listing.marketplace} />
         {pending ? (
           <Skeleton className="h-[22px] w-20 rounded-full" />

@@ -352,6 +352,9 @@ The landing's one bold moment. Everything else on the page stays quiet.
   rail (Products and Inbox, as in p07 and p15), and `{ solo: true }` uses the setup frame (logo header and
   "Save and exit", no sidebar).
 - Pages: `<Page>` (padding 28, 16 on mobile) and `<PageHeader title description actions>` (H1 26 display, ink-2 line).
+- Text beside buttons: the text keeps a floor (`basis-64`, `min-w-32`) in a `flex-wrap` row and the buttons are never
+  `shrink-0`, so they go under it. The sidebar takes 232px: columns inside a page answer to the page's width (`@container`)
+  or start at `xl`, never at `lg` beside a fixed column. `narrow-layouts.spec.ts` checks the pages at 1024, 768 and 390.
 - Settings (`routes/_app/_settings.tsx`) is a pathless layout with a sub-nav, each item with a 16px icon: Brand
   profile `/brand`, Legal details `/settings/compliance`, Approvals and auto-fix `/settings`, Team and brands `/team`,
   Account, Security, then the Advanced group: Marketplace rules `/rules`, Fee tables (while on), Uploads

@@ -325,7 +325,9 @@ function ColumnChart({ points, metric }: { points: TrendPoint[]; metric: MetricD
   const top = ticks[ticks.length - 1] || 1
   const [active, setActive] = useState<number | null>(null)
   // Label every bucket when they fit, else every other one (the tooltip and table carry the rest).
-  const labelEvery = points.length > 9 ? 2 : 1
+  // At most six dates, counted back from the newest: that many fit whole on a phone.
+  const labelEvery = Math.ceil(points.length / 6)
+  const showLabel = (i: number) => (points.length - 1 - i) % labelEvery === 0
   const fmtTick = (t: number) => (metric.kind === 'rate' ? `${Math.round(t * 100)}%` : formatCount(t))
   const describe = (i: number) => {
     const v = values[i] ?? null
@@ -418,8 +420,8 @@ function ColumnChart({ points, metric }: { points: TrendPoint[]; metric: MetricD
       {/* x axis */}
       <div className="flex pt-2 pl-12 text-caption text-ink-3" aria-hidden>
         {points.map((p, i) => (
-          <span key={p.range.from} className="flex-1 truncate text-center">
-            {i % labelEvery === 0 || i === points.length - 1 ? bucketLabel(p.range) : ''}
+          <span key={p.range.from} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
+            {showLabel(i) ? bucketLabel(p.range) : ''}
           </span>
         ))}
       </div>

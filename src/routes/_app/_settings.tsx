@@ -24,7 +24,7 @@ function SettingsLayout() {
   return (
     // From 1024px the sub-nav and the page scroll on their own: a long page never carries the nav
     // away, and the page starts at its top on each settings link.
-    <SplitLayout className="min-h-[calc(100svh-56px)] grid-rows-[auto_1fr] lg:min-h-0 lg:grid-cols-[200px_minmax(0,1fr)] lg:grid-rows-1">
+    <SplitLayout className="min-h-[calc(100svh-56px)] grid-rows-[max-content_1fr] lg:min-h-0 lg:grid-cols-[200px_minmax(0,1fr)] lg:grid-rows-1">
       <ScrollPane
         as="nav"
         ref={scrollRow}
