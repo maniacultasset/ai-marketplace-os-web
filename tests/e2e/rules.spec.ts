@@ -37,7 +37,8 @@ async function pickOption(page: Page, trigger: ReturnType<Page['getByLabel']>, n
 }
 
 const table = (page: Page) => page.getByRole('table', { name: 'Rules' })
-const bodyRows = (page: Page) => table(page).locator('tbody tr')
+/** Rows of a loaded table: while it loads (aria-busy) its rows are placeholders that open nothing. */
+const bodyRows = (page: Page) => table(page).and(page.locator('table:not([aria-busy])')).locator('tbody tr')
 
 test.describe('rules list', () => {
   test('any role lists rules; marketplace filter is server-side, in the URL and survives reload', async ({ page }) => {

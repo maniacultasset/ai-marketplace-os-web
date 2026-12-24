@@ -123,9 +123,9 @@ export const ACCOUNT_STATUS = { active: '●Connected', needsReconnect: '▲Reco
 /** Settings, Advanced, Uploads: the way a seller reaches their spreadsheets. Never a page load. */
 export async function openUploads(page: Page) {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings', exact: true }).click()
-  // An import page has an Uploads breadcrumb of its own: wait until that page is gone.
-  await expect(page).toHaveURL(/\/settings/)
-  const uploads = page.getByRole('link', { name: 'Uploads', exact: true })
+  // Inside the Settings menu only: an import page has an Uploads breadcrumb of its own, which stays a
+  // moment after the address has changed.
+  const uploads = page.getByTestId('settings-nav').getByRole('link', { name: 'Uploads', exact: true })
   const advanced = page.getByTestId('settings-advanced')
   await expect(uploads.or(advanced).first()).toBeVisible()
   if (!(await uploads.isVisible())) await advanced.click()
