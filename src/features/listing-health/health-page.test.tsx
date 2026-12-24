@@ -517,6 +517,7 @@ describe('HealthPage', () => {
       ['a fix still being checked', { state: 'proposed' }, {}],
       ['a fix that waits for approval', { state: 'validated' }, {}],
       ['a fix that was turned down', { state: 'rejected' }, {}],
+      ['a change that already put the earlier text back', { rollback_of: 'f0' }, {}],
       ['a role that may not ask for a fix', {}, { role: 'admin' as const }],
       ['a brand with fixes switched off', {}, { fixes: false }],
       ['a backend that does not know it yet', { rollback_of: undefined }, {}],

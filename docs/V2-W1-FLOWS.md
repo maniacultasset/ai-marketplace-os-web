@@ -85,7 +85,7 @@ Put the earlier text back: `POST /listing-health/fixes/{fix_id}/rollback` (Idemp
   text", and focus moves to its status. The undone fix keeps its state until this one is approved and
   sent, so the page never says the text is back before that.
 - A rollback that was turned down or stopped says the text was not put back, and offers the button
-  again for the fix it was undoing.
+  again for the fix it was undoing. One that was sent offers nothing more.
 - Refusals are calm lines by the button (`rollbackRefusal`): 409 INVALID_STATUS_TRANSITION by the cause
   in `details.loc` (`fix`, then `not_sent`, `already_back`, `text_changed`, `was_empty`, `locked`,
   `unreadable`), a scan that no longer fits, a busy, paused or archived listing, not available, not

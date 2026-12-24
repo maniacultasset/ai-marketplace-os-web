@@ -12,7 +12,8 @@ import { auth, expectNoAlert, makeListing, session, V2, waitForScan, watchApi, t
  * running (scans and fixes are jobs). A scan of a fresh draft may honestly end `unavailable`;
  * the report and score card checks then switch to that state. The fix runs only on a
  * succeeded report with an issue at Medium or above; otherwise it checks the calm "no change"
- * block. Nothing here approves or publishes (Fix stops at "Open Review").
+ * block. Nothing here approves or publishes (Fix stops at "Open Review"). "Put the earlier text back"
+ * needs a fix that was sent before the run; without one its test is skipped.
  *
  * Tenant: Acme Apparel (owner). Each run makes its own product and draft (stub AI).
  */
@@ -220,6 +221,51 @@ test.describe('V2 Fix with Kuinn', V2, () => {
     }
     // The four checks, or "no check results yet" when the fix stopped before a round.
     await expect(panel.locator('[data-testid="validation-results"], [data-testid="checks-pending"]').first()).toBeVisible()
+    await expectNoAlert(page)
+  })
+})
+
+test.describe('V2 put the earlier text back', V2, () => {
+  test('asks first, then follows the new change or says calmly why it cannot start', async ({ page }) => {
+    test.setTimeout(120_000)
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.listing_health_enabled !== true || caps.listing_health_fixes_enabled !== true, 'listing health or its fixes are off for this brand')
+    type Fix = { id: string; listing_id: string; state: string; rollback_of?: string | null }
+    const list = await page.request.get('/api/v1/listing-health/fixes?limit=100', { headers: auth(token) })
+    expect(list.status()).toBe(200)
+    // Newest first: the page shows a listing's newest fix, so only that one counts.
+    const newest = new Map<string, Fix>()
+    for (const f of ((await list.json()) as PageBody<Fix>).data) if (!newest.has(f.listing_id)) newest.set(f.listing_id, f)
+    const fix = [...newest.values()].find((f) => ['published', 'verified_live', 'verify_failed'].includes(f.state) && f.rollback_of === null)
+    test.skip(!fix, 'no listing of this brand has a sent fix as its newest one')
+
+    await loginAs(page, OWNER, `/listings/${fix!.listing_id}/health`)
+    const panel = page.getByTestId('fix-panel')
+    const button = panel.getByTestId('fix-rollback')
+    await expect(button).toHaveText('Put the earlier text back')
+    await button.click()
+    const dialog = page.getByRole('alertdialog', { name: 'Put the earlier text back?' })
+    await expect(dialog).toContainText('a person approves it first, and nothing is sent until then.')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(button).toBeFocused()
+
+    await button.click()
+    const asked = page.waitForResponse((r) => r.url().endsWith(`/api/v1/listing-health/fixes/${fix!.id}/rollback`) && r.request().method() === 'POST')
+    await page.getByTestId('rollback-confirm').click()
+    const res = await asked
+    await expect(dialog).toHaveCount(0)
+    if (res.status() !== 202) {
+      await expect(panel.getByTestId('rollback-refused')).toBeVisible()
+      await expectNoAlert(page)
+      return
+    }
+    const out = (await res.json()) as { fix: Fix }
+    expect(out.fix.rollback_of).toBe(fix!.id)
+    await expect(panel.getByTestId('rollback-note')).toBeVisible()
+    // Asking changes nothing about the change it undoes (a sent one may be seen live meanwhile).
+    const before = await page.request.get(`/api/v1/listing-health/fixes/${fix!.id}`, { headers: auth(token) })
+    expect([fix!.state, 'verified_live']).toContain(((await before.json()) as Fix).state)
     await expectNoAlert(page)
   })
 })

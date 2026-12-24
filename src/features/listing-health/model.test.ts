@@ -398,6 +398,8 @@ describe('put the earlier text back', () => {
     for (const s of ['published', 'verified_live', 'verify_failed']) expect(rollbackTarget(fix(s))).toBe('f1')
     for (const s of ['proposed', 'validated', 'approved', 'rejected', 'brand_new_state']) expect(rollbackTarget(fix(s))).toBeNull()
     expect(rollbackTarget(fix('rejected', 'f0'))).toBe('f0')
+    // A rollback that went out is not undone here: its "earlier text" is the text the seller took back.
+    for (const s of ['published', 'verified_live', 'verify_failed']) expect(rollbackTarget(fix(s, 'f0'))).toBeNull()
     expect(rollbackTarget(fix('proposed', 'f0'))).toBeNull()
     expect(rollbackTarget(fix('proposed', 'f0'), true)).toBe('f0')
     expect(rollbackTarget(fix('proposed'), true)).toBeNull()

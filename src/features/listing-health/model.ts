@@ -320,12 +320,13 @@ const SENT_STATES: readonly FixState[] = ['published', 'verified_live', 'verify_
 /**
  * The fix whose replaced text "Put the earlier text back" asks for, or null when there is none to ask:
  * the shown fix once it was sent; or, when the shown fix is a rollback that stopped before it was sent
- * (`stalled`: its job ended early), the fix it was undoing, so the seller can ask again.
+ * (`stalled`: its job ended early), the fix it was undoing, so the seller can ask again. A rollback that
+ * was sent offers nothing: "the earlier text" would then mean the text the seller just took back.
  * An older backend sends no `rollback_of` at all and has no such route: nothing is offered.
  */
 export function rollbackTarget(fix: Pick<HealthFix, 'id' | 'state' | 'rollback_of'>, stalled = false): string | null {
   if (fix.rollback_of === undefined) return null
-  if (SENT_STATES.includes(fix.state)) return fix.id
+  if (SENT_STATES.includes(fix.state)) return fix.rollback_of ? null : fix.id
   return fix.state === 'rejected' || stalled ? fix.rollback_of : null
 }
 
