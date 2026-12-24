@@ -339,6 +339,22 @@ describe('live proof', () => {
     expect(liveProof(l, { status: 'published', marketplace_state: 'rejected' }, [sub({ outcome: 'rejected' })]).state).toBe('problem')
   })
 
+  it('a refused or failed send reads as a problem, never as waiting for the marketplace', () => {
+    // What a refusal leaves: nothing on the marketplace, and `blocked` when a person must act.
+    const l = { status: 'blocked', marketplace_state: 'not_submitted', live_url: null } as const
+    const refused = sub({ outcome: 'rejected' })
+    expect(liveProof(l, null, [refused])).toMatchObject({ state: 'problem', refused: 'rejected' })
+    expect(liveProof(l, null, [sub({ outcome: 'error' })])).toMatchObject({ state: 'problem', refused: 'error' })
+    // Edited since, and not sent again.
+    expect(liveProof({ ...l, status: 'validated' }, null, [refused]).state).toBe('problem')
+    // Being sent again, still unanswered, or an earlier send is still with the marketplace.
+    expect(liveProof({ ...l, status: 'publishing' }, null, [refused]).state).toBe('waiting')
+    expect(liveProof(l, null, [sub({ outcome: 'pending', resolved_at: null }), refused]).state).toBe('waiting')
+    expect(liveProof({ ...l, marketplace_state: 'processing' }, null, [refused]).state).toBe('waiting')
+    // A refused change leaves the live listing live.
+    expect(liveProof({ status: 'blocked', marketplace_state: 'live', live_url: 'https://www.amazon.in/dp/B0C9X12345' }, null, [refused, sub()]).state).toBe('live')
+  })
+
   it('says live but not buyable for a published, inactive listing, with its ASIN (SI9)', () => {
     const l = { status: 'published', marketplace_state: 'inactive', live_url: null, external_id: 'B0C9X12345' } as const
     const p = liveProof(l, null, [sub({ outcome: 'accepted', resolved_at: null })])

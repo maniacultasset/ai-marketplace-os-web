@@ -74,7 +74,7 @@ test.describe('V2 listing health: off', V2, () => {
 })
 
 test.describe('V2 listing health: scan and report', V2, () => {
-  test('Scan now on a fresh draft ends in a report or a calm state, as the API says', async ({ page }) => {
+  test('Scan now on a fresh draft ends in a report or a calm state, as the API says', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(240_000)
     const { token, caps } = await session(page.request, OWNER)
     test.skip(caps.listing_health_enabled !== true, 'listing_health_enabled is off for this brand')
@@ -158,7 +158,7 @@ test.describe('V2 listing health: scan and report', V2, () => {
 })
 
 test.describe('V2 Fix with Kuinn', V2, () => {
-  test('ask for a fix on the stub engine and see where it ended', async ({ page }) => {
+  test('ask for a fix on the stub engine and see where it ended', { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(300_000)
     const { token, caps } = await session(page.request, OWNER)
     test.skip(caps.listing_health_enabled !== true, 'listing_health_enabled is off for this brand')

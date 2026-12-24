@@ -61,6 +61,7 @@ refresh token as theft.
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm e2e` | End-to-end tests (Playwright), see below |
 | `pnpm e2e:v2` | Only the V2 end-to-end specs (tag `@v2`), see below |
+| `BACKEND_DIR=<backend checkout> scripts/ci/e2e_smoke.sh` | The `@smoke` end-to-end specs on a stack of their own, as CI runs them, see below |
 | `pnpm gen:api` | Refresh `src/api/openapi.json` and `src/api/schema.d.ts` from `OPENAPI_URL` (or copy the backend's committed `packages/schemas/jsonschema/openapi.json` and run `openapi-typescript`) |
 
 ## Deploying
@@ -167,6 +168,38 @@ repo). Put these in `.env.local` or the environment:
 | `E2E_PASSWORD` | no | Seed users' password, default `devpassword123` |
 | `E2E_RESET_RATE_LIMITS` | no | `0` skips the rate-limit reset |
 | `E2E_MFA_SLOW` | no | `1` runs the login-code spec's 10-minute step-up test |
+| `E2E_SHOTS_DIR` | no | A folder outside the repo: `v2-journey.spec.ts` saves each step there at 1280 and 360 px |
+
+### What CI runs
+
+`.github/workflows/e2e-smoke.yml` runs the tests tagged `@smoke` on every pull request and on every
+push to `main`, against the backend's `main` branch: sign-in, the guided form creates a product, a
+draft on the Review screen, a health scan and a fix, the V2 switch states, and one seller journey
+from an Excel file to Live, approval by a second person included (the Amazon connection, the
+photos, the style and the size chart are made through the API). It uses no secret, and keeps the
+report and the backend's logs for 7 days when it fails. It is not a required check: a red run does
+not block a merge, so read it.
+
+`scripts/ci/e2e_smoke.sh` does the work and runs the same on a developer's machine. It needs Docker,
+uv and a backend checkout with a `.env` (`cp .env.example .env`) and its packages
+(`uv sync --frozen --all-packages`):
+
+```sh
+BACKEND_DIR=../ai-marketplace-os scripts/ci/e2e_smoke.sh
+BACKEND_DIR=../ai-marketplace-os scripts/ci/e2e_smoke.sh tests/e2e/v2-journey.spec.ts   # other tests on the same stack
+```
+
+The V2 switches are the ones the backend's `scripts/deploy/gcp/prod.env` names, so the run follows
+production. A smoke run in which the journey or a health test skipped itself is red
+(`scripts/ci/e2e_smoke_ran.ts`), unless production has Listing Health or its fixes off: it then
+passes with a warning that names the test. With `CREATION_GATE_MODE=off` in production the journey
+fails, because no draft is scored as it is written. The stack has its own ports and is removed at
+the end; `WEB_PORT` (default 5273) is the app's port.
+
+**The full suite stays a local run before each web release** (`pnpm e2e`, and the V2 runs below). A
+green smoke run does not replace it.
+
+### The full suite
 
 The backend's job worker must be running for the import, listing flow, products and Inbox specs, with
 the stub AI engine for the ones that draft. `home-inbox.spec.ts` drafts its own products, so it needs
@@ -189,7 +222,7 @@ The V2 specs (`tests/e2e/v2-*.spec.ts`) carry the `@v2` tag, so they run alone w
 `pnpm e2e:v2` (same as `pnpm e2e --grep @v2`). Each one reads the brand's switches from
 `GET /tenants/me` first: while a switch is off it checks the calm "not on" state and the 501;
 while it is on it checks the feature against the same API read the page makes. Two runs, with the
-backend's API and worker restarted between them, cover every test but one (41 tests):
+backend's API and worker restarted between them, cover every test but one:
 
 | Backend variable (API and worker) | Run 1, all on | Run 2, all off |
 |---|---|---|
@@ -203,7 +236,7 @@ backend's API and worker restarted between them, cover every test but one (41 te
 | `PROFIT_ENABLED` | `on` | `off` |
 | `AI_SPEND_VIEW_ENABLED` | `on` | `off` |
 | `CATEGORY_REQUESTS_ENABLED` | `on` | `off` |
-| Expected | 32 run, 9 skip: the 8 "off" tests and the Amazon import | 11 run, 30 skip: the "on" tests |
+| Expected | everything runs but the "off" tests and the Amazon import | the "off" tests run, the "on" tests skip |
 
 - Use `on`, not `pilot`: one test reads Bharat Home's switches too. `NEW_CATEGORIES_ENABLED` changes
   no V2 spec. Keywords, competitors, monitoring, import, fixes and adopt read as off while
@@ -222,6 +255,13 @@ backend's API and worker restarted between them, cover every test but one (41 te
 - The import test in `v2-marketplace-listings.spec.ts` stays a named skip: it needs a brand with a live
   Amazon account at that moment, and `marketplaces.spec.ts` revokes Bharat Home's when it ends. Connect
   one by hand on the fake to run it.
+- `v2-journey.spec.ts` is the seller journey through the screens: an Excel file to Live with a fix by
+  Kuinn on the way; a blocked draft and a listing Amazon refuses; and 50 drafts approved and sent in
+  one flow, which takes about 7 minutes and prints its times. Made through the API, not on a
+  screen: the Amazon connection, the photos, style and size chart of the uploaded products, and the
+  products and drafts of the last two tests. It needs run 1's setup and
+  `CREATION_GATE_MODE=score`, and `RATE_LIMIT_PER_TENANT_PER_MIN` and `RATE_LIMIT_PER_IP_PER_MIN` far
+  above their defaults. It replaces Acme's Amazon connection and revokes it at the end.
 - The stub engine sends no keywords yet, so `v2-keywords.spec.ts` ends on "No keywords yet"; it checks
   the groups as soon as the API returns a set.
 

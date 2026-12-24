@@ -79,7 +79,7 @@ test.describe('listing flow', () => {
     await expect(page).not.toHaveURL(new RegExp(job_id))
   })
 
-  test('review: approval is always on, nine gates, maker-checker for the maker', async ({ page }) => {
+  test('review: approval is always on, nine gates, maker-checker for the maker', { tag: '@smoke' }, async ({ page }) => {
     const { access_token } = await loginAs(page, USERS.acme.owner, '/home')
     const product = await createProduct(page.request, access_token)
     const { job_id, listing_id } = await generate(page.request, access_token, product.id, 'amazon')

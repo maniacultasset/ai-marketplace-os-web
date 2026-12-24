@@ -6,7 +6,8 @@ import { apiLogin, expect, USERS } from './fixtures'
 import { auth, RUN, waitForJob, type PageBody } from './v2-support'
 
 /**
- * A live Amazon listing for the V2 specs that need one (competitors, a monitoring alert): the
+ * A live Amazon listing for the V2 specs that need one (competitors, a monitoring alert), and the
+ * parts the journey spec builds its own from: the
  * brand's Amazon account on the backend's fake marketplace, and a product drafted, approved by a
  * second member, published to the fake and synced, so it has its ASIN. Made over HTTP only, step
  * for step as the backend's own scripts/e2e/competitors.sh and v2_acceptance.sh do it.
@@ -36,12 +37,12 @@ export async function fakeControl(request: APIRequestContext, body: Record<strin
   expect(res.status(), 'the fake marketplace refused a control call').toBe(200)
 }
 
-async function body<T>(res: APIResponse, status: number, step: string): Promise<T> {
+export async function body<T>(res: APIResponse, status: number, step: string): Promise<T> {
   expect(res.status(), `${step}: ${await res.text()}`).toBe(status)
   return (await res.json()) as T
 }
 
-const keyed = (token: string) => ({ ...auth(token), 'Idempotency-Key': randomUUID() })
+export const keyed = (token: string) => ({ ...auth(token), 'Idempotency-Key': randomUUID() })
 const tokenOf = async (request: APIRequestContext, email: string) => (await apiLogin(request, email)).access_token
 
 type Account = { id: string; marketplace: string; status: string }
@@ -121,10 +122,27 @@ function photo(): Buffer {
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))])
 }
 
+/**
+ * Every fact and the size chart an Amazon kurta set needs before its draft can be approved. Kuinn
+ * never guesses one: a missing fact opens a question and blocks the draft.
+ */
+export const READY_FACTS = {
+  category: 'ethnic_wear_kurta_sets',
+  mrp: '1499.00',
+  selling_price: '999.00',
+  gender: 'women',
+  identifier_exemption: true,
+  attributes: { color: 'blue', fabric_type: 'cotton', style: 'Straight' },
+  size_chart: { unit: 'cm', basis: 'garment', rows: [{ size: 'M', chest: 100 }] },
+}
+
 type ProductPhotos = { image_details?: { slot: string; compliance_status: string }[]; photo_reading: boolean }
 
-async function addPhotos(request: APIRequestContext, token: string, productId: string) {
-  const buffer = photo()
+let photoFile: Buffer | null = null
+
+/** Put a front, back and close-up photo on a product and wait until each one is checked and read. */
+export async function addPhotos(request: APIRequestContext, token: string, productId: string, timeout = 90_000) {
+  const buffer = (photoFile ??= photo())
   // Front, back and a close-up: what the photo checklist asks of a kurta set before approval.
   const views: Record<string, string>[] = [{ slot: 'main' }, { slot: 'secondary', role: 'back' }, { slot: 'secondary', role: 'close_up' }]
   for (const view of views) {
@@ -139,7 +157,18 @@ async function addPhotos(request: APIRequestContext, token: string, productId: s
     const p = (await res.json()) as ProductPhotos
     // The photo read on upload settles first, so the draft sees its values.
     expect([p.photo_reading, (p.image_details ?? []).map((d) => d.compliance_status)]).toEqual([false, ['passed', 'passed', 'passed']])
-  }).toPass({ timeout: 90_000, intervals: [1_000, 2_000] })
+  }).toPass({ timeout, intervals: [1_000, 2_000] })
+}
+
+/** A product with everything its Amazon draft needs, photos included; `facts` replaces fields. */
+export async function readyProduct(request: APIRequestContext, token: string, sku: string, title: string, facts: Record<string, unknown> = {}, photoTimeout?: number) {
+  const product = await body<{ id: string }>(
+    await request.post('/api/v1/products', { headers: auth(token), data: { sku, title, ...READY_FACTS, ...facts } }),
+    201,
+    'create the product',
+  )
+  await addPhotos(request, token, product.id, photoTimeout)
+  return product.id
 }
 
 export interface LiveListing {
@@ -165,28 +194,10 @@ export async function publishListing(request: APIRequestContext, label: string, 
   const sku = `${LIVE_SKU_PREFIX}${RUN}-${label}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
   await fakeControl(request, { spapi_get: { [sku]: 'buyable' }, spapi_offer: { [sku]: price } })
 
-  const product = await body<{ id: string }>(
-    await request.post('/api/v1/products', {
-      headers: auth(operator),
-      data: {
-        sku,
-        title: `E2E ${label} Kurta Set`,
-        category: 'ethnic_wear_kurta_sets',
-        mrp: '1499.00',
-        selling_price: '999.00',
-        gender: 'women',
-        identifier_exemption: true,
-        attributes: { color: 'blue', fabric_type: 'cotton', style: 'Straight' },
-        size_chart: { unit: 'cm', basis: 'garment', rows: [{ size: 'M', chest: 100 }] },
-      },
-    }),
-    201,
-    'create the product',
-  )
-  await addPhotos(request, operator, product.id)
+  const productId = await readyProduct(request, operator, sku, `E2E ${label} Kurta Set`)
 
   const draft = await body<{ job_id: string; listing_id: string }>(
-    await request.post('/api/v1/listings/generate', { headers: keyed(operator), data: { product_id: product.id, marketplace: 'amazon' } }),
+    await request.post('/api/v1/listings/generate', { headers: keyed(operator), data: { product_id: productId, marketplace: 'amazon' } }),
     202,
     'write the draft',
   )

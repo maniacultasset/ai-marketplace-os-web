@@ -3,7 +3,8 @@
  * marketplace state live, the marketplace's ID (via the live link the backend builds from it) and
  * the confirmation time of the live submission. Otherwise the same frame says honestly where the
  * listing is and what is missing. Reads:
- *   GET /listings/{id}, GET /listings/{id}/status (polled while the marketplace decides),
+ *   GET /listings/{id}, GET /listings/{id}/status (polled while the marketplace decides; when it
+ *   moves, the listing and its submissions are read again),
  *   GET /listings/{id}/submissions, GET /listings/{id}/history, GET /listings?product_id=,
  *   GET /products/{id}. Action: "Check status now" is POST /listings/{id}/refresh-status
  *   (Idempotency-Key; 429 inside 5 minutes).
@@ -109,6 +110,8 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
     case 'waiting':
       return { title: `Waiting for ${mp} to confirm`, line: `Sent${p.sentAt ? ` at ${clock(p.sentAt)}` : ''}. ${mp} reports: ${MARKETPLACE_STATE_META[p.marketplaceState].label.toLowerCase()}.` }
     case 'problem':
+      // Nothing of it is on the marketplace, so there is no marketplace status to quote.
+      if (p.refused) return { title: `${title} is not live on ${mp}`, line: `${p.refused === 'rejected' ? `${mp} refused it` : `Sending it to ${mp} did not work`}. Open the checks to see why.` }
       return { title: `${title} is not live on ${mp}`, line: `${mp} reports: ${MARKETPLACE_STATE_META[p.marketplaceState].label.toLowerCase()}. Open the checks to see why.` }
     case 'not-sent':
       return notSentHero(title, mp, pause)
@@ -124,7 +127,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   const can = useCan()
   const mp = mpName(listing.marketplace)
   const product = useProduct(listing.product_id)
-  const status = useListingStatus(listing.id, { poll: true })
+  const status = useListingStatus(listing.id, { poll: true, shown: listing })
   const subs = useListingSubmissions(listing.id)
   const siblings = useProductListings(listing.product_id)
   const refresh = useRefreshStatus(listing.id)

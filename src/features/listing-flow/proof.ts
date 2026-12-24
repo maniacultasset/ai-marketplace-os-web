@@ -29,6 +29,8 @@ export interface Proof {
   sentAt: string | null
   attempt: number | null
   variants: { live: number; total: number } | null
+  /** How the last send ended when it left nothing on the marketplace: it said no, or the send failed. */
+  refused: 'rejected' | 'error' | null
   skus: string[]
   /** What stops us from saying Live, in plain words. */
   missing: string[]
@@ -62,6 +64,10 @@ export function liveProof(
   const items = (liveSub ?? latest)?.items ?? []
   const variants = items.length ? { live: items.filter((i) => i.marketplace_state === 'live').length, total: items.length } : null
 
+  // The listing keeps `not_submitted` when a send is refused, and `blocked` when a person must act.
+  const ended = latest?.outcome === 'rejected' || latest?.outcome === 'error' ? latest.outcome : null
+  const refused = marketplaceState === 'not_submitted' && listingStatus !== 'publishing' && listingStatus !== 'published' ? ended : null
+
   const missing: string[] = []
   if (marketplaceState !== 'live') missing.push('the marketplace has not reported it live')
   if (!liveUrl) missing.push('Kuinn does not have the marketplace’s listing ID yet')
@@ -73,7 +79,7 @@ export function liveProof(
   else if (marketplaceState === 'partially_live') state = 'partial'
   // SI9: published + inactive is on the marketplace with its ID, but not buyable yet.
   else if (marketplaceState === 'inactive' && listingStatus === 'published') state = 'not-buyable'
-  else if (marketplaceState === 'rejected' || marketplaceState === 'removed' || marketplaceState === 'inactive' || listingStatus === 'failed')
+  else if (marketplaceState === 'rejected' || marketplaceState === 'removed' || marketplaceState === 'inactive' || listingStatus === 'failed' || refused)
     state = 'problem'
   else if (listingStatus === 'published' || listingStatus === 'publishing' || latest) state = 'waiting'
   else state = 'not-sent'
@@ -88,6 +94,7 @@ export function liveProof(
     sentAt: latest?.sent_at ?? null,
     attempt: latest?.attempt ?? null,
     variants,
+    refused,
     skus: [...new Set(items.map((i) => i.seller_sku))],
     missing,
   }

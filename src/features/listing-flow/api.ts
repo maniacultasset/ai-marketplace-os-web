@@ -17,6 +17,7 @@
  *                                 null (the cards then show counts without a limit)
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { api, unwrap } from '@/api/client'
 import { isNetworkError, isNotFound } from '@/api/errors'
@@ -31,9 +32,15 @@ import { WORKING_STATES } from './resolution-model'
 /** Re-read the cheap status alias while the marketplace is still deciding. */
 const STATUS_POLL_MS = 30_000
 
-export function useListingStatus(listingId: string, opts: { poll?: boolean } = {}) {
+/**
+ * The status alias. It is the only read that polls, and it carries neither the marketplace's ID nor
+ * the submissions: when it moves away from `shown` (the listing on the page) or from its own last
+ * answer, everything read of the listing is read again, once per move.
+ */
+export function useListingStatus(listingId: string, opts: { poll?: boolean; shown?: Pick<Listing, 'status' | 'marketplace_state'> } = {}) {
   const keys = useKeys()
-  return useQuery({
+  const qc = useQueryClient()
+  const q = useQuery({
     queryKey: keys.listings.status(listingId),
     queryFn: () => unwrap(api.GET('/listings/{listing_id}/status', { params: { path: { listing_id: listingId } } })),
     refetchInterval: (q) => {
@@ -46,6 +53,17 @@ export function useListingStatus(listingId: string, opts: { poll?: boolean } = {
     },
     refetchIntervalInBackground: false,
   })
+  const word = (s: Pick<Listing, 'status' | 'marketplace_state'> | undefined) => (s ? `${s.status}/${s.marketplace_state}` : null)
+  const now = word(q.data)
+  const shown = word(opts.shown)
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (!now) return
+    const before = seen.current ?? shown
+    seen.current = now
+    if (before && before !== now) void qc.invalidateQueries({ queryKey: keys.listings.detail(listingId) })
+  }, [now, shown, qc, keys, listingId])
+  return q
 }
 
 /** Re-read the resolution while Kuinn or the marketplace is still working. */
