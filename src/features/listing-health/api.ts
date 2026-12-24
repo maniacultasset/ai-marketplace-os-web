@@ -23,6 +23,7 @@ import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader } from '@/api/idempotency'
 import { useBrandProfile } from '@/features/brand/api'
+import { invalidateListingWork } from '@/features/listings/api'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { jobPollInterval } from '@/hooks/use-job-polling'
 import { useKeys } from '@/lib/query-keys'
@@ -113,6 +114,16 @@ export function useInvalidateHealth(listingId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
   return useCallback(() => qc.invalidateQueries({ queryKey: keys.listings.health(listingId) }), [qc, keys, listingId])
+}
+
+/**
+ * What a fix that moved on changes: its new text is the listing's current version once it passed its
+ * checks, so Review, its lists and its tasks are read again, not only the health reads.
+ */
+export function useInvalidateFixed(listingId: string) {
+  const keys = useKeys()
+  const qc = useQueryClient()
+  return useCallback(() => invalidateListingWork(qc, keys, [listingId]), [qc, keys, listingId])
 }
 
 /** What a 202 with a new fix changes: the fix itself, the fix lists, the listing and its tasks. */

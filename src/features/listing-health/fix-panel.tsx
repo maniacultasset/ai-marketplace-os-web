@@ -44,7 +44,7 @@ import type { ListingDetail } from '@/features/listings/model'
 import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRecentFixes, useRequestFix, useRollbackFix } from './api'
+import { useFixEvents, useHealthFix, useHealthScan, useInvalidateFixed, useLatestFix, useRecentFixes, useRequestFix, useRollbackFix } from './api'
 import {
   calmRefusal,
   changeAt,
@@ -505,7 +505,7 @@ export function FixPanel({
   const intent = useIntentKey()
   const request = useRequestFix(listingId)
   const latest = useLatestFix(listingId)
-  const invalidate = useInvalidateHealth(listingId)
+  const invalidate = useInvalidateFixed(listingId)
   const [asked, setAsked] = useState<HealthFixAccepted | null>(null)
   const fixId = asked?.fix?.id ?? latest.data?.id ?? null
   // The fix's job (by job id): once it has ended, a fix still "proposed" no longer moves by itself,
@@ -516,7 +516,7 @@ export function FixPanel({
     listingId,
     fixId,
     () => {
-      void invalidate()
+      invalidate()
       onFixMoved?.()
     },
     { stop: !!jobEnded && jobEnded === jobId },

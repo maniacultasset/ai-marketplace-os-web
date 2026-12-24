@@ -414,6 +414,22 @@ describe('HealthPage', () => {
     expect(screen.queryByTestId('fix-nothing')).toBeNull()
   })
 
+  it('a fix that passes its checks reads the listing again: Open Review then shows the text with the fix', async () => {
+    const fix = { id: 'f1', listing_id: 'l1', state: 'proposed', before_version_id: 'v1', after_version_id: null, before_scan_id: 's1', after_scan_id: null, proposed_at: '2026-12-09T10:01:00Z', changed_paths: [] }
+    const server = { fix }
+    const { calls } = setup({
+      'GET /listing-health/fixes': () => json(200, page([server.fix])),
+      'GET /listing-health/fixes/f1': () => json(200, server.fix),
+      'GET /listing-health/fixes/f1/history': () => json(200, { listing_id: 'l1', fix_id: 'f1', events: [] }),
+    })
+    await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('proposed'))
+    const reads = () => calls.filter((c) => c.method === 'GET' && c.path === '/listings/l1').length
+    const before = reads()
+    server.fix = { ...fix, state: 'validated', after_version_id: 'v2', after_scan_id: 's1', changed_paths: ['content.title'] } as unknown as typeof fix
+    await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('validated'), { timeout: 4000 })
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
   it('a checked fix shows its stepper, the four safety checks and the way to Review, with no Approve button', async () => {
     const fix = {
       id: 'f1',
