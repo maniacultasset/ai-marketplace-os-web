@@ -53,9 +53,11 @@ export const TERMS_MAX = 50
 export const TERM_MAX = 256
 export const ATTRIBUTE_MAX = 256
 
-export type ListingRequirements = Schema<'ListingRequirementsOut'>
+export type ListingRequirements = Omit<Schema<'ListingRequirementsOut'>, 'attributes'> & { attributes?: AttributeRequirement[] }
 export type FieldRequirement = Schema<'FieldRequirementOut'>
-export type AttributeRequirement = Schema<'AttributeRequirementOut'>
+type RequirementOut = Schema<'AttributeRequirementOut'>
+/** `held_by_variants` is not sent by an older backend, so it is optional here. */
+export type AttributeRequirement = Omit<RequirementOut, 'held_by_variants'> & Partial<Pick<RequirementOut, 'held_by_variants'>>
 
 /** The marketplace's limits for the counters and warnings; null where the marketplace sets none. */
 export interface SectionLimits {
@@ -209,6 +211,11 @@ export function attributeRows(
   const order: RequirementLevel[] = ['required', 'conditional', 'recommended', 'optional', 'unsupported']
   missing.sort((a, b) => order.indexOf(byKey.get(a)?.level ?? 'optional') - order.indexOf(byKey.get(b)?.level ?? 'optional') || a.localeCompare(b))
   return [...rows, ...missing.map((key) => ({ key, requirement: byKey.get(key) }))]
+}
+
+/** The listing has no value of its own because each of its variants has one: nothing is missing. */
+export function setOnVariants(r: AttributeRow): boolean {
+  return r.value === undefined && r.requirement?.held_by_variants === true
 }
 
 export const LEVEL_LABEL: Partial<Record<RequirementLevel, string>> = {

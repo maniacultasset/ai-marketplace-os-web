@@ -49,6 +49,7 @@ import {
   sectionOf,
   sectionPatch,
   sectionRules,
+  setOnVariants,
   splitTerms,
   unlockPatch,
   utf8Bytes,
@@ -862,10 +863,11 @@ function AttributesCard(props: Shared) {
     actions.clearRefusal()
   }
   const required = (requirements?.attributes ?? []).filter((a) => a.level === 'required')
-  const missingRequired = required.filter((a) => !(a.key in attributes)).length
   const editing = draft !== null
 
-  const missing = (r: (typeof rows)[number]) => r.value === undefined
+  /** No value here, and none on the variants either. */
+  const missing = (r: (typeof rows)[number]) => r.value === undefined && !setOnVariants(r)
+  const missingRequired = rows.filter((r) => r.requirement?.level === 'required' && missing(r)).length
   const needed = (r: (typeof rows)[number]) => r.requirement?.level === 'required' || r.requirement?.level === 'conditional'
   const about = (k: string) => props.findings.filter((f) => fieldKey(f.field) === `attributes.${k}`)
   /** Not set, not needed for approval, nothing wrong with it: folded into one row. A needed one never is. */
@@ -886,13 +888,13 @@ function AttributesCard(props: Shared) {
     const refused = !!actions.refusal && fieldKey(actions.refusal.path) === `attributes.${k}`
     const listId = `${id}-allowed`
     // The rule beside the value only while it helps: editing, something to fix, or a needed value to add.
-    const ruled = editing || refused || about(k).some((f) => !isRecommendation(f)) || (!present && needed(r))
+    const ruled = editing || refused || about(k).some((f) => !isRecommendation(f)) || (missing(r) && needed(r))
     return (
       <div key={k} className="grid gap-1 border-b border-line py-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-start sm:gap-3" data-testid={`section-attributes-row-${k}`}>
         <div className={cn('flex flex-wrap items-center gap-1.5 text-small text-ink-2', canEdit && 'pt-2')}>
           {canEdit ? <label htmlFor={id}>{attributeLabel(k)}</label> : <span>{attributeLabel(k)}</span>}
           {level ? (
-            <TagChip tone="plain" className={cn('text-caption', req?.level === 'required' && !present && 'border-attention-line bg-attention-bg text-attention-ink')}>
+            <TagChip tone="plain" className={cn('text-caption', req?.level === 'required' && missing(r) && 'border-attention-line bg-attention-bg text-attention-ink')}>
               {level}
             </TagChip>
           ) : null}
@@ -937,6 +939,8 @@ function AttributesCard(props: Shared) {
               {fromProduct.has(k) ? <span className="text-caption text-ink-3">· from your product</span> : null}
               {locked.has(`attributes.${k}`) ? <Icon name="lock" size={12} aria-label="Locked" /> : null}
             </p>
+          ) : setOnVariants(r) ? (
+            <p className="m-0 text-small text-ink-2">Set on each variant.</p>
           ) : (
             <p className="m-0 text-small text-ink-3">
               Not set.{' '}

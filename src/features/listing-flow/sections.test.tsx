@@ -204,6 +204,47 @@ describe('Section cards', () => {
     expect(within(screen.getByTestId('section-attributes-row-pattern')).getByText('Allowed: Solid, Printed.')).toBeTruthy()
   })
 
+  describe('a value each variant holds (held_by_variants)', () => {
+    /** A style with colours and sizes: no colour of its own, and the backend says the variants hold it. */
+    const style = () => listing({}, { attributes: { pattern: 'solid', fabric_type: 'Cotton' }, attribute_sources: {} })
+    const held = (key: string, level: 'required' | 'recommended' = 'required'): ListingRequirements => ({
+      ...REQ,
+      attributes: [...REQ.attributes!.filter((a) => a.key !== key), { key, level, allowed_values: ['Blue', 'Red'], allowed_count: 2, held_by_variants: true }],
+    })
+    const color = () => screen.getByTestId('section-attributes-row-color')
+
+    it('says it is set on each variant, counts nothing missing and gives no link to add it', () => {
+      show(style(), [], {}, held('color'))
+      expect(screen.getByTestId('section-attributes-count').textContent).toBe('2 values')
+      expect(color().textContent).toBe('ColorRequiredSet on each variant.')
+      expect(screen.queryByTestId('section-attributes-add-color')).toBeNull()
+      expect(within(color()).getByText('Required').className).not.toContain('attention')
+    })
+
+    it('never folds it into "recommended to add"', () => {
+      show(style(), [], {}, held('color', 'recommended'))
+      expect(within(screen.getByTestId('section-attributes-recommended')).queryByTestId('section-attributes-row-color')).toBeNull()
+      expect(color().textContent).toContain('Set on each variant.')
+    })
+
+    it('shows the listing’s own value when it has one', () => {
+      show(listing(), [], {}, held('color'))
+      expect(color().textContent).toContain('Blue')
+      expect(color().textContent).not.toContain('Set on each variant')
+    })
+
+    it.each([
+      ['a backend that says no', { held_by_variants: false }],
+      ['an older backend that says nothing', {}],
+    ])('stays missing on %s', (_, field) => {
+      show(style(), [], {}, { ...REQ, attributes: [{ key: 'color', level: 'required', allowed_count: 0, ...field }] })
+      expect(screen.getByTestId('section-attributes-count').textContent).toBe('2 values · 1 required missing')
+      expect(color().textContent).toContain('Not set. Add it on the product page, then check again.')
+      expect(screen.getByTestId('section-attributes-add-color')).toBeTruthy()
+      expect(within(color()).getByText('Required').className).toContain('attention')
+    })
+  })
+
   it('saves only the title, with the rest of the content as it is', async () => {
     const { onSaved } = show(listing())
     await userEvent.click(card('title').getByTestId('section-title-edit'))
