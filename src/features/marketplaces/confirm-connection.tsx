@@ -166,7 +166,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
           tone="warning"
           title={
             origin.marketplace
-              ? `This brand already has a ${MARKETPLACE_META[origin.marketplace].short} account connected`
+              ? `This brand already has ${origin.marketplace === 'amazon' ? 'an' : 'a'} ${MARKETPLACE_META[origin.marketplace].short} account connected`
               : 'This brand already has an account connected'
           }
           description="Revoke the existing connection on Marketplaces (opens in a new tab), then try again here. This link stays valid for about 10 minutes."
