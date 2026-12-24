@@ -155,7 +155,9 @@ describe('KeywordsPage', () => {
     expect(none.textContent).toContain('Scanning the same text again will normally not help.')
     // The scan stays within reach: another day can give another answer.
     expect(within(none).getByText('Go to listing health').getAttribute('href')).toBe('/listings/$listingId/health')
-    expect(within(none).getByText('Open Review').getAttribute('href')).toBe('/listings/$listingId/review')
+    // The cause is often not the text (the category, say), so no change is promised to help.
+    expect(none.textContent).toContain('If the listing changes, scan it again.')
+    expect(within(none).queryByText('Open Review')).toBeNull()
     expect(screen.queryByTestId('keywords-empty')).toBeNull()
     expect(screen.queryByTestId('search-space')).toBeNull()
   })

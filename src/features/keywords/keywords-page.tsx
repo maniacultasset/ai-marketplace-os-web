@@ -449,20 +449,13 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
               <EmptyState
                 icon="search"
                 title="No keywords found for this listing"
-                description="Kuinn scanned it and found none. Scanning the same text again will normally not help. Change the listing on Review, then scan it again."
+                description="Kuinn scanned it and found none. Scanning the same text again will normally not help. If the listing changes, scan it again."
                 actions={
-                  <>
-                    <Button variant="secondary" size="sm" className="max-lg:h-11" asChild>
-                      <Link to="/listings/$listingId/review" params={{ listingId }}>
-                        Open Review
-                      </Link>
-                    </Button>
-                    <Button variant="ghost" size="sm" className="max-lg:h-11" asChild>
-                      <Link to="/listings/$listingId/health" params={{ listingId }}>
-                        Go to listing health
-                      </Link>
-                    </Button>
-                  </>
+                  <Button variant="secondary" size="sm" className="max-lg:h-11" asChild>
+                    <Link to="/listings/$listingId/health" params={{ listingId }}>
+                      Go to listing health
+                    </Link>
+                  </Button>
                 }
               />
             </LaCard>
