@@ -20,7 +20,8 @@ import { useChipContext } from './publishing'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { categoryLabel, clock, fieldLabel, findingText, isProductField, mpName } from './format'
-import { CHECKS_TITLE, plural, type ErrorItem } from './gates'
+import { FindingSkus } from './findings-card'
+import { CHECKS_TITLE, groupRepeats, plural, type ErrorItem } from './gates'
 import { attrLabel, mappingRows, otherFindings, type MappingRow, type RowState } from './mapping'
 import { CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, HeadSkeleton, ScreenHead } from './ui'
 import { useListingChecks } from './use-listing-checks'
@@ -74,7 +75,10 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
   // publish results). The preview writes nothing, so its errors are listed apart and not counted.
   const needs = findings.filter(needsYou)
   const previewNeeds = previewErrors.filter(needsYou)
-  const fieldName = (f: (typeof all)[number]) => fieldLabel(f.field)
+  // Each field once: a fact missing on five sizes is one name, not five.
+  const fieldNames = (list: typeof all) => [...new Set(list.map((f) => fieldLabel(f.field)))]
+  const needNames = fieldNames(needs)
+  const previewNames = fieldNames(previewNeeds)
   const chip = listingChip(listing, useChipContext())
   const busy = listing.status === 'generating' || listing.status === 'publishing'
   const runJob = busy ? recallJob(listing.id) : null
@@ -190,8 +194,8 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
               {needs.length ? (
                 <>
                   <p className="mt-1 text-small text-attention-ink">
-                    {needs.slice(0, 3).map(fieldName).join(', ')}
-                    {needs.length > 3 ? ` and ${needs.length - 3} more` : ''}. The open items are in your Inbox.
+                    {needNames.slice(0, 3).join(', ')}
+                    {needNames.length > 3 ? ` and ${needNames.length - 3} more` : ''}. The open items are in your Inbox.
                   </p>
                   <Button size="sm" variant="warn" className="mt-3" asChild>
                     <Link to="/inbox" search={{ view: 'issues' }}>
@@ -202,8 +206,8 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
               ) : null}
               {previewNeeds.length ? (
                 <p className="mt-2 text-small text-attention-ink" data-testid="preview-needs">
-                  {mp} would also refuse {previewNeeds.slice(0, 3).map(fieldName).join(', ')}
-                  {previewNeeds.length > 3 ? ` and ${previewNeeds.length - 3} more` : ''}. These are not in the Inbox: fix them in the product or the listing.
+                  {mp} would also refuse {previewNames.slice(0, 3).join(', ')}
+                  {previewNames.length > 3 ? ` and ${previewNames.length - 3} more` : ''}. These are not in the Inbox: fix them in the product or the listing.
                 </p>
               ) : null}
             </LaCard>
@@ -330,12 +334,13 @@ function MappingTable({ rows, mp, loading }: { rows: readonly MappingRow[]; mp: 
   )
 }
 
-function OtherFindings({ items, productId }: { items: readonly ErrorItem[]; productId: string | null }) {
+export function OtherFindings({ items, productId }: { items: readonly ErrorItem[]; productId: string | null }) {
   return (
     <LaCard data-testid="other-findings">
       <CardHead title="Other findings" sub="Not about one product detail: the text, the photos or the whole listing." />
       <ul className="m-0 mt-3 flex list-none flex-col p-0">
-        {items.map((f, i) => {
+        {groupRepeats(items).map((row, i) => {
+          const f = row.finding
           const text = findingText(f)
           // B13: a product fact is fixed on the product page; say so and link there.
           const onProduct = !!productId && isProductField(f.field)
@@ -344,6 +349,7 @@ function OtherFindings({ items, productId }: { items: readonly ErrorItem[]; prod
               <StatusChip status={f.severity === 'error' ? 'blocked' : 'needs-you'} iconOnly label={f.severity === 'error' ? 'Blocking' : 'Warning'} />
               <div className="min-w-0">
                 <p className="text-body text-ink">{text.message}</p>
+                <FindingSkus row={row} />
                 {text.suggestion ? <p className="text-small text-ink-2">{text.suggestion}</p> : null}
                 {f.field ? (
                   <p className="text-caption text-ink-3" title={f.field}>

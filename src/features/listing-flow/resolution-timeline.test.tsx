@@ -65,7 +65,7 @@ describe('ResolutionCard ("What Kuinn did")', () => {
     expect(said.textContent).toContain('Needs you')
     expect(said.textContent).toContain('Kuinn is fixing')
     const changed = within(step).getByTestId('resolution-changed')
-    expect(changed.textContent).toContain('Bullet 1')
+    expect(changed.textContent).toContain('Key feature 1')
     expect(changed.textContent).toContain('Rewritten by Kuinn')
     expect(within(step).getByTestId('resolution-needs-you').textContent).toContain('Fabric type')
   })

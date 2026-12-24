@@ -380,6 +380,54 @@ export function claimFindings(items: readonly ErrorItem[]): ErrorItem[] {
 }
 
 const VARIANT_PATH = /^variants\[(.+)\]\./
+const FACT_PATH = /^(?:variants\[.+\]\.)?facts\.(.+)$/
+
+/** SKUs named in a sentence before "and N more". */
+export const SKUS_SHOWN = 3
+
+/** One problem as a row: the finding, how many findings it stands for, and where they are. */
+export interface RepeatedFinding {
+  finding: ErrorItem
+  count: number
+  skus: string[]
+  /** The product itself is named too, not only its sizes and colours. */
+  onProduct: boolean
+}
+
+/**
+ * A product fact is reported once per size and colour (`variants[SKU].facts.mrp`), so one missing MRP
+ * read as five problems. Findings about the same fact with the same severity, code, sentence and value
+ * become one row that names its SKUs; every other finding stays a row of its own. The numbers beside a
+ * list still count the findings, as the server does.
+ */
+export function groupRepeats(items: readonly ErrorItem[]): RepeatedFinding[] {
+  const rows: RepeatedFinding[] = []
+  const byFact = new Map<string, RepeatedFinding>()
+  for (const f of items) {
+    const fact = FACT_PATH.exec(f.field)?.[1]
+    const sku = VARIANT_PATH.exec(f.field)?.[1]
+    const key = fact ? JSON.stringify([fact, f.severity, f.error_code, f.message, f.suggestion ?? null, f.value_submitted ?? null]) : null
+    let row = key ? byFact.get(key) : undefined
+    if (!row) {
+      row = { finding: f, count: 0, skus: [], onProduct: false }
+      rows.push(row)
+      if (key) byFact.set(key, row)
+    }
+    row.count += 1
+    if (sku === undefined) row.onProduct = true
+    else if (!row.skus.includes(sku)) row.skus.push(sku)
+  }
+  return rows
+}
+
+/** "On 5 sizes and colours: SKU1, SKU2, SKU3 and 2 more"; null when only the product itself is named. */
+export function whereRepeated({ skus, onProduct }: Pick<RepeatedFinding, 'skus' | 'onProduct'>): string | null {
+  if (!skus.length) return null
+  const sizes = skus.length === 1 ? 'one size or colour' : `${skus.length} sizes and colours`
+  if (onProduct) return `On the product and ${sizes}`
+  const more = skus.length - SKUS_SHOWN
+  return `On ${sizes}: ${skus.slice(0, SKUS_SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+}
 
 /**
  * The Identity gate blocked by a missing barcode (IDENTIFIER_MISSING: Amazon refuses to create a

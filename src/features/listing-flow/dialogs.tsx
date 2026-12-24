@@ -277,10 +277,10 @@ export function EditDialog({
             </p>
           ) : null}
           <LaField
-            label="Bullets"
+            label="Key features"
             htmlFor="edit-bullets"
             error={errors.bullets}
-            hint={`One bullet per line, up to ${BULLETS_MAX} (${bulletCount} / ${BULLETS_MAX}).`}
+            hint={`One per line, up to ${BULLETS_MAX} (${bulletCount} / ${BULLETS_MAX}).`}
             submitCount={submits} confirmFix
           >
             <Textarea

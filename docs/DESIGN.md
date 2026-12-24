@@ -202,6 +202,7 @@ line; screens that still use an older word change when they are next worked on.
 | Mark as seen, Seen | A monitoring alert someone has looked at. It is not fixed yet | acknowledge, acknowledged |
 | Listings on Amazon | The page of the seller's own Amazon listings (`lib/page-names`). Only Amazon is read today | marketplace listings |
 | Photos | Product pictures | images, media, assets |
+| Key features | The short points under a listing's title, in every place Kuinn names them. The marketplace preview keeps the marketplace's own heading | bullets, bullet points |
 | Sizes and colours | The versions of one product | variants, variations, children |
 | Upload a spreadsheet | Adding many products from a file | bulk upload, bulk import, CSV import, intake |
 | Uploads | The history of those files, in Settings and at `/imports` | imports, imports history |

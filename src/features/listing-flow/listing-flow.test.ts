@@ -445,10 +445,10 @@ describe('review rules', () => {
   it('validates the edit like ListingContent', () => {
     expect(validateEdit({ title: '', bullets: '\n', description: '' })).toEqual({
       title: 'Write a title.',
-      bullets: 'Write at least one bullet, one per line.',
+      bullets: 'Write at least one key feature, one per line.',
       description: 'Write a description.',
     })
-    expect(validateEdit({ title: 'T', bullets: Array.from({ length: 11 }, (_, i) => `b${i}`).join('\n'), description: 'd' }).bullets).toBe('Use 10 bullets or fewer.')
+    expect(validateEdit({ title: 'T', bullets: Array.from({ length: 11 }, (_, i) => `b${i}`).join('\n'), description: 'd' }).bullets).toBe('Use 10 key features or fewer.')
     expect(editToContent({ title: ' T ', bullets: 'a\n\n b ', description: ' d ' })).toEqual({ title: 'T', bullets: ['a', 'b'], description: 'd' })
   })
 
@@ -460,7 +460,7 @@ describe('review rules', () => {
     expect(validateSendBack({ reason: 'poor_quality', note: 'Line one\n\tLine two', rewrite: true })).toEqual({})
     expect(validateEdit({ title: '\u{1F642}'.repeat(500), bullets: 'राहुल का कुर्ता', description: 'd' })).toEqual({})
     expect(validateEdit({ title: 'x'.repeat(501), bullets: 'a', description: 'd' }).title).toBe('Shorten the title to 500 characters or fewer.')
-    expect(validateEdit({ title: 'T', bullets: `ok\n${'b'.repeat(1001)}`, description: 'd' }).bullets).toBe('Shorten bullet 2 to 1,000 characters or fewer.')
+    expect(validateEdit({ title: 'T', bullets: `ok\n${'b'.repeat(1001)}`, description: 'd' }).bullets).toBe('Shorten key feature 2 to 1,000 characters or fewer.')
     expect(validateEdit({ title: 'T', bullets: 'a', description: 'd'.repeat(5001) }).description).toMatch(/5,000 characters or fewer/)
     expect(validateEdit({ title: 'T\u0007', bullets: 'a', description: 'd' }).title).toMatch(/control character/)
   })
@@ -513,8 +513,9 @@ describe('agent log', () => {
 describe('field label', () => {
   it('names finding and claim paths in plain words', () => {
     expect(fieldLabel('content.title')).toBe('Title')
-    expect(fieldLabel('content.bullets[0]')).toBe('Bullet 1')
-    expect(fieldLabel('content.bullets[3]')).toBe('Bullet 4')
+    expect(fieldLabel('content.bullets')).toBe('Key features')
+    expect(fieldLabel('content.bullets[0]')).toBe('Key feature 1')
+    expect(fieldLabel('content.bullets[3]')).toBe('Key feature 4')
     expect(fieldLabel('content.description')).toBe('Description')
     expect(fieldLabel('keywords.search_terms')).toBe('Search terms')
     expect(fieldLabel('attributes.fabric_type')).toBe('Fabric type')
@@ -596,6 +597,11 @@ describe('one problem, one finding', () => {
     expect(t).toEqual({ message: 'The color attribute is required for this category.', suggestion: null, value: 'value “Indigo”' })
     expect(findingText({ message: 'x', source: 'amazon_adapter', value_submitted: 'Indigo' }).value).toBe('sent “Indigo”')
   })
+  it('names a field in plain words, never by its key', () => {
+    const t = findingText({ message: 'selling_price is required to list the item for sale on Amazon', suggestion: 'Add selling_price on the product', source: 'amazon_adapter' })
+    expect(t.message).toBe('Selling price is required to list the item for sale on Amazon.')
+    expect(t.suggestion).toBe('Add Selling price on the product')
+  })
 })
 
 describe('plainMessage', () => {
@@ -608,6 +614,12 @@ describe('plainMessage', () => {
 })
 
 describe('sellerFinding (prod QA 9 Nov, item 25)', () => {
+  it('keeps MRP and HSN in capitals inside a sentence', () => {
+    const missing = (field: string) => sellerFinding({ field, error_code: 'MISSING_ATTRIBUTE', message: 'x' }).action
+    expect(missing('facts.mrp')).toBe('Add MRP on the product page, then check again.')
+    expect(missing('attributes.hsn_code')).toBe('Add HSN code on the product page, then check again.')
+  })
+
   it('never shows the agent guidance or raw keys', () => {
     const missing = sellerFinding({
       field: 'attributes.color',

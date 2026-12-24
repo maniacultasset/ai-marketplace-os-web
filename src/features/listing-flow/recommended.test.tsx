@@ -189,6 +189,31 @@ describe('FindingsCard', () => {
     expect(screen.getByTestId('recommended-add-kurta_type')).toBeTruthy()
   })
 
+  it('counts the hidden blockers in plain words', () => {
+    card(['a', 'b', 'c', 'd', 'e'].map((k) => item({ field: `attributes.${k}` })), 'p1')
+    expect(screen.getByRole('button', { name: 'Show 2 more to fix' })).toBeTruthy()
+  })
+
+  it('says a fact missing on five sizes once, and names the sizes', () => {
+    const mrp = (field: string) => item({ field, error_code: 'REQUIRED_FIELD_MISSING', message: 'mrp is required to list the item for sale on Amazon.', source: 'amazon_adapter' })
+    const sizes = ['S', 'M', 'L', 'XL', 'XXL'].map((s) => mrp(`variants[KURTA-${s}].facts.mrp`))
+    card(sizes, 'p1')
+    const box = screen.getByTestId('findings-blocking')
+    expect(within(box).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(box).getByTestId('finding-skus').textContent).toBe('On 5 sizes and colours: KURTA-S, KURTA-M, KURTA-L and 2 more')
+    // The headline number stays the server's count.
+    expect(within(box).getByRole('heading').textContent).toBe('Must fix before approval · 5')
+    expect(screen.queryByRole('button', { name: /more to fix/ })).toBeNull()
+    cleanup()
+    card([mrp('facts.mrp'), ...sizes], 'p1')
+    expect(screen.getByTestId('finding-skus').textContent).toBe('On the product and 5 sizes and colours')
+    cleanup()
+    // Another value or another sentence is another problem.
+    card([{ ...sizes[0]!, value_submitted: '10' }, { ...sizes[1]!, value_submitted: '20' }, sizes[2]!], 'p1')
+    expect(within(screen.getByTestId('findings-blocking')).getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByTestId('finding-skus')[0]!.textContent).toBe('On one size or colour: KURTA-S')
+  })
+
   it('a card with warnings only calls them warnings', () => {
     card([longTitle], null)
     expect(within(screen.getByTestId('findings-warnings')).getByText(/^Warnings/)).toBeTruthy()

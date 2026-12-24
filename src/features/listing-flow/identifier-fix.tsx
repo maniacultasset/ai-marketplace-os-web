@@ -10,9 +10,7 @@ import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { GtinExemptionHelp } from '@/features/products/gtin-exemption'
 import { mpName } from './format'
-import { identifierMissing, type GateResult } from './gates'
-
-const SKUS_SHOWN = 3
+import { identifierMissing, SKUS_SHOWN, type GateResult } from './gates'
 
 export function IdentifierFix({
   gate,

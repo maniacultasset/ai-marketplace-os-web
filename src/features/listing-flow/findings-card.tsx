@@ -8,14 +8,25 @@ import { useState, type ReactNode } from 'react'
 import { CardHead, LaCard, StatusChip } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { fieldLabel, findingText, sellerFinding } from './format'
-import { plural, type ErrorItem } from './gates'
+import { groupRepeats, plural, whereRepeated, type ErrorItem, type RepeatedFinding } from './gates'
 import { addOnProductLink, groupFindings, recommendedHelp, recommendedKey } from './recommended'
 
 /** Rows each group shows before "Show N more". */
 export const GROUP_SHOWN = 3
 
-/** One finding in seller words: plain message, the field, the value, a suggestion meant for them. */
-export function FindingBody({ f }: { f: ErrorItem }) {
+/** Which sizes and colours one row stands for; nothing when only the product itself is named. */
+export function FindingSkus({ row }: { row: RepeatedFinding }) {
+  const where = whereRepeated(row)
+  return where ? (
+    <p className="text-caption [overflow-wrap:anywhere] text-ink-3" data-testid="finding-skus">
+      {where}
+    </p>
+  ) : null
+}
+
+/** One finding in seller words: plain message, where it is, the field, the value, a suggestion meant for them. */
+export function FindingBody({ row }: { row: RepeatedFinding }) {
+  const f = row.finding
   // Seller words (labels, no agent guidance) with the value line that says "sent" only for a
   // marketplace's answer.
   const s = sellerFinding(f)
@@ -23,6 +34,7 @@ export function FindingBody({ f }: { f: ErrorItem }) {
   return (
     <div className="min-w-0 flex-1">
       <p className="text-body text-ink">{s.message}</p>
+      <FindingSkus row={row} />
       <p className="text-caption text-ink-3">
         <span title={f.field}>{fieldLabel(f.field)}</span>
         {t.value ? ` · ${t.value}` : ''}
@@ -32,7 +44,7 @@ export function FindingBody({ f }: { f: ErrorItem }) {
   )
 }
 
-function Group<F>({
+function Group({
   title,
   sub,
   items,
@@ -42,14 +54,17 @@ function Group<F>({
 }: {
   title: string
   sub?: string
-  items: readonly F[]
-  more: string
+  items: readonly ErrorItem[]
+  /** The words after "Show" for this many hidden findings. */
+  more: (hidden: number) => string
   testId: string
-  children: (f: F) => ReactNode
+  children: (row: RepeatedFinding) => ReactNode
 }) {
   const [all, setAll] = useState(false)
-  const hidden = Math.max(0, items.length - GROUP_SHOWN)
-  const shown = all ? items : items.slice(0, GROUP_SHOWN)
+  const rows = groupRepeats(items)
+  // Counted in findings, like the number in the title, though five sizes with one problem are one row.
+  const hidden = rows.slice(GROUP_SHOWN).reduce((n, r) => n + r.count, 0)
+  const shown = all ? rows : rows.slice(0, GROUP_SHOWN)
   return (
     <section className="mt-4 first:mt-3" data-testid={testId} aria-label={title}>
       <h4 className="text-small font-semibold text-ink">
@@ -57,15 +72,15 @@ function Group<F>({
       </h4>
       {sub ? <p className="text-caption text-ink-3">{sub}</p> : null}
       <ul className="m-0 mt-1 flex list-none flex-col p-0">
-        {shown.map((f, i) => (
+        {shown.map((r, i) => (
           <li key={i} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0 last:pb-0">
-            {children(f)}
+            {children(r)}
           </li>
         ))}
       </ul>
       {hidden ? (
         <Button variant="ghost" size="sm" className="mt-1 -ml-2" aria-expanded={all} onClick={() => setAll((o) => !o)}>
-          {all ? 'Show fewer' : `Show ${plural(hidden, more)}`}
+          {all ? 'Show fewer' : `Show ${more(hidden)}`}
         </Button>
       ) : null}
     </section>
@@ -78,11 +93,11 @@ export function FindingsCard({ findings, productId }: { findings: readonly Error
     <LaCard data-testid="findings" id="findings" className="scroll-mt-20 md:scroll-mt-4">
       <CardHead title="What the checks found" />
       {blocking.length ? (
-        <Group title="Must fix before approval" items={blocking} more="more to fix" testId="findings-blocking">
-          {(f) => (
+        <Group title="Must fix before approval" items={blocking} more={(n) => `${n} more to fix`} testId="findings-blocking">
+          {(row) => (
             <>
               <StatusChip status="blocked" iconOnly label="Blocking" />
-              <FindingBody f={f} />
+              <FindingBody row={row} />
             </>
           )}
         </Group>
@@ -92,10 +107,11 @@ export function FindingsCard({ findings, productId }: { findings: readonly Error
           title="Recommended to add"
           sub="Not needed for approval. Add one only if you know it, then write again to use it."
           items={recommended}
-          more="more recommendation"
+          more={(n) => plural(n, 'more recommendation')}
           testId="findings-recommended"
         >
-          {(f) => {
+          {(row) => {
+            const f = row.finding
             const key = recommendedKey(f)
             return (
               <>
@@ -119,11 +135,11 @@ export function FindingsCard({ findings, productId }: { findings: readonly Error
         </Group>
       ) : null}
       {warnings.length ? (
-        <Group title={blocking.length || recommended.length ? 'Other warnings' : 'Warnings'} items={warnings} more="more warning" testId="findings-warnings">
-          {(f) => (
+        <Group title={blocking.length || recommended.length ? 'Other warnings' : 'Warnings'} items={warnings} more={(n) => plural(n, 'more warning')} testId="findings-warnings">
+          {(row) => (
             <>
               <StatusChip status="needs-you" iconOnly label="Warning" />
-              <FindingBody f={f} />
+              <FindingBody row={row} />
             </>
           )}
         </Group>

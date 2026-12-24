@@ -35,6 +35,15 @@ const rule = (resend = false) => {
   return screen.getByTestId('edit-dialog-rule').textContent ?? ''
 }
 
+describe('EditDialog key features', () => {
+  it('calls them what the card on Review calls them', () => {
+    rule()
+    expect((screen.getByLabelText(/^Key features/) as HTMLTextAreaElement).value).toBe('Soft')
+    expect(screen.getByText('One per line, up to 10 (1 / 10).')).toBeTruthy()
+    expect(screen.queryByText(/bullet/i)).toBeNull()
+  })
+})
+
 describe('EditDialog approval line (ADR-0031)', () => {
   it('says someone else approves while owner approval is off', () => {
     expect(rule()).toContain('someone else must approve it')

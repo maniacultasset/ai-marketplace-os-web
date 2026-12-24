@@ -75,7 +75,7 @@ describe('health model', () => {
   it('names fields in plain words', () => {
     expect(fieldLabel('content.title')).toBe('Title')
     expect(fieldLabel('attributes.material')).toBe('Material')
-    expect(fieldLabel('content.bullets[2]')).toBe('Bullet points')
+    expect(fieldLabel('content.bullets[2]')).toBe('Key features')
   })
 
   it('puts score, band, coverage and confidence in one accessible sentence', () => {

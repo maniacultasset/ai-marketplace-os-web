@@ -505,7 +505,7 @@ export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'co
 
 const FIELD_LABEL: Record<string, string> = {
   'content.title': 'Title',
-  'content.bullets': 'Bullet points',
+  'content.bullets': 'Key features',
   'content.description': 'Description',
   'keywords.search_terms': 'Search terms',
 }
