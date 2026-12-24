@@ -2013,14 +2013,16 @@ export interface paths {
         put?: never;
         /**
          * Put back the text a fix replaced (a human approves)
-         * @description Put back the text a sent fix replaced (`published`, `verified_live` or `verify_failed`).
+         * @description Put back the text a sent fix replaced (`verified_live` or `verify_failed`; a `published`
+         *     one is refused until Kuinn's check that it is live ends, at most 72 hours after it was sent).
          *     It writes a new fix from the stored earlier text, with no AI writing: the same four safety
          *     checks run, then it waits for a person's approval before anything is published (an owner of
          *     a self-approve brand may approve their own). A lower score, or a problem the earlier text
          *     already had, is reported and does not stop it. 202 names the new fix (`rollback_of`); poll
          *     `GET /listing-health/fixes/{fix_id}`. 409 `INVALID_STATUS_TRANSITION` says why it cannot
-         *     start (`details.loc`: `fix`, then `not_sent`, `already_back`, `text_changed`, `was_empty`,
-         *     `locked` or `unreadable`); `STALE_VERSION`: scan the listing again first.
+         *     start (`details.loc`: `fix`, then `not_sent`, `still_checking`, `already_back`,
+         *     `text_changed`, `was_empty`, `locked` or `unreadable`); `STALE_VERSION`: scan the listing
+         *     again first. The fix it names never changes state.
          */
         post: operations["listing_health_fixes_rollback"];
         delete?: never;
@@ -6175,7 +6177,7 @@ export interface components {
             rollback_of?: string | null;
             /**
              * Rolled Back By
-             * @description The newest fix that asked to put back the text this one replaced, whatever its state (a dropped or rejected one changed nothing).
+             * @description The newest rollback of this fix that was sent to the marketplace. Null while a rollback waits, and when it was dropped or rejected: this fix is then as it was.
              */
             rolled_back_by?: string | null;
             /**
@@ -6355,7 +6357,7 @@ export interface components {
             rollback_of?: string | null;
             /**
              * Rolled Back By
-             * @description The newest fix that asked to put back the text this one replaced, whatever its state (a dropped or rejected one changed nothing).
+             * @description The newest rollback of this fix that was sent to the marketplace. Null while a rollback waits, and when it was dropped or rejected: this fix is then as it was.
              */
             rolled_back_by?: string | null;
             /**

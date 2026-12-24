@@ -6655,7 +6655,7 @@
                 "type": "null"
               }
             ],
-            "description": "The newest fix that asked to put back the text this one replaced, whatever its state (a dropped or rejected one changed nothing).",
+            "description": "The newest rollback of this fix that was sent to the marketplace. Null while a rollback waits, and when it was dropped or rejected: this fix is then as it was.",
             "title": "Rolled Back By"
           },
           "state": {
@@ -7217,7 +7217,7 @@
                 "type": "null"
               }
             ],
-            "description": "The newest fix that asked to put back the text this one replaced, whatever its state (a dropped or rejected one changed nothing).",
+            "description": "The newest rollback of this fix that was sent to the marketplace. Null while a rollback waits, and when it was dropped or rejected: this fix is then as it was.",
             "title": "Rolled Back By"
           },
           "state": {
@@ -55477,7 +55477,7 @@
     },
     "/api/v1/listing-health/fixes/{fix_id}/rollback": {
       "post": {
-        "description": "Put back the text a sent fix replaced (`published`, `verified_live` or `verify_failed`).\nIt writes a new fix from the stored earlier text, with no AI writing: the same four safety\nchecks run, then it waits for a person's approval before anything is published (an owner of\na self-approve brand may approve their own). A lower score, or a problem the earlier text\nalready had, is reported and does not stop it. 202 names the new fix (`rollback_of`); poll\n`GET /listing-health/fixes/{fix_id}`. 409 `INVALID_STATUS_TRANSITION` says why it cannot\nstart (`details.loc`: `fix`, then `not_sent`, `already_back`, `text_changed`, `was_empty`,\n`locked` or `unreadable`); `STALE_VERSION`: scan the listing again first.",
+        "description": "Put back the text a sent fix replaced (`verified_live` or `verify_failed`; a `published`\none is refused until Kuinn's check that it is live ends, at most 72 hours after it was sent).\nIt writes a new fix from the stored earlier text, with no AI writing: the same four safety\nchecks run, then it waits for a person's approval before anything is published (an owner of\na self-approve brand may approve their own). A lower score, or a problem the earlier text\nalready had, is reported and does not stop it. 202 names the new fix (`rollback_of`); poll\n`GET /listing-health/fixes/{fix_id}`. 409 `INVALID_STATUS_TRANSITION` says why it cannot\nstart (`details.loc`: `fix`, then `not_sent`, `still_checking`, `already_back`,\n`text_changed`, `was_empty`, `locked` or `unreadable`); `STALE_VERSION`: scan the listing\nagain first. The fix it names never changes state.",
         "operationId": "listing_health_fixes_rollback",
         "parameters": [
           {
