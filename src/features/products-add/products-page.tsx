@@ -234,10 +234,18 @@ const NOT_YET_NAMES = MARKETPLACES.filter((m) => !m.supported)
 
 const SK_PILL = <Skeleton className="h-[22px] w-20 rounded-full" />
 
+/**
+ * Below 1536px the cells sit closer, and the name and the SKU give way (a long SKU takes a second
+ * line), so Issues and Activity stay in view at 1280px instead of past the edge.
+ */
+const CLOSE = 'max-2xl:px-2.5'
+/** One line that may be cut, without holding its column open to the full width of its text. */
+const ONE_LINE = 'line-clamp-1 whitespace-normal [overflow-wrap:anywhere]'
+
 const HEALTH_COLUMN = col.display({
   id: 'health',
   header: 'Health score',
-  meta: { className: 'w-[150px]', skeleton: SK_PILL },
+  meta: { className: cn(CLOSE, 'w-[150px]'), skeleton: SK_PILL },
   cell: ({ row }) => <HealthCell row={row.original} />,
 })
 
@@ -250,7 +258,7 @@ const columns = col.columns([
     id: 'product',
     header: 'Product',
     meta: {
-      className: 'min-w-[210px]',
+      className: cn(CLOSE, 'min-w-[170px] 2xl:min-w-[210px]'),
       skeleton: (
         <span className="flex items-center gap-2.5">
           <Skeleton className="size-10 shrink-0 rounded-tile" />
@@ -265,10 +273,12 @@ const columns = col.columns([
       <span className="flex min-w-0 items-center gap-2.5">
         <RowThumb product={row.original.product} />
         <span className="min-w-0">
-          <b className="block max-w-72 truncate text-ink" title={row.original.product.title}>
+          <b className={cn(ONE_LINE, 'max-w-72 text-ink')} title={row.original.product.title}>
             {row.original.product.title}
           </b>
-          <small className="block truncate text-caption text-ink-2">{productCategoryLabel(row.original.product.category)}</small>
+          <small className={cn(ONE_LINE, 'text-caption text-ink-2')} title={productCategoryLabel(row.original.product.category)}>
+            {productCategoryLabel(row.original.product.category)}
+          </small>
         </span>
       </span>
     ),
@@ -276,12 +286,12 @@ const columns = col.columns([
   col.display({
     id: 'sku',
     header: 'SKU',
-    meta: { className: 'w-[120px]' },
+    meta: { className: cn(CLOSE, 'min-w-[104px] whitespace-normal 2xl:min-w-[120px]') },
     cell: ({ row }) => (
       <Link
         to="/products/$productId"
         params={{ productId: row.original.product.id }}
-        className="rounded-sm text-small text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
+        className="rounded-sm text-small [overflow-wrap:anywhere] text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
       >
         {row.original.product.sku}
       </Link>
@@ -290,7 +300,7 @@ const columns = col.columns([
   col.display({
     id: 'variants',
     header: 'Var.',
-    meta: { className: 'w-11 tabular-nums' },
+    meta: { className: cn(CLOSE, 'w-11 tabular-nums') },
     cell: ({ row }) => (row.original.variants.length ? row.original.variants.length : '—'),
   }),
   ...LISTABLE.map((m) =>
@@ -304,19 +314,19 @@ const columns = col.columns([
   col.display({
     id: 'overall',
     header: 'Overall',
-    meta: { className: 'w-[148px]', skeleton: SK_PILL },
+    meta: { className: cn(CLOSE, 'w-[148px]'), skeleton: SK_PILL },
     cell: ({ row }) => <OverallCell row={row.original} />,
   }),
   col.display({
     id: 'issues',
     header: 'Issues',
-    meta: { className: 'w-[56px] tabular-nums', skeleton: <Skeleton className="h-4 w-5" /> },
+    meta: { className: cn(CLOSE, 'w-[56px] tabular-nums'), skeleton: <Skeleton className="h-4 w-5" /> },
     cell: ({ row }) => <IssuesCell row={row.original} />,
   }),
   col.display({
     id: 'activity',
     header: 'Activity',
-    meta: { className: 'w-[96px]', skeleton: <Skeleton className="h-3 w-14" /> },
+    meta: { className: cn(CLOSE, 'w-[96px]'), skeleton: <Skeleton className="h-3 w-14" /> },
     cell: ({ row }) => <RelativeTime iso={row.original.activityAt} className={cn(ABOVE, 'text-caption whitespace-nowrap text-ink-2')} />,
   }),
 ])

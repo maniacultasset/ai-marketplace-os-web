@@ -52,6 +52,137 @@ test('on a phone every field is 16 px, so iOS does not zoom, and the form does n
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
+test('on a touch phone the filters and the menu rows are 44 px high', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    const page = await context.newPage()
+    await loginAs(page, USERS.acme.owner, '/products')
+    const filter = page.getByRole('radio').first()
+    await expect(filter).toBeVisible()
+    expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await page.getByRole('combobox').first().tap()
+    const option = page.getByRole('option').first()
+    await expect(option).toBeVisible()
+    await expect.poll(async () => (await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await context.close()
+  }
+})
+
+test('on a phone the guided form keeps its last field clear of the bottom bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginAs(page, USERS.acme.owner, '/add/guided')
+  const bar = page.locator('[data-slot="footer-bar"]')
+  await expect(bar).toHaveAttribute('data-tall-on-phone', 'true')
+  const reserved = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom))
+  expect(reserved).toBeGreaterThanOrEqual((await bar.boundingBox())!.height)
+})
+
+test('on a phone a long file name wraps inside the upload card', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { access_token } = await loginAs(page, USERS.acme.operator, '/add/bulk')
+  const caps = await capabilities(page.request, access_token)
+  await page.getByTestId('bulk-next').click()
+  const name = `${'autumn_catalogue_final_version_'.repeat(4)}.csv`
+  await bulkFile(page, caps).setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from('seller_sku,product_name,category\nPW-LONG,PW kurta,ethnic_wear_kurta_sets\n') })
+  const zone = page.getByTestId('csv-dropzone')
+  await expect(zone).toContainText(name)
+  const box = (await zone.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('on a phone a long SKU leaves the size of a variant in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { access_token } = await loginAs(page, USERS.acme.owner, '/products')
+  const variant = (await walk<ProductOut>(page.request, access_token, '/products')).find((p) => p.parent_product_id)
+  test.skip(!variant, 'no variant in the brand')
+  // Layout only: every variant is read with a long SKU.
+  await page.route(/\/api\/v1\/products\?/, async (route) => {
+    const res = await route.fetch()
+    const body = (await res.json()) as { data: ProductOut[] }
+    await route.fulfill({ response: res, json: { ...body, data: body.data.map((p) => (p.parent_product_id ? { ...p, sku: `${p.sku}-${'LONGSKU'.repeat(6)}` } : p)) } })
+  })
+  await page.goto(`/products/${variant!.parent_product_id}?tab=variants`)
+  const table = page.getByRole('table', { name: 'Variants' })
+  await expect(table).toContainText('LONGSKU')
+  const size = (await table.getByRole('columnheader', { name: 'Size' }).boundingBox())!
+  expect(size.x + size.width).toBeLessThanOrEqual(390)
+})
+
+test('on a phone a row with no listing written shows its reason and next step stacked, not in five columns', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // Layout only: the run and its failed rows are answered here.
+  const batchId = '44444444-4444-4444-8444-444444444441'
+  await page.route(`**/api/v1/batches/${batchId}`, (route) =>
+    route.fulfill({
+      json: {
+        batch_id: batchId,
+        kind: 'generate',
+        item_count: 2,
+        counts_by_state: {},
+        created_at: '2026-12-09T10:00:00Z',
+        items: { counts: { drafted: 1, failed: 1 }, outcome: 'partial', needs_attention: 1, cost_usd: '0', failed_items_url: 'x', failed_items_csv_url: 'y', retry_url: 'z' },
+      },
+    }),
+  )
+  const failed = {
+    item_id: 'i1',
+    position: 0,
+    product_id: null,
+    sku: `KS-${'LONGSKU'.repeat(6)}`,
+    marketplace: 'amazon',
+    error_code: 'TIMEOUT',
+    retryable: true,
+    reason: 'The AI model did not answer in time.',
+    next_step: 'Retry the row.',
+    attempts: 3,
+    cost_usd: '0',
+  }
+  await page.route(/\/api\/v1\/batches\/[^/]+\/failed-items\?/, (route) => route.fulfill({ json: { data: [failed], page: { has_more: false, next_cursor: null, limit: 200 } } }))
+  await loginAs(page, USERS.acme.owner, `/products?batch=${batchId}`)
+  const row = page.getByTestId('failed-row-stacked')
+  await expect(row).toBeVisible()
+  await expect(row).toContainText('Item 1 · KS-')
+  await expect(row).toContainText('Next step: Retry the row.')
+  await expect(page.getByTestId('failed-row')).toBeHidden()
+  const box = (await row.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('on a phone a photo that waits for its check keeps its name, with the badge and the buttons under it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const tokens = await loginAs(page, USERS.acme.owner, '/products')
+  const product = (await walk<ProductOut>(page.request, tokens.access_token, '/products')).find((p) => !p.parent_product_id)!
+  // Layout only: the product read carries one photo whose check has not started.
+  const imageId = '33333333-3333-4333-8333-333333333331'
+  await page.route(`**/api/v1/products/${product.id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const res = await route.fetch()
+    const image = { image_id: imageId, slot: 'main', position: 0, status: 'ready', origin: 'seller', compliance_status: 'pending' }
+    await route.fulfill({ response: res, json: { ...(await res.json()), images: [`${imageId}/${product.id}/images/${imageId}`], image_details: [image] } })
+  })
+  await page.route(`**/api/v1/images/${imageId}/report`, (route) =>
+    route.fulfill({ json: { image_id: imageId, product_id: product.id, compliance_status: 'pending', reports: null } }),
+  )
+  await page.goto(`/products/${product.id}?tab=media`)
+  // A small tile keeps its whole name: the level goes under it.
+  const cut = await page.getByTestId('photo-slot-name').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
+  expect(cut).toEqual([])
+  const row = page.getByTestId('image-row').first()
+  await expect(row.getByTestId('compliance-badge')).toContainText('Waiting to be checked')
+  const name = (await row.getByTestId('image-title').boundingBox())!
+  const badge = (await row.getByTestId('compliance-badge').boundingBox())!
+  const card = (await row.boundingBox())!
+  const remove = (await row.getByTestId('image-delete').boundingBox())!
+  expect(name.width).toBeGreaterThan(150)
+  expect(badge.y).toBeGreaterThan(name.y + name.height)
+  expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test.describe('products table (p07)', () => {
   test('counts come from the API and sum to All', async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.reviewer, '/products')
@@ -63,6 +194,22 @@ test.describe('products table (p07)', () => {
     const counts = await radios.allTextContents()
     const sum = counts.slice(1).reduce((n, t) => n + Number(/(\d+)\s*$/.exec(t)?.[1] ?? 0), 0)
     expect(sum).toBe(styles.length)
+  })
+
+  test('at 1280 px every column is in view, Issues and Activity too, with no sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // Layout only: long names and SKUs in every row.
+    await page.route(/\/api\/v1\/products\?/, async (route) => {
+      const res = await route.fetch()
+      const body = (await res.json()) as { data: ProductOut[] }
+      const data = body.data.map((p) => ({ ...p, sku: `KTEST-V2-17980159382541-${p.sku}`, title: `${p.title} with Straight Fit and Regular Sleeves for Women` }))
+      await route.fulfill({ response: res, json: { ...body, data } })
+    })
+    await loginAs(page, USERS.acme.owner, '/products')
+    const table = page.getByRole('table', { name: 'Products' })
+    await expect(table).toContainText('KTEST-V2-17980159382541-')
+    await expect.poll(() => table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+    for (const name of ['Issues', 'Activity']) await expect(table.getByRole('columnheader', { name })).toBeInViewport({ ratio: 1 })
   })
 
   test('search filters loaded rows by name or SKU', async ({ page }) => {

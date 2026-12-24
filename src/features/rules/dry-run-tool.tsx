@@ -124,7 +124,7 @@ export function DryRunTool({
       setJsonError(null)
     }
     toast.success(`Prefilled from ${p.sku}`, {
-      description: 'Product title, category and attributes copied. Products have no bullets or description; write them here.',
+      description: 'Product title, category and attributes copied. Products have no key features or description; write them here.',
     })
   }
 

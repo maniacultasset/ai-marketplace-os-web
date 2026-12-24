@@ -857,7 +857,7 @@ function MarketplaceCard({
             ['Updated', <RelativeTime key="s" iso={l.status_changed_at} />],
             ['Issues', <span key="i" className="whitespace-normal tabular-nums" data-testid={`marketplace-issues-${id}`}>{issuesText}</span>],
             ...(fixed ? ([['Fixed for you', <AutoFixedChip key="f" listingId={l.id} count={fixed} />]] as [string, ReactNode][]) : []),
-            ...(l.status_reason ? ([['Reason', statusReasonLabel(l.status_reason)]] as [string, ReactNode][]) : []),
+            ...(l.status_reason ? ([['Reason', <span key="r" className="whitespace-normal">{statusReasonLabel(l.status_reason)}</span>]] as [string, ReactNode][]) : []),
           ]}
         />
       ) : (
@@ -1144,32 +1144,34 @@ function VariantsTab({ data }: { data: DetailData }) {
           compact
         />
       ) : (
-        <table className="w-full text-small" aria-label="Variants">
-          <thead>
-            <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
-              <th className="px-5">SKU</th>
-              {hasColour ? <th className="px-3">Colour</th> : null}
-              <th className="px-3">Size</th>
-              <th className="hidden px-3 sm:table-cell">Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.variants.map((v) => (
-              <tr key={v.id} className="h-12 border-t border-line">
-                <td className="px-5">
-                  <Link to="/products/$productId" params={{ productId: v.id }} className="font-semibold text-ink hover:underline">
-                    {v.sku}
-                  </Link>
-                </td>
-                {hasColour ? <td className="px-3">{variantAxis(v, 'color') ?? '—'}</td> : null}
-                <td className="px-3">{variantAxis(v, 'size') ?? '—'}</td>
-                <td className="hidden px-3 sm:table-cell">
-                  <RelativeTime iso={v.updated_at} className="text-ink-2" />
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-small" aria-label="Variants">
+            <thead>
+              <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
+                <th className="px-5">SKU</th>
+                {hasColour ? <th className="px-3">Colour</th> : null}
+                <th className="px-3">Size</th>
+                <th className="hidden px-3 sm:table-cell">Updated</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.variants.map((v) => (
+                <tr key={v.id} className="h-12 border-t border-line">
+                  <td className="min-w-[7rem] px-5">
+                    <Link to="/products/$productId" params={{ productId: v.id }} className="font-semibold [overflow-wrap:anywhere] text-ink hover:underline">
+                      {v.sku}
+                    </Link>
+                  </td>
+                  {hasColour ? <td className="px-3">{variantAxis(v, 'color') ?? '—'}</td> : null}
+                  <td className="px-3">{variantAxis(v, 'size') ?? '—'}</td>
+                  <td className="hidden px-3 sm:table-cell">
+                    <RelativeTime iso={v.updated_at} className="text-ink-2" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </LaCard>
   )
@@ -1200,7 +1202,7 @@ function ContentTab({ data }: { data: DetailData }) {
   if (!ls.length) return <NoListings data={data} />
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-ink-2">Title, bullets and description are written per marketplace and reviewed before anything is sent.</p>
+      <p className="text-small text-ink-2">Title, key features and description are written per marketplace and reviewed before anything is sent.</p>
       <div className="grid gap-4 md:grid-cols-2">
         {ls.map((l) => {
           const chip = cellChip(l, chipCtx)

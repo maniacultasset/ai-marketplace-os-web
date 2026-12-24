@@ -15,6 +15,7 @@ import {
   earlierStops,
   latestRound,
   noChangeView,
+  checkReasons,
   outcomeLine,
   outcomeMeta,
   scanFailure,
@@ -197,8 +198,23 @@ describe('outcomeLine: why a fix is not checked with the marketplace', () => {
   const line = (...reasons: string[]) => outcomeLine({ outcome: 'not_validated', reasons })
   it('says the check was skipped when the listing already had a problem, never that there is no test check', () => {
     const text = line('Already on the listing, not changed by this fix: facts.identifier: A barcode is needed.')
-    expect(text).toContain('already has a problem to solve first')
+    expect(text).toBe('The marketplace check was skipped. These problems were there before this fix:')
     expect(text).not.toContain('test check')
+  })
+  it('reads the API’s newer sentences the same way, and says each thing once', () => {
+    const before = ['Already there before this fix. Barcode: a barcode is needed.', 'Already there before this fix. Brand name: not approved.']
+    expect(line(...before)).toBe('The marketplace check was skipped. These problems were there before this fix:')
+    expect(checkReasons({ outcome: 'not_validated', reasons: before })).toEqual(['Barcode: a barcode is needed.', 'Brand name: not approved.'])
+    expect(checkReasons({ outcome: 'not_validated', reasons: ['Already on the listing, not changed by this fix: A barcode is needed.'] })).toEqual(['A barcode is needed.'])
+    // The line above already says that it was not checked.
+    expect(line('The marketplace did not test this fix.')).toBe('The marketplace did not check this fix.')
+    expect(checkReasons({ outcome: 'not_validated', reasons: ['The marketplace did not test this fix.'] })).toEqual([])
+    expect(checkReasons({ outcome: 'failed', reasons: ['Title: too long.'] })).toEqual(['Title: too long.'])
+  })
+  it('never says a new problem was there before the fix', () => {
+    const mixed = ['Already there before this fix. Barcode: a barcode is needed.', 'Title: too long.']
+    expect(line(...mixed)).toBe('The marketplace check was skipped, because this listing had a problem before this fix.')
+    expect(checkReasons({ outcome: 'not_validated', reasons: mixed })).toEqual(mixed)
   })
   it('says there is no test check only with no reason or that reason', () => {
     expect(line()).toContain('no test check')
@@ -263,7 +279,7 @@ describe('eventText', () => {
   it('words every event kind', () => {
     expect(eventText(ev({ kind: 'state', to_state: 'validated' }))).toBe('Passed its checks')
     expect(eventText(ev({ kind: 'request' }))).toBe('Fix with Kuinn was asked for')
-    expect(eventText(ev({ kind: 'validation', round: 1, passed: false }))).toBe('Safety checks, round 1: did not pass')
+    expect(eventText(ev({ kind: 'validation', round: 1, passed: false }))).toBe('Safety checks, try 1: did not pass')
     expect(eventText(ev({ kind: 'seller_edit', changed_paths: ['content.title'] }))).toBe('Edited by a person (1 field)')
     expect(eventText(ev({ kind: 'feedback', note: 'Too long' }))).toBe('Feedback: Too long')
   })
@@ -357,8 +373,10 @@ describe('noChangeView: the fix list and the fix panel say the same thing', () =
   it('names compliance as the reason, never "too little", when only compliance is unmeasured', () => {
     const v = noChangeView('compliance', true)!
     expect(v.title).toBe('Not graded yet')
-    expect(v.head + v.panel).not.toContain('too little')
-    expect(v.panel).toContain('not a pass')
+    expect(v.head).not.toContain('too little')
+    expect(v.head).toContain('does not grade this listing yet')
+    // Said once: the panel has nothing to add.
+    expect(v.panel).toBeNull()
   })
 
   it('says too little was checked on a thin scan, whatever compliance says', () => {
@@ -369,8 +387,8 @@ describe('noChangeView: the fix list and the fix panel say the same thing', () =
   it('says "not a full pass" when compliance is unmeasured under a real band', () => {
     const v = noChangeView(null, true)!
     expect(v.title).toBe('No text change needed')
-    expect(v.head).toContain('not a full pass')
-    expect(v.panel).toContain('not a full pass')
+    expect(v.head).toBe('Kuinn found no important text problem. The marketplace status and rules are not checked yet, so this is not a full pass.')
+    expect(v.panel).toBeNull()
   })
 })
 
@@ -456,7 +474,7 @@ describe('put the earlier text back', () => {
     const end = '; a person approves it first, and nothing is sent until then.'
     expect(rollbackSentence(['content.title'])).toBe(`Kuinn will bring back the earlier title${end}`)
     expect(rollbackSentence(['content.title', 'content.bullets[0]', 'content.bullets[2]', 'content.description'])).toBe(
-      `Kuinn will bring back the earlier title, bullet points and description${end}`,
+      `Kuinn will bring back the earlier title, key features and description${end}`,
     )
     expect(rollbackSentence(['content.title', 'content.bullets', 'content.description', 'attributes.material'])).toBe(
       `Kuinn will bring back the earlier text of the 4 changed fields${end}`,

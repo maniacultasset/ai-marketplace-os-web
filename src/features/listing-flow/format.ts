@@ -29,7 +29,7 @@ export function categoryLabel(slug: string | null | undefined): string {
 const FIELD_NAME: Record<string, string> = {
   'content.title': 'Title',
   'content.description': 'Description',
-  'content.bullets': 'Bullets',
+  'content.bullets': 'Key features',
   'keywords.search_terms': 'Search terms',
   'content.search_terms': 'Search terms',
   keywords: 'Search terms',
@@ -43,7 +43,7 @@ const FIELD_NAME: Record<string, string> = {
 }
 
 /**
- * A finding or claim path in plain words: "content.bullets[2]" → "Bullet 3",
+ * A finding or claim path in plain words: "content.bullets[2]" → "Key feature 3",
  * "attributes.fabric_type" → "Fabric type", "images[0]" → "Image 1". Unknown paths fall back to attrLabel.
  */
 export function fieldLabel(path: string | null | undefined): string {
@@ -51,7 +51,7 @@ export function fieldLabel(path: string | null | undefined): string {
   const p = path.trim()
   if (FIELD_NAME[p]) return FIELD_NAME[p]!
   const bullet = /^content\.bullets\[(\d+)\]$/.exec(p)
-  if (bullet) return `Bullet ${Number(bullet[1]) + 1}`
+  if (bullet) return `Key feature ${Number(bullet[1]) + 1}`
   const image = /^images\[(\d+)\]/.exec(p)
   if (image) return `Image ${Number(image[1]) + 1}`
   const term = /^(?:keywords\.)?search_terms\[(\d+)\]$/.exec(p)
@@ -83,13 +83,13 @@ export function isAgentText(text: string): boolean {
 
 type FindingText = { message: string; suggestion?: string | null; source: string; value_submitted?: string | null }
 
-/** A check finding for the seller: sentence case, and no suggestion written for the agent. */
+/** A check finding for the seller: sentence case, fields by their names, and no suggestion written for the agent. */
 export function findingText(f: FindingText): { message: string; suggestion: string | null; value: string | null } {
   // Only a marketplace's answer saw a value that was sent; Kuinn's own checks read the draft.
   const sent = f.source === 'amazon_adapter' || f.source === 'flipkart_adapter'
   return {
-    message: sentenceCase(f.message),
-    suggestion: f.suggestion && !isAgentText(f.suggestion) ? withoutApiText(f.suggestion) || null : null,
+    message: sentenceCase(plainMessage(f.message)),
+    suggestion: f.suggestion && !isAgentText(f.suggestion) ? plainMessage(f.suggestion) || null : null,
     value: f.value_submitted ? `${sent ? 'sent' : 'value'} “${f.value_submitted}”` : null,
   }
 }
@@ -135,18 +135,19 @@ export function sellerFinding(f: {
 } {
   const key = f.field.startsWith('attributes.') ? f.field.slice('attributes.'.length) : f.field
   const label = PLAIN_KEY[key] ?? fieldLabel(f.field)
+  const inSentence = withAcronyms(label.toLowerCase())
   // A recommended attribute is never "required" (client Chrome pass B4): the level is the
   // backend's (`is_recommendation`), the same one the approval gate and the mapping page read.
   if (isRecommendation(f)) {
-    return { message: `${label} is recommended for this category. Not needed for approval.`, action: `Add ${label.toLowerCase()} on the product page if you know it.` }
+    return { message: `${label} is recommended for this category. Not needed for approval.`, action: `Add ${inSentence} on the product page if you know it.` }
   }
   if (f.error_code === 'MISSING_ATTRIBUTE') {
-    return { message: `${label} is required for this category.`, action: `Add ${label.toLowerCase()} on the product page, then check again.` }
+    return { message: `${label} is required for this category.`, action: `Add ${inSentence} on the product page, then check again.` }
   }
   const message = capital(plainMessage(f.message.trim()))
   const raw = f.suggestion?.trim() || null
   if (!raw) return { message, action: null }
-  return { message, action: AGENT_GUIDANCE.test(raw) ? `Fix ${label.toLowerCase()} on the product page, then check again.` : capital(plainMessage(raw)) }
+  return { message, action: AGENT_GUIDANCE.test(raw) ? `Fix ${inSentence} on the product page, then check again.` : capital(plainMessage(raw)) }
 }
 
 /** The day's writing budget is spent (429 BUDGET_EXCEEDED), wherever a listing is asked for. */

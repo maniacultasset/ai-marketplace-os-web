@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
+import { useKeys } from '@/lib/query-keys'
 
 const calls = vi.hoisted(() => ({
   list: [] as { path: string; body: unknown; key: string | undefined }[],
@@ -23,7 +24,8 @@ vi.mock('@/lib/auth', () => ({
   useSession: () => ({ tenantId: 't' }),
   useMe: () => ({ data: { role: calls.role, is_platform_admin: false } }),
 }))
-vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn() } }))
+const success = vi.fn()
+vi.mock('@/lib/toast', () => ({ toast: { success: (...a: unknown[]) => success(...a) } }))
 
 const { CloseTaskActions } = await import('./close-task')
 const { closeRefusal, supportsClose } = await import('./close-task-api')
@@ -33,6 +35,7 @@ afterEach(() => {
   calls.list = []
   calls.fail = null
   calls.role = 'owner'
+  success.mockClear()
 })
 
 const setup = () =>
@@ -58,6 +61,33 @@ describe('CloseTaskActions', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByText(/already closed/)).toBeTruthy()
   })
+})
+
+/**
+ * As in the Inbox: the pane shows these buttons only while the task is open, so the list, read again,
+ * takes them away. Another read under the same key (the rest of the Inbox) can answer later.
+ */
+function Pane({ read }: { read: () => Promise<{ id: string; status: 'open'; resolution: null } | null> }) {
+  const keys = useKeys()
+  const q = useQuery({ queryKey: [...keys.tasks.all(), 'pane'], queryFn: read })
+  useQuery({ queryKey: [...keys.tasks.all(), 'rest'], queryFn: () => new Promise((r) => setTimeout(() => r([]), 60)) })
+  return q.data ? <CloseTaskActions task={q.data} /> : <p>All done</p>
+}
+
+it.each([
+  ['task-mark-done', 'Marked done'],
+  ['task-dismiss', 'Closed'],
+])('%s still says so when the Inbox has already taken the task away', async (button, title) => {
+  const read = vi.fn<() => Promise<{ id: string; status: 'open'; resolution: null } | null>>().mockResolvedValueOnce({ id: 't1', status: 'open', resolution: null }).mockResolvedValue(null)
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Pane read={read} />
+    </QueryClientProvider>,
+  )
+  await userEvent.click(await screen.findByTestId(button))
+  await screen.findByText('All done')
+  await waitFor(() => expect(success).toHaveBeenCalledTimes(1))
+  expect(success).toHaveBeenCalledWith(title, { description: 'It leaves your open Inbox.' })
 })
 
 describe('CloseTaskActions permission (SI9: tasks_close needs marketplace:connect)', () => {

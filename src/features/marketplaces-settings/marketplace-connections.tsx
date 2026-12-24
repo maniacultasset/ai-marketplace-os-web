@@ -14,6 +14,7 @@ import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { Icon, IconGlyph } from '@/components/la/icons'
 import { MarketplaceTile, marketplaceInfo } from '@/components/la/marketplace'
 import { RoadmapFoldItem } from '@/components/la/roadmap-fold'
+import { SupportDetails } from '@/components/la/support-details'
 import { ComingSoon, NOT_YET, UnavailableButton, UnavailableHint, WaitlistButton } from '@/components/la/unavailable'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
@@ -271,7 +272,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
 
       {kind === 'reconnect' && account ? (
         <Banner tone="attention" role="status" title={`Reconnect ${m.short}`}>
-          {m.short} rejected the token refresh
+          {m.short} stopped accepting this connection
           {account.needs_reconnect_since ? (
             <>
               {' '}
@@ -280,7 +281,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
               </time>
             </>
           ) : null}
-          . Reconnect with the same seller account ({account.seller_id}); a different seller is refused.
+          . Reconnect with the same seller account ({account.seller_id}). Another account will not work.
         </Banner>
       ) : null}
 
@@ -308,7 +309,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
             <Kv label="Region">
               <span data-testid="detail-region">{regionText(account)}</span>
             </Kv>
-            <Kv label="Authorized">
+            <Kv label="Connected on">
               <time dateTime={account.created_at}>{formatDateTime(account.created_at)}</time>
             </Kv>
             {/* Never the 1-hour access-token expiry (prod QA 9 Nov, item 19): it renews itself. */}
@@ -324,6 +325,9 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
               </UnavailableHint>
             </Kv>
           </dl>
+          {account.marketplace_id ? (
+            <SupportDetails rows={[{ label: 'Marketplace ID', value: account.marketplace_id, copy: 'marketplace ID', testId: 'detail-marketplace-id' }]} />
+          ) : null}
           <div>
             <h3 className="text-body font-bold text-ink">Listing permissions</h3>
             <div className="mt-2 flex items-center justify-between gap-3 text-body text-ink-2">

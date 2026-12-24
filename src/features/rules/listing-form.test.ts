@@ -30,7 +30,7 @@ describe('dry-run draft schema', () => {
       }),
     )
     expect(m.title).toBe('Shorten the title to 500 characters or fewer.')
-    expect(m['bullets.0.value']).toBe('Shorten this bullet to 1,000 characters or fewer.')
+    expect(m['bullets.0.value']).toBe('Shorten this key feature to 1,000 characters or fewer.')
     expect(m.description).toBe('Shorten the description to 5,000 characters or fewer.')
     expect(m['search_terms.0']).toBe('Shorten each term to 256 characters or fewer.')
   })
@@ -38,7 +38,7 @@ describe('dry-run draft schema', () => {
   it('keeps the blank messages the form shows', () => {
     const m = messages(valid({ title: '  ', bullets: [{ value: '' }] }))
     expect(m.title).toBe("Title can't be blank.")
-    expect(m['bullets.0.value']).toBe("Bullet can't be blank.")
+    expect(m['bullets.0.value']).toBe("Key feature can't be blank.")
   })
 
   it('refuses pasted control characters but keeps tabs and line breaks', () => {

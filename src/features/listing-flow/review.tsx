@@ -91,7 +91,7 @@ import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
+import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
 import { openRecommended } from './recommended'
@@ -987,7 +987,7 @@ function ReadsAs({
         ) : preview.data ? (
           <>
             {mp} receives {plural(items.length, 'item')}
-            {parents || children ? ` (${parents ? `${parents} parent, ` : ''}${plural(children, 'variant')})` : ''}.
+            {parents || children ? ` (${parents ? `${plural(parents, 'main item')}, ` : ''}${children === 1 ? '1 size or colour' : `${children} sizes and colours`})` : ''}.
           </>
         ) : null}
         {removed.length ? (
@@ -1213,10 +1213,15 @@ function GateRowDetails({ gate, findings }: { gate: string; findings: readonly E
         {open ? 'Hide' : gateDetailsLabel(findings)}
       </Button>
       <ul id={id} hidden={!open} className="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">
-        {findings.map((f, i) => (
+        {groupRepeats(findings).map((row, i) => (
           <li key={i} className="flex items-start gap-2">
-            <StatusChip status={f.severity === 'error' ? 'blocked' : 'needs-you'} iconOnly label={f.severity === 'error' ? 'Blocking' : 'Warning'} className="mt-px" />
-            <FindingBody f={f} />
+            <StatusChip
+              status={row.finding.severity === 'error' ? 'blocked' : 'needs-you'}
+              iconOnly
+              label={row.finding.severity === 'error' ? 'Blocking' : 'Warning'}
+              className="mt-px"
+            />
+            <FindingBody row={row} />
           </li>
         ))}
       </ul>
@@ -1241,10 +1246,14 @@ function ApproveBlockersCard({ mp, items, onClose }: { mp: string; items: readon
       />
       {items.length ? (
         <ul className="m-0 mt-3 flex list-none flex-col p-0">
-          {items.map((f, i) => (
+          {groupRepeats(items).map((row, i) => (
             <li key={i} className="flex items-start gap-3 border-b border-attention-line py-3 last:border-b-0 last:pb-0">
-              <StatusChip status={f.severity === 'error' ? 'blocked' : 'needs-you'} iconOnly label={f.severity === 'error' ? 'Blocking' : 'Warning'} />
-              <FindingBody f={f} />
+              <StatusChip
+                status={row.finding.severity === 'error' ? 'blocked' : 'needs-you'}
+                iconOnly
+                label={row.finding.severity === 'error' ? 'Blocking' : 'Warning'}
+              />
+              <FindingBody row={row} />
             </li>
           ))}
         </ul>

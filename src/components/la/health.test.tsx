@@ -22,6 +22,9 @@ import {
   scoreText,
   SEVERITY_META,
   toNumber,
+  causeText,
+  kuinnAsks,
+  kuinnCanFix,
   sellerPlace,
   whoText,
   type CheckResult,
@@ -75,7 +78,7 @@ describe('health model', () => {
   it('names fields in plain words', () => {
     expect(fieldLabel('content.title')).toBe('Title')
     expect(fieldLabel('attributes.material')).toBe('Material')
-    expect(fieldLabel('content.bullets[2]')).toBe('Bullet points')
+    expect(fieldLabel('content.bullets[2]')).toBe('Key features')
   })
 
   it('puts score, band, coverage and confidence in one accessible sentence', () => {
@@ -421,6 +424,17 @@ describe('IssueCard', () => {
     expect(recommendationText('Use the main keyword in the first bullet')).toBe('Use the main keyword in the first bullet')
   })
 
+  it.each([
+    ['Fill the missing required attributes (a code fix or one seller question).', 'Add the missing details the marketplace needs.'],
+    ['Ask the seller the missing facts once (Inbox), then regenerate.', 'Add the missing product facts, then write the listing again.'],
+    ['Confirm the fact with the seller, then fix every field that states it.', 'One product fact does not match across the listing. Check it and correct it.'],
+    ['Re-classify the product into the right category and product type, then regenerate.', 'The category may be wrong. Check it on the product.'],
+    ['Re-run keywords, then rewrite the title and bullets with them.', 'Use the main search words in the title and key features.'],
+  ])('says an engine sentence to the seller, also from a stored report: %s', (stored, said) => {
+    expect(recommendationText(stored)).toBe(said)
+    expect(recommendationText(` ${stored} `)).toBe(said)
+  })
+
   it('says Kuinn can fix it only when Fix with Kuinn rewrites it, and else sends the seller to the Inbox', () => {
     const base = { ...blocked.issues![0]!, root_cause: null, effort: 1 }
     const mrp = { ...base, check_ids: ['A01'], recommendation: 'Fix what fails A01: mrp is required.' }
@@ -447,6 +461,39 @@ describe('IssueCard', () => {
     expect(sellerPlace({ ...base, check_ids: ['C01'] }, 'manual')).toBe('review')
     // Fix with Kuinn is the way.
     expect(sellerPlace({ ...base, check_ids: ['T03'] }, 'manual')).toBeNull()
+  })
+
+  it('the cause of an issue Kuinn can settle blames the text, not the seller’s facts', () => {
+    const why = (root_cause: string, effort: number, check_ids: string[]) => causeText({ root_cause, effort, check_ids } as never)
+    expect(why('facts_incomplete', 1, ['S02', 'T03'])).toBe('Your product details are not used in the text')
+    expect(why('wrong_fact', 1, ['S07', 'T06'])).toBe('The text says something your product details do not')
+    // the seller has to act: as before
+    expect(why('facts_incomplete', 2, ['A02', 'S02'])).toBe('Some product facts are missing')
+    expect(why('facts_incomplete', 1, ['A02'])).toBe('Some product facts are missing')
+    expect(why('wrong_fact', 2, ['S07', 'T06'])).toBe('A fact looks wrong')
+    expect(why('keyword_mapping_incomplete', 1, ['K01'])).toBe('Keywords are not mapped fully')
+    expect(why('something_new', 1, ['K01'])).toBeNull()
+  })
+
+  it('a wrong fact left to the seller is not one Kuinn rewrites, whatever its checks', () => {
+    const issue = { check_ids: ['T06', 'S07'], effort: 2, root_cause: 'wrong_fact' as const }
+    expect(kuinnCanFix(issue)).toBe(false)
+    expect(kuinnCanFix({ ...issue, effort: 1 })).toBe(true) // the report says Kuinn can settle it
+    expect(kuinnCanFix({ ...issue, root_cause: 'facts_incomplete' })).toBe(true) // only a wrong fact reads the effort
+  })
+
+  it('says Kuinn asks only where the backend opens a question: a known fact, and no check it leaves alone', () => {
+    const on = (check_ids: string[], target: string | null) => kuinnAsks({ check_ids, fix: target ? ({ target } as never) : null })
+    expect(on(['A01'], 'attributes.fabric_type')).toBe(true)
+    expect(on(['A02'], 'facts.mrp')).toBe(true)
+    expect(on(['T03', 'A04'], 'variants[K-S].facts.size')).toBe(true)
+    // The strictest check decides, and an unknown check is never fixed.
+    for (const other of ['A03', 'C01', 'C03', 'A09', 'Z01']) expect(on(['A01', other], 'attributes.fabric_type')).toBe(false)
+    // No fact is named, so no question opens.
+    expect(on(['A01'], null)).toBe(false)
+    expect(on(['A01'], 'content.title')).toBe(false)
+    for (const id of ['A05', 'A06', 'A07', 'A08']) expect(on([id], 'attributes.fabric_type')).toBe(false)
+    expect(on(['T03'], 'attributes.color')).toBe(false)
   })
 
   it('names the field a fix touches', () => {

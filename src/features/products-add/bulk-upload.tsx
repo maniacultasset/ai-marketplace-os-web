@@ -387,7 +387,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
             </Fold>
           </div>
         ) : (
-          <div className="grid items-start gap-4 lg:grid-cols-[1fr_1.25fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[1fr_1.25fr]">
             <LaCard>
               <div
                 {...dz.getRootProps({
@@ -402,7 +402,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               >
                 <input {...dz.getInputProps({ 'aria-label': xlsxOn ? 'CSV or Excel file' : 'CSV file' })} />
                 <IconTile icon={file ? 'table' : 'upload'} tone="brand" size="lg" className="mb-1" />
-                <p className="font-semibold text-ink">{file ? file.name : xlsxOn ? 'Drop your CSV or Excel file here, or choose a file' : 'Drop your CSV here, or choose a file'}</p>
+                <p className="max-w-full font-semibold [overflow-wrap:anywhere] text-ink">{file ? file.name : xlsxOn ? 'Drop your CSV or Excel file here, or choose a file' : 'Drop your CSV here, or choose a file'}</p>
                 <p className="text-small text-ink-2">
                   {file
                     ? `${formatBytes(file.size)} · ${sheetRead.isPending ? 'Reading the sheet…' : analysis ? rowsLabel(analysis.rows) : '…'}`

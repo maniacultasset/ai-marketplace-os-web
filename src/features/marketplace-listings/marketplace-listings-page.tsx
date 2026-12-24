@@ -48,6 +48,7 @@ import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
+import { WAITING_TO_START } from '@/lib/waiting'
 import { AdoptDialog, AdoptResults, useAdoptFlow } from './adopt'
 import { useCatalogImportEnabled, useSnapshots, useStartCatalogImport } from './api'
 import { useKuinnHealth, useRecentScans, useSnapshotChecks } from './checks-api'
@@ -166,7 +167,7 @@ function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null |
           <p className="mt-1 text-small text-ink-2">{view.line}</p>
           {/* Only the server's own progress_pct (0 while Amazon prepares the report, then the share of SKUs read); no bar at 0. */}
           {view.working && pct > 0 ? <ProgressBar value={pct / 100} label="Reading progress" className="mt-2" /> : null}
-          {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">Waiting for a worker…</p> : null}
+          {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">{WAITING_TO_START}</p> : null}
           {job.rateLimitedFor !== null ? <p className="mt-1 text-caption text-ink-3">Checking again in {job.rateLimitedFor} s.</p> : null}
         </div>
       ) : null}
@@ -291,6 +292,11 @@ function CheckedAt({ s }: { s: ListingSnapshot }) {
 }
 
 const col = columnHelper<ListingSnapshot>()
+/**
+ * Below 1536px the cells sit closer and the name gives way, so Bring into Kuinn, the last column, stays
+ * in view at 1280px instead of past the edge.
+ */
+const CLOSE = 'max-2xl:px-2.5'
 const allColumns = col.columns([
   selectionColumn<ListingSnapshot>((s) => `Select ${rowName(s)}`),
   col.display({
@@ -298,22 +304,25 @@ const allColumns = col.columns([
     header: 'Listing',
     cell: ({ row }) => (
       <div className="min-w-0">
-        <p className="truncate font-semibold text-ink">{row.original.title || 'No title in this read'}</p>
-        <p className="truncate font-mono text-caption text-ink-3">
+        <p className="line-clamp-1 font-semibold whitespace-normal [overflow-wrap:anywhere] text-ink" title={row.original.title || undefined}>
+          {row.original.title || 'No title in this read'}
+        </p>
+        <p className="line-clamp-2 font-mono text-caption whitespace-normal [overflow-wrap:anywhere] text-ink-3">
           SKU {row.original.seller_sku}
           {row.original.asin ? ` · ASIN ${row.original.asin}` : ''}
         </p>
       </div>
     ),
-    meta: { className: 'max-w-72' },
+    meta: { className: cn(CLOSE, 'max-w-72 min-w-[180px]') },
   }),
-  col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} /> }),
-  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { cellClassName: 'py-2' } }),
-  col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <RowPart part="inKuinn" s={row.original} /> }),
+  col.display({ id: 'state', header: 'On Amazon', cell: ({ row }) => <StateChip s={row.original} />, meta: { className: CLOSE } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowPart part="health" s={row.original} />, meta: { className: CLOSE, cellClassName: 'py-2' } }),
+  col.display({ id: 'kuinn', header: 'In Kuinn', cell: ({ row }) => <RowPart part="inKuinn" s={row.original} />, meta: { className: CLOSE } }),
   col.display({
     id: 'read',
     header: 'Last checked',
     cell: ({ row }) => <CheckedAt s={row.original} />,
+    meta: { className: CLOSE },
   }),
   col.display({
     id: 'action',
@@ -323,7 +332,7 @@ const allColumns = col.columns([
         <RowPart part="action" s={row.original} />
       </div>
     ),
-    meta: { className: 'w-44 text-right' },
+    meta: { className: cn(CLOSE, 'w-44 text-right') },
   }),
 ])
 

@@ -1,0 +1,67 @@
+/**
+ * The words of a connected account: a connection the marketplace stopped accepting, when it was
+ * connected, and the marketplace's own id, kept for support.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import type { CurrentAccounts, MarketplaceAccount } from '@/features/marketplaces/api'
+
+const amazon = {
+  id: 'a1',
+  marketplace: 'amazon',
+  marketplace_id: 'A21TJRUUN4KGV',
+  seller_id: 'A1SELLER',
+  publishing_enabled: true,
+  region: 'India',
+  status: 'needs_reconnect',
+  needs_reconnect_since: '2026-12-01T09:00:00Z',
+  expires_at: null,
+  created_at: '2026-11-01T09:00:00Z',
+} as MarketplaceAccount
+const none = { amazon: null, flipkart: null, myntra: null, meesho: null, nykaa: null }
+const accounts: CurrentAccounts = { live: { ...none, amazon }, previous: none }
+
+vi.mock('@/features/marketplaces/api', () => ({
+  useCurrentMarketplaceAccounts: () => ({ data: accounts, error: null, refetch: vi.fn() }),
+  useRevokeAccount: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
+vi.mock('./use-start-connect', () => ({ useStartConnect: () => ({ start: vi.fn(), redirecting: false, notConfigured: false }) }))
+vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a> }))
+
+const { MarketplaceConnections } = await import('./marketplace-connections')
+const { AccountsHistory } = await import('@/features/marketplaces/accounts-history')
+
+afterEach(cleanup)
+
+it('says which seller account to reconnect, when it was connected, and keeps the marketplace id for support', () => {
+  render(
+    <TooltipProvider>
+      <MarketplaceConnections onSelect={vi.fn()} />
+    </TooltipProvider>,
+  )
+  const card = screen.getByTestId('marketplace-detail')
+  expect(within(card).getByRole('status').textContent).toMatch(
+    /Amazon stopped accepting this connection .+\. Reconnect with the same seller account \(A1SELLER\)\. Another account will not work\./,
+  )
+  expect(within(card).getByText('Connected on')).toBeTruthy()
+  expect(within(card).queryByText('Authorized')).toBeNull()
+  expect(within(card).getByTestId('detail-region').textContent).toBe('India')
+  const support = within(card).getByTestId('support-details') as HTMLDetailsElement
+  expect(support.open).toBe(false)
+  expect(within(support).getByTestId('detail-marketplace-id').textContent).toBe('A21TJRUUN4KGV')
+})
+
+it('the history says Connected on, in the table and in its phone cards', () => {
+  const list = { rows: [amazon], data: {}, isPending: false, error: null, hasNextPage: false } as unknown as Parameters<typeof AccountsHistory>[0]['list']
+  render(
+    <TooltipProvider>
+      <AccountsHistory list={list} />
+    </TooltipProvider>,
+  )
+  expect(screen.getByRole('columnheader', { name: 'Connected on' })).toBeTruthy()
+  expect(within(screen.getByTestId('history-card')).getByText('Connected on')).toBeTruthy()
+  expect(screen.queryByText('Authorized')).toBeNull()
+})

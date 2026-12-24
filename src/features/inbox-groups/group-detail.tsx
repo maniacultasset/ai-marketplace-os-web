@@ -546,7 +546,7 @@ function NextStep({
       {running ? (
         <p className="flex items-center gap-2 text-small text-ink-2" role="status" data-testid="group-redraft-progress">
           <Spinner aria-hidden />
-          Starting redrafts… {n(redraft.progress!.done)} of {n(redraft.progress!.total)}
+          Writing again… {n(redraft.progress!.done)} of {n(redraft.progress!.total)} {redraft.progress!.total === 1 ? 'listing' : 'listings'} started
         </p>
       ) : null}
       {summary ? (

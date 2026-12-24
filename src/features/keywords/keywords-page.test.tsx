@@ -37,7 +37,7 @@ const { KeywordsPage } = await import('./keywords-page')
 
 const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
 const me = (role = 'owner') => ({ user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role, memberships, is_platform_admin: false })
-const tenant = (on: boolean) => ({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { listing_health_enabled: true, keywords_enabled: on } })
+const tenant = (on: boolean, ownApproval = false) => ({ id: 't1', name: 'Acme', slug: 'acme', status: 'active', owner_self_approval: ownApproval, capabilities: { listing_health_enabled: true, keywords_enabled: on } })
 const listing = {
   id: 'l1',
   product_id: 'p1',
@@ -76,11 +76,11 @@ const keywordSet = (over: Partial<Schema<'KeywordSetOut'>> = {}): Schema<'Keywor
 })
 const read = (set: Schema<'KeywordSetOut'> | null): Schema<'KeywordsOut'> => ({ listing_id: 'l1', keyword_set: set })
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; role?: string } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; role?: string; ownApproval?: boolean } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
     'GET /auth/me': () => json(200, me(opts.role)),
-    'GET /tenants/me': () => json(200, tenant(opts.on ?? true), { ETag: 'W/"1"' }),
+    'GET /tenants/me': () => json(200, tenant(opts.on ?? true, opts.ownApproval), { ETag: 'W/"1"' }),
     'GET /listings/l1': () => json(200, listing, { ETag: 'W/"1"' }),
     'GET /keywords/listings/l1': () => json(200, read(keywordSet())),
     ...routes,
@@ -165,11 +165,58 @@ describe('KeywordsPage', () => {
     await user.click(screen.getByTestId('apply-keywords'))
     const result = await screen.findByTestId('apply-result')
     expect(result.textContent).toContain('1 term added')
-    expect(result.textContent).toContain('Another team member must approve it')
+    expect(result.textContent).toContain('Saved as a new version. Someone else must approve it on Review.')
     expect(result.textContent).toContain('cotton kurta set: Already in the search terms')
     const post = calls.find((c) => c.method === 'POST' && c.path === '/keywords/listings/l1/apply')
     // The server's order, not the click order; the version from the listing read.
     expect(post?.body).toEqual({ keyword_set_id: 'ks1', based_on_version_id: 'v1', terms: ['cotton kurta set', 'organic cotton'] })
+  })
+
+  it.each([
+    [true, 'Saves a new version. You can approve it yourself. This is recorded.', 'Saved as a new version. Open Review to approve it.'],
+    [false, 'Saves a new version. Someone else must approve it before it is sent.', 'Saved as a new version. Someone else must approve it on Review.'],
+  ])('says who approves the new version, with owner approval %s', async (ownApproval, panel, result) => {
+    const { user } = setup(
+      { 'POST /keywords/listings/l1/apply': () => json(200, { listing_id: 'l1', version_id: 'v2', added: ['organic cotton'], skipped: [] }) },
+      { ownApproval },
+    )
+    await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+    expect(screen.getByTestId('apply-panel').textContent).toContain(panel)
+    await user.click(screen.getByTestId('apply-keywords'))
+    expect((await screen.findByTestId('apply-result')).textContent).toContain(result)
+  })
+
+  it('below lg a bar at the bottom carries the count and the button once a term is chosen', async () => {
+    const { user, calls } = setup({
+      'POST /keywords/listings/l1/apply': () => json(200, { listing_id: 'l1', version_id: 'v2', added: ['organic cotton'], skipped: [] }),
+    })
+    const box = await screen.findByRole('checkbox', { name: 'organic cotton' })
+    expect(screen.queryByTestId('apply-bar')).toBeNull()
+    await user.click(box)
+    const bar = screen.getByTestId('apply-bar')
+    expect(bar.textContent).toContain('1 of 20 chosen')
+    // One of the two at any width.
+    expect(bar.className).toContain('lg:hidden')
+    expect(screen.getByTestId('apply-keywords').className).toContain('max-lg:hidden')
+    await user.click(within(bar).getByRole('button', { name: 'Add to search terms' }))
+    await screen.findByTestId('apply-result')
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/keywords/listings/l1/apply')).toHaveLength(1)
+    expect(screen.queryByTestId('apply-bar')).toBeNull()
+  })
+
+  it('on a phone each group says where its words are and are not, and a group that is not for this product reads as fine', async () => {
+    setup({
+      'GET /keywords/listings/l1': () =>
+        json(200, read(keywordSet({ coverage: [{ kind: 'primary', covered_in: ['title', 'bullets'] }, { kind: 'material', covered_in: [] }, { kind: 'wrong_intent', covered_in: [] }] }))),
+    })
+    const blocks = await screen.findAllByTestId('coverage-group')
+    expect(blocks.map((b) => b.textContent)).toEqual([
+      'Main termsIn: Title, Key featuresNot in: Description, Search terms',
+      'MaterialNot in: Title, Key features, Description, Search terms',
+      'Not for this productNot used, as it should be',
+    ])
+    const row = within(screen.getByTestId('coverage-map')).getByRole('row', { name: /Not for this product/ })
+    expect(row.textContent).toBe('Not for this productNot used, as it should be')
   })
 
   it('a stale read is a calm notice and both reads are read again', async () => {

@@ -161,7 +161,7 @@ describe('resolutionSteps', () => {
     )
     expect(s!.needsYou.map((f) => f.field)).toEqual(['Fabric type'])
     expect(s!.needsMarketplace).toHaveLength(1)
-    expect(s!.changed[0]!.field).toBe('Bullet 3')
+    expect(s!.changed[0]!.field).toBe('Key feature 3')
     expect(s!.changed[0]!.rewritten).toBe(true)
   })
 

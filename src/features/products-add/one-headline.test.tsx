@@ -131,6 +131,13 @@ describe('one headline number per listing', () => {
     expect((await screen.findByTestId('marketplace-issues-amazon', {}, wait)).textContent).toBe('8 open, 4 block approval')
   }, 60_000)
 
+  it('Marketplaces tab: the reason wraps, it is never cut', async () => {
+    open('/products/p1?tab=marketplaces')
+    const card = await screen.findByTestId('marketplace-card-amazon', {}, wait)
+    const value = within(card).getByText('Reason').nextElementSibling!
+    expect(value.querySelector('.whitespace-normal')?.textContent).toBeTruthy()
+  }, 60_000)
+
   it('Checks tab: one line, with the three counts closed under it', async () => {
     open('/products/p1?tab=validation')
     expect((await screen.findByTestId('validation-to-fix', {}, wait)).textContent).toBe('4 to fix before approval')

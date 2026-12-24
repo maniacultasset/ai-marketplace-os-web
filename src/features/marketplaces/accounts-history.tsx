@@ -60,7 +60,7 @@ const columns = col.columns([
       ),
   }),
   col.accessor('created_at', {
-    header: 'Authorized',
+    header: 'Connected on',
     cell: (c) => (
       <time dateTime={c.getValue()} className="whitespace-nowrap">
         {formatDateTime(c.getValue())}
@@ -146,7 +146,7 @@ function HistoryCard({ account }: { account: MarketplaceAccount }) {
       <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 text-small">
         <dt className="text-ink-3">Seller</dt>
         <dd className="truncate">{account.seller_id}</dd>
-        <dt className="text-ink-3">Authorized</dt>
+        <dt className="text-ink-3">Connected on</dt>
         <dd>{formatDateTime(account.created_at)}</dd>
         {account.status !== 'revoked' ? (
           <>

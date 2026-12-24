@@ -33,7 +33,7 @@ export type JobPolling = ReturnType<typeof useJobPolling>
 function statusLine(status: JobEnvelope['status'], kind: string, timedOut: boolean, forSlot = false): string {
   switch (status) {
     case 'queued':
-      return forSlot ? 'Waiting for a free slot. It starts on its own as earlier work finishes.' : 'Queued. It starts when a worker is free.'
+      return forSlot ? 'Waiting for a free slot. It starts on its own as earlier work finishes.' : 'Waiting to start. It starts on its own.'
     case 'running':
       return kind === 'bulk_import' ? 'Reading your rows…' : 'Working on it…'
     case 'succeeded':
@@ -49,7 +49,7 @@ function statusLine(status: JobEnvelope['status'], kind: string, timedOut: boole
   }
 }
 
-/** The pipeline stage in plain words ("Writing the title, bullets and description…"); unknown stages say nothing. */
+/** The pipeline stage in plain words ("Writing the title, key features and description…"); unknown stages say nothing. */
 function stageLine(stage: JobEnvelope['stage'] | undefined): string | null {
   return stage && stage in STAGE_SUB ? STAGE_SUB[stage] : null
 }
@@ -199,7 +199,7 @@ export function JobProgress({
         {isWaitingForWorker ? (
           <p className="flex animate-page-in items-start gap-2 rounded-lg border border-line bg-sunken px-3 py-2.5 text-small text-ink-2 shadow-inset-sm" data-testid="waiting-for-worker">
             <Icon name="clock" size={16} className="mt-[calc((1lh-16px)/2)] shrink-0" />
-            Still waiting for a worker. It starts on its own when one is free.
+            Still waiting to start. It starts on its own.
           </p>
         ) : null}
         {rateLimitedFor !== null ? (

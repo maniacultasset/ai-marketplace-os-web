@@ -46,7 +46,7 @@ describe('keywords model', () => {
     expect(relevanceMeta('new_value').label).toBe('Not rated')
     expect(sourceLabel('facts')).toBe('From your product facts')
     expect(sourceLabel('other')).toBe('Other source')
-    expect(clusterName('wrong_intent')).toBe('Wrong intent')
+    expect(clusterName('wrong_intent')).toBe('Not for this product')
     expect(clusterName('colour')).toBe('Other terms')
   })
 
@@ -61,12 +61,13 @@ describe('keywords model', () => {
   })
 
   it('says a new version waits for another member only when something was added', () => {
-    const none = applyResult({ added: [], skipped: [{ term: 'kurta', reason: 'already_present' }] })
+    const none = applyResult({ added: [], skipped: [{ term: 'kurta', reason: 'already_present' }] }, true)
     expect(none.title).toBe('Nothing was added')
     expect(none.line).not.toContain('approve')
-    const some = applyResult({ added: ['cotton kurta'] })
+    const some = applyResult({ added: ['cotton kurta'] }, false)
     expect(some.title).toBe('1 term added')
-    expect(some.line).toContain('Another team member must approve it')
+    expect(some.line).toBe('Saved as a new version. Someone else must approve it on Review.')
+    expect(applyResult({ added: ['cotton kurta'] }, true).line).toBe('Saved as a new version. Open Review to approve it.')
     expect(some.skipped).toEqual([])
     expect(skipReason('cap')).toContain('50 search terms')
     expect(skipReason('unknown')).toBe('Not added')

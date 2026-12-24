@@ -75,6 +75,35 @@ test.describe('V2 listings on Amazon', V2, () => {
     })
   }
 
+  test('at 1280 px every column is in view, Bring into Kuinn too, with no sideways scroll', async ({ page }) => {
+    const owner = USERS.acme.owner
+    const { caps } = await session(page.request, owner)
+    test.skip(caps.catalog_import_enabled !== true, 'catalog_import_enabled is off for this brand')
+    // Layout only: the longest words of each column, answered here. Nothing is brought in.
+    const row = (n: number, over: Record<string, unknown>) => ({
+      id: `55555555-5555-4555-8555-55555555555${n}`,
+      seller_sku: `KTEST-V2-17980159382541-CAT-${n}`,
+      title: 'Cotton Kurta Set for Women with Straight Fit and Regular Sleeves',
+      asin: 'B0V2C12345',
+      in_kuinn: false,
+      listing_id: null,
+      origin: 'catalog_import',
+      fetched_at: '2026-12-12T14:22:00Z',
+      statuses: ['BUYABLE', 'DISCOVERABLE'],
+      suppressed: false,
+      suppressed_signal: null,
+      ...over,
+    })
+    const data = [row(1, {}), row(2, { statuses: ['DISCOVERABLE'] }), row(3, { suppressed: true, suppressed_signal: 'listing_suppressed' })]
+    await page.route(/\/api\/v1\/listing-health\/snapshots\?/, (route) => route.fulfill({ json: { data, page: { has_more: false, next_cursor: null, limit: 50 } } }))
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await loginAs(page, owner, '/marketplace-listings')
+    const table = page.getByRole('table', { name: 'Listings on Amazon' })
+    await expect(table.getByTestId('adopt')).toHaveCount(3)
+    await expect.poll(() => table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+    for (const button of await table.getByTestId('adopt').all()) await expect(button).toBeInViewport({ ratio: 1 })
+  })
+
   test('a reviewer sees the list but no import card', async ({ page }) => {
     const { caps } = await session(page.request, USERS.acme.reviewer)
     test.skip(caps.catalog_import_enabled !== true, 'catalog_import_enabled is off for this brand')

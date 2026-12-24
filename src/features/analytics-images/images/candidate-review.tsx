@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { WAITING_TO_START } from '@/lib/waiting'
 import { useAcceptCandidate, useCreateCandidate, useRejectCandidate } from './candidates-api'
 import type { CandidateSession } from './candidate-session'
 import {
@@ -341,7 +342,7 @@ export function CandidateReview({
           {queued ? (
             <>
               <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand motion-safe:animate-pulse" />
-              {waiting ? 'Waiting for a worker…' : WORKING_LABEL[c.kind]}
+              {waiting ? WAITING_TO_START : WORKING_LABEL[c.kind]}
             </>
           ) : (
             <>

@@ -197,7 +197,7 @@ export function ContentSection({ form }: { form: Form }) {
 
         <fieldset className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <legend className="text-sm leading-none font-medium">Bullets</legend>
+            <legend className="text-sm leading-none font-medium">Key features</legend>
             <span className="text-xs text-muted-foreground tabular-nums">
               {bullets.fields.length} / {LIMITS.bulletsMax}
             </span>
@@ -213,7 +213,7 @@ export function ContentSection({ form }: { form: Form }) {
                     <Textarea
                       rows={1}
                       autoComplete="off"
-                      aria-label={`Bullet ${i + 1}`}
+                      aria-label={`Key feature ${i + 1}`}
                       aria-invalid={!!err}
                       aria-describedby={describedBy(`bullet-${i}`, err)}
                       className="min-h-9 resize-y py-2"
@@ -224,7 +224,7 @@ export function ContentSection({ form }: { form: Form }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove bullet ${i + 1}`}
+                      aria-label={`Remove key feature ${i + 1}`}
                       disabled={bullets.fields.length <= LIMITS.bulletsMin}
                       onClick={() => bullets.remove(i)}
                       className="text-muted-foreground"
@@ -250,7 +250,7 @@ export function ContentSection({ form }: { form: Form }) {
             onClick={() => bullets.append({ value: '' }, { shouldFocus: true })}
           >
             <Icon name="plus" size={16} data-icon="inline-start" />
-            Add bullet
+            Add key feature
           </Button>
         </fieldset>
 

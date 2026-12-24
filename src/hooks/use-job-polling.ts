@@ -90,7 +90,7 @@ export function useJobPolling(jobId: string | null | undefined, opts: UseJobPoll
     }
   }, [limited])
 
-  // Queued for more than 15 s since mount: show "Waiting for a worker…" (no worker = stays queued).
+  // Queued for more than 15 s since mount: show "Waiting to start…" (no worker = stays queued).
   // A generation waiting for a free slot (B19) is queued on purpose, so it is never "waiting for a worker".
   const [waiting, setWaiting] = useState(false)
   const queued = job?.status === 'queued'

@@ -189,6 +189,55 @@ describe('FindingsCard', () => {
     expect(screen.getByTestId('recommended-add-kurta_type')).toBeTruthy()
   })
 
+  it('counts the hidden blockers in plain words', () => {
+    card(['a', 'b', 'c', 'd', 'e'].map((k) => item({ field: `attributes.${k}` })), 'p1')
+    expect(screen.getByRole('button', { name: 'Show 2 more to fix' })).toBeTruthy()
+  })
+
+  it('says a fact missing on five sizes once, and names the sizes', () => {
+    const mrp = (field: string) => item({ field, error_code: 'REQUIRED_FIELD_MISSING', message: 'mrp is required to list the item for sale on Amazon.', source: 'amazon_adapter' })
+    const sizes = ['S', 'M', 'L', 'XL', 'XXL'].map((s) => mrp(`variants[KURTA-${s}].facts.mrp`))
+    card(sizes, 'p1')
+    const box = screen.getByTestId('findings-blocking')
+    expect(within(box).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(box).getByTestId('finding-skus').textContent).toBe('On 5 sizes and colours: KURTA-S, KURTA-M, KURTA-L and 2 more')
+    // The headline number stays the server's count.
+    expect(within(box).getByRole('heading').textContent).toBe('Must fix before approval · 5')
+    expect(screen.queryByRole('button', { name: /more to fix/ })).toBeNull()
+    cleanup()
+    card([mrp('facts.mrp'), ...sizes], 'p1')
+    expect(screen.getByTestId('finding-skus').textContent).toBe('On the product and 5 sizes and colours: KURTA-S, KURTA-M, KURTA-L and 2 more')
+    cleanup()
+    // Another value or another sentence is another problem.
+    card([{ ...sizes[0]!, value_submitted: '10' }, { ...sizes[1]!, value_submitted: '20' }, sizes[2]!], 'p1')
+    expect(within(screen.getByTestId('findings-blocking')).getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByTestId('finding-skus')[0]!.textContent).toBe('On one size or colour: KURTA-S')
+  })
+
+  it.each([
+    ['sizes only', [], 'On 5 sizes and colours'],
+    ['the product too', ['facts.mrp'], 'On the product and 5 sizes and colours'],
+  ])('a click names every size a finding is on (%s)', (_, product, lead) => {
+    const sizes = ['S', 'M', 'L', 'XL', 'XXL'].map((s) => `variants[KURTA-${s}].facts.mrp`)
+    card([...product, ...sizes].map((field) => item({ field, error_code: 'REQUIRED_FIELD_MISSING', source: 'amazon_adapter' })), 'p1')
+    const where = screen.getByTestId('finding-skus')
+    expect(where.textContent).not.toMatch(/KURTA-XL|KURTA-XXL/)
+    const all = screen.getByRole('button', { name: 'Show all 5 SKUs' })
+    expect(all.getAttribute('aria-expanded')).toBe('false')
+    // 44px to touch, as tall as its line to look at.
+    expect(all.className).toContain('hit-area')
+    fireEvent.click(all)
+    expect(where.textContent).toBe(`${lead}: KURTA-S, KURTA-M, KURTA-L, KURTA-XL, KURTA-XXL`)
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer SKUs' }))
+    expect(where.textContent).toBe(`${lead}: KURTA-S, KURTA-M, KURTA-L and 2 more`)
+  })
+
+  it('offers no button when the line already names every size', () => {
+    card(['S', 'M', 'L'].map((s) => item({ field: `variants[KURTA-${s}].facts.mrp` })), 'p1')
+    expect(screen.getByTestId('finding-skus').textContent).toBe('On 3 sizes and colours: KURTA-S, KURTA-M, KURTA-L')
+    expect(screen.queryByRole('button', { name: /SKUs/ })).toBeNull()
+  })
+
   it('a card with warnings only calls them warnings', () => {
     card([longTitle], null)
     expect(within(screen.getByTestId('findings-warnings')).getByText(/^Warnings/)).toBeTruthy()

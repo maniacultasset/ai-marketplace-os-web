@@ -7,11 +7,11 @@
  *   <ComingSoon />                         // "Coming soon" tag
  *
  * The button stays focusable (aria-disabled, not `disabled`) so keyboard and screen-reader users
- * reach the reason; clicks do nothing. The reason is the tooltip and the accessible description.
+ * reach the reason; a tap or click only shows it. The reason is the tooltip and the accessible description.
  */
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TapTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { ROADMAP } from './roadmap'
 import { StatusChip, TagChip } from './status-chip'
@@ -24,25 +24,16 @@ export function UnavailableButton({
 }: Omit<ComponentProps<typeof Button>, 'onClick' | 'disabled' | 'asChild'> & { reason: string; children: ReactNode }) {
   const id = useId()
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          aria-disabled
-          aria-describedby={id}
-          data-unavailable
-          onClick={(e) => e.preventDefault()}
-          className={cn('hover:bg-[unset]', className)}
-          {...props}
-        >
+    <>
+      <TapTooltip content={reason}>
+        <Button type="button" aria-disabled aria-describedby={id} data-unavailable className={cn('hover:bg-[unset]', className)} {...props}>
           {children}
         </Button>
-      </TooltipTrigger>
-      <TooltipContent>{reason}</TooltipContent>
+      </TapTooltip>
       <span id={id} className="sr-only">
         {reason}
       </span>
-    </Tooltip>
+    </>
   )
 }
 
@@ -58,22 +49,16 @@ export function ComingSoon({ className, children = 'Coming soon' }: { className?
 export function UnavailableHint({ reason, children }: { reason: string; children: ReactNode }) {
   const id = useId()
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          tabIndex={0}
-          aria-disabled
-          aria-describedby={id}
-          className="focus-ring inline-flex cursor-not-allowed rounded-control"
-        >
+    <>
+      <TapTooltip content={reason}>
+        <span tabIndex={0} aria-disabled aria-describedby={id} className="focus-ring inline-flex cursor-not-allowed rounded-control">
           {children}
         </span>
-      </TooltipTrigger>
-      <TooltipContent>{reason}</TooltipContent>
+      </TapTooltip>
       <span id={id} className="sr-only">
         {reason}
       </span>
-    </Tooltip>
+    </>
   )
 }
 

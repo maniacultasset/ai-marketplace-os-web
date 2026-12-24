@@ -49,7 +49,7 @@ export function BrandSwitcher({ collapsed }: { collapsed?: boolean }) {
   const name = useBrandName(me)
   const profile = useBrandProfile()
   const canAdd = canAddBrand(me, profile.data?.data)
-  if (!me) return <div className="mb-3.5 h-[46px] rounded-[12px] border border-line shadow-inset-sm" aria-hidden />
+  if (!me) return <div className="mb-3.5 h-[46px] shrink-0 rounded-[12px] border border-line shadow-inset-sm" aria-hidden />
 
   const body = (
     <>
@@ -65,7 +65,7 @@ export function BrandSwitcher({ collapsed }: { collapsed?: boolean }) {
     </>
   )
   const box = cn(
-    'mb-3.5 flex w-full items-center gap-2 rounded-[12px] border border-line bg-surface px-2.5 py-2 shadow-raised-sm [--focus-rest:var(--shadow-raised-sm)]',
+    'mb-3.5 flex w-full shrink-0 items-center gap-2 rounded-[12px] border border-line bg-surface px-2.5 py-2 shadow-raised-sm [--focus-rest:var(--shadow-raised-sm)]',
     collapsed && 'justify-center px-0',
   )
 

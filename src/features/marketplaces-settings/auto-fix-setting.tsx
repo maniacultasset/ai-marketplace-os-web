@@ -124,7 +124,7 @@ export function AutoFixSetting() {
         {enabled
           ? 'A data fix is checked again, or sent again after sending failed, without asking you. '
           : 'Each data fix waits on the listing until you apply it; then Kuinn checks again or sends it again. '}
-        A change to the title, bullets or description becomes a new version that a person approves. {ALWAYS_FROM_YOU}
+        A change to the title, key features or description becomes a new version that a person approves. {ALWAYS_FROM_YOU}
       </p>
     </LaCard>
   )

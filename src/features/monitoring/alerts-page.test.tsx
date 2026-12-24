@@ -17,7 +17,11 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: ReactNode; to?: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, ...rest }: { children: ReactNode; to?: string; 'data-variant'?: string }) => (
+    <a href={to} data-variant={rest['data-variant']}>
+      {children}
+    </a>
+  ),
 }))
 vi.mock('@/components/app/page-header', () => ({
   Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
@@ -150,6 +154,11 @@ describe('AlertsPage', () => {
     expect(within(detail).getByRole('list', { name: 'Alert progress' }).textContent).toContain('Open (now)')
     expect(within(detail).getByTestId('alert-lifecycle-line').textContent).toContain('Nobody has looked at this yet.')
     expect(within(detail).getByTestId('acknowledge').textContent).toBe('Mark as seen')
+    // The way to the problem leads; marking it seen fixes nothing.
+    const fix = within(detail).getByRole('link', { name: 'Open listing health' })
+    expect(fix.getAttribute('data-variant')).toBe('primary')
+    expect(within(detail).getByTestId('acknowledge').getAttribute('data-variant')).toBe('secondary')
+    expect(fix.compareDocumentPosition(within(detail).getByTestId('acknowledge')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(within(detail).getByTestId('acknowledge'))
     await waitFor(() => expect(within(screen.getByTestId('alert-detail')).getByTestId('alert-lifecycle-line').textContent).toContain('Someone marked it as seen'))
     expect(screen.queryByTestId('acknowledge')).toBeNull()

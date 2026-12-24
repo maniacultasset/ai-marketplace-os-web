@@ -129,7 +129,21 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
         <ErrorState error={rows.error} compact onRetry={() => void rows.refetch()} />
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full text-small" aria-label="Rows with no listing written">
+          {/* Below lg five columns leave no room for the reasons: the same rows, stacked. */}
+          <ul className="lg:hidden" aria-label="Rows with no listing written">
+            {list.map((r) => (
+              <li key={r.item_id} className="border-t border-line px-4 py-3 text-small first:border-t-0" data-testid="failed-row-stacked">
+                <p className="font-semibold [overflow-wrap:anywhere] text-ink">
+                  {/* The item number tells two rows without a SKU apart. */}
+                  Item {r.position + 1} · {r.sku ?? 'No SKU'} · {mpName(r.marketplace)}
+                </p>
+                <p className="mt-0.5 [overflow-wrap:anywhere] text-ink">{r.reason}</p>
+                <p className="mt-0.5 [overflow-wrap:anywhere] text-ink-2">Next step: {r.next_step}</p>
+                {r.retryable ? <p className="mt-0.5 text-caption text-ink-3">Temporary: tried {r.attempts} times.</p> : null}
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full text-small lg:table" aria-label="Rows with no listing written">
             <thead>
               <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
                 {/* `position` is the item's place in this drafting run (one item per product and

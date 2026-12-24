@@ -4,7 +4,7 @@
  * circle) is for dense table cells and carries the word in a tooltip and the accessible name.
  */
 import type { ReactNode } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TapTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 export type ChipStatus =
@@ -89,23 +89,20 @@ export function StatusChip({
   if (iconOnly) {
     const name = label ?? meta.label
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            role="img"
-            aria-label={name}
-            tabIndex={0}
-            className={cn(
-              'focus-ring inline-flex size-6 shrink-0 items-center justify-center rounded-full border',
-              CHIP_TONE[meta.tone],
-              className,
-            )}
-          >
-            <Glyph status={status} className={meta.glyph === '❚❚' ? undefined : 'text-[11px]'} />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{name}</TooltipContent>
-      </Tooltip>
+      <TapTooltip content={name}>
+        <span
+          role="img"
+          aria-label={name}
+          tabIndex={0}
+          className={cn(
+            'focus-ring inline-flex size-6 shrink-0 items-center justify-center rounded-full border',
+            CHIP_TONE[meta.tone],
+            className,
+          )}
+        >
+          <Glyph status={status} className={meta.glyph === '❚❚' ? undefined : 'text-[11px]'} />
+        </span>
+      </TapTooltip>
     )
   }
   return (

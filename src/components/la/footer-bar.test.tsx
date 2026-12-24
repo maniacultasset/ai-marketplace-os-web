@@ -24,6 +24,18 @@ describe('FooterBar', () => {
     expect(root.hasAttribute('data-status-row')).toBe(false)
   })
 
+  it('marks a bar with a long note, so the page and the toasts keep clear of it on a phone', () => {
+    render(
+      <FooterBar status="Nothing goes to Amazon until you approve." tallOnPhone>
+        <button type="button">Save</button>
+      </FooterBar>,
+    )
+    const root = screen.getByRole('button').closest('[data-slot="footer-bar"]')!
+    expect(root.hasAttribute('data-tall-on-phone')).toBe(true)
+    cleanup()
+    expect(bar().root.hasAttribute('data-tall-on-phone')).toBe(false)
+  })
+
   it('gives the status its own row above the buttons with statusRow (Review), and still announces it', () => {
     const { status, root } = bar(true)
     expect(status.className).toContain('basis-full')

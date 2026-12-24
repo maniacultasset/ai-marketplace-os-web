@@ -37,6 +37,10 @@ it('says the connection was revoked although the accounts, read again, have alre
       <Screen read={read} />
     </QueryClientProvider>,
   )
+  // What stops, what stays, and what else to do.
+  expect((await screen.findByRole('alertdialog')).textContent).toContain(
+    'Kuinn will stop reading from and sending to Amazon for seller A1SELLER. Listings already on Amazon stay there. Also remove the app in Seller Central. To connect again, approve access again.',
+  )
   await userEvent.click(await screen.findByRole('button', { name: 'Revoke' }))
   await screen.findByText('Not connected')
   await waitFor(() => expect(success).toHaveBeenCalledTimes(1))

@@ -177,6 +177,14 @@ function HistoryPanel({ id, listingId, marketplace }: { id: string; listingId: s
   // The marketplace's answers live on submissions, not in the audit history.
   const rows = mergeActivity(people, submissionEvents(submissions.rows, mp))
   const pending = history.isPending || submissions.isPending
+  // One read failing never hides the other, and never reads as "nothing recorded".
+  const answersFailed = !!submissions.error && !submissions.rows.length
+  const hasOlder = history.hasNextPage || submissions.hasNextPage
+  const loadingOlder = history.isFetchingNextPage || submissions.isFetchingNextPage
+  const older = () => {
+    if (history.hasNextPage) void history.fetchNextPage()
+    if (submissions.hasNextPage) void submissions.fetchNextPage()
+  }
   return (
     // Fades in (200ms, opacity only) when opened; reduced motion shows it at once.
     <div
@@ -190,28 +198,38 @@ function HistoryPanel({ id, listingId, marketplace }: { id: string; listingId: s
           <Skeleton className="h-3.5 w-64" />
           <Skeleton className="h-3.5 w-52" />
         </div>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !answersFailed && !hasOlder ? (
         <p className="py-1 text-small text-ink-2">Nothing recorded yet. Approvals, edits and what {mp} said appear here.</p>
       ) : (
-        <ol className="flex flex-col gap-2" aria-label="History, newest first">
-          {rows.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 text-small">
-              <time dateTime={e.at} className="w-36 shrink-0 text-ink-3">
-                {formatDateTime(e.at)}
-              </time>
-              <span className="font-semibold text-ink">{e.label}</span>
-              {e.by !== mp ? <span className="text-ink-2">by {e.by}</span> : null}
-              {e.reason ? <span className="min-w-0 basis-full text-caption text-ink-2 sm:pl-38">{e.reason}</span> : null}
-            </li>
-          ))}
-          {history.hasNextPage ? (
-            <li>
-              <Button variant="link" size="sm" onClick={() => void history.fetchNextPage()} disabled={history.isFetchingNextPage}>
-                {history.isFetchingNextPage ? 'Loading…' : 'Older events'}
+        <>
+          {answersFailed ? (
+            <p className="mb-2 flex flex-wrap items-center gap-x-2 text-small text-ink-2" role="status">
+              <span>Couldn’t load what {mp} said.</span>
+              <Button variant="link" size="sm" onClick={() => void submissions.refetch()} disabled={submissions.isFetching}>
+                Try again
               </Button>
-            </li>
+            </p>
           ) : null}
-        </ol>
+          <ol className="flex flex-col gap-2 empty:hidden" aria-label="History, newest first">
+            {rows.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 text-small">
+                <time dateTime={e.at} className="w-36 shrink-0 text-ink-3">
+                  {formatDateTime(e.at)}
+                </time>
+                <span className="font-semibold text-ink">{e.label}</span>
+                {e.by !== mp ? <span className="text-ink-2">by {e.by}</span> : null}
+                {e.reason ? <span className="min-w-0 basis-full text-caption text-ink-2 sm:pl-38">{e.reason}</span> : null}
+              </li>
+            ))}
+            {hasOlder ? (
+              <li>
+                <Button variant="link" size="sm" onClick={older} disabled={loadingOlder}>
+                  {loadingOlder ? 'Loading…' : 'Older events'}
+                </Button>
+              </li>
+            ) : null}
+          </ol>
+        </>
       )}
     </div>
   )

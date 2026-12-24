@@ -318,11 +318,26 @@ export const HEALTH_CHECK_NAME: Record<string, string> = {
 export const healthCheckName = (id: string) => lookup<string>(HEALTH_CHECK_NAME, id, id)
 
 /**
+ * The health engine's root-cause sentences were written for a developer. Stored reports keep them, so
+ * each one is matched whole and said to the seller; any other text is left as it is.
+ */
+const ENGINE_SENTENCE: Record<string, string> = {
+  'Fill the missing required attributes (a code fix or one seller question).': 'Add the missing details the marketplace needs.',
+  'Ask the seller the missing facts once (Inbox), then regenerate.': 'Add the missing product facts, then write the listing again.',
+  'Confirm the fact with the seller, then fix every field that states it.': 'One product fact does not match across the listing. Check it and correct it.',
+  // A listing already sent keeps its category, so this asks to look at it, never to choose another.
+  'Re-classify the product into the right category and product type, then regenerate.': 'The category may be wrong. Check it on the product.',
+  'Re-run keywords, then rewrite the title and bullets with them.': 'Use the main search words in the title and key features.',
+}
+
+/**
  * An issue's recommendation as the seller reads it. A leading "Fix what fails A01:" goes when the
  * code is a check this build names (the card and the banner already say which check it is); any other
  * code stays, so nothing is hidden by a guess. Field keys lose their underscores, MRP is in capitals.
  */
 export function recommendationText(text: string): string {
+  const own = lookup<string | null>(ENGINE_SENTENCE, text.trim(), null)
+  if (own) return own
   const m = /^Fix what fails ([A-Z]\d{2}):\s*(\S[\s\S]*)$/.exec(text)
   const said = m && Object.hasOwn(HEALTH_CHECK_NAME, m[1]!) ? m[2]! : text
   const plain = withAcronyms(said.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (key) => key.replace(/_/g, ' ')))
@@ -421,12 +436,40 @@ export function notMeasuredText(item: string): string {
  * Whether Fix with Kuinn rewrites this issue: every check on it is about the title, the description
  * and bullets, or the search words (backend listing_health/fix_routes.py `FIX_ROUTES`). An attribute
  * is asked of the seller, or changed by them, and a compliance check is never rewritten, whatever
- * the issue's `fix` or `effort` says. An issue without a `fix` can still be one Kuinn rewrites.
+ * the issue's `fix` says. An issue without a `fix` can still be one Kuinn rewrites. The effort is read
+ * for a wrong fact only: above 1 the report leaves it to the seller (`route_issue`).
  */
-export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids'>) => issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id))
+export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids' | 'effort' | 'root_cause'>) =>
+  issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id)) && !(issue.root_cause === 'wrong_fact' && issue.effort > 1)
 
 /** The checks a missing or unclear product fact fails: Kuinn asks the seller for it (`FIX_ROUTES`). */
 const FACT_CHECKS: ReadonlySet<string> = new Set(['A01', 'A02', 'A04'])
+
+/**
+ * Whether Fix with Kuinn opens a question in the Inbox for this issue (backend `route_issue` and
+ * `deliver_asks`). The strictest check decides: one Kuinn leaves alone (A03, a C check, an unknown one)
+ * stops the question. Then the first attribute check has to be about a fact, and the issue's fix has to
+ * name that fact: A05 to A08 count as asked there, but open nothing the seller can answer.
+ */
+export function kuinnAsks(issue: Pick<HealthIssue, 'check_ids' | 'fix'>): boolean {
+  const first = issue.check_ids.find((id) => id.startsWith('A'))
+  return (
+    issue.check_ids.every((id) => /^(?:[TSK]\d|A0[124-8]$)/.test(id)) &&
+    first !== undefined &&
+    FACT_CHECKS.has(first) &&
+    /^(?:attributes|facts|variants\[.+\]\.facts)\./.test(issue.fix?.target ?? '')
+  )
+}
+
+/** The two causes that read differently when Kuinn can settle them: the facts are there, the text is not right. */
+const TEXT_CAUSE: Readonly<Record<string, string>> = {
+  facts_incomplete: 'Your product details are not used in the text',
+  wrong_fact: 'The text says something your product details do not',
+}
+
+/** Why an issue is there, in words that agree with who has to act (`whoText`). */
+export const causeText = (issue: Pick<HealthIssue, 'effort' | 'check_ids' | 'root_cause'>): string | null =>
+  (issue.effort <= 1 && kuinnCanFix(issue) && issue.root_cause ? TEXT_CAUSE[issue.root_cause] : undefined) ?? rootCauseText(issue.root_cause)
 
 /**
  * Who does the work. Effort 1-3 is the server's (2.6), but effort 1 also comes with problems Kuinn
@@ -490,7 +533,7 @@ export function scoreSentence(q: Pick<ContentQuality, 'score' | 'coverage' | 'co
 
 const FIELD_LABEL: Record<string, string> = {
   'content.title': 'Title',
-  'content.bullets': 'Bullet points',
+  'content.bullets': 'Key features',
   'content.description': 'Description',
   'keywords.search_terms': 'Search terms',
 }

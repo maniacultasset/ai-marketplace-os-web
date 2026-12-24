@@ -107,5 +107,11 @@ describe('Inbox detail, grouped', () => {
   it('a group no longer listed says it is done', () => {
     show('group:t|gone|x|y')
     expect(screen.getByTestId('inbox-detail-missing').textContent).toContain('Nothing left in this group')
+    // On a phone the list is not beside this: it is named, never placed.
+    expect(screen.getByTestId('inbox-detail-missing').textContent).toContain('Pick another item from the Inbox list.')
+  })
+  it('an item no longer listed says where to look, true on a phone too', () => {
+    show(`issue:${U(3999)}`)
+    expect(screen.getByTestId('inbox-detail-missing').textContent).toContain('It may be closed already, or further down the Inbox list. Change the filter or load more there.')
   })
 })

@@ -47,7 +47,7 @@ import {
   PROVISIONAL_LINE,
   recommendationText,
   ROUGH_SCORE,
-  rootCauseText,
+  causeText,
   scoreSentence,
   scoreShown,
   scoreText,
@@ -602,10 +602,10 @@ export function IssueCard({
       </div>
       <p className="mt-2 text-body font-semibold text-ink">{recommendation}</p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-small text-ink-2 sm:grid-cols-[auto_1fr]">
-        {rootCauseText(issue.root_cause) ? (
+        {causeText(issue) ? (
           <>
             <dt className="text-ink-3">Why</dt>
-            <dd>{rootCauseText(issue.root_cause)}</dd>
+            <dd>{causeText(issue)}</dd>
           </>
         ) : null}
         <dt className="text-ink-3">Who</dt>

@@ -85,12 +85,12 @@ export function validateEdit(d: EditDraft): Partial<Record<keyof EditDraft, stri
   else if (hasStrayControlChars(title)) e.title = CONTROL_MSG
   else if (codePoints(title) > TITLE_MAX) e.title = `Shorten the title to ${TITLE_MAX} characters or fewer.`
   const bullets = splitBullets(d.bullets)
-  if (!bullets.length) e.bullets = 'Write at least one bullet, one per line.'
-  else if (bullets.length > BULLETS_MAX) e.bullets = `Use ${BULLETS_MAX} bullets or fewer.`
+  if (!bullets.length) e.bullets = 'Write at least one key feature, one per line.'
+  else if (bullets.length > BULLETS_MAX) e.bullets = `Use ${BULLETS_MAX} key features or fewer.`
   else if (bullets.some((b) => hasStrayControlChars(b))) e.bullets = CONTROL_MSG
   else {
     const long = bullets.findIndex((b) => codePoints(b) > BULLET_MAX)
-    if (long >= 0) e.bullets = `Shorten bullet ${long + 1} to ${BULLET_MAX.toLocaleString('en-IN')} characters or fewer.`
+    if (long >= 0) e.bullets = `Shorten key feature ${long + 1} to ${BULLET_MAX.toLocaleString('en-IN')} characters or fewer.`
   }
   const description = d.description.trim()
   if (!description) e.description = 'Write a description.'

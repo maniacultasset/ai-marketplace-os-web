@@ -44,9 +44,9 @@ export function RevokeDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Revoke {m.name} connection?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes the stored tokens for seller{' '}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{account.seller_id}</code>. Also
-            remove the app in {m.console}. To connect again you will need to approve access again.
+            Kuinn will stop reading from and sending to {m.name} for seller{' '}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{account.seller_id}</code>. Listings
+            already on {m.name} stay there. Also remove the app in {m.console}. To connect again, approve access again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

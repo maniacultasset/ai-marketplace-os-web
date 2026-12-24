@@ -275,6 +275,12 @@
     --toast-clear: 13rem;
   }
 }
+/* Add a new product: its note under the save state makes the bar as tall on a phone. */
+@media (width < 48rem) {
+  html:has([data-slot='footer-bar'][data-tall-on-phone]) {
+    --toast-clear: 13rem;
+  }
+}
 
 @theme inline {
   --font-sans: var(--font-ui-family);
@@ -467,6 +473,11 @@
     }
     #main:has([data-slot='footer-bar'][data-status-row]) {
       scroll-padding-bottom: 13rem;
+    }
+  }
+  @media (width < 48rem) {
+    html:has([data-slot='footer-bar'][data-tall-on-phone]) {
+      scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
     }
   }
   body {
@@ -722,6 +733,13 @@
   }
   [data-slot="button"][data-size^="icon"] {
     min-width: 40px;
+  }
+  /* Menu and select rows touch each other, with no gap to miss into, so each is a full 44px. */
+  [data-slot="select-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"] {
+    min-height: 44px;
   }
 }
 /* iOS Safari zooms the page when a field under 16px takes focus, and the zoom stays. So every field

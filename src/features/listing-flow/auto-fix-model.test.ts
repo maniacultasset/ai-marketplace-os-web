@@ -99,7 +99,7 @@ describe('autoFixView', () => {
   it('prefers the plain-language message and the bullet number', () => {
     const v = autoFixView(issue(1, { plain_message: ' Bullet 2 was too long. ', field_path: 'content.bullets[1]' }))
     expect(v.problem).toBe('Bullet 2 was too long.')
-    expect(v.field).toBe('Bullet 2')
+    expect(v.field).toBe('Key feature 2')
   })
 
   it('never invents a change when the trail sentence is missing', () => {

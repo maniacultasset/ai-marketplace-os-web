@@ -140,6 +140,15 @@ test.describe('V2 listing health: scan and report', V2, () => {
       const history = page.getByTestId('health-history')
       await history.getByRole('heading', { name: 'History' }).click()
       await expect(history.getByRole('listitem').first()).toBeVisible()
+      // On a phone the button of the fix card sits under its text, so the text keeps the full width.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const panel = page.getByTestId('fix-panel')
+      const button = panel.getByTestId('fix-with-kuinn')
+      if (await button.count()) {
+        const sub = panel.getByRole('heading', { name: 'Fix with Kuinn' }).locator('xpath=following-sibling::p')
+        await expect.poll(async () => (await button.boundingBox())!.y - (await sub.boundingBox())!.y - (await sub.boundingBox())!.height).toBeGreaterThanOrEqual(0)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     } else {
       // No usable report: Review stays as in V1, with no score.
       await expect(page.getByTestId('draft-score-card')).toHaveCount(0)

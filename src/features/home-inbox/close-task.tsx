@@ -13,7 +13,8 @@ type Task = Schema<'TaskOut'>
 
 export function CloseTaskActions({ task }: { task: Pick<Task, 'id' | 'status'> & Partial<Pick<Task, 'resolution'>> }) {
   const can = useCan()
-  const close = useCloseTask(task.id)
+  // The task leaves the Inbox, and these buttons with it, so the message cannot wait for `mutate`.
+  const close = useCloseTask(task.id, (r) => toast.success(r === 'done' ? 'Marked done' : 'Closed', { description: 'It leaves your open Inbox.' }))
   const [refusal, setRefusal] = useState<string | null>(null)
   if (task.status !== 'open') return null
   // Backend SI9: tasks_close needs marketplace:connect (owner, admin). Others see who can.
@@ -27,10 +28,7 @@ export function CloseTaskActions({ task }: { task: Pick<Task, 'id' | 'status'> &
 
   const run = (r: Resolution) => {
     setRefusal(null)
-    close.mutate(r, {
-      onSuccess: () => toast.success(r === 'done' ? 'Marked done' : 'Closed', { description: 'It leaves your open Inbox.' }),
-      onError: (e) => setRefusal(closeRefusal(e)),
-    })
+    close.mutate(r, { onError: (e) => setRefusal(closeRefusal(e)) })
   }
   const pending = close.isPending ? close.variables : null
 

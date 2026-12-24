@@ -150,18 +150,18 @@ export const snapshotOrigin = (origin: string | null | undefined) => lookup<stri
 /**
  * The words when no issue reaches Medium, by why (if at all) the report is ungraded and whether
  * the status and rules were measured, so the fix-list head and the fix panel always agree. `head` is
- * the fix-list card, `panel` the fix panel. Null for a graded, fully measured report (the plain
- * "No change needed").
+ * the fix-list card, `panel` the fix panel: null when the panel has nothing of its own to add, so why
+ * is said once. Null for a graded, fully measured report (the plain "No change needed").
  */
 export function noChangeView(
   reason: UngradedReason | null,
   complianceUnmeasured: boolean,
-): { title: string; head: string; panel: string; testId: string } | null {
+): { title: string; head: string; panel: string | null; testId: string } | null {
   if (reason === 'compliance')
     return {
       title: 'Not graded yet',
-      head: 'No text problem reaches Medium, but Kuinn could not check the marketplace status and rules, so it does not grade this listing yet. Scan again once marketplace data is in.',
-      panel: 'No text problem reaches Medium, so Kuinn proposes nothing. The marketplace status and rules could not be checked, so this is not a pass.',
+      head: 'Kuinn found no important text problem, but it could not check the marketplace status and rules, so it does not grade this listing yet. Scan again once marketplace data is in.',
+      panel: null,
       testId: 'fix-not-graded',
     }
   if (reason === 'coverage')
@@ -181,8 +181,8 @@ export function noChangeView(
   if (complianceUnmeasured)
     return {
       title: 'No text change needed',
-      head: 'No text problem reaches Medium. The marketplace status and rules are not checked yet, so this is not a full pass.',
-      panel: 'No text problem reaches Medium, so Kuinn proposes nothing. The marketplace status and rules are not checked yet, so this is not a full pass.',
+      head: 'Kuinn found no important text problem. The marketplace status and rules are not checked yet, so this is not a full pass.',
+      panel: null,
       testId: 'fix-compliance-unmeasured',
     }
   return null
@@ -381,7 +381,7 @@ export const fixIsWorking = (state: FixState | null | undefined) => state === 'p
 export const CHECK_NAME: Record<HealthFixCheck['check'], string> = {
   deterministic: 'Rules and facts',
   marketplace: 'Marketplace check',
-  rescore: 'Re-score',
+  rescore: 'New health score',
   regression: 'No new problems',
 }
 
@@ -407,6 +407,21 @@ const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
   not_run: 'Not run, because an earlier check failed.',
 }
 
+/** How the API marks a problem this fix did not cause: its words now, and an older backend's. */
+const FOUND_BEFORE = /^(?:Already there before this fix\.\s*|Already on the listing(?:, not changed by this fix)?:\s*)/
+/** The API's general reason, which the line under the check already says. */
+const NOT_TESTED = 'The marketplace did not test this fix.'
+
+const ownReasons = (reasons: readonly string[] | null | undefined) => (reasons ?? []).filter((r) => r !== NOT_TESTED)
+const allFoundBefore = (reasons: readonly string[]) => reasons.length > 0 && reasons.every((r) => FOUND_BEFORE.test(r))
+
+/** The bullets under a check's line, without what that line already says. */
+export function checkReasons(check: Pick<HealthFixCheck, 'outcome' | 'reasons'>): string[] {
+  if (check.outcome !== 'not_validated') return [...(check.reasons ?? [])]
+  const reasons = ownReasons(check.reasons)
+  return allFoundBefore(reasons) ? reasons.map((r) => r.replace(FOUND_BEFORE, '')) : reasons
+}
+
 /**
  * The line under a check. "Not validated" has more than one cause (backend workers/fix_market.py), so
  * "no dry run" shows only when the backend gives no reason or that one; any other reason is printed
@@ -415,8 +430,8 @@ const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
 export function outcomeLine(check: Pick<HealthFixCheck, 'outcome' | 'reasons'>): string | undefined {
   const reasons = check.reasons ?? []
   if (check.outcome === 'not_validated' && reasons.length) {
-    if (reasons.some((r) => r.startsWith('Already on the listing')))
-      return 'Kuinn skipped the marketplace check, because this listing already has a problem to solve first.'
+    if (allFoundBefore(ownReasons(reasons))) return 'The marketplace check was skipped. These problems were there before this fix:'
+    if (reasons.some((r) => FOUND_BEFORE.test(r))) return 'The marketplace check was skipped, because this listing had a problem before this fix.'
     if (!reasons.some((r) => r.startsWith('This marketplace has no'))) return 'The marketplace did not check this fix.'
   }
   return OUTCOME_LINE[check.outcome]
@@ -519,7 +534,7 @@ export function eventText(e: Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed'
     case 'request':
       return 'Fix with Kuinn was asked for'
     case 'validation':
-      return `Safety checks${e.round ? `, round ${e.round}` : ''}: ${e.passed === true ? 'passed' : e.passed === false ? 'did not pass' : 'ran'}`
+      return `Safety checks${e.round ? `, try ${e.round}` : ''}: ${e.passed === true ? 'passed' : e.passed === false ? 'did not pass' : 'ran'}`
     case 'seller_edit':
       return e.changed_paths?.length ? `Edited by a person (${e.changed_paths.length} ${e.changed_paths.length === 1 ? 'field' : 'fields'})` : 'Edited by a person'
     case 'feedback':
