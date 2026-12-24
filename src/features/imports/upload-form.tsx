@@ -216,7 +216,7 @@ export function UploadForm() {
                       )}
                     </p>
                     <p className="text-xs text-balance text-muted-foreground tabular-nums">
-                      One UTF-8 .csv file, up to 10 MiB and {MAX_IMPORT_ROWS.toLocaleString('en-IN')} rows.
+                      One .csv file, up to 10 MB and {MAX_IMPORT_ROWS.toLocaleString('en-IN')} rows.
                     </p>
                   </div>
                 </>
@@ -310,8 +310,8 @@ export function UploadForm() {
             <h3 className={GUIDE_HEADING}>Categories Kuinn can list</h3>
             <CategoryCodes lampsEnabled={lamps.pending ? null : lamps.enabled} />
             <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
-              Put the code in the <code className={INLINE_CODE}>category</code> column. Rows with any other category fail with{' '}
-              <code className={INLINE_CODE}>CATEGORY_NOT_MAPPED</code>.
+              Put the code in the <code className={INLINE_CODE}>category</code> column. Rows with any other category are not imported. The
+              report shows which ones.
             </p>
           </section>
 

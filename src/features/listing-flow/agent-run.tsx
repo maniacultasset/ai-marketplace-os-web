@@ -257,8 +257,8 @@ function RunBody({
           </Banner>
         ) : null}
         {waiting ? (
-          <Banner tone="neutral" role="status" className="animate-page-in" title="Still waiting for a worker">
-            It starts on its own when one is free. You can leave this page.
+          <Banner tone="neutral" role="status" className="animate-page-in" title="Waiting to start">
+            It starts on its own. You can leave this page.
           </Banner>
         ) : null}
         {rateLimitedFor != null ? (

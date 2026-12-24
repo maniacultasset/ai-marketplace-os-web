@@ -331,7 +331,7 @@ function SentSummary({ email, brand }: { email: string; brand: string }) {
           Request sent
         </h1>
         <p className="mt-2 text-body text-ink-2">
-          A person reviews every request before the workspace opens. Your status is on the right and updates by itself.
+          A person reviews every request before the workspace opens. Your status is on this page and updates by itself.
         </p>
       </div>
       <dl className="divide-y divide-line rounded-card border border-line bg-sunken text-body">

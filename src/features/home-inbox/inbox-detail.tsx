@@ -288,7 +288,7 @@ function Missing({ selectedKey, hasItems }: { selectedKey: string | undefined; h
       <div className="mx-auto flex max-w-lg flex-col items-center py-12 text-center" data-testid="inbox-detail-missing">
         <IconTile icon="check" tone="ok" size="lg" className="mb-4" />
         <p className="font-display text-h2 text-ink">Nothing left in this group</p>
-        <p className="mt-1 text-body text-ink-2">Its items are answered or closed. Pick another item on the left.</p>
+        <p className="mt-1 text-body text-ink-2">Its items are answered or closed. Pick another item from the Inbox list.</p>
       </div>
     )
   return (
@@ -296,7 +296,7 @@ function Missing({ selectedKey, hasItems }: { selectedKey: string | undefined; h
       <IconTile icon="search" size="lg" className="mb-4" />
       <p className="font-display text-h2 text-ink">This item is not in the list</p>
       <p className="mt-1 text-body text-ink-2">
-        It may be closed already, or further down than the loaded rows. Change the filter or load more on the left.
+        It may be closed already, or further down the Inbox list. Change the filter or load more there.
       </p>
       {parsed.kind === 'issue' ? (
         <Button asChild variant="secondary" className="mt-4">

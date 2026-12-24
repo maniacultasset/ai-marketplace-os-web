@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
+import { WAITING_TO_START } from '@/lib/waiting'
 import { formatBytes } from './csv-template'
 import { formatDateTime, formatRelative } from './format'
 import { useImportHistory, type ImportHistoryEntry } from './history'
@@ -172,7 +173,7 @@ function HistoryRow({ entry }: { entry: ImportHistoryEntry }) {
                 <span className="w-9 text-right text-caption text-ink-3 tabular-nums">{polling.job.progress_pct ?? 0}%</span>
               </>
             ) : null}
-            {polling.isWaitingForWorker ? <span className="text-caption text-ink-3">Waiting for a worker…</span> : null}
+            {polling.isWaitingForWorker ? <span className="text-caption text-ink-3">{WAITING_TO_START}</span> : null}
           </span>
         ) : polling.error ? (
           isNotFound(polling.error) ? (

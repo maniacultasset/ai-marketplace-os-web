@@ -94,6 +94,7 @@ describe('waiting for you', () => {
     })
     expect(waitingRow(question)).toMatchObject({ title: 'Block Print Kurta', issue: 'What is the fabric?', action: 'Answer' })
     expect(waitingRow(approve).action).toBe('Review')
+    expect(waitingRow({ ...approve, kind: 'publish', action: 'publish' }).action).toBe('Send')
   })
 
   it('each action opens the Inbox item, the review or the product', () => {

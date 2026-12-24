@@ -139,7 +139,7 @@ export const ACTION_LABEL: Record<NeedsYouItem['action'], string> = {
   fix: 'Fix',
   answer: 'Answer',
   approve: 'Review',
-  publish: 'Publish',
+  publish: 'Send',
 }
 
 const KIND_ICON: Record<NeedsYouItem['kind'], { icon: 'alert' | 'info' | 'check' | 'upload'; tone: TileTone }> = {

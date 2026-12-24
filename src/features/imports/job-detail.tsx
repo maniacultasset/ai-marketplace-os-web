@@ -100,7 +100,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
                   Open upload report <Icon name="arrow" size={14} />
                 </Link>
               ) : job?.kind === 'bulk_import' && !job.result_url ? (
-                <span>The report link appears once the worker starts.</span>
+                <span>The report link appears once it starts.</span>
               ) : null
             }
           />

@@ -288,6 +288,18 @@ describe('GroupDetail, one answer for many products', () => {
     expect(screen.getByTestId('group-redraft-started').textContent).toBe('Writing 3 listings again.')
   })
 
+  it('while it starts them, says how many listings are being written again', async () => {
+    post.mockImplementation((path: string) =>
+      path === '/inbox/groups/answer'
+        ? ok({ applied: [1, 2].map((i) => ({ task_id: U(1000 + i), product_id: U(100 + i) })), skipped: [], listings: [listing(1), listing(2)] })
+        : new Promise(() => {}),
+    )
+    setup(group())
+    fireEvent.click(chip(/Unisex/))
+    fireEvent.click(screen.getByTestId('group-submit'))
+    expect((await screen.findByTestId('group-redraft-progress')).textContent).toBe('Writing again… 0 of 2 listings started')
+  })
+
   it('a value no category accepts lands under the input; nothing is redrafted', async () => {
     post.mockImplementation(() => refuse(422, 'VALIDATION_FAILED', [{ loc: ['body', 'value'], msg: 'not allowed', type: 'value_error' }]))
     setup(group())

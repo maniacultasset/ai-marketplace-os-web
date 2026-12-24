@@ -242,13 +242,13 @@ describe('run steps', () => {
       'Send to the marketplace',
       'Confirm live',
     ])
-    expect(runSteps({ job: job({ status: 'queued' }), listing: null })[0]).toMatchObject({ state: 'now', sub: 'Waiting for a worker…' })
+    expect(runSteps({ job: job({ status: 'queued' }), listing: null })[0]).toMatchObject({ state: 'now', sub: 'Waiting to start…' })
   })
 
   it('says a generation past the brand cap waits for a free slot, then follows it once promoted (B19)', () => {
     const listing = { ...baseListing, status: 'generating' } as Listing
     expect(runSteps({ job: job({ status: 'queued', waiting_for_slot: true }), listing })[0]).toMatchObject({ state: 'now', sub: 'Waiting for a free slot' })
-    expect(runSteps({ job: job({ status: 'queued', waiting_for_slot: false }), listing })[0]).toMatchObject({ sub: 'Waiting for a worker…' })
+    expect(runSteps({ job: job({ status: 'queued', waiting_for_slot: false }), listing })[0]).toMatchObject({ sub: 'Waiting to start…' })
     expect(runSteps({ job: job({ stage: 'content_agent', waiting_for_slot: false }), listing })[1]).toMatchObject({ state: 'now', sub: 'Writing the title, bullets and description…' })
   })
 

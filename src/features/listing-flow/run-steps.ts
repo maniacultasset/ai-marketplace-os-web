@@ -12,6 +12,7 @@
  */
 import type { JobEnvelope } from '@/api/types'
 import type { Listing } from '@/features/listings/model'
+import { WAITING_TO_START } from '@/lib/waiting'
 
 export type StepId = 'understand' | 'write' | 'check' | 'approve' | 'submit' | 'live'
 export type StepState = 'done' | 'now' | 'todo' | 'failed' | 'needs-you'
@@ -109,7 +110,7 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
 
   // A generation job in flight (or one that just ended badly) is the most precise signal.
   if (genJob && (ACTIVE.has(genJob.status) || (listing?.status === 'generating' && !ENDED_BAD.has(genJob.status)))) {
-    if (genJob.status === 'queued') return upTo('understand', 'now', genJob.waiting_for_slot ? 'Waiting for a free slot' : 'Waiting for a worker…')
+    if (genJob.status === 'queued') return upTo('understand', 'now', genJob.waiting_for_slot ? 'Waiting for a free slot' : WAITING_TO_START)
     const stage = genJob.stage
     return stage ? upTo(STAGE_STEP[stage], 'now', STAGE_SUB[stage]) : upTo('understand', 'now', 'Starting…')
   }

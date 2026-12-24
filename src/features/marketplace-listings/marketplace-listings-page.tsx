@@ -48,6 +48,7 @@ import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
+import { WAITING_TO_START } from '@/lib/waiting'
 import { AdoptDialog, AdoptResults, useAdoptFlow } from './adopt'
 import { useCatalogImportEnabled, useSnapshots, useStartCatalogImport } from './api'
 import { useKuinnHealth, useRecentScans, useSnapshotChecks } from './checks-api'
@@ -166,7 +167,7 @@ function ImportCard({ account, hasRows }: { account: MarketplaceAccount | null |
           <p className="mt-1 text-small text-ink-2">{view.line}</p>
           {/* Only the server's own progress_pct (0 while Amazon prepares the report, then the share of SKUs read); no bar at 0. */}
           {view.working && pct > 0 ? <ProgressBar value={pct / 100} label="Reading progress" className="mt-2" /> : null}
-          {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">Waiting for a worker…</p> : null}
+          {job.isWaitingForWorker ? <p className="mt-1 text-caption text-ink-3">{WAITING_TO_START}</p> : null}
           {job.rateLimitedFor !== null ? <p className="mt-1 text-caption text-ink-3">Checking again in {job.rateLimitedFor} s.</p> : null}
         </div>
       ) : null}

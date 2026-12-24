@@ -107,7 +107,7 @@ describe('the password waiting screens', () => {
     })
     await fillSignup(user)
     expect(await screen.findByTestId('signup-sent')).toBeTruthy()
-    expect(screen.getByText(/Your status is on the right and updates by itself\./)).toBeTruthy()
+    expect(screen.getByText(/Your status is on this page and updates by itself\./)).toBeTruthy()
     expect(readStatusHandle()).toEqual({ handle: HANDLE, via: 'password', returnTo: null })
     await waitFor(() => expect(screen.getByTestId('signup-live-chip').textContent).toBe('Waiting for review'))
     expect(screen.getByText(/close it and check again later on this device from Check your request on the sign-in page/)).toBeTruthy()

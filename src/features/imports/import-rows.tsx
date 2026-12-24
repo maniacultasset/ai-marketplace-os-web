@@ -300,7 +300,7 @@ export function ImportRowsTable({
   })
 
   const emptyCopy = processing
-    ? { title: 'No rows processed yet', description: 'Rows appear here as the worker finishes each batch.' }
+    ? { title: 'No rows processed yet', description: 'Rows appear here as they are read.' }
     : tab === 'failed'
       ? { title: 'No failed rows', description: 'Every processed row was imported.' }
       : tab === 'imported'
