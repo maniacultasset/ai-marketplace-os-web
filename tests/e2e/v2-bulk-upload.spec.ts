@@ -55,8 +55,12 @@ test.describe('V2 bulk upload', V2, () => {
     if (!made.size) return
     const { token } = await session(request, USERS.acme.owner)
     const ids = [...made.values()]
-    for (let i = 0; i < ids.length; i += 100)
-      await body(await request.post('/api/v1/products/bulk-delete', { headers: keyed(token), data: { product_ids: ids.slice(i, i + 100) } }), 200, 'delete this run’s products')
+    let deleted = 0
+    for (let i = 0; i < ids.length; i += 100) {
+      const res = await request.post('/api/v1/products/bulk-delete', { headers: keyed(token), data: { product_ids: ids.slice(i, i + 100) } })
+      deleted += (await body<{ items: { http_status: number }[] }>(res, 200, 'delete this run’s products')).items.filter((r) => r.http_status < 300).length
+    }
+    expect(deleted, 'every product of this run is deleted').toBe(ids.length)
   })
 
   test('an Excel file with bad rows: reasons shown, the count moves, and the failed row is retried', async ({ page }) => {
