@@ -8,20 +8,39 @@ import { useState, type ReactNode } from 'react'
 import { CardHead, LaCard, StatusChip } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { fieldLabel, findingText, sellerFinding } from './format'
-import { groupRepeats, plural, whereRepeated, type ErrorItem, type RepeatedFinding } from './gates'
+import { groupRepeats, plural, SKUS_SHOWN, whereRepeated, type ErrorItem, type RepeatedFinding } from './gates'
 import { addOnProductLink, groupFindings, recommendedHelp, recommendedKey } from './recommended'
 
 /** Rows each group shows before "Show N more". */
 export const GROUP_SHOWN = 3
 
-/** Which sizes and colours one row stands for; nothing when only the product itself is named. */
+/**
+ * Which sizes and colours one row stands for: the first few by SKU, and all of them on request, since
+ * each one has to be fixed. Nothing when only the product itself is named.
+ */
 export function FindingSkus({ row }: { row: RepeatedFinding }) {
-  const where = whereRepeated(row)
-  return where ? (
-    <p className="text-caption [overflow-wrap:anywhere] text-ink-3" data-testid="finding-skus">
-      {where}
+  const [all, setAll] = useState(false)
+  const where = whereRepeated(row, all)
+  if (!where) return null
+  return (
+    <p className="text-caption [overflow-wrap:anywhere] text-ink-3">
+      <span data-testid="finding-skus">{where}</span>
+      {row.skus.length > SKUS_SHOWN ? (
+        <>
+          {' '}
+          <Button
+            variant="link"
+            size="sm"
+            className="hit-area h-auto p-0 align-baseline text-caption font-semibold"
+            aria-expanded={all}
+            onClick={() => setAll((o) => !o)}
+          >
+            {all ? 'Show fewer SKUs' : `Show all ${row.skus.length} SKUs`}
+          </Button>
+        </>
+      ) : null}
     </p>
-  ) : null
+  )
 }
 
 /** One finding in seller words: plain message, where it is, the field, the value, a suggestion meant for them. */

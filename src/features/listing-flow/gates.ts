@@ -420,13 +420,16 @@ export function groupRepeats(items: readonly ErrorItem[]): RepeatedFinding[] {
   return rows
 }
 
-/** "On 5 sizes and colours: SKU1, SKU2, SKU3 and 2 more"; null when only the product itself is named. */
-export function whereRepeated({ skus, onProduct }: Pick<RepeatedFinding, 'skus' | 'onProduct'>): string | null {
+/**
+ * "On 5 sizes and colours: SKU1, SKU2, SKU3 and 2 more", or every SKU with `all`; null when only the
+ * product itself is named.
+ */
+export function whereRepeated({ skus, onProduct }: Pick<RepeatedFinding, 'skus' | 'onProduct'>, all = false): string | null {
   if (!skus.length) return null
   const sizes = skus.length === 1 ? 'one size or colour' : `${skus.length} sizes and colours`
-  if (onProduct) return `On the product and ${sizes}`
-  const more = skus.length - SKUS_SHOWN
-  return `On ${sizes}: ${skus.slice(0, SKUS_SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+  const named = all ? skus : skus.slice(0, SKUS_SHOWN)
+  const more = skus.length - named.length
+  return `On ${onProduct ? 'the product and ' : ''}${sizes}: ${named.join(', ')}${more ? ` and ${more} more` : ''}`
 }
 
 /**
