@@ -93,54 +93,54 @@ function finish(v: Omit<BatchView, 'progress' | 'done' | 'headline' | 'line'>, b
   const stopped = b.driver?.stopped_reason
   const attention = `${v.needsAttention.toLocaleString('en-IN')} ${v.needsAttention === 1 ? 'needs' : 'need'} attention`
   const split = `${v.ready.toLocaleString('en-IN')} ready for review, ${attention}`
-  const blockedLine = v.blocked ? `${plural(v.blocked, 'draft is', 'drafts are')} blocked. Open ${v.blocked === 1 ? 'it' : 'each one'} to see what to do.` : null
+  const blockedLine = v.blocked ? `${plural(v.blocked, 'listing is', 'listings are')} blocked. Open ${v.blocked === 1 ? 'it' : 'each one'} to see what to do.` : null
   // The API does not list these rows one by one, so the line says what to check and how to draft them after.
   // Starting the run again (batches/{id}/retry-failed) sends failed and unsent rows only, never these.
   const again = v.failed || v.waiting ? ` Trying this run again does not include ${v.noCategory === 1 ? 'it' : 'them'}.` : ''
   const categoryLine = v.noCategory
-    ? `${plural(v.noCategory, v.failed ? 'more row was' : 'row was', v.failed ? 'more rows were' : 'rows were')} not drafted because of the category. It may be missing, or Kuinn may not draft it for this marketplace yet. Check the category on the product. Once it is right, select the product on the Products page and choose Add marketplace.${again}`
+    ? `${plural(v.noCategory, v.failed ? 'more row was' : 'row was', v.failed ? 'more rows were' : 'rows were')} not written because of the category. It may be missing, or Kuinn may not write it for this marketplace yet. Check the category on the product. Once it is right, select the product on the Products page and choose Add marketplace.${again}`
     : null
   const withCategory = (text: string) => (categoryLine ? `${text} ${categoryLine}` : text)
   let headline: string
   let line: string
   switch (v.outcome) {
     case 'running':
-      headline = `Drafting ${finished.toLocaleString('en-IN')} of ${v.total.toLocaleString('en-IN')}…`
-      line = 'Drafting runs on the server. You can close this tab; it keeps going and this page picks up where it is.'
+      headline = `Writing ${finished.toLocaleString('en-IN')} of ${v.total.toLocaleString('en-IN')}…`
+      line = 'Writing runs on the server. You can close this tab; it keeps going and this page picks up where it is.'
       break
     case 'succeeded':
-      headline = !v.drafted ? 'No drafts were made' : v.needsAttention ? split : `${plural(v.drafted, 'draft')} ready for review`
+      headline = !v.drafted ? 'No listings were written' : v.needsAttention ? split : `${plural(v.drafted, 'listing')} ready for review`
       line = blockedLine
         ? withCategory(blockedLine)
         : (categoryLine ??
           (v.skipped
-            ? `${plural(v.skipped, 'product')} needed no new draft.`
+            ? `${plural(v.skipped, 'product')} needed no new listing.`
             : v.drafted
-              ? 'Every product was drafted. A person approves each one before it is sent.'
-              : 'Nothing in this run was sent for drafting.'))
+              ? 'Every listing was written. A person approves each one before it is sent.'
+              : 'Nothing in this run was sent for writing.'))
       break
     case 'partial':
-      headline = v.blocked ? split : `${v.drafted.toLocaleString('en-IN')} drafted, ${attention}`
+      headline = v.blocked ? split : `${v.drafted.toLocaleString('en-IN')} written, ${attention}`
       line = withCategory(
         v.blocked
-          ? `${blockedLine} ${plural(v.failed, 'row was', 'rows were')} not drafted: see why below, fix, then retry.`
+          ? `${blockedLine} ${plural(v.failed, 'row was', 'rows were')} not written: see why below, fix, then retry.`
           : 'Each row below says why and what to do. Fix them, then retry only those rows.',
       )
       break
     case 'failed':
-      headline = 'No drafts were made'
+      headline = 'No listings were written'
       line = 'Each row below says why. Fix them, then retry the failed rows.'
       break
     case 'stopped':
-      headline = v.blocked ? `Stopped: ${split}` : `Stopped after ${plural(v.drafted, 'draft')}`
+      headline = v.blocked ? `Stopped: ${split}` : `Stopped after ${plural(v.drafted, 'listing')}`
       // Nothing continues a stopped run by itself: a person starts it again (batches/{id}/retry-failed).
       line = withCategory(
         stopped === 'budget'
           ? // Started before the reset it is usually accepted, drafts nothing and stops again: the run stops a little under the cap.
             'The AI allowance for the day was used. The rest waits until someone starts it again. Do that after 5:30 am IST, when the allowance resets. If you start sooner, it will probably stop again.'
           : stopped === 'ai_paused'
-            ? 'AI drafting was paused. The rest waits until someone starts it again, once AI is back.'
-            : 'The run stopped before every row was drafted. The rest waits until someone starts it again.',
+            ? 'AI was paused. The rest waits until someone starts it again, once AI is back.'
+            : 'The run stopped before every listing was written. The rest waits until someone starts it again.',
       )
       break
   }

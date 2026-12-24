@@ -76,7 +76,7 @@ export function QualitySection({ range, className }: { range: DayRange; classNam
         <ErrorState error={q.error} compact title="Couldn’t load the quality numbers" onRetry={() => void q.refetch()} />
       ) : q.data && isEmptyQuality(q.data) ? (
         <p className="px-5 py-6 text-small text-ink-2" data-testid="quality-empty">
-          Quality numbers appear once listings are generated in this range.
+          Quality numbers appear once listings are written in this range.
         </p>
       ) : q.data ? (
         <div className={cn('transition-opacity duration-150', q.isPlaceholderData && 'opacity-60')} aria-busy={q.isPlaceholderData || undefined}>
@@ -116,7 +116,7 @@ function QualityKpis({ data }: { data: QualitySummary }) {
           </dd>
           <dd className="truncate text-caption text-ink-3">
             {m.id === 'cost_per_listing_usd'
-              ? `${count.format(data.listings_generated)} ${data.listings_generated === 1 ? 'listing' : 'listings'} generated`
+              ? `${count.format(data.listings_generated)} ${data.listings_generated === 1 ? 'listing' : 'listings'} written`
               : m.better === 'higher'
                 ? 'Higher is better'
                 : 'Lower is better'}
@@ -210,7 +210,7 @@ function ByTenant({ data }: { data: QualitySummary }) {
           <thead className="text-caption text-ink-3">
             <tr className="border-b border-line">
               <th scope="col" className="h-8 text-left font-semibold">Brand id</th>
-              <th scope="col" className="h-8 px-2 text-right font-semibold">Generated</th>
+              <th scope="col" className="h-8 px-2 text-right font-semibold">Written</th>
               <th scope="col" className="h-8 px-2 text-right font-semibold">First pass</th>
               <th scope="col" className="h-8 px-2 text-right font-semibold">Blocked</th>
               <th scope="col" className="h-8 px-2 text-right font-semibold">Edited</th>

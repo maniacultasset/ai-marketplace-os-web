@@ -3,15 +3,15 @@
  * every status, never colour alone. "At risk" has its own orange token (`--risk`), between the
  * attention amber of Needs work and the danger red of Critical.
  *
- * - `ScoreSummary`: the Content Quality score as a ring with its band word, ALWAYS with coverage and
+ * - `ScoreSummary`: the Health score as a ring with its band word, ALWAYS with coverage and
  *   confidence in plain words (the ring is not exported on its own, so a score can never appear
- *   without them). Low confidence shows the score as "Provisional".
- * - `CompliancePanel`: Compliance & Status apart from the score (Clear / Issues / Serious problem /
- *   Not measured yet).
- * - `DimensionBars`: the four content dimensions as labelled meters, plus "Images: Not scored in V2".
+ *   without them). Low confidence shows it as a "Rough score".
+ * - `CompliancePanel`: the marketplace status and rules apart from the score (Clear / Issues / Serious
+ *   problem / Not measured yet). Checks with a problem in view, the rest closed.
+ * - `DimensionBars`: the four content dimensions as labelled meters, plus "Photos: Not scored yet".
  * - `IssueCard`: one fix-list item, in the server's order (the caller keeps the array order).
  * - Evidence (2.5): "See the checks" under each dimension, "See the evidence" on the compliance panel
- *   and "See why" on an issue card, each closed until asked for, with where every line comes from.
+ *   and "More about this fix" on an issue card, each closed until asked for, with where every line comes from.
  * - `BandChip`, `ComplianceChip`, `SeverityChip`: the chips, same shape as StatusChip.
  *
  * Every value comes from the server's report; see health-model.ts for the words.
@@ -19,6 +19,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { LaCard } from './cards'
+import { Icon } from './icons'
 import { TagChip } from './status-chip'
 import {
   bandMeta,
@@ -42,8 +43,10 @@ import {
   issueLabel,
   LOW_COVERAGE_LINE,
   percentText,
+  NOT_SCORED_YET,
   PROVISIONAL_LINE,
   recommendationText,
+  ROUGH_SCORE,
   rootCauseText,
   scoreSentence,
   scoreShown,
@@ -115,11 +118,11 @@ export function SeverityChip({ severity, className }: { severity: Severity; clas
   return <MetaChip meta={severityMeta(severity)} className={className} />
 }
 
-/** "Provisional": a low-confidence score (2.4). */
+/** "Rough score": a low-confidence score (2.4). */
 export function ProvisionalTag({ className }: { className?: string }) {
   return (
     <TagChip tone="plain" className={cn('border-dashed', className)}>
-      Provisional
+      {ROUGH_SCORE}
     </TagChip>
   )
 }
@@ -205,7 +208,7 @@ export function CoverageConfidence({
           <p className="text-ink" data-testid="compliance-ungraded-line">
             {COMPLIANCE_UNGRADED_LINE}
           </p>
-          {/* The content number stays on the ring here, so a low-confidence one still says it is provisional. */}
+          {/* The content number stays on the ring here, so a low-confidence one still says it is rough. */}
           {isProvisional(quality.confidence) ? <p className="text-ink">{PROVISIONAL_LINE}</p> : null}
         </>
       ) : isProvisional(quality.confidence) ? (
@@ -232,10 +235,10 @@ export function CoverageConfidence({
 }
 
 /**
- * The Content Quality score: ring, band word, coverage and confidence. `compact` for the Review
+ * The Health score: ring, band word, coverage and confidence. `compact` for the Review
  * card (smaller ring, notes left out); `action` sits on the right. `overall` is the report's band:
  * when it is "Not enough data" the summary reads so too, whatever the content band says.
- * `compliance` is the report's Compliance & Status state, so the summary can say why it is ungraded
+ * `compliance` is the report's status and rules state, so the summary can say why it is ungraded
  * (too little checked, or only compliance unmeasured).
  */
 export function ScoreSummary({
@@ -243,7 +246,7 @@ export function ScoreSummary({
   overall,
   compliance,
   compact,
-  title = 'Content Quality',
+  title = 'Health score',
   action,
   className,
 }: {
@@ -275,8 +278,8 @@ export function ScoreSummary({
 }
 
 /**
- * One scan in a history list: the overall band in its own labelled slot, then the Content Quality
- * score with its coverage and confidence (Provisional on Low). Without coverage or confidence the
+ * One scan in a history list: the overall band in its own labelled slot, then the Health
+ * score with its coverage and confidence (Rough score on Low). Without coverage or confidence the
  * number is left out, so it never shows bare (2.4).
  */
 export function ScanScoreLine({
@@ -298,7 +301,7 @@ export function ScanScoreLine({
       </span>
       {showScore ? (
         <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-caption text-ink-2">
-          <span className="font-semibold text-ink tabular-nums">Content score {score}</span>
+          <span className="font-semibold text-ink tabular-nums">Health score {score}</span>
           {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
           {/* no leading separator: this part wraps to its own line in the narrow history column */}
           <span>
@@ -321,63 +324,91 @@ function NoDataReason({ check }: { check: CheckResult | undefined }) {
   return text ? <span className="block text-caption break-words text-ink-3">{text}</span> : null
 }
 
-/**
- * The checks behind a score or an issue: each check's name and outcome, then its evidence and where
- * that comes from. Closed until asked for, so the page stays calm; nothing when no check has evidence.
- */
+const FOLD_LINE = 'focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink'
+
+type PickEvidence = (check: CheckResult) => readonly EvidenceItem[]
+const allEvidence: PickEvidence = (c) => c.evidence ?? []
+
+/** Each check's name and outcome, then its evidence and where that comes from. */
+function EvidenceList({ checks, context, pick = allEvidence }: { checks: readonly CheckResult[]; context: string; pick?: PickEvidence }) {
+  return (
+    <ul className="mt-1.5 flex flex-col gap-3" aria-label={`Checks ${context}`}>
+      {checks.map((c) => (
+        <li key={c.id} className="min-w-0">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-ink">{healthCheckName(c.id)}</span>
+            <OutcomeChip check={c} />
+          </span>
+          {pick(c).length ? (
+            <ul className="mt-1 flex flex-col gap-1.5">
+              {pick(c).map((e, i) => {
+                const source = evidenceSource(e)
+                return (
+                  <li key={i}>
+                    <span className="block break-words text-ink">{evidenceText(e)}</span>
+                    {source ? <span className="block text-caption text-ink-3">{source}</span> : null}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The evidence behind a score. Closed until asked for, so the page stays calm; nothing when no check has evidence. */
 function CheckEvidence({
   checks,
   label,
   context,
-  pick = (c) => c.evidence ?? [],
 }: {
   checks: readonly CheckResult[]
   label: string
-  /** Read out after the label, so many "See why" controls on a page tell themselves apart. */
+  /** Read out after the label, so many "See the checks" controls on a page tell themselves apart. */
   context: string
-  /** Which of a check's evidence to show (default: all). */
-  pick?: (check: CheckResult) => readonly EvidenceItem[]
 }) {
-  if (!checks.some((c) => pick(c).length)) return null
+  if (!checks.some((c) => allEvidence(c).length)) return null
   return (
     <details className="mt-2 text-small" data-testid="check-evidence">
-      <summary className="w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink">
+      <summary className={FOLD_LINE}>
         {label}
         <span className="sr-only"> {context}</span>
       </summary>
-      <ul className="mt-1.5 flex flex-col gap-3" aria-label={`Checks ${context}`}>
-        {checks.map((c) => (
-          <li key={c.id} className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-ink">{healthCheckName(c.id)}</span>
-              <OutcomeChip check={c} />
-            </span>
-            {pick(c).length ? (
-              <ul className="mt-1 flex flex-col gap-1.5">
-                {pick(c).map((e, i) => {
-                  const source = evidenceSource(e)
-                  return (
-                    <li key={i}>
-                      <span className="block break-words text-ink">{evidenceText(e)}</span>
-                      {source ? <span className="block text-caption text-ink-3">{source}</span> : null}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <EvidenceList checks={checks} context={context} />
     </details>
   )
 }
 
-/** Compliance & Status, apart from the Content Quality score (2.4). */
+/**
+ * A card whose detail is closed until asked for, with its title and what is inside in view. The heading
+ * sits in the summary, so heading navigation still finds the card.
+ */
+export function FoldCard({ title, sub, children, ...props }: { title: string; sub: string; children: ReactNode; 'data-testid'?: string }) {
+  return (
+    <LaCard pad="none" {...props}>
+      <details className="group/fold">
+        <summary className="focus-ring flex cursor-pointer list-none items-start justify-between gap-3 rounded-card p-5 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <h3 className="text-h3 text-ink">{title}</h3>
+            <span className="mt-0.5 block text-small text-ink-2">{sub}</span>
+          </span>
+          <Icon name="chev" size={16} className="mt-1 shrink-0 text-ink-2 group-open/fold:rotate-180 motion-safe:transition-transform motion-safe:duration-150" />
+        </summary>
+        <div className="px-5 pb-5">{children}</div>
+      </details>
+    </LaCard>
+  )
+}
+
+/** The marketplace status and rules, apart from the Health score (2.4). */
 export function CompliancePanel({
   compliance,
   hardGates = [],
   results = [],
   critical = false,
+  marketplace = 'Marketplace',
   className,
 }: {
   compliance: Pick<ComplianceStatus, 'coverage' | 'checks'> & { state: ComplianceState }
@@ -386,43 +417,67 @@ export function CompliancePanel({
   results?: readonly CheckResult[]
   /** The report is Critical: the page's banner says what to fix first, so this card never points elsewhere. */
   critical?: boolean
+  /** The marketplace's name, for the title. */
+  marketplace?: string
   className?: string
 }) {
   const line = complianceLine(compliance.state, { hasChecks: !!compliance.checks?.length, critical })
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   const byId = new Map(results.map((r) => [r.id, r]))
-  const shown = (compliance.checks ?? []).flatMap((id) => byId.get(id) ?? [])
+  const ids = compliance.checks ?? []
+  const shown = ids.flatMap((id) => byId.get(id) ?? [])
+  // A check with a problem stays in view; one that passed or did not run waits behind "See all checks".
+  const isProblem = (id: string) => gates.has(id) || byId.get(id)?.status === 'fail' || byId.get(id)?.status === 'warn'
+  const problems = ids.filter(isProblem)
+  const rest = ids.filter((id) => !isProblem(id))
+  const restLabel = !problems.length
+    ? ids.length === 1
+      ? 'See the check'
+      : `See all ${ids.length} checks`
+    : rest.length === 1
+      ? 'See the other check'
+      : `See the other ${rest.length} checks`
+  const checkRow = (id: string) => (
+    <li key={id}>
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="text-ink">{healthCheckName(id)}</span>
+        {gates.has(id) ? <MetaChip meta={COMPLIANCE_META.blocked} /> : <OutcomeChip check={byId.get(id)} testId={`compliance-check-${id}`} />}
+      </span>
+      <NoDataReason check={byId.get(id)} />
+    </li>
+  )
   return (
     <LaCard className={className} data-testid="compliance-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-h3 text-ink">Compliance &amp; Status</h3>
+        <h3 className="text-h3 text-ink">{marketplace.charAt(0).toUpperCase() + marketplace.slice(1)} status and rules</h3>
         <ComplianceChip state={compliance.state} />
       </div>
-      <p className="mt-1 text-small text-ink-2">{line} Kept apart from the Content Quality score.</p>
+      <p className="mt-1 text-small text-ink-2">{line} Kept apart from the health score.</p>
       {/* The state, not a number: the contract gives compliance no confidence of its own, and a
           score is never shown without both (2.4). */}
       <p className="mt-2 text-small text-ink-2">{coverageText(compliance.coverage)}</p>
-      {compliance.checks?.length ? (
-        <ul className="mt-3 flex flex-col gap-1.5 text-small" aria-label="Compliance checks">
-          {compliance.checks.map((id) => (
-            <li key={id}>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-ink">{healthCheckName(id)}</span>
-                {gates.has(id) ? <MetaChip meta={COMPLIANCE_META.blocked} /> : <OutcomeChip check={byId.get(id)} testId={`compliance-check-${id}`} />}
-              </span>
-              <NoDataReason check={byId.get(id)} />
-            </li>
-          ))}
+      {problems.length ? (
+        <ul className="mt-3 flex flex-col gap-1.5 text-small" aria-label="Status and rule checks with a problem">
+          {problems.map(checkRow)}
         </ul>
       ) : null}
+      {rest.length ? (
+        // A problem state with no check to show for it: the list opens by itself, so the line above never points at nothing.
+        <details className="mt-2 text-small" data-testid="compliance-rest" open={!problems.length && (compliance.state === 'issues' || compliance.state === 'blocked')}>
+          <summary className={FOLD_LINE}>{restLabel}</summary>
+          <ul className="mt-1.5 flex flex-col gap-1.5" aria-label={problems.length ? 'Other status and rule checks' : 'Status and rule checks'}>
+            {rest.map(checkRow)}
+          </ul>
+        </details>
+      ) : null}
       {/* A check with no data already gives its reason above. */}
-      <CheckEvidence checks={shown.filter((c) => c.result !== 'no_data')} label="See the evidence" context="for Compliance & Status" />
+      <CheckEvidence checks={shown.filter((c) => c.result !== 'no_data')} label="See the evidence" context="for the status and rules" />
     </LaCard>
   )
 }
 
-/** "Images · Not scored in V2" (2.4): out of scope this version, so it never reads as zero. */
-export function NotScoredInV2({ label = 'Images', className }: { label?: string; className?: string }) {
+/** "Photos · Not scored yet" (2.4): out of scope this version, so it never reads as zero. */
+export function NotScoredInV2({ label = 'Photos', className }: { label?: string; className?: string }) {
   return (
     <div className={cn('flex items-center justify-between gap-3', className)} data-testid="not-scored-v2">
       <span className="text-small font-semibold text-ink-2">{label}</span>
@@ -430,13 +485,13 @@ export function NotScoredInV2({ label = 'Images', className }: { label?: string;
         <span aria-hidden className="text-[10px] leading-none">
           –
         </span>
-        Not scored in V2
+        {NOT_SCORED_YET}
       </TagChip>
     </div>
   )
 }
 
-/** The four content dimensions as labelled meters, each with its coverage and its checks (closed); then images, not scored. */
+/** The four content dimensions as labelled meters, each with its coverage and its checks (closed); then photos, not scored. */
 export function DimensionBars({
   dimensions,
   confidence,
@@ -444,18 +499,22 @@ export function DimensionBars({
   className,
 }: {
   dimensions: readonly DimensionResult[]
-  /** The Content Quality confidence: the dimensions have none of their own, so they share it. */
+  /** The Health score's confidence: the dimensions have none of their own, so they share it. */
   confidence: Confidence
   /** Why the report is ungraded (`ungradedReason`): on a thin scan the numbers say they are no grade. */
   ungraded?: UngradedReason | null
   className?: string
 }) {
   const rows = contentDimensions(dimensions)
+  // The same coverage on every part is said once; parts that differ each say their own.
+  const covered = new Set(rows.map((d) => percentText(d.coverage)))
+  const shared = rows.length > 1 && covered.size === 1 ? [...covered][0]! : null
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <p className="text-small text-ink-2" data-testid="dimension-confidence">
-        {confidenceWord(confidence)} confidence, the same as the Content Quality score
-        {isProvisional(confidence) ? '; each number is provisional' : ''}.
+        {shared ? `Each part is based on ${shared} of the checks. ` : ''}
+        {confidenceWord(confidence)} confidence, the same as the health score
+        {isProvisional(confidence) ? '; each number is a rough score' : ''}.
         {ungraded && ungraded !== 'compliance' ? (
           <span data-testid="dimension-not-a-grade"> These numbers cover only what could be checked, so they are not a grade.</span>
         ) : null}
@@ -468,7 +527,7 @@ export function DimensionBars({
             <li key={d.dimension} data-testid={`dimension-${d.dimension}`}>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-small font-semibold text-ink">{name}</span>
-                <span className="text-small text-ink tabular-nums">{score === null ? <span className="text-ink-3">Not scored</span> : `${scoreText(score)} of 100`}</span>
+                <span className="text-small text-ink tabular-nums">{score === null ? <span className="text-ink-3">{NOT_SCORED_YET}</span> : `${scoreText(score)} of 100`}</span>
               </div>
               <div
                 role="meter"
@@ -476,7 +535,7 @@ export function DimensionBars({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={score === null ? undefined : Math.round(score)}
-                aria-valuetext={score === null ? 'Not scored' : `${scoreText(score)} of 100. ${coverageText(d.coverage)}`}
+                aria-valuetext={score === null ? NOT_SCORED_YET : `${scoreText(score)} of 100. ${coverageText(d.coverage)}`}
                 className="mt-1.5 h-1.5 overflow-hidden rounded-full inset-track"
               >
                 {score === null ? null : (
@@ -487,7 +546,7 @@ export function DimensionBars({
                   />
                 )}
               </div>
-              <p className="mt-1 text-caption text-ink-3">{coverageText(d.coverage)}</p>
+              {shared ? null : <p className="mt-1 text-caption text-ink-3">{coverageText(d.coverage)}</p>}
               <CheckEvidence checks={d.checks ?? []} label="See the checks" context={`for ${name}`} />
             </li>
           )
@@ -500,8 +559,8 @@ export function DimensionBars({
 
 /**
  * One fix-list item. `position` is its place in the server's order (1-based); the card never
- * re-sorts. `checks` are the report's check results: the card shows the evidence of its own ones
- * under "See why". `where` is the page's link to where the seller acts, for an issue Kuinn does not rewrite.
+ * re-sorts. Why and who stay in view; what it changes, its checks and their evidence (`checks` are the
+ * report's check results) wait under "More about this fix". `where` is the page's link to where the seller acts, for an issue Kuinn does not rewrite.
  * `action` is optional (Fix with Kuinn lives on the page, not here).
  */
 export function IssueCard({
@@ -523,6 +582,7 @@ export function IssueCard({
   className?: string
 }) {
   const recommendation = recommendationText(issue.recommendation)
+  const own = issue.check_ids.flatMap((id) => checks.find((c) => c.id === id) ?? [])
   return (
     <article
       className={cn('rounded-tile border border-line bg-surface p-4', issue.severity === 'critical' && 'border-danger-line', className)}
@@ -537,7 +597,8 @@ export function IssueCard({
           </span>
         ) : null}
         <SeverityChip severity={issue.severity} />
-        <TagChip tone="tag">{issueLabel(issue.label)}</TagChip>
+        {/* Most fixes are about the text, so only another kind is worth a chip. */}
+        {issue.label === 'content_quality' ? null : <TagChip tone="tag">{issueLabel(issue.label)}</TagChip>}
       </div>
       <p className="mt-2 text-body font-semibold text-ink">{recommendation}</p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-small text-ink-2 sm:grid-cols-[auto_1fr]">
@@ -552,21 +613,27 @@ export function IssueCard({
           {who ?? whoText(issue)}
           {where ? <> · {where}</> : null}
         </dd>
-        {issue.fix ? (
-          <>
-            <dt className="text-ink-3">Changes</dt>
-            <dd>{fieldLabel(issue.fix.target)} only</dd>
-          </>
-        ) : null}
-        <dt className="text-ink-3">Checks</dt>
-        <dd>{issue.check_ids.map(healthCheckName).join(' · ')}</dd>
       </dl>
-      <CheckEvidence
-        checks={issue.check_ids.flatMap((id) => checks.find((c) => c.id === id) ?? [])}
-        label="See why"
-        context={position ? `for fix ${position}` : 'for this fix'}
-        pick={whyEvidence}
-      />
+      <details className="mt-2 text-small" data-testid="fix-more">
+        <summary className={FOLD_LINE}>
+          More about this fix{position ? <span className="sr-only"> (fix {position})</span> : null}
+        </summary>
+        <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-ink-2 sm:grid-cols-[auto_1fr]">
+          {issue.fix ? (
+            <>
+              <dt className="text-ink-3">Changes</dt>
+              <dd>{fieldLabel(issue.fix.target)} only</dd>
+            </>
+          ) : null}
+          <dt className="text-ink-3">Checks</dt>
+          <dd>{issue.check_ids.map(healthCheckName).join(' · ')}</dd>
+        </dl>
+        {own.some((c) => whyEvidence(c).length) ? (
+          <div className="mt-3" data-testid="check-evidence">
+            <EvidenceList checks={own} context={position ? `for fix ${position}` : 'for this fix'} pick={whyEvidence} />
+          </div>
+        ) : null}
+      </details>
       {action ? <div className="mt-3 flex flex-wrap gap-2">{action}</div> : null}
     </article>
   )

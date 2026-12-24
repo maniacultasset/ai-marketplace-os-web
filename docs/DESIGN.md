@@ -66,7 +66,7 @@ focus ring, text at 4.5:1 or more, and status chips with a glyph plus a word.
 
 | Depth | Token / utility | Use |
 |---|---|---|
-| Raised sm | `shadow-raised-sm` (or `raised` utility = surface + hairline + shadow) | Buttons (secondary, danger), brand switcher, active nav tile, icon tiles, monogram tiles, agent card, chips that are controls |
+| Raised sm | `shadow-raised-sm` (or `raised` utility = surface + hairline + shadow) | Buttons (secondary, danger), brand switcher, active nav tile, icon tiles, monogram tiles, the "what Kuinn is doing" card, chips that are controls |
 | Raised md | `shadow-raised-md` | Cards (`LaCard`, `Card`), DataTable container, mobile row cards |
 | Raised lg | `shadow-raised-lg` | Floating things: popover, dropdown, select list, dialog, alert dialog, sheet, toast, `BulkBar`, `StickyActions` on desktop |
 | Raised up | `shadow-raised-up` | Bars pinned to the bottom edge (`FooterBar`, `StickyActions` on mobile) |
@@ -133,9 +133,9 @@ Concept map. Each meaning has one glyph, and each glyph one meaning family.
 |---|---|
 | Home / Products, catalog / Add / Inbox / Marketplaces / Activity | `home` / `box` / `plus` / `inbox` / `store` / `activity` |
 | Settings (main nav) | `CONCEPT_ICON.settings` (gear) |
-| Autonomy, what Kuinn may do by itself | `sliders` (its only use) |
+| Approvals and auto-fix, what Kuinn may do by itself | `sliders` (its only use) |
 | Brand profile | `CONCEPT_ICON.brandProfile` (Tag) |
-| Compliance, trust, brand authorisation, "never does" | `shield` (this family only) |
+| Legal details, trust, brand authorisation, "never does" | `shield` (this family only) |
 | Approval gate, approve step | `CONCEPT_ICON.approval` (BadgeCheck) |
 | Validate, rules, checks | `CONCEPT_ICON.rules` (ListChecks); rule dry run `CONCEPT_ICON.dryRun` (FlaskConical) |
 | Kuinn at work: Write, Write again | `spark` (Kuinn only) |
@@ -169,12 +169,12 @@ Health glyphs (`la/health-model.ts`, V2) reuse the same set and the same meaning
 | Glyph | Family | StatusChip | Health |
 |---|---|---|---|
 | ● | good, done | Live | Healthy, Clear, check Passed |
-| ◐ | partway | Working (brand) | Needs work, Medium severity (attention) |
-| ▲ | look at this | Needs you | At risk (risk token), High severity, Issues, check Not marketplace-validated |
-| ■ | blocked | Blocked (attention) | Critical band (danger), compliance Blocked (attention, the same as StatusChip) |
-| ✕ | failed | Error | check Failed; a stopped step on a Stepper (neutral) |
+| ◐ | partway | Writing, Sending, Waiting (brand) | Needs work, Medium severity (attention) |
+| ▲ | look at this | Needs you | At risk (risk token), High severity, Issues, check Not checked with the marketplace |
+| ■ | blocked | Blocked (attention) | Critical band (danger), status and rules Blocked (attention, the same as StatusChip) |
+| ✕ | failed | Failed | check Failed; a stopped step on a Stepper (neutral) |
 | ○ | light, empty | Draft | Low severity |
-| – | did not happen | Not listed | check Not run or Could not run, Images Not scored in V2 |
+| – | did not happen | Not listed | check Not run or Could not run, Photos Not scored yet |
 
 A word always sits next to the glyph. Among the health states only Critical (band, severity and banner) uses the danger tone.
 
@@ -186,18 +186,27 @@ line; screens that still use an older word change when they are next worked on.
 
 | Say | For | Not |
 |---|---|---|
-| Kuinn | Whoever does the work: reads, writes, checks, sends | the agent, the AI, the system, the engine |
+| Kuinn | Whoever does the work: reads, writes, checks, sends. "AI" stays only in "AI spend" and where AI itself is paused, limited or made the photo | the agent, the AI, the system, the engine, we |
 | Write, Write again | Making a listing's text, and making it anew | generate, regenerate, draft (as a verb) |
-| Send to {marketplace} | Putting an approved listing on a marketplace | publish, submit, push |
+| Write for {marketplace} | The button that has Kuinn write a listing for one more marketplace | draft for, list on |
+| Send to {marketplace} | Putting an approved listing on a marketplace. Beside a button that only writes: "Nothing goes to {marketplace} until you approve" | publish, submit, push |
+| Draft, Writing, Ready to approve, Has warnings, Approved, not sent, Sending, Waiting for {marketplace}, In marketplace review, Live, Partly live, Live but cannot be bought, Needs you, Blocked, Paused, Rejected, Failed, Removed | A listing's status. The words live once, in `STATUS_WORD` and `waitingFor` (`lib/listing-chip`), and every status map takes them from there | working, processing, submitting, ready to list, error |
 | Needs you · N to fix | A listing that waits for the seller, with its one headline number. Any other number on the listing carries its own noun ("2 checks", "8 open issues") | needs your info, action required, open issues |
 | Has warnings | A listing that passed its checks with warnings to read before approving | needs review |
 | Blocks a listing, Improves a listing | What an open Inbox item holds back; first on its card. What Kuinn has says so instead ("Kuinn is fixing"), and a listing buyers cannot find or buy says "Needs you", never "optional" | error, warning |
 | Missing: {field} | The title of a missing fact. Other issues: the kind of problem, then the field ("Photo problem: Image 1") | the error code in words |
-| Checks | What Kuinn looks at before a listing is sent | quality gates, validation, rules engine |
-| Health score | The 0 to 100 score of a listing | quality score, draft score, readiness |
+| Checks before sending | What Kuinn looks at before a listing is sent. The product tab and short labels say "Checks" | quality gates, validation, rules engine |
+| Legal details | The legal facts of a product, such as who makes, packs or imports it and its country of origin: the check's name and the Settings page's | compliance (it stays as a document type and a spreadsheet column group) |
+| Health score | The 0 to 100 score of a listing. "Rough score" when its confidence is low, "Not scored yet" for a part with no score, "Breaks a marketplace rule" for a rule problem | quality score, content score, draft score, readiness, provisional, confirmed violation |
+| {marketplace} status and rules | The Health page's panel beside the score | compliance and status |
+| Mark as seen, Seen | A monitoring alert someone has looked at. It is not fixed yet | acknowledge, acknowledged |
+| Listings on Amazon | The page of the seller's own Amazon listings (`lib/page-names`). Only Amazon is read today | marketplace listings |
 | Photos | Product pictures | images, media, assets |
 | Sizes and colours | The versions of one product | variants, variations, children |
-| Upload a spreadsheet | Adding many products from a file | bulk import, CSV import, intake |
+| Upload a spreadsheet | Adding many products from a file | bulk upload, bulk import, CSV import, intake |
+| Uploads | The history of those files, in Settings and at `/imports` | imports, imports history |
+| Passed first time | Listing reports: passed every rule on the first check. "First-pass rate" in Listing quality is another number (approved with no correction and no edit) and keeps its name | first-pass validation, first rule checks |
+| Set aside for work in progress | AI spend held for jobs that have not finished. Days are said in IST: "5:30 am to 5:30 am IST" | held by running jobs, UTC days |
 | Needed to save, Needed for {marketplace} | What a form still has to have | required, mandatory, critical input |
 
 - **Helper text is 12 words or fewer**: one line that says what the seller does or gets.
@@ -208,7 +217,11 @@ line; screens that still use an older word change when they are next worked on.
 - **Say only what is true.** No waiting time, email or result the product does not deliver.
 
 Pending, the owner decides. Keep today's words until then: the score band names (Healthy, Needs work, At risk,
-Critical), the coverage line ("Based on X% of the checks"), and the menu names.
+Critical) and the coverage line ("Based on X% of the checks").
+
+"Sending to {marketplace} is paused" and "Sending paused" are the only words for a marketplace Kuinn has switched off.
+"AI is paused" is the only phrase for the AI pause. A server run of many listings is "writing", never "drafting".
+A spreadsheet row is "imported", never "added": a row with a known SKU updates that product.
 
 ## Components
 
@@ -220,7 +233,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `Button` | `ui/button` | `variant`: `primary` (= `default`), `secondary` (= `outline`), `ghost`, `danger` (= `destructive`), `warn` (attention fill, e.g. "Open Inbox"), `subtle`, `link`. `size`: `md` 36, `sm` 30, `lg` 44, `xs`, `icon*`. One primary button per view. Primary, secondary, danger and warn are raised with a 1px hover lift and press inset; ghost is quiet until pressed; disabled is flat. |
 | `Input`, `Textarea`, `Select`, `Checkbox` | `ui/*` | 40px, inset (`inset-field`: field fill, line-strong hairline, inset shadow), `aria-invalid` shows the danger ring over the inset. Checkbox is 18px, inset when empty, raised brand when checked. |
 | `LaField` | `la/field` | Label 13 bold, hint 12 ink-3, error replaces the hint. `source` puts a badge on the hint line. `needsInput` adds the attention border and tint. `critical` adds the critical-fact star icon. `hintAction` is for the inline Confirm button. A form for a new product passes `quiet` to its fields (`ChipProps`): an empty field is then no warning, only a quiet mark beside the label ("Needed to save", "Needed for Amazon"). |
-| `StatusChip` | `la/status-chip` | `draft working ready live partly-live needs-you blocked error paused not-listed`. Each has a glyph and a word, never colour alone. Pass `iconOnly` with `label` for dense cells (24px, tooltip). `TagChip` is for "Recommended" and "Later". |
+| `StatusChip` | `la/status-chip` | A key per state, not the seller's words (those come from `listingChip`): `draft working ready live partly-live needs-you blocked error paused not-listed`. Each has a glyph and a word, never colour alone. Pass `iconOnly` with `label` for dense cells (24px, tooltip). `TagChip` is for "Recommended" and "Later". |
 | `listingChip(listing)` | `lib/listing-chip` | The only mapping from `ListingStatus` and `MarketplaceState` to a chip. **Live is shown only when `marketplace_state` is `live`.** |
 | `SourceBadge` | `la/source-badge` | `you`, `brand-profile`, `rule`, `agent` (Kuinn's own value; always shows confidence), `photo` ("From photo", until confirmed), `confirmed`, `needed`. A value from Kuinn on a critical fact needs a Confirm action. Photo confidence is said in words before the value ("Looks like V-neck"), never as a bare percent. |
 | `Banner` | `la/banner` | `tone` info, success, attention, danger or neutral; optional `action`. Copy says what happened and the one next action. |
@@ -231,12 +244,14 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `Stepper`, `ProgressBar`, `ProgressRing` | `la/progress` | Use the stepper only for real sequences (setup, bulk). The ring is 56px with a 7px stroke and shows "3/4". |
 | `DataTable` | `components/data-table` | Raised md container, 38px sunken header (sticky), quiet rows (hairline, `bg-sunken` hover), rows 48 or `density="tall"` 68, `bg-brand-bg` selection. `renderCard` turns rows into cards below 1024px (required for catalog tables). `bulkBar` renders a `BulkBar` (sticky, raised lg, floating) while rows are selected. |
 | `FooterBar` | `la/footer-bar` | Pinned footer for setup, guided and bulk screens: save state on the left, Back and the primary action on the right. `statusRow` (Review only) gives the text its own full row above the buttons below lg. |
+| `Fold` | `components/app/fold` | A closed row with its title and what is inside in view, for settings and help a seller rarely needs. `keepOpen` holds it open while something inside has a value, an error or an edit. |
+| `SettingsNavItems` | `components/app/settings-nav` | The settings sub-nav's rows. The Advanced group is one closed row from lg, and opens by itself on a page inside it. |
 | `OptionalGroup` | `features/products-add/optional-group` | The guided form's optional fields behind one line that says why they can wait. It opens by itself on a value, an error, or a field a chosen marketplace needs, and an error inside keeps it open. |
 | Toast | `lib/toast` | 360px wide, radius 12, raised lg. Success toasts auto-dismiss after 6s, error toasts after 10s. Toasts sit above pinned footer bars (`--toast-clear`). |
 | `UnavailableButton`, `ComingSoon`, `UnavailableHint`, `NOT_YET` | `la/unavailable` | The honest states. They stay focusable, clicks do nothing, and the reason is the tooltip and the accessible description. Reuse the `NOT_YET` sentences. |
 | `BeingBuilt` | `la/being-built` | A placeholder for an unbuilt route. Delete it when you replace the route. |
 | `Icon`, `IconGlyph`, `IconTile`, `MonogramTile`, `LogoMark`, `Wordmark` | `la/icons` | See **Icons**. The hi-fi icon paths (24 grid, 1.75 stroke), any-source glyph, matte icon tiles and monogram tiles. |
-| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The Health score ring is only reachable through `ScoreSummary`, so a Health score always shows with its coverage and confidence in words; Low confidence adds "Provisional". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. Compliance & Status is its own panel (● Clear, ▲ Issues, ■ Serious problem), state and coverage only (no confidence, so no bare number). `ScanScoreLine` is the one way to show a scan in a list. Evidence is closed by default ("See the checks" per dimension, "See the evidence" on the panel, "See why" on an issue card); a "Not checked" compliance check shows its reason beside the chip. Checks are named through `HEALTH_CHECK_NAME`, never a bare id. Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md and **Health glyphs** below. |
+| `ScoreSummary`, `CompliancePanel`, `DimensionBars`, `IssueCard`, `BandChip`, `ComplianceChip`, `NotScoredInV2` | `la/health` | V2 Health Report. The Health score ring is only reachable through `ScoreSummary`, so a Health score always shows with its coverage and confidence in words; Low confidence adds "Rough score". Bands: ● Healthy, ◐ Needs work, ▲ At risk (risk token), ■ Critical. "{marketplace} status and rules" is its own panel (● Clear, ▲ Issues, ■ Serious problem), state and coverage only (no confidence, so no bare number). `ScanScoreLine` is the one way to show a scan in a list. The four content bars wait behind "See the four parts", and in the status panel only the checks with a problem stay in view. Evidence is closed by default ("See the checks" per dimension, "See the evidence" on the panel, "More about this fix" on an issue card); a "Not checked" check shows its reason beside the chip. Checks are named through `HEALTH_CHECK_NAME`, never a bare id. Words in `la/health-model.ts`; the server computes every number and the fix order. See docs/V2-W1-FLOWS.md and **Health glyphs** below. |
 | States | `components/states` | `ErrorState` (with reference id), `EmptyState`, `Forbidden`, `NotFound`, `RequireAction`. Loading uses skeletons shaped like the content. |
 
 ## Landing hero
@@ -327,8 +342,8 @@ The landing's one bold moment. Everything else on the page stays quiet.
 
 - **App shell** (`components/app/app-shell.tsx`) covers every `/_app` route. It has a 232px sidebar with the mark,
   brand switcher (memberships from `/auth/me`, `POST /auth/switch-tenant`), nav (Home, Products, Add products,
-  Inbox with an open-items count hidden at zero — a corner badge on the icon in the collapsed rail — Marketplaces,
-  Activity, Settings, and a "Platform" section with Sign-up requests for `is_platform_admin`), a card for what Kuinn is doing (listings in `generating` or `publishing`, otherwise "Idle") and a collapse
+  Inbox with an open-items count hidden at zero — a corner badge on the icon in the collapsed rail — then, while they
+  are on for the brand, Monitoring and Listings on Amazon, then Marketplaces, Activity, Settings, and a "Platform" section with Sign-up requests for `is_platform_admin`), a card for what Kuinn is doing (listings in `generating` or `publishing`, otherwise "Idle") and a collapse
   control. The 56px top bar holds the page title and the avatar menu (Account, Diagnostics in dev, Contact support,
   Sign out). Product search and notifications have no API, so the bar does not show them. Below 768px the sidebar
   becomes a drawer.
@@ -337,10 +352,11 @@ The landing's one bold moment. Everything else on the page stays quiet.
   "Save and exit", no sidebar).
 - Pages: `<Page>` (padding 28, 16 on mobile) and `<PageHeader title description actions>` (H1 26 display, ink-2 line).
 - Settings (`routes/_app/_settings.tsx`) is a pathless layout with a sub-nav, each item with a 16px icon: Brand
-  profile `/brand`, Compliance, Autonomy `/settings`, Notifications (soon), Team and brands `/team`, Marketplace
-  rules `/rules`, Imports history, Audit log (soon), Account, Security. From 1024px it is a 200px column; below it
-  is a horizontal scroller with a right-edge fade that keeps the active item in view. Group headings use sentence
-  case, like the sidebar's. Sign-up requests (`/admin/signups`) is a platform page in the main nav only, outside
+  profile `/brand`, Legal details `/settings/compliance`, Approvals and auto-fix `/settings`, Team and brands `/team`,
+  Account, Security, then the Advanced group: Marketplace rules `/rules`, Fee tables (while on), Uploads
+  `/settings/imports`, Notifications (soon), Audit log (soon). From 1024px it is a 200px column with Advanced closed
+  until pressed, or open on a page inside it; below it is a horizontal scroller with every item in the row and a
+  right-edge fade that keeps the active item in view. Group headings use sentence case, like the sidebar's. Sign-up requests (`/admin/signups`) is a platform page in the main nav only, outside
   this layout.
 - Public pages use `PublicLayout` (`components/app/public-layout.tsx`): a white header with the mark, Sign in and
   one primary "Request access" (sign-up is reviewed by a person, ADR-0019), and a footer with the Privacy policy
@@ -361,15 +377,15 @@ features. The owner restyles them to this system.
 | `/privacy-policy` | `routes/privacy-policy.tsx` (redirects to `/privacy`) | public | built |
 | `/login`, `/signup`, `/signup/status` | `routes/login.tsx`, `routes/signup*` → `features/public/*` (`AuthFrame`) | public | built (p01) |
 | `/setup/brand`, `/setup/manufacturer`, `/setup/marketplaces` | `routes/_app/setup/*` (solo), `features/onboarding` | setup | built (step 1 saves name + tone; step 2 the brand manufacturer; `/setup/compliance` redirects) |
-| `/settings/compliance` | `routes/_app/_settings/settings/compliance.tsx` | setup | built (the brand manufacturer and where each other fact is set) |
-| `/home` | `routes/_app/home.tsx` → `features/home-inbox/home-page.tsx` | home-inbox | built (p05 first run when there are no listings, p06 otherwise) |
+| `/settings/compliance` (Legal details) | `routes/_app/_settings/settings/compliance.tsx` | setup | built (the brand manufacturer in view; the marketer, packer and importer in one closed row that opens on a saved value) |
+| `/home` | `routes/_app/home.tsx` → `features/home-inbox/home-page.tsx` | home-inbox | built (p05 first run when there are no listings, p06 otherwise: Needs you, Live and In progress, then what waits for you beside what Kuinn did, then Monitoring while on, then the marketplaces) |
 | `/analytics` (listing reports, linked from Home) | `routes/_app/analytics.tsx` | home | working |
 | `/products` | `routes/_app/products/index.tsx` | products | built to p07 (`features/products-add`) |
-| `/products/$productId` (tabs Overview, Variants, Media, Content, Marketplaces, Validation, Activity via `?tab=`) | `routes/_app/products/$productId.tsx` | products-detail | built to p17 (`features/products-add`) |
+| `/products/$productId` (tabs Overview, Variants, Photos, Marketplaces, Content, Checks, Activity via `?tab=`; Photos is `media` and Checks is `validation` in the URL) | `routes/_app/products/$productId.tsx` | products-detail | built to p17 (`features/products-add`) |
 | `/listings/$listingId/mapping` (p18, on the listing's own marketplace) | `routes/_app/listings/$listingId/mapping.tsx` → `features/listing-flow/mapping-view.tsx` | listing-flow | built |
 | `/add` (chooser) | `routes/_app/add/index.tsx` | add | built to p08 |
 | `/add/guided`, `/add/variants` | `routes/_app/add/*` | add | built to p09, p10 (`/products/new` redirects to `/add/guided`) |
-| `/add/bulk` | `routes/_app/add/bulk.tsx` | add | built to p11 (`/imports/*`, `/jobs/$jobId` still work) |
+| `/add/bulk` (Upload a spreadsheet: Template, Upload, Check and add) | `routes/_app/add/bulk.tsx` | add | built to p11 (`/imports/*` is Uploads, its history; `/jobs/$jobId` still works) |
 | `/runs/$runId` (p12; the run id is the listing job id, GET /jobs/{id}) | `routes/_app/runs/$runId.tsx` → `features/listing-flow/agent-run.tsx` | listing-flow | built |
 | `/listings/$listingId/health` (V2, behind `capabilities.listing_health_enabled`) | `routes/_app/listings/$listingId/health.tsx` → `features/listing-health/health-page.tsx` | listing-health | built (FE-W1-05; flows in docs/V2-W1-FLOWS.md) |
 | `/listings/bulk` (V2, same switch) | `routes/_app/listings/bulk.tsx` → `features/bulk-review/bulk-review-page.tsx` | bulk-review | built (FE-W1-02) |
@@ -377,8 +393,8 @@ features. The owner restyles them to this system.
 | `/inbox` | `routes/_app/inbox.tsx` → `features/home-inbox/inbox-page.tsx` | home-inbox | built (p15, p15b; fact questions answered with `features/photo-facts/answer-card.tsx`; a refused publish's account tasks show the marketplace's words and real links, `home-inbox/account-task.tsx`; an MRP or selling price question opens that field on the product; other kinds disabled) |
 | `/issues/$issueId` | `routes/_app/issues/$issueId.tsx` → `features/home-inbox/issue-detail-page.tsx` | home-inbox | built (p16; pass `?listing=<listing_id>` when linking, the API has no GET /issues/{id}) |
 | `/marketplaces`, `/marketplaces/connected` | `routes/_app/marketplaces/*` | marketplaces | working, restyle to p04 |
-| `/activity` | `routes/_app/activity.tsx` | activity | placeholder (no tenant-wide feed: per-listing history only) |
-| `/settings` (Autonomy) | `routes/_app/_settings/settings/index.tsx` | settings | placeholder (approval always on) |
+| `/activity` | `routes/_app/activity.tsx` | activity | working (the history of each listing: the API has no tenant-wide feed) |
+| `/settings` (Approvals and auto-fix) | `routes/_app/_settings/settings/index.tsx` | settings | working (the two switches in view, "What Kuinn does on its own" in a closed row; approval is always on) |
 | `/brand`, `/team`, `/rules`, `/rules/check` | `routes/_app/_settings/*` | settings | working |
 | `/account`, `/about`, `/admin/signups`, `/admin/brands` | `routes/_app/*` | settings / platform | working |
 | `/invite`, `/reset-password` | `routes/invite.tsx`, `routes/reset-password.tsx` → `features/public/invite-page.tsx`, `reset-password-page.tsx` | public | built (SI5) |
@@ -395,8 +411,9 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   until Flipkart is connected (its connector is off for brands), answering tasks other than fact questions (p15; a missing barcode or price instead gets one working button to
   the field on the product, never a disabled answer box),
   "Choose category" on issues (p16), and the Notifications and Audit log settings.
-- **"Join waitlist" disabled, reading "On the roadmap":** Myntra, AJIO, Meesho and Nykaa (p04, p06, p17). The
-  waitlist API does not exist, so the waitlist cannot capture interest yet. On Marketplaces, set-up step 3 and
+- **"Join waitlist" disabled, reading "On the roadmap":** Myntra, AJIO, Meesho and Nykaa (p04, p17). The
+  waitlist API does not exist, so the waitlist cannot capture interest yet. Home (p06) names them on one line, "On the
+  roadmap", that links to Marketplaces. On Marketplaces, set-up step 3 and
   `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
   rows. It opens by itself when one of them is the selected row.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the

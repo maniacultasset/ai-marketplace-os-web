@@ -24,7 +24,7 @@ export const OWNER_ONLY_REASON = 'Only an owner can grant the owner or reviewer 
 export const ROLE_INFO: Record<Role, { label: string; summary: string }> = {
   owner: { label: 'Owner', summary: 'Everything, including granting or removing owners.' },
   admin: { label: 'Admin', summary: 'Team, marketplace connections and settings. No listing work.' },
-  operator: { label: 'Operator', summary: 'Imports products, edits and publishes listings.' },
+  operator: { label: 'Operator', summary: 'Adds products, edits listings and sends them.' },
   reviewer: { label: 'Reviewer', summary: 'Reviews and approves listings.' },
 }
 

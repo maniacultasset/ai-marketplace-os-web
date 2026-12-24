@@ -96,7 +96,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
         <StatusHead
           tile={<IconTile icon="check" tone="ok" size="lg" />}
           title={`${m.name} connected`}
-          description={publishingPaused ? AMAZON_PUBLISHING_PAUSED_TEXT : `Approved listings can now be published to ${m.short}.`}
+          description={publishingPaused ? AMAZON_PUBLISHING_PAUSED_TEXT : `Approved listings can now be sent to ${m.short}.`}
         />
         <dl className="mx-6 divide-y border-t text-sm sm:mx-8">
           <Row label="Marketplace">
@@ -166,7 +166,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
           tone="warning"
           title={
             origin.marketplace
-              ? `This brand already has a ${MARKETPLACE_META[origin.marketplace].short} account connected`
+              ? `This brand already has ${origin.marketplace === 'amazon' ? 'an' : 'a'} ${MARKETPLACE_META[origin.marketplace].short} account connected`
               : 'This brand already has an account connected'
           }
           description="Revoke the existing connection on Marketplaces (opens in a new tab), then try again here. This link stays valid for about 10 minutes."

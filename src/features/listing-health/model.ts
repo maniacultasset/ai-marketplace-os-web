@@ -7,7 +7,7 @@ import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
 import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { clock } from '@/features/listing-flow/format'
-import { AI_PAUSED_CODES, AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
+import { AI_PAUSED_CODES, AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 
 export type HealthScan = Schema<'HealthScanOut'>
 export type HealthScanSummary = Schema<'HealthScanSummaryOut'>
@@ -149,7 +149,7 @@ export const snapshotOrigin = (origin: string | null | undefined) => lookup<stri
 
 /**
  * The words when no issue reaches Medium, by why (if at all) the report is ungraded and whether
- * Compliance & Status was measured, so the fix-list head and the fix panel always agree. `head` is
+ * the status and rules were measured, so the fix-list head and the fix panel always agree. `head` is
  * the fix-list card, `panel` the fix panel. Null for a graded, fully measured report (the plain
  * "No change needed").
  */
@@ -160,8 +160,8 @@ export function noChangeView(
   if (reason === 'compliance')
     return {
       title: 'Not graded yet',
-      head: 'No content issue reaches Medium, but Compliance & Status could not be measured, so Kuinn does not grade this listing yet. Scan again once marketplace data is in.',
-      panel: 'No content issue reaches Medium, so Kuinn proposes nothing. Compliance & Status could not be measured, so this is not a pass.',
+      head: 'No text problem reaches Medium, but Kuinn could not check the marketplace status and rules, so it does not grade this listing yet. Scan again once marketplace data is in.',
+      panel: 'No text problem reaches Medium, so Kuinn proposes nothing. The marketplace status and rules could not be checked, so this is not a pass.',
       testId: 'fix-not-graded',
     }
   if (reason === 'coverage')
@@ -180,9 +180,9 @@ export function noChangeView(
     }
   if (complianceUnmeasured)
     return {
-      title: 'No content change needed',
-      head: 'No content issue reaches Medium. Compliance & Status is not measured yet, so this is not a full pass.',
-      panel: 'No content issue reaches Medium, so Kuinn proposes nothing. Compliance & Status is not measured yet, so this is not a full pass.',
+      title: 'No text change needed',
+      head: 'No text problem reaches Medium. The marketplace status and rules are not checked yet, so this is not a full pass.',
+      panel: 'No text problem reaches Medium, so Kuinn proposes nothing. The marketplace status and rules are not checked yet, so this is not a full pass.',
       testId: 'fix-compliance-unmeasured',
     }
   return null
@@ -205,7 +205,7 @@ export function healthSentence(input: {
   const n = input.issues.filter((i) => i.severity === 'critical' || i.severity === 'high' || i.severity === 'medium').length
   if (n) return n === 1 ? { text: '1 thing to fix.', link: 'See it below.' } : { text: `${n} things to fix.`, link: 'Start with the first.' }
   if (input.quiet) return { text: `${input.quiet.title}.`, link: null }
-  if (input.complianceState !== 'clear') return { text: 'No text change needed. Check the compliance problems on this page.', link: null }
+  if (input.complianceState !== 'clear') return { text: 'No text change needed. Check the status and rule problems on this page.', link: null }
   return { text: 'No change needed.', link: null }
 }
 
@@ -214,7 +214,7 @@ export const FIX_STEPS: readonly { state: FixState; label: string }[] = [
   { state: 'proposed', label: 'Proposed' },
   { state: 'validated', label: 'Checked' },
   { state: 'approved', label: 'Approved' },
-  { state: 'published', label: 'Published' },
+  { state: 'published', label: 'Sent' },
   { state: 'verified_live', label: 'Live' },
 ]
 
@@ -307,7 +307,7 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
       : fix.state === 'validated'
         ? 'The fix passed its checks and waits for a reviewer on the Review screen.'
         : fix.state === 'approved'
-          ? 'Approved. It goes out when the listing is published.'
+          ? 'Approved. It goes out when the listing is sent.'
           : 'Sent. Kuinn checks that the marketplace shows it.'
   return { current: Math.max(0, at), done, stoppedAt: null, stopped: null, next }
 }
@@ -329,7 +329,7 @@ export const CHECK_ORDER: readonly HealthFixCheck['check'][] = ['deterministic',
 export const OUTCOME_META: Record<HealthFixCheck['outcome'], { label: string; glyph: string; tone: 'success' | 'danger' | 'neutral' | 'attention' }> = {
   passed: { label: 'Passed', glyph: '●', tone: 'success' },
   failed: { label: 'Failed', glyph: '✕', tone: 'danger' },
-  not_validated: { label: 'Not marketplace-validated', glyph: '▲', tone: 'attention' },
+  not_validated: { label: 'Not checked with the marketplace', glyph: '▲', tone: 'attention' },
   unavailable: { label: 'Could not run', glyph: '–', tone: 'neutral' },
   not_run: { label: 'Not run', glyph: '–', tone: 'neutral' },
 }
@@ -339,7 +339,7 @@ export const outcomeMeta = (outcome: string | null | undefined) =>
 
 /** One line per outcome that is not a plain pass, so "not validated" is never read as a pass. */
 const OUTCOME_LINE: Partial<Record<HealthFixCheck['outcome'], string>> = {
-  not_validated: 'This marketplace has no dry run, so the fix is not marketplace-validated.',
+  not_validated: 'This marketplace has no test check, so the fix is not checked with it.',
   unavailable: 'The check could not run now; the fix waits for it.',
   not_run: 'Not run, because an earlier check failed.',
 }
@@ -403,7 +403,7 @@ const STATE_WORD: Record<FixState, string> = {
   validated: 'Passed its checks',
   approved: 'Approved',
   rejected: 'Rejected',
-  published: 'Published',
+  published: 'Sent',
   verified_live: 'Live on the marketplace',
   verify_failed: 'Not seen live',
 }
@@ -478,7 +478,7 @@ export function fixUnavailable(err: unknown): 'off' | 'not-yet' | null {
 }
 
 /** The backend's refusal for a brought-in listing whose newest version is not published: an edit that waits, or one a reviewer sent back (health_fix_requests.py). */
-export const UNPUBLISHED_EDIT_LINE = 'The newest version of this listing is not published yet. Publish it, or edit it again and publish that. Then scan and fix.'
+export const UNPUBLISHED_EDIT_LINE = 'The newest version of this listing is not sent yet. Send it, or edit it again and send that. Then scan and fix.'
 
 /** The 422 "Nothing in this report can be fixed.": VALIDATION_FAILED at body.issue_keys. */
 function nothingFixable(e: ApiError): boolean {
@@ -501,7 +501,7 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
   if (e.type === 'STALE_VERSION')
     return { title: 'Scan again first', line: 'The listing changed after this scan. Scan it again, then ask for the fix.', testId: 'fix-stale' }
   if (e.type === 'LISTING_BUSY')
-    return { title: 'Already working on this listing', line: 'A fix or a draft is running for it. This page shows it once it is done.', testId: 'fix-busy' }
+    return { title: 'Already working on this listing', line: 'Kuinn is fixing or writing it now. This page shows it once it is done.', testId: 'fix-busy' }
   if (e.type === 'LISTING_NOT_IN_KUINN')
     return {
       title: 'Not a Kuinn listing',
@@ -517,11 +517,11 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
   if (e.type === 'INVALID_STATUS_TRANSITION') {
     // A brought-in listing whose newest version is not published: waiting or scanning again does not help.
     if (e.details.some((d) => d.loc.includes('unpublished_edit')))
-      return { title: 'Publish the newest version first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
-    return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once its draft is ready.', testId: 'fix-listing-state' }
+      return { title: 'Send the newest version first', line: UNPUBLISHED_EDIT_LINE, testId: 'fix-unpublished-edit' }
+    return { title: 'Not now', line: 'The listing’s current status doesn’t allow a rewrite. Try again once Kuinn has written it.', testId: 'fix-listing-state' }
   }
   if (e.type === 'BUDGET_EXCEEDED')
-    return { title: 'Today’s AI allowance is used', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
-  if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_REASON, testId: 'fix-ai-paused' }
+    return { title: 'No more fixes today', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
+  if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_NEXT, testId: 'fix-ai-paused' }
   return null
 }

@@ -22,7 +22,7 @@ import type { TenantOut, TenantPatch } from './profile-model'
 export const fetchProfile = () => unwrapVersioned(api.GET('/tenants/me'))
 
 /** The one line every screen shows while Amazon publishing is switched off for this deployment. */
-export const AMAZON_PUBLISHING_PAUSED_TEXT = 'Publishing to Amazon is paused for now. Approving keeps the listing ready.'
+export const AMAZON_PUBLISHING_PAUSED_TEXT = 'Sending to Amazon is paused for now. Approving keeps the listing ready.'
 
 /**
  * Amazon publishing is switched off for this deployment (`AMAZON_PUBLISH_ENABLED=false`): the

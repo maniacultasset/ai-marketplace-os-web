@@ -1,8 +1,8 @@
 /**
- * The answers banner on Review (client feedback 14) and the "Generate again" button it shares with
+ * The answers banner on Review (client feedback 14) and the "Write again" button it shares with
  * the rest of the page. With `affected_sections` from the server the banner names the sections the
  * answered facts feed and "Update these sections" rewrites only those (`for_answers`); the full
- * "Generate again" stays as the second button, with the whole regenerate's body.
+ * "Write again" stays as the second button, with the whole regenerate's body.
  */
 import { useNavigate } from '@tanstack/react-router'
 import { isApiError } from '@/api/errors'
@@ -44,19 +44,19 @@ export function AnswersBanner({ listing, affected, state }: { listing: ListingDe
       {affected.length
         ? `They affect: ${sectionList(affected)}. Only these sections are rewritten, and the new version waits for approval.`
         : listing.status === 'blocked'
-          ? 'Generate the listing again to use them. Until then it stays blocked.'
-          : 'Generate the listing again to use them. The new version stays a draft until it is approved.'}
+          ? 'Write the listing again to use them. Until then it stays blocked.'
+          : 'Write the listing again to use them. The new version stays a draft until it is approved.'}
     </Banner>
   )
 }
 
-/** "Generate again" (POST /listings/{id}/regenerate) after a photo value was removed here. */
+/** "Write again" (POST /listings/{id}/regenerate) after a photo value was removed here. */
 export function RegenerateButton({
   listing,
   state: given,
   testId = 'photo-regenerate',
   sections,
-  label = 'Generate again',
+  label = 'Write again',
   variant = 'secondary',
 }: {
   listing: ListingDetail
@@ -92,7 +92,7 @@ export function RegenerateButton({
               if (isApiError(e) && !e.isNetwork) key.reset()
               // A pause shows in the app-wide banner instead.
               if (isAiPausedError(e)) return
-              toastError(e, 'Couldn’t start a new generation')
+              toastError(e, 'Kuinn couldn’t start writing')
             },
           },
         )

@@ -54,7 +54,7 @@ export function DocumentsPanel({ canManage }: { canManage: boolean }) {
       <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
         <div className="space-y-1">
           <h2 className="text-[0.9375rem] font-semibold tracking-tight">Documents</h2>
-          <p className="text-sm text-muted-foreground">Style guides and word lists the AI reads when it writes listings.</p>
+          <p className="text-sm text-muted-foreground">Style guides and word lists Kuinn reads when it writes listings.</p>
         </div>
         {count ? (
           <span className="mt-0.5 shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="documents-count">

@@ -452,7 +452,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
   return (
     <Card className="gap-0 py-0" data-testid="product-images">
       <CardHeader className="flex h-12 flex-row items-center justify-between gap-3 border-b py-0 [.border-b]:pb-0">
-        <CardTitle>Images</CardTitle>
+        <CardTitle>Photos</CardTitle>
         {count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
       </CardHeader>
 
@@ -466,7 +466,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
           <p className="max-w-md text-small text-ink-2">
             {checklist
               ? 'The photos this category needs. Each is checked against Amazon and Flipkart image rules.'
-              : 'The same four photos for every product, so the agent reads each one the same way. Each is checked against Amazon and Flipkart image rules.'}
+              : 'The same four photos for every product. Each is checked against Amazon and Flipkart image rules.'}
           </p>
           {byColour ? (
             <p className="text-caption text-ink-3" data-testid="colour-photos-note">

@@ -28,8 +28,7 @@ import { ImportRowsTable, type RowsTab } from './import-rows'
 import { JobProgress } from './job-progress'
 import { photoTotalsDelay, photoTotalsText, useRetryImportPhotos, useSheetPhotos, type ImportPhotoTotals } from './sheet-photos'
 import { markJobLive, useImportJob } from './use-import-job'
-
-const IMPORT_CAP_MESSAGE = 'Two imports are already running. Wait for one to finish.'
+import { uploadLimitMessage } from './upload-limit'
 
 /** Consecutive unchanged fetches after which counts of an import with no known job count as settled. */
 const SETTLE_FETCHES = 3
@@ -149,20 +148,20 @@ export function ImportReportView({
     },
     onError: (err) => {
       if (isApiError(err) && err.type === 'INVALID_STATUS_TRANSITION') {
-        setRetryMsg('Nothing to retry, or the import is still running.')
+        setRetryMsg('Nothing to retry, or the upload is still running.')
         void qc.invalidateQueries({ queryKey: keys.imports.detail(importId) })
         if (jobId) void qc.invalidateQueries({ queryKey: keys.jobs.detail(jobId) })
         return
       }
-      if (isApiError(err) && err.status === 429 && err.retryAfter === null) {
-        setRetryMsg(IMPORT_CAP_MESSAGE)
+      if (isApiError(err) && err.status === 429) {
+        setRetryMsg(uploadLimitMessage(err.retryAfter))
         return
       }
       toastError(err, "Couldn't retry failed rows")
     },
   })
 
-  if (gone) return <NotFound title="Import not found" description="This import does not exist in this brand." backTo="/imports" backLabel="Back to imports" />
+  if (gone) return <NotFound title="Upload not found" description="This upload does not exist in this brand." backTo="/imports" backLabel="Back to uploads" />
 
   const data = report.data
   // With no job to ask, the import counts as finished once its counts stop changing.
@@ -244,7 +243,7 @@ export function ImportReportView({
           >
             <Icon name="info" size={16} className="mt-0.5 shrink-0 text-brand" />
             <span>
-              Live progress isn't available here: this import was started from another browser.
+              Live progress isn't available here: this upload was started from another browser.
               {report.settled ? ' The counts below have stopped changing.' : ' The counts below refresh every few seconds.'}
             </span>
           </p>
@@ -252,7 +251,7 @@ export function ImportReportView({
 
         {report.error && !data ? (
           <div className="rounded-card border border-line bg-card shadow-raised-md">
-            <ErrorState compact error={report.error} onRetry={() => void report.refetch()} title="Couldn't load the import report" />
+            <ErrorState compact error={report.error} onRetry={() => void report.refetch()} title="Couldn't load the upload report" />
           </div>
         ) : (
           <div
@@ -272,7 +271,7 @@ export function ImportReportView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-destructive">
                 <Icon name="alert" size={16} />
-                The import failed
+                The upload failed
               </h2>
               <ReferenceId id={data.error.request_id} />
             </div>

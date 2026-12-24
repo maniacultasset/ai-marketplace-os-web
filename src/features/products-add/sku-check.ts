@@ -14,7 +14,7 @@ export type SkuAvailability = Schema<'SkuAvailabilityOut'>
 /** How long typing must pause before the SKU is checked. */
 export const SKU_CHECK_DELAY_MS = 450
 
-export const SKU_HINT = 'Your SKU. Kuinn sends it to Amazon and Flipkart as the seller SKU.'
+export const SKU_HINT = 'Your own code for this product. Each product needs a different one.'
 
 export type SkuState =
   | { kind: 'idle' }

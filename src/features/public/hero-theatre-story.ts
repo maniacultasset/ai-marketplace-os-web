@@ -243,7 +243,7 @@ export const STILL_INDEX = 1
 export const STILL_T = BEAT.liveAfterFix + 1
 
 export const STATUS_TEXT: Record<TheatreFrame['status'], string> = {
-  drafting: 'Drafting…',
+  drafting: 'Writing…',
   checking: 'Checking rules…',
   ready: 'Ready to approve',
   approved: 'Approved by Meera',

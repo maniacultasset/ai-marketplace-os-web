@@ -305,11 +305,11 @@ export function ImportRowsTable({
       ? { title: 'No failed rows', description: 'Every processed row was imported.' }
       : tab === 'imported'
         ? { title: 'No imported rows', description: 'No row of this file was imported. Check the Failed tab.' }
-        : { title: 'No rows', description: 'This import has no processed rows.' }
+        : { title: 'No rows', description: 'This upload has no processed rows.' }
 
   return (
     <DataTable
-      label="Import rows"
+      label="Upload rows"
       list={list}
       columns={columns}
       getRowId={(r) => String(r.row_number)}

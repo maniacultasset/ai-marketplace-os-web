@@ -1,5 +1,5 @@
 /**
- * What a Marketplace listings row says about its health (V2 G2). Pure: the server scores; this only
+ * What a Listings on Amazon row says about its health (V2 G2). Pure: the server scores; this only
  * picks which finished check to show and words the rest.
  */
 import type { Schema } from '@/api/types'

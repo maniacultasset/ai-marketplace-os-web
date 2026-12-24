@@ -97,14 +97,19 @@ export function useConfirmConnection() {
   })
 }
 
-/** POST /marketplaces/accounts/{id}/revoke (no body) -> the account with status "revoked". */
-export function useRevokeAccount() {
+/**
+ * POST /marketplaces/accounts/{id}/revoke (no body) -> the account with status "revoked".
+ * `onRevoked` runs as soon as the answer is in, even when the caller is gone by the time the
+ * accounts have been read again. A callback passed to `mutate` would be dropped then.
+ */
+export function useRevokeAccount(onRevoked?: (account: MarketplaceAccount) => void) {
   const qc = useQueryClient()
   const keys = useKeys()
   return useMutation({
     mutationFn: (accountId: string) =>
       unwrap(api.POST('/marketplaces/accounts/{account_id}/revoke', { params: { path: { account_id: accountId } } })),
     meta: { errorTitle: "Couldn't revoke the connection" },
+    onSuccess: (account) => onRevoked?.(account),
     // Success, or 404 (already gone / another tenant's): the list is stale either way.
     onSettled: () => qc.invalidateQueries({ queryKey: keys.marketplaceAccounts.list() }),
   })

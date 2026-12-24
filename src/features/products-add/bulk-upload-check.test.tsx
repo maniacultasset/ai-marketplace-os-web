@@ -130,7 +130,7 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
     const upload = screen.getByTestId('bulk-upload') as HTMLButtonElement
     // The unmatched Notes column waits for an answer: leave it out.
     await userEvent.click(screen.getAllByTestId('map-field-5')[0]!)
-    await userEvent.click(await screen.findByRole('option', { name: 'Don’t import this column' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Don’t use this column' }))
     await waitFor(() => expect(upload.disabled).toBe(false))
     await userEvent.click(upload)
     await waitFor(() => expect(navigate).toHaveBeenCalled())
@@ -138,9 +138,9 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
 
     renderBulk({ importId: IMPORT, jobId: JOB })
     const review = await screen.findByTestId('column-map-review')
-    expect(review.textContent).toContain('The import read 4 of 5 columns as below.')
+    expect(review.textContent).toContain('Kuinn read 4 of 5 columns as below.')
     expect(review.textContent).toContain('Weight (g)')
-    expect(review.textContent).toContain('Not imported')
+    expect(review.textContent).toContain('Not used')
     expect(screen.queryAllByRole('combobox')).toHaveLength(0)
     expect(screen.queryByText(/Missing required/)).toBeNull()
     expect(screen.queryByText('columns matched by name')).toBeNull()
@@ -151,7 +151,7 @@ describe('Bulk upload check step (prod bulk test, 15 Nov)', () => {
     const { release } = serve()
     renderBulk({ importId: IMPORT, jobId: JOB })
     await screen.findByTestId('bulk-counts')
-    await waitFor(() => expect(tile('rows imported, ready for the agent').textContent).toContain('1'))
+    await waitFor(() => expect(tile('rows imported, ready for Kuinn').textContent).toContain('1'))
     // The rows have not answered: no number is shown that would change once they do.
     expect(tile('need a fix').textContent).toBe('need a fix')
     expect(tile('repeat a SKU in the file').textContent).toBe('repeat a SKU in the file')

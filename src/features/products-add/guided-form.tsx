@@ -68,7 +68,6 @@ import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/fl
 import { CategorySelect } from '@/features/products/category-select'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
-import { connectLaterText } from '@/features/marketplaces/meta'
 import { invalidateListingWork } from '@/features/listings/api'
 import { tenantName, useMe, useSession } from '@/lib/auth'
 import { AudienceSelect, BrandField } from '@/features/products/audience-fields'
@@ -83,7 +82,11 @@ import type { Marketplace, Product } from './catalog-model'
 import { acceptedSummary, generateMany, planGenerate } from './generate'
 import {
   ATTR_FIELDS,
+  foldedForHome,
+  foldedLine,
   formAttrFields,
+  isHomeCategory,
+  isOwnField,
   emptyGuided,
   errorOrder,
   isEmptyGuided,
@@ -96,6 +99,7 @@ import {
   moreDetailsText,
   NEEDED_TO_SAVE,
   SECTIONS,
+  sectionLabelFor,
   sectionOfError,
   needsCard,
   sectionStates,
@@ -109,6 +113,7 @@ import {
   type SectionState,
 } from './guided-model'
 import { serializeListOn, useConnectedMarketplaces } from './list-on'
+import { connectFirstText } from '@/features/marketplaces/meta'
 import { CategorySuggest } from './category-suggest'
 import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'
@@ -126,7 +131,7 @@ import { attrNeededBy, marketplaceNames, missingNeeds, neededForText, requiremen
 import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
 import { OptionalGroup } from './optional-group'
-import { ID_HINT } from './identifiers'
+import { STYLE_NUMBER_HINT } from './identifiers'
 
 const DRAFT_PREFIX = 'la.guided-draft.'
 
@@ -207,14 +212,20 @@ async function skuTaken(sku: string): Promise<SkuAvailability | null> {
   }
 }
 
+/** The same nine sections with Photos in front: Next never comes back to it, and Back from it leaves the form. */
+const PHOTOS_FIRST = [...SECTIONS.filter((s) => s.id === 'media'), ...SECTIONS.filter((s) => s.id !== 'media')]
+
 export function GuidedForm({
   listOn,
   listOnPending = false,
-  startAt = 'identity',
+  photosFirst = false,
+  startAt = photosFirst ? 'media' : 'identity',
 }: {
   listOn: Marketplace[]
   /** The default marketplaces are still being read: saving waits, so a product never misses its draft. */
   listOnPending?: boolean
+  /** "Photos and basics": the photos come first, then the name and SKU, then the rest as usual. */
+  photosFirst?: boolean
   startAt?: SectionId
 }) {
   const navigate = useNavigate()
@@ -461,6 +472,7 @@ export function GuidedForm({
     style: styleFilled(values.category, values.attrs),
   }
   const needs = missingNeeds(requirements.data, listOn, filled)
+  const home = isHomeCategory(values.category, catalogItem?.group)
   // Feedback 7: the photos approval will need, said before the draft starts (it never blocks it).
   const photoViews = requirements.data?.photo_views
   const photosNeeded = neededForApproval(
@@ -599,7 +611,7 @@ export function GuidedForm({
       const failed = await afterCreate(p)
       if (failed)
         toast.error(`Saved, but ${failed === 1 ? 'one photo' : `${failed} photos`} did not upload`, {
-          description: 'Retry them here, or add them on the product’s Media tab.',
+          description: 'Retry them here, or add them on the product’s Photos tab.',
         })
       return p
     } catch (err) {
@@ -644,7 +656,7 @@ export function GuidedForm({
     }
     if (!p.category) {
       // SI14: no category yet, so no draft can start. Kuinn's suggestion waits on the product page.
-      toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then start the drafts.' })
+      toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then ask for the listing.' })
     } else if (listOn.length && can('listing:generate') && !aiPaused) {
       // The agent reads photos once their check has prepared them: wait for that (briefly), so
       // the first draft already has the photos.
@@ -660,20 +672,20 @@ export function GuidedForm({
       invalidateListingWork(qc, keys, ok.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
       const failed = out.filter((o) => o.kind === 'failed')
       if (failed.length) {
-        toast.error(`Saved, but ${failed.length === 1 ? 'one draft' : `${failed.length} drafts`} did not start`, {
+        toast.error(`Saved, but ${failed.length === 1 ? 'one listing' : `${failed.length} listings`} did not start`, {
           description: failed.map((f) => (f.kind === 'failed' ? f.message : '')).join(' '),
         })
       } else {
         const slots = acceptedSummary(out)
-        toast.success('Sent to the agent', {
-          description: slots ? `${p.sku}: ${slots}` : `Drafting ${p.sku} for ${ok.length} ${ok.length === 1 ? 'marketplace' : 'marketplaces'}.`,
+        toast.success(ok.length === 1 ? 'Kuinn is writing the listing' : 'Kuinn is writing the listings', {
+          description: slots ? `${p.sku}: ${slots}` : `${p.sku}, for ${marketplaceNames(listOn)}. Nothing is sent until you approve.`,
         })
       }
     } else {
       toast.success('Product saved', {
         description: listOn.length && aiPaused
-          ? 'AI drafting is paused, so no draft was started. Start it from the product once drafting is back.'
-          : listOn.length ? 'Your role can’t start drafts. An owner or operator can.' : 'No marketplace was chosen, so no draft was started.',
+          ? 'AI is paused, so no listing was started. Start it from the product once AI is back.'
+          : listOn.length ? 'Your role can’t ask for a listing. An owner or operator can.' : 'No marketplace was chosen, so no listing was started.',
       })
     }
     setBusy(null)
@@ -681,12 +693,17 @@ export function GuidedForm({
     void navigate({ to: '/products/$productId', params: { productId: p.id } })
   }
 
-  const sectionLabel = SECTIONS.find((s) => s.id === section)!.label
-  const idx = SECTIONS.findIndex((s) => s.id === section)
+  const sectionLabel = sectionLabelFor(section, home)
+  const order = photosFirst ? PHOTOS_FIRST : SECTIONS
+  const idx = order.findIndex((s) => s.id === section)
   const isPending = busy !== null
-  const nextSection = SECTIONS[idx + 1]
+  const nextSection = order[idx + 1]
   const phaseLabel = phase ? PHASE_LABEL(phase) : null
-  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : (listOn.length || listOnPending) && !aiPaused ? 'Send to agent now' : 'Save product'
+  // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
+  // may ask for it, and the category is not left for later.
+  const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && can('listing:generate')
+  const showSendNote = willWrite && !listOnPending && !isPending
+  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : !willWrite ? 'Save product' : listOn.length > 1 ? 'Save and write listings' : 'Save and write listing'
 
   // Phones: the section list scrolls sideways; keep the current one in view. 'nearest' never moves the page.
   // Desktop: the form pane scrolls on its own; a new section starts at its top.
@@ -728,15 +745,22 @@ export function GuidedForm({
         submitCount={submitCount}
         maxLength={ATTRIBUTE_TEXT_MAX * 2}
         hint={f.hint}
-        needed={need(f.key as NeededKey) ?? (moreFabric.includes(f) ? neededForText(attrNeededBy(f.key, requirements.data, listOn)) : undefined)}
+        needed={need(f.key as NeededKey) ?? (moreFabric.includes(f) || isOwnField(f.key) ? neededForText(attrNeededBy(f.key, requirements.data, listOn)) : undefined)}
         quiet
         suggestions={f.key === 'style' ? styleSuggestions(values.category) : undefined}
       />
     )
 
-  const restFabric = formAttrFields(values.category, values.attrs, requirements.data?.levels).filter((f) => f.section === 'fabric' && f.key !== 'fabric_type')
-  // Colour and Style are what marketplaces ask for; the rest waits behind "More details".
-  const moreFabric = restFabric.filter((f) => f.key !== 'color' && f.key !== 'style')
+  // A lamp has no fabric or care label: those facts wait behind one line, unless its category names them.
+  const folded = foldedForHome(home, requirements.data)
+  const foldValue = (k: string) => (k === 'composition' ? values.composition.some((r) => r.fibre.trim() || r.percent.trim()) : !!(values.attrs[k] ?? '').trim())
+  const allFabric = formAttrFields(values.category, values.attrs, requirements.data?.levels).filter((f) => f.section === 'fabric')
+  const restFabric = allFabric.filter((f) => f.key !== 'fabric_type' && !folded.has(f.key))
+  // Colour, Style and the category's own fields are what marketplaces ask for; the rest waits behind "More details".
+  const moreFabric = restFabric.filter((f) => f.key !== 'color' && f.key !== 'style' && !isOwnField(f.key))
+  const foldedFabric = allFabric.filter((f) => folded.has(f.key))
+  const careFields = ATTR_FIELDS.filter((f) => f.section === 'care')
+  const foldedCare = careFields.filter((f) => folded.has(f.key))
   const productSizeBy = attrNeededBy('product_dimensions', requirements.data, listOn)
   const hasError = (...prefixes: string[]) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)))
 
@@ -746,6 +770,26 @@ export function GuidedForm({
   const partyErrors = Object.fromEntries(
     Object.entries(errors).flatMap(([k, v]) => (k.startsWith('manufacturer.') ? [[k.slice('manufacturer.'.length), v]] : [])),
   )
+
+  const compositionField = (
+    <div className="md:col-span-2">
+      <CompositionEditor
+        id="g-composition"
+        quiet
+        rows={values.composition}
+        onChange={(composition) => set({ composition })}
+        errors={compositionErrors}
+        totalError={errors['attr.fiber_composition']}
+        onBlur={(k) => {
+          touch(k)
+          touch('attr.fiber_composition')
+        }}
+        submitCount={submitCount}
+      />
+    </div>
+  )
+  /** Both fabric fields with a star are in the closed group, so the note about the star goes with them. */
+  const starsFolded = folded.has('fabric_type') && folded.has('composition')
 
   const body = (() => {
     switch (section) {
@@ -760,7 +804,7 @@ export function GuidedForm({
               onChange={(title) => set({ title })}
               onBlur={() => touch('title')}
               error={errors.title}
-              hint="What you call it. The agent writes marketplace titles."
+              hint="What you call it. Kuinn writes the marketplace titles."
               submitCount={submitCount}
               maxLength={TITLE_MAX * 2}
               autoFocus
@@ -785,7 +829,7 @@ export function GuidedForm({
               onChange={(styleNumber) => set({ styleNumber })}
               onBlur={() => touch('style_number')}
               error={errors.style_number}
-              hint={`Your design code, like KS-1042. ${ID_HINT.styleNumber} Optional.`}
+              hint={STYLE_NUMBER_HINT}
               submitCount={submitCount}
               maxLength={64 + 8}
               code
@@ -902,35 +946,40 @@ export function GuidedForm({
         return (
           <div className="flex flex-col gap-5">
             <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
-              {ATTR_FIELDS.filter((f) => f.key === 'fabric_type').map(attrField)}
-              <div className="md:col-span-2">
-                <CompositionEditor
-                  id="g-composition"
-                  quiet
-                  rows={values.composition}
-                  onChange={(composition) => set({ composition })}
-                  errors={compositionErrors}
-                  totalError={errors['attr.fiber_composition']}
-                  onBlur={(k) => {
-                    touch(k)
-                    touch('attr.fiber_composition')
-                  }}
-                  submitCount={submitCount}
-                />
-              </div>
+              {allFabric.filter((f) => f.key === 'fabric_type' && !folded.has(f.key)).map(attrField)}
+              {folded.has('composition') ? null : compositionField}
               {restFabric.filter((f) => !moreFabric.includes(f)).map(attrField)}
             </div>
-            <OptionalGroup
-              title="More details:"
-              text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn, values.category)}
-              open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
-              error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
-              testId="more-details"
-            >
-              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
-            </OptionalGroup>
+            {moreFabric.length ? (
+              <OptionalGroup
+                title="More details:"
+                text={moreDetailsText(moreFabric.map((f) => f.key), requirements.data, listOn, values.category)}
+                open={moreFabric.some((f) => (values.attrs[f.key] ?? '').trim() || attrNeededBy(f.key, requirements.data, listOn).length)}
+                error={hasError(...moreFabric.map((f) => `attr.${f.key}`))}
+                testId="more-details"
+              >
+                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{moreFabric.map(attrField)}</div>
+              </OptionalGroup>
+            ) : null}
+            {folded.size ? (
+              <OptionalGroup
+                {...foldedLine('Fabric', values.category, !!requirements.data)}
+                open={foldedFabric.some((f) => foldValue(f.key)) || (folded.has('composition') && foldValue('composition'))}
+                error={hasError(...foldedFabric.map((f) => `attr.${f.key}`), ...(folded.has('composition') ? ['composition', 'attr.fiber_composition'] : []))}
+                testId="fabric-details"
+              >
+                <div className="flex flex-col gap-4">
+                  <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
+                    {foldedFabric.filter((f) => f.key === 'fabric_type').map(attrField)}
+                    {folded.has('composition') ? compositionField : null}
+                    {foldedFabric.filter((f) => f.key !== 'fabric_type').map(attrField)}
+                  </div>
+                  {starsFolded ? <CriticalNote /> : null}
+                </div>
+              </OptionalGroup>
+            ) : null}
             <ExtraAttributes values={values} setValues={setValues} errors={errors} touch={touch} submitCount={submitCount} />
-            <CriticalNote />
+            {starsFolded ? null : <CriticalNote />}
           </div>
         )
       case 'size':
@@ -951,7 +1000,7 @@ export function GuidedForm({
               profile={sizeProfileFor(values.category, requirements.data)}
             />
             <p className="text-caption text-ink-3">
-              Have a size chart photo? Add it in Images as Size chart. Once the product is saved, you can read the sizes from it on the product page and check them before saving.
+              Have a size chart photo? Add it in Photos as Size chart. Once the product is saved, you can read the sizes from it on the product page and check them before saving.
             </p>
           </div>
         )
@@ -1068,7 +1117,19 @@ export function GuidedForm({
       case 'care':
         return (
           <div className="flex flex-col gap-5">
-            <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{ATTR_FIELDS.filter((f) => f.section === 'care').map(attrField)}</div>
+            {foldedCare.length < careFields.length ? (
+              <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{careFields.filter((f) => !folded.has(f.key)).map(attrField)}</div>
+            ) : null}
+            {foldedCare.length ? (
+              <OptionalGroup
+                {...foldedLine('Care label', values.category, !!requirements.data)}
+                open={foldedCare.some((f) => foldValue(f.key))}
+                error={hasError(...foldedCare.map((f) => `attr.${f.key}`))}
+                testId="care-details"
+              >
+                <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">{foldedCare.map(attrField)}</div>
+              </OptionalGroup>
+            ) : null}
             <ManufacturerChoice
               brandParty={brandParty}
               brandState={brand.isPending ? 'pending' : brand.error ? 'error' : 'ready'}
@@ -1103,7 +1164,7 @@ export function GuidedForm({
         <ScrollPane as="nav" scrollId="guided-sections" aria-label="Sections" className="border-b border-line bg-canvas px-3.5 py-4 lg:border-r lg:border-b-0 lg:py-6">
           <h2 className="mb-2 px-2.5 font-display text-h3 text-ink">Sections</h2>
           <ul ref={navRef} className="relative flex gap-0.5 overflow-x-auto lg:flex-col">
-            {SECTIONS.map((s) => (
+            {order.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button
                   type="button"
@@ -1114,7 +1175,7 @@ export function GuidedForm({
                     s.id === section ? 'border-line bg-surface font-bold text-brand shadow-raised-sm' : 'border-transparent hover:bg-hover',
                   )}
                 >
-                  {s.label}
+                  {sectionLabelFor(s.id, home)}
                   <SectionMark state={states[s.id]} />
                 </button>
               </li>
@@ -1136,7 +1197,9 @@ export function GuidedForm({
             </h1>
             <p className="mt-1 text-body text-pretty text-ink-2 [overflow-wrap:anywhere] md:truncate">
               {[values.styleNumber.trim(), values.sku.trim(), values.category.trim() ? categoryLabel(values.category) : values.kuinnSuggests ? 'Category from Kuinn' : values.notListed ? 'Category to add' : null].filter(Boolean).join(' · ') ||
-                'Fill in what you know. Only the name, SKU and category are needed to save.'}
+                (photosFirst
+                  ? 'Add the front photo, then the name and SKU. Kuinn reads what it can from the photo and you confirm.'
+                  : 'Fill in what you know. Only the name, SKU and category are needed to save.')}
             </p>
           </div>
           {created ? (
@@ -1197,7 +1260,7 @@ export function GuidedForm({
           <div key={section} className="flex animate-page-in flex-col gap-4">
             <div>
               <p className="text-caption text-ink-3">
-                Section {idx + 1} of {SECTIONS.length}
+                Section {idx + 1} of {order.length}
               </p>
               <h2 className="mt-0.5 text-h3 text-ink">{sectionLabel}</h2>
             </div>
@@ -1241,14 +1304,14 @@ export function GuidedForm({
                     <li key={m} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-small">
                       <MarketplaceName id={m} size="sm" className="shrink-0" />
                       <TagChip tone="plain" className="shrink-0">
-                        Checked after drafting
+                        Checked after writing
                       </TagChip>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-2 text-small text-ink-2">
-                  No marketplace chosen, so saving starts no draft.{' '}
+                  No marketplace chosen, so Kuinn writes nothing yet.{' '}
                   <Link to="/add" className="font-semibold text-brand hover:underline">
                     Choose marketplaces
                   </Link>
@@ -1256,7 +1319,7 @@ export function GuidedForm({
               )}
               {connectLater.map((m) => (
                 <p key={m} className="mt-3 text-small text-ink-2" data-testid={`guided-connect-later-${m}`}>
-                  {connectLaterText(m, draftStart)}{' '}
+                  {connectFirstText(m, draftStart)}{' '}
                   <Link to="/add" className="font-semibold text-brand hover:underline">
                     Change marketplaces
                   </Link>
@@ -1278,10 +1341,10 @@ export function GuidedForm({
               ) : null}
               {listOn.length && photosNeeded.length ? (
                 <p className="mt-3 border-t border-line pt-3 text-small text-ink-2" data-testid="photos-needed-summary">
-                  Photos needed before approval: {photosNeeded.join(', ')}. The draft can still start.
+                  Photos needed before approval: {photosNeeded.join(', ')}. Kuinn can still start writing.
                 </p>
               ) : null}
-              <p className="mt-3 text-caption text-ink-3">Readiness is checked against each marketplace’s rules once the agent drafts the listing.</p>
+              <p className="mt-3 text-caption text-ink-3">Kuinn checks the marketplace’s rules once the listing is written.</p>
             </LaCard>
             <LaCard pad="sm">
               <p className="text-caption text-ink-2">Category</p>
@@ -1295,22 +1358,30 @@ export function GuidedForm({
 
       <FooterBar
         status={
-          busy && phaseLabel
-            ? phaseLabel
-            : created
-              ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
-              : listOnPending
-                ? 'Loading marketplaces…'
-                : savedAt
-                  ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
-                  : 'Nothing is saved yet.'
+          <>
+            {busy && phaseLabel
+              ? phaseLabel
+              : created
+                ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
+                : listOnPending
+                  ? 'Loading marketplaces…'
+                  : savedAt
+                    ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
+                    : 'Nothing is saved yet.'}
+            {showSendNote ? (
+              <span id="guided-send-note" className="mt-0.5 block text-caption text-pretty text-ink-3" data-testid="guided-send-note">
+                Saves the product and writes the {listOn.length > 1 ? 'listings' : 'listing'}. Nothing goes to{' '}
+                {listOn.length > 1 ? 'a marketplace' : marketplaceNames(listOn)} until you approve.
+              </span>
+            ) : null}
+          </>
         }
       >
         <Button
           variant="ghost"
           disabled={isPending}
           onClick={() => {
-            if (idx > 0) setSection(SECTIONS[idx - 1]!.id)
+            if (idx > 0) setSection(order[idx - 1]!.id)
             else void navigate({ to: '/add' })
           }}
         >
@@ -1318,7 +1389,7 @@ export function GuidedForm({
         </Button>
         {nextSection ? (
           <Button variant="secondary" disabled={isPending} onClick={() => setSection(nextSection.id)} data-testid="guided-step">
-            Next: {nextSection.label}
+            Next: {photosFirst && section === 'media' ? 'Name and SKU' : sectionLabelFor(nextSection.id, home)}
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
@@ -1327,7 +1398,7 @@ export function GuidedForm({
             {busy === 'next' ? (phaseLabel ?? 'Saving product…') : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} data-testid="guided-send">
+        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
           {busy === 'send' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>
@@ -1349,7 +1420,7 @@ const PHASE_LABEL = (p: SavePhase) =>
       ? `Uploading photos ${p.done + 1}/${p.total}…`
       : p.kind === 'checking'
         ? 'Checking photos…'
-        : `Starting drafts ${p.done}/${p.total}…`
+        : `Starting listings ${p.done}/${p.total}…`
 
 /** Poll the product until no image check is pending (at most ~20 s), so drafts see the photos. */
 async function waitForImageChecks(productId: string, timeoutMs = 20_000): Promise<void> {

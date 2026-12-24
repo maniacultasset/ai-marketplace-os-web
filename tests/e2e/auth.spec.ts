@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import {
   apiLogin,
   countRefreshes,
@@ -107,15 +108,43 @@ test.describe('auth', () => {
     expect(after).not.toBe(before) // rotated
   })
 
-  test('parallel 401s trigger exactly one refresh (single flight)', async ({ page }) => {
-    await loginAs(page, USERS.acme.owner, '/account')
-    const refreshes = countRefreshes(page)
-    await page.evaluate(() => (window as unknown as { __mkosTest: { corruptAccess(): void } }).__mkosTest.corruptAccess())
-
-    // Diagnostics fires five capability probes at once.
+  // The shell reads the capability probes on load and keeps them, so opening Diagnostics alone sends
+  // nothing. Each tab opens it first; Re-run then sends the probes together with the damaged token.
+  const PROBE_GETS = 7
+  const openDiagnostics = async (page: Page) => {
     await page.getByTestId('user-menu').click()
     await page.getByRole('menuitem', { name: 'Diagnostics' }).click()
-    await expect(page.getByTestId('probe-brand').locator('[data-result]')).toBeVisible()
+    await expect(page.getByTestId('probe-images').locator('[data-result]')).toBeVisible()
+  }
+  const corruptAccess = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __mkosTest: { corruptAccess(): void } }).__mkosTest.corruptAccess())
+  /** GETs answered 401 from now on: each one is a request that really carried the damaged token. */
+  const refusedGets = (page: Page) => {
+    const seen: string[] = []
+    page.on('response', (r) => {
+      if (r.request().method() === 'GET' && r.url().includes('/api/v1/') && r.status() === 401) seen.push(new URL(r.url()).pathname)
+    })
+    return seen
+  }
+  /** Keep every refresh waiting until `ready`, so all the 401s come first. */
+  const holdRefresh = async (page: Page, ready: () => boolean) => {
+    await page.context().route('**/api/v1/auth/refresh', async (route) => {
+      await expect.poll(ready).toBe(true)
+      await route.continue()
+    })
+  }
+
+  test('parallel 401s trigger exactly one refresh (single flight)', async ({ page }) => {
+    await loginAs(page, USERS.acme.owner, '/account')
+    await openDiagnostics(page)
+    const refreshes = countRefreshes(page)
+    const refused = refusedGets(page)
+    await holdRefresh(page, () => refused.length >= PROBE_GETS)
+    await corruptAccess(page)
+
+    await page.getByRole('button', { name: 'Re-run' }).click()
+    await expect.poll(() => new Set(refused).size).toBeGreaterThanOrEqual(PROBE_GETS)
+    await expect(page.getByRole('button', { name: 'Re-run' })).toBeEnabled()
     for (const cap of ['brand', 'listings.generate', 'listings.review', 'images', 'analytics']) {
       await expect(page.getByTestId(`probe-${cap}`).locator('[data-result]')).toHaveAttribute('data-result', /live|stub/)
     }
@@ -128,19 +157,22 @@ test.describe('auth', () => {
     const second = await context.newPage()
     await second.goto('/account')
     await expect(second.getByTestId('user-menu')).toBeVisible()
+    for (const p of [page, second]) await openDiagnostics(p)
 
     const r1 = countRefreshes(page)
     const r2 = countRefreshes(second)
-    const corrupt = () => (window as unknown as { __mkosTest: { corruptAccess(): void } }).__mkosTest.corruptAccess()
-    await page.evaluate(corrupt)
-    await second.evaluate(corrupt)
+    const refused = [refusedGets(page), refusedGets(second)]
+    await holdRefresh(page, () => refused.every((r) => r.length > 0))
+    await corruptAccess(page)
+    await corruptAccess(second)
 
+    await Promise.all([page, second].map((p) => p.getByRole('button', { name: 'Re-run' }).click()))
+    // Both tabs were refused, not just one: each of them needed the refresh.
+    for (const r of refused) await expect.poll(() => r.length).toBeGreaterThan(0)
     for (const p of [page, second]) {
-      await p.getByTestId('user-menu').click()
-      await p.getByRole('menuitem', { name: 'Diagnostics' }).click()
-    }
-    for (const p of [page, second]) {
+      await expect(p.getByRole('button', { name: 'Re-run' })).toBeEnabled()
       await expect(p.getByTestId('probe-images').locator('[data-result]')).toHaveAttribute('data-result', /live|stub/)
+      await expect(p.getByTestId('user-menu')).toBeVisible()
     }
     expect(r1() + r2()).toBe(1)
   })

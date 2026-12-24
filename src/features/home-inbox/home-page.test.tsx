@@ -58,10 +58,35 @@ describe('Home from the summary', () => {
     expect(screen.queryByTestId('home-ai-spend')).toBeNull()
   })
 
-  it('places the Monitoring row right after the tiles', () => {
+  it('shows Needs you first, then what waits, with the feed beside it and last on a phone', () => {
     view()
-    const slot = screen.getByTestId('home-monitoring-slot')
-    expect(slot.previousElementSibling).toBe(screen.getByTestId('home-tiles'))
+    const tiles = screen.getByTestId('home-tiles')
+    expect([...tiles.querySelectorAll('[data-testid$="-value"]')].map((e) => e.getAttribute('data-testid'))).toEqual(['tile-needs-value', 'tile-live-value', 'tile-working-value'])
+    const blocks = screen.getByTestId('home-blocks')
+    expect(blocks.previousElementSibling).toBe(tiles)
+    const ids = ['waiting-card', 'agent-feed', 'home-monitoring-slot', 'home-marketplaces']
+    const at = (id: string) => [...blocks.children].findIndex((c) => c.contains(screen.getByTestId(id)))
+    expect(ids.map(at)).toEqual([0, 1, 2, 3])
+    // jsdom has no layout: the class that puts the feed last below lg.
+    expect(screen.getByTestId('agent-feed').classList).toContain('max-lg:order-last')
+  })
+
+  it('names the roadmap marketplaces in one line that opens Marketplaces', () => {
+    view()
+    const line = screen.getByTestId('home-mp-more')
+    expect(line.textContent).toBe('On the roadmap: Myntra, AJIO, Meesho, Nykaa Fashion')
+    expect(href(within(line).getByRole('link'))).toBe('/marketplaces')
+  })
+
+  it('offers the Inbox once: in the Waiting card only when the tile opens Products', () => {
+    view()
+    expect(href(screen.getByTestId('tile-needs-link'))).toBe('/inbox')
+    expect(screen.queryByTestId('waiting-view-all')).toBeNull()
+    cleanup()
+    const s = summary()
+    view({ ...s, needs_you: { ...s.needs_you, blocked: 1, blocked_without_issue: 1, questions: 0 } })
+    expect(href(screen.getByTestId('tile-needs-link'))).toBe('/products?listing=problem')
+    expect(href(screen.getByTestId('waiting-view-all'))).toBe('/inbox')
   })
 
   it('on half a phone a tile’s button wraps inside the card, and Connected wraps under the name', () => {
@@ -89,7 +114,7 @@ describe('Home from the summary', () => {
     for (const id of ['tile-live', 'tile-working', 'tile-needs']) {
       expect(screen.getByTestId(`${id}-definition`).getAttribute('aria-label')).toMatch(/^What this counts: /)
     }
-    expect(screen.getByTestId('tile-needs-caption').textContent).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to publish')
+    expect(screen.getByTestId('tile-needs-caption').textContent).toBe('1 blocked listing, 1 blocking question, 1 to approve, 1 to send')
   })
 
   it('each waiting row names the product, the issue and the action, and opens the right place', () => {
@@ -102,7 +127,6 @@ describe('Home from the summary', () => {
     const actions = within(card).getAllByTestId('waiting-action')
     expect(actions.map((a) => a.textContent)).toEqual(['Fix', 'Answer', 'Review'])
     expect(actions.map(href)).toEqual([`/inbox?item=issue%3A${ISSUE}`, `/inbox?item=task%3A${TASK}`, `/listings/${L2}/review`])
-    expect(href(within(card).getByTestId('waiting-view-all'))).toBe('/inbox')
   })
 
   it('the agent feed lists completed, failed and pending work, and keeps Open Activity', () => {
@@ -167,7 +191,7 @@ describe('marketplace card numbers (client feedback item 6)', () => {
     expect(href(within(amazon).getByTestId('mp-stat-partly'))).toBe('/products?listing=partly_live&marketplace=amazon')
     const working = within(amazon).getByTestId('mp-stat-working')
     expect(href(working)).toBe('/products?listing=in_progress&marketplace=amazon')
-    expect(working.textContent).toMatch(/^1 processing\. Being written or sent/)
+    expect(working.textContent).toMatch(/^1 in progress\. Being written or sent/)
     expect(href(within(amazon).getByTestId('mp-stat-approve'))).toBe('/products?listing=ready_to_approve&marketplace=amazon')
   })
 
@@ -182,7 +206,7 @@ describe('marketplace card numbers (client feedback item 6)', () => {
     const s = summary()
     view({ ...s, by_marketplace: [{ ...s.by_marketplace[0]!, ready_to_publish: 2 }, s.by_marketplace[1]!] })
     const amazon = screen.getByTestId('home-mp-amazon')
-    expect(within(amazon).getByTestId('mp-paused').textContent).toBe('Publishing is paused by Kuinn for now; approved listings are ready.')
+    expect(within(amazon).getByTestId('mp-paused').textContent).toBe('Sending is paused by Kuinn for now; approved listings are ready.')
     expect(href(within(amazon).getByTestId('mp-stat-approved'))).toBe('/products?listing=approved&marketplace=amazon')
     expect(within(screen.getByTestId('home-mp-flipkart')).queryByTestId('mp-paused')).toBeNull()
   })

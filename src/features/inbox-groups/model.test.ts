@@ -245,15 +245,15 @@ describe('redraft', () => {
       ...Array.from({ length: 5 }, (_, i) => ({ listingId: `l${i}`, outcome: i ? ('limited' as const) : ('failed' as const) })),
     ]
     const s = redraftSummary(rs)
-    expect(s.started).toBe('Redrafting 50 listings. 18 are waiting for a free slot.')
+    expect(s.started).toBe('Writing 50 listings again. 18 are waiting for a free slot.')
     expect(s.busy).toBe('One is already being written.')
-    expect(s.failed).toBe('Couldn’t start 5 redrafts. Try again in a few minutes.')
+    expect(s.failed).toBe('Couldn’t start writing 5 listings again. Try again in a few minutes.')
     expect(s.retry).toEqual(['l0', 'l1', 'l2', 'l3', 'l4'])
-    expect(redraftSummary([{ listingId: 'a', outcome: 'accepted' }]).started).toBe('Redrafting 1 listing.')
+    expect(redraftSummary([{ listingId: 'a', outcome: 'accepted' }]).started).toBe('Writing 1 listing again.')
   })
   it('a re-check says how many items closed', () => {
-    expect(recheckSummary(20)).toBe('Checked again. 20 items are done. Redraft the rest to use your answer.')
-    expect(recheckSummary(0)).toBe('Checked again. Nothing closed yet. Redraft the listings to use your answer.')
+    expect(recheckSummary(20)).toBe('Checked again. 20 items are done. Write the rest again to use your answer.')
+    expect(recheckSummary(0)).toBe('Checked again. Nothing closed yet. Write the listings again to use your answer.')
     expect(recheckSummary(null)).toBe('Checked again.')
   })
   it('sends one key per listing; a 429 stops the rest, busy and other failures do not', async () => {
@@ -312,11 +312,11 @@ describe('redraft plan', () => {
     ])
     expect(plan.map((p) => (p.redraft ? null : heldReason(p)))).toEqual([
       null,
-      'Still has 3 questions open. Kuinn redrafts it when they’re answered.',
-      'Already drafting.',
-      'AI drafting is paused.',
+      'Still has 3 questions open. Kuinn writes it again when they’re answered.',
+      'Kuinn is already writing it.',
+      'AI is paused.',
     ])
-    expect(heldReason({ blocked: 'other_questions_open', openQuestions: 1 })).toBe('Still has 1 question open. Kuinn redrafts it when they’re answered.')
+    expect(heldReason({ blocked: 'other_questions_open', openQuestions: 1 })).toBe('Still has 1 question open. Kuinn writes it again when they’re answered.')
     expect(redraftTargets([{ ...base, listing_id: U(201), redraft: true, sections: ['title'] }, { ...base, listing_id: U(207), redraft: true, sections: [] }])).toEqual([U(201)])
   })
 

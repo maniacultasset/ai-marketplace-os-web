@@ -311,11 +311,11 @@ function ManyAnswer({
                 data-testid="group-redraft"
               />
               <label htmlFor={`${id}-redraft`} className="text-body text-ink">
-                Redraft the affected listings{targetListings ? ` (${n(targetListings)})` : ''}
+                Write the affected listings again{targetListings ? ` (${n(targetListings)})` : ''}
               </label>
             </div>
             <p className="pl-7 text-caption text-ink-2">
-              {aiPaused ? AI_PAUSED_REASON : 'Kuinn writes new drafts with your answer. Each one needs approval again.'}
+              {aiPaused ? AI_PAUSED_REASON : 'Kuinn writes a new version with your answer. Each one needs approval again.'}
             </p>
           </div>
         ) : null}
@@ -462,7 +462,7 @@ function BrandAnswer({ group }: { group: InboxGroup }) {
     <div className="flex flex-col gap-3" data-testid="group-brand" data-role={role}>
       {set ? (
         <p className="text-body text-ink" data-testid="group-brand-set">
-          Your brand {role} is set. These listings were written before that. Redraft them to use it.
+          Your brand {role} is set. These listings were written before that. Write them again to use it.
         </p>
       ) : canEdit ? (
         <p className="text-body text-ink" data-testid="group-brand-unset">
@@ -563,7 +563,7 @@ function NextStep({
               role="alert"
               action={
                 <Button variant="secondary" size="sm" disabled={running || aiPaused} onClick={() => void start(summary.retry)} data-testid="group-redraft-rest">
-                  Redraft the rest
+                  Write the rest again
                 </Button>
               }
             >
@@ -596,7 +596,7 @@ function NextStep({
           {canRedraft && ready.length ? (
             <Button disabled={aiPaused} onClick={() => void start(ready.map((p) => p.listingId))} data-testid="group-redraft-now">
               <Icon name="refresh" size={16} />
-              Redraft {listingsWord(ready.length)}
+              Write {listingsWord(ready.length)} again
             </Button>
           ) : null}
           {canCheck ? (
@@ -613,7 +613,7 @@ function NextStep({
         </div>
       ) : null}
       {!started && canRedraft && ready.length ? (
-        <p className="text-caption text-ink-2">{aiPaused ? AI_PAUSED_REASON : 'Kuinn writes new drafts with your answer. Each one needs approval again.'}</p>
+        <p className="text-caption text-ink-2">{aiPaused ? AI_PAUSED_REASON : 'Kuinn writes a new version with your answer. Each one needs approval again.'}</p>
       ) : null}
     </div>
   )

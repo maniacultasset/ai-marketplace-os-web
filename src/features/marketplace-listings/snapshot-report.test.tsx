@@ -1,10 +1,11 @@
 /**
  * The read-only health report of a marketplace listing that is not in Kuinn, and the selection check
- * on Marketplace listings (V2 G2), against the real client and a fake fetch: no Fix and no link to a
+ * on Listings on Amazon (V2 G2), against the real client and a fake fetch: no Fix and no link to a
  * product it does not have, Bring into Kuinn where allowed, one press starts one check, and a
  * selection over the server's cap starts nothing.
   */
 import { QueryClientProvider } from '@tanstack/react-query'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
@@ -89,7 +90,7 @@ function setup(ui: ReactNode, routes: Record<string, Handler | Handler[]> = {}, 
     ...routes,
   })
   const user = userEvent.setup()
-  render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+  render(<QueryClientProvider client={queryClient}><TooltipProvider>{ui}</TooltipProvider></QueryClientProvider>)
   return { ...api, user }
 }
 const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((c) => c.method === 'POST' && c.path === '/listing-health/scans')
@@ -183,7 +184,7 @@ describe('the report of a listing that is not in Kuinn', () => {
     await user.click(await screen.findByTestId('adopt-confirm'))
     const refusal = await screen.findByTestId(testId)
     expect(refusal.textContent).not.toMatch(/The list/)
-    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
+    expect(within(refusal).getByRole('link', { name: 'Find it in Listings on Amazon' }).getAttribute('href')).toBe('/marketplace-listings')
     expect(screen.queryByTestId('adopt')).toBeNull()
   })
 
@@ -193,7 +194,7 @@ describe('the report of a listing that is not in Kuinn', () => {
     const refusal = await screen.findByTestId('scan-not-found')
     expect(refusal.textContent).toContain('nothing was checked')
     expect(refusal.textContent).not.toMatch(/The list/)
-    expect(within(refusal).getByRole('link', { name: 'Find it in Marketplace listings' }).getAttribute('href')).toBe('/marketplace-listings')
+    expect(within(refusal).getByRole('link', { name: 'Find it in Listings on Amazon' }).getAttribute('href')).toBe('/marketplace-listings')
   })
 
   it('offers no Bring into Kuinn while that switch is off', async () => {
@@ -313,7 +314,7 @@ describe('the report of a listing that is not in Kuinn', () => {
   })
 })
 
-const table = () => screen.findByRole('table', { name: 'Marketplace listings' })
+const table = () => screen.findByRole('table', { name: 'Listings on Amazon' })
 
 describe('from the list', () => {
   it('links a scored row to its report: read-only, or the listing’s own health page', async () => {
@@ -407,7 +408,7 @@ describe('from the list', () => {
     await waitFor(() => expect(screen.getByTestId('scan-headline').textContent).toContain('2 checked'), { timeout: 15_000 })
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(hrefs()).toEqual(both)
-    await user.click(screen.getByRole('radio', { name: 'Suppressed only' }))
+    await user.click(screen.getByRole('radio', { name: 'Problems only' }))
     await screen.findAllByText('Nothing matches')
     expect(hrefs()).toEqual(both)
   })
@@ -440,7 +441,7 @@ describe('from the list', () => {
     const t = await table()
     await user.click(await within(t).findByRole('checkbox', { name: 'Select Kurta s1' }))
     await screen.findByTestId('check-selected')
-    await user.click(screen.getByRole('radio', { name: 'Suppressed only' }))
+    await user.click(screen.getByRole('radio', { name: 'Problems only' }))
     await waitFor(() => expect(screen.queryByTestId('check-selected')).toBeNull())
     cleanup()
     queryClient.clear()

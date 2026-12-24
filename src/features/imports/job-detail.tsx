@@ -21,7 +21,7 @@ import { useImportJob } from './use-import-job'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** A listing job (generate, publish, status sync) belongs to a product; its fuller view is the agent run. */
+/** A listing job (generate, publish, status sync) belongs to a product; its fuller view is the listing run. */
 const isListingJob = (job: Pick<JobEnvelope, 'kind' | 'listing_id'> | undefined) =>
   !!job && (!!job.listing_id || job.kind.startsWith('listing_'))
 
@@ -34,7 +34,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
   const listingJob = isListingJob(job)
 
   // Until the job is known its kind is too: hold the breadcrumb and the action with skeletons, then
-  // paint the right trail (Imports or Products) and "Open the agent run" together, so neither flips.
+  // paint the right trail (Uploads or Products) and "Open the listing run" together, so neither flips.
   const loading = valid && !job && !polling.error
 
   const header = (
@@ -52,7 +52,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
             ? undefined
             : listingJob
               ? [{ label: 'Products', to: '/products' }, { label: 'Job' }]
-              : [{ label: 'Imports', to: '/imports' }, { label: 'Job' }]
+              : [{ label: 'Uploads', to: '/imports' }, { label: 'Job' }]
         }
         actions={
           loading ? (
@@ -60,7 +60,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
           ) : job && listingJob ? (
             <Button asChild data-testid="job-run-link">
               <Link to="/runs/$runId" params={{ runId: job.job_id }}>
-                Open the agent run
+                Open the listing run
               </Link>
             </Button>
           ) : undefined
@@ -73,7 +73,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
     return (
       <>
         {header}
-        <NotFound title="Job not found" description="This job does not exist in this brand." backTo="/imports" backLabel="Back to imports" />
+        <NotFound title="Job not found" description="This job does not exist in this brand." backTo="/imports" backLabel="Back to uploads" />
       </>
     )
   }
@@ -97,7 +97,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
                   className="inline-flex items-center gap-1 focus-ring rounded-sm font-semibold text-brand underline-offset-4 hover:underline"
                   data-testid="job-result-link"
                 >
-                  Open import report <Icon name="arrow" size={14} />
+                  Open upload report <Icon name="arrow" size={14} />
                 </Link>
               ) : job?.kind === 'bulk_import' && !job.result_url ? (
                 <span>The report link appears once the worker starts.</span>

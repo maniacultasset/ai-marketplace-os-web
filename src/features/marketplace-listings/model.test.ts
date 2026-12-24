@@ -5,7 +5,7 @@ import { adoptOff, adoptRefusal, importJobView, importOff, importRefusal, liveSt
 const err = (status: number, type: string, over: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) =>
   new ApiError({ status, type: type as never, message: 'm', correlationId: 'req-1', ...over })
 
-describe('marketplace listings model', () => {
+describe('listings on Amazon model', () => {
   it('maps the page search onto the server filters, absent meaning no filter', () => {
     expect(snapshotFilters({})).toEqual({ accountId: undefined, inKuinn: undefined, suppressed: undefined })
     expect(snapshotFilters({ kuinn: 'no', suppressed: 'yes', account: 'a1' })).toEqual({ accountId: 'a1', inKuinn: false, suppressed: true })
@@ -30,7 +30,7 @@ describe('marketplace listings model', () => {
   })
 
   it('reads each import refusal in plain words, and a 501 as off', () => {
-    expect(importRefusal(err(429, 'RATE_LIMITED', { retryAfter: 7200 }))?.line).toContain('import again in about 2 hours')
+    expect(importRefusal(err(429, 'RATE_LIMITED', { retryAfter: 7200 }))?.line).toContain('read them again in about 2 hours')
     expect(importRefusal(err(409, 'AUTH_EXPIRED'))).toMatchObject({ testId: 'import-reconnect', link: { to: '/marketplaces' } })
     expect(importRefusal(err(404, 'NOT_FOUND'))?.testId).toBe('import-no-account')
     expect(importRefusal(err(422, 'VALIDATION_FAILED'))?.testId).toBe('import-amazon-only')
@@ -43,7 +43,7 @@ describe('marketplace listings model', () => {
     expect(importJobView({ status: 'queued' })?.working).toBe(true)
     expect(importJobView({ status: 'running' })?.working).toBe(true)
     expect(importJobView({ status: 'succeeded' })?.line).not.toMatch(/all/i)
-    expect(importJobView({ status: 'partial' })?.title).toBe('Import finished with gaps')
+    expect(importJobView({ status: 'partial' })?.title).toBe('Finished reading, with gaps')
     expect(importJobView({ status: 'failed', error: { error_code: 'AUTH_EXPIRED' } as never })?.line).toContain('sign in again')
     expect(importJobView(null)).toBeNull()
   })

@@ -118,7 +118,7 @@ describe('Read sizes from your size chart photo (SI12)', () => {
     post.mockReturnValue(refusal(503, 'AI_CREDIT_EXHAUSTED'))
     setup()
     await userEvent.click(screen.getByTestId('size-chart-read-start'))
-    expect(await screen.findByText('AI drafting is paused. Your work is saved.')).toBeTruthy()
+    expect(await screen.findByText('AI is paused. Your work is saved.')).toBeTruthy()
     expect(markAiPaused).toHaveBeenCalled()
     expect(fetchProduct).not.toHaveBeenCalled()
   })

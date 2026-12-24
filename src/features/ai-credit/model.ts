@@ -17,9 +17,10 @@ import type { ErrorCode, Me } from '@/api/types'
 export const AI_PAUSED_CODES = ['AI_CREDIT_EXHAUSTED', 'AI_PROVIDER_KEY_INVALID'] as const satisfies readonly ErrorCode[]
 
 /** The one sentence everywhere the pause shows (banner, disabled generate buttons). */
-export const AI_PAUSED_TEXT = 'AI drafting is paused. Your work is saved.'
+export const AI_PAUSED_TEXT = 'AI is paused. Your work is saved.'
 /** Tooltip on a generate button while paused. */
-export const AI_PAUSED_REASON = 'AI drafting is paused. It starts again once AI is back, and your products and drafts are saved.'
+export const AI_PAUSED_NEXT = 'Try again once it is back. Your products and listings are saved.'
+export const AI_PAUSED_REASON = `AI is paused. ${AI_PAUSED_NEXT}`
 
 export function isAiPausedError(e: unknown): boolean {
   return isApiError(e) && (AI_PAUSED_CODES as readonly string[]).includes(e.type)

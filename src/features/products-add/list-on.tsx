@@ -11,7 +11,7 @@ import { ComingSoon, MARKETPLACES, MarketplaceTile, ROADMAP, RoadmapFoldChip, Un
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
-import { connectLaterText, draftClosedReason, draftOpen, DRAFTS_BEFORE_CONNECT } from '@/features/marketplaces/meta'
+import { connectFirstText, draftClosedReason, draftOpen, DRAFTS_BEFORE_CONNECT } from '@/features/marketplaces/meta'
 import { cn } from '@/lib/utils'
 import { ADAPTER_MARKETPLACES, type Marketplace } from './catalog-model'
 
@@ -160,7 +160,7 @@ export function ListOnPicker({
       <div aria-live="polite">
         {connectLater.map((m) => (
           <p key={m} className="mt-2 text-small text-ink-2" data-testid={`list-on-connect-later-${m}`}>
-            {connectLaterText(m, aiPaused ? 'ai_paused' : 'now')}
+            {connectFirstText(m, aiPaused ? 'ai_paused' : 'now')}
           </p>
         ))}
       </div>

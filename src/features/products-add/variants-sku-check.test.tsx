@@ -98,7 +98,7 @@ describe('Variants grid duplicate SKU check (client feedback 11 Nov, item 3)', (
 })
 
 describe('Variants grid starting sizes (KTEST-E2E-01: chart S, M, L showed S, M, L, XL)', () => {
-  const sizeTags = () => [...screen.getAllByText('variants will be created. We never add one you did not list.', { exact: false })].map((n) => n.textContent)
+  const sizeTags = () => [...screen.getAllByText('variants will be created. Kuinn never adds one you did not list.', { exact: false })].map((n) => n.textContent)
   it('starts with exactly the size chart’s sizes', async () => {
     post.mockImplementation(() => ok({ checked: 3, taken: [] }))
     STYLE['size_chart'] = chart('S', 'M', 'L')

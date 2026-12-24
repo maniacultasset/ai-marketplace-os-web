@@ -352,7 +352,7 @@ describe('marketplace cards', () => {
       true,
     )
     expect(s.byMarketplace.amazon.firstProblem).toEqual({ productId: 'p1', label: 'Needs you · 6 to fix' })
-    expect(problemLabel({ status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted' })).toBe('Publishing failed')
+    expect(problemLabel({ status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted' })).toBe('Sending failed')
     expect(problemLabel({ status: 'published', marketplace_state: 'rejected' })).toBe('Rejected by the marketplace')
   })
   it('not connected and reconnect point to Marketplaces', () => {

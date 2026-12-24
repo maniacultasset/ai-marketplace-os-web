@@ -14,6 +14,7 @@
  * for Amazon (HERO_EXAMPLE.bannedTerm) and Amazon's title limit is 200 characters
  * (HERO_EXAMPLE.limits.amazon). Nothing here claims a feature that is not live: no Flipkart publishing and no invented product data.
  */
+import { STATUS_WORD } from '@/lib/listing-chip'
 import { HERO_EXAMPLE } from './model'
 
 export type ProductId = 'kurta' | 'tee' | 'shirt'
@@ -33,7 +34,7 @@ export interface HeroProduct {
   facts: readonly [{ label: string; value: string }, { label: string; value: string }]
   /** One fact read from the photo, then confirmed by the seller. */
   photoFact: { label: string; value: string }
-  /** The Amazon title the agent drafts; `title` is the one that ships. */
+  /** The Amazon title Kuinn writes first; `title` is the one that ships. */
   draftTitle: string
   title: string
   /**
@@ -192,9 +193,9 @@ export const CHECKS: readonly { id: CheckId; text: string }[] = [
 export const APPROVER = { name: 'Meera', initial: 'M' } as const
 
 export const STATUS_LABEL: Record<Status, string> = {
-  drafting: 'Drafting…',
+  drafting: `${STATUS_WORD.writing}…`,
   checking: 'Checking…',
-  ready: 'Ready to approve',
+  ready: STATUS_WORD.readyToApprove,
   approved: `Approved by ${APPROVER.name}`,
   sent: 'Sent to Amazon',
   live: 'Live on Amazon',

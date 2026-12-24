@@ -4,7 +4,7 @@ import { connectAmazon, disconnectAmazon, fakeControl, LIVE_SKU_PREFIX, noLiveLi
 import { auth, expectNoAlert, RUN, session, V2, waitForJob, waitForScan, watchApi, type PageBody } from './v2-support'
 
 /**
- * V2 Week 2: Marketplace listings (/marketplace-listings): the connect card or the catalog
+ * V2 Week 2: Listings on Amazon (/marketplace-listings): the connect card or the catalog
  * import card, and the list of the seller's Amazon listings as Kuinn last read them. Live
  * backend, no mocks. Nothing here clicks "Bring into Kuinn".
  *
@@ -25,7 +25,7 @@ async function liveAmazon(request: import('@playwright/test').APIRequestContext,
 
 const IMPORT_CALM = '[data-testid="import-cooldown"], [data-testid="import-reconnect"], [data-testid="import-no-account"], [data-testid="import-amazon-only"]'
 
-test.describe('V2 marketplace listings', V2, () => {
+test.describe('V2 listings on Amazon', V2, () => {
   test.afterAll(async ({ request }) => {
     await disconnectAmazon(request)
   })
@@ -36,7 +36,7 @@ test.describe('V2 marketplace listings', V2, () => {
     const hits = watchApi(page, /^\/listing-health\/(snapshots|catalog-imports)/)
 
     await loginAs(page, USERS.acme.owner, '/marketplace-listings')
-    await expect(page.getByRole('heading', { name: 'Marketplace listings are not on for this brand' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Listings on Amazon is not on for this brand' })).toBeVisible()
     expect(await visibleNavIds(page)).not.toContain('marketplace-listings')
     await expectNoAlert(page)
     expect(hits).toEqual([])
@@ -56,11 +56,11 @@ test.describe('V2 marketplace listings', V2, () => {
       const rows = ((await snaps.json()) as PageBody<unknown>).data
 
       await loginAs(page, owner, '/marketplace-listings')
-      await expect(page.getByRole('heading', { level: 1, name: 'Marketplace listings' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Listings on Amazon' })).toBeVisible()
       expect(await visibleNavIds(page)).toContain('marketplace-listings')
       const card = page.getByTestId('import-card')
       if (!amazon) {
-        await expect(card).toContainText('Connect Amazon to import your listings')
+        await expect(card).toContainText(rows.length ? 'Reconnect Amazon to refresh this list' : 'Connect Amazon so Kuinn can read your listings')
         await expect(card.getByRole('link', { name: 'Go to marketplaces' })).toHaveAttribute('href', '/marketplaces')
         await expect(page.getByTestId('import-start')).toHaveCount(0)
       } else if (amazon.status === 'needs_reconnect') {
@@ -79,12 +79,12 @@ test.describe('V2 marketplace listings', V2, () => {
     const { caps } = await session(page.request, USERS.acme.reviewer)
     test.skip(caps.catalog_import_enabled !== true, 'catalog_import_enabled is off for this brand')
     await loginAs(page, USERS.acme.reviewer, '/marketplace-listings')
-    await expect(page.getByRole('heading', { level: 1, name: 'Marketplace listings' })).toBeVisible()
-    await expect(page.getByRole('table', { name: 'Marketplace listings' }).or(page.getByRole('heading', { name: 'No listings read yet' })).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Listings on Amazon' })).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Listings on Amazon' }).or(page.getByRole('heading', { name: 'No listings read yet' })).first()).toBeVisible()
     await expect(page.getByTestId('import-card')).toHaveCount(0)
   })
 
-  test('Import listings from Amazon starts a job and shows it, or says calmly why not', async ({ page }) => {
+  test('Read my Amazon listings starts a job and shows it, or says calmly why not', async ({ page }) => {
     test.setTimeout(240_000)
     test.skip(!FAKE_MARKETPLACE_URL, 'E2E_FAKE_MARKETPLACE_URL is not set')
     let picked: { owner: string; token: string } | null = null
@@ -127,7 +127,7 @@ test.describe('V2 marketplace listings', V2, () => {
     await expect(card.getByTestId('import-job')).toBeVisible()
     const status = await waitForJob(page.request, picked!.token, job_id, 180_000)
     // The job ended: the button is back, and the list reads again.
-    await expect(card.getByTestId('import-start')).toHaveText('Import listings from Amazon', { timeout: 30_000 })
+    await expect(card.getByTestId('import-start')).toHaveText('Read my Amazon listings', { timeout: 30_000 })
     const snaps = await page.request.get('/api/v1/listing-health/snapshots?limit=1', { headers: auth(picked!.token) })
     const any = ((await snaps.json()) as PageBody<unknown>).data.length > 0
     if (status === 'succeeded' && any) await expect(page.getByTestId('live-state').first()).toBeVisible()
@@ -162,7 +162,7 @@ test.describe('V2 marketplace listings', V2, () => {
       }
     })
     await loginAs(page, owner, '/marketplace-listings?kuinn=no')
-    const cell = page.getByRole('table', { name: 'Marketplace listings' }).getByTestId('health-cell').first()
+    const cell = page.getByRole('table', { name: 'Listings on Amazon' }).getByTestId('health-cell').first()
     const asked = page.waitForResponse((r) => r.url().endsWith('/api/v1/listing-health/scans') && r.request().method() === 'POST')
     await cell.getByTestId('check-health').click()
     const res = await asked

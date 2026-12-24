@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { API_URL, ARTIFACTS, BACKEND_DIR, FAKE_MARKETPLACE_URL, resetRateLimits } from './env'
-import { apiLogin, expect, loginAs, loginViaUi, test, USERS } from './fixtures'
+import { ACCOUNT_STATUS, apiLogin, expect, loginAs, loginViaUi, test, USERS } from './fixtures'
 
 const FAKE = FAKE_MARKETPLACE_URL
 const LOGS = ARTIFACTS
@@ -173,7 +173,7 @@ test.describe('marketplaces', () => {
     await expect(success).toBeVisible(ROUND_TRIP)
     await expect(success).toContainText('Amazon connected')
     await expect(success.getByTestId('seller-id')).toHaveText('A1FAKESELLER')
-    await expect(success.getByTestId('account-status')).toHaveText('Connected')
+    await expect(success.getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.active)
     await expect(page).toHaveURL(/\/marketplaces\/connected$/)
     expect(landings).toHaveLength(1)
     expect(new URL(landings[0]!).searchParams.get('pending')).toMatch(/^[A-Za-z0-9_-]{43}$/)
@@ -223,7 +223,8 @@ test.describe('marketplaces', () => {
     await expect(amazon).toHaveAttribute('data-status', 'active')
     await expect(amazon.getByTestId('seller-id')).toHaveText('A1FAKESELLER')
     await page.getByRole('button', { name: 'Show Flipkart details' }).click()
-    await expect(page.getByTestId('marketplace-detail')).toContainText('An owner or admin can connect Flipkart.')
+    // Not open to brands yet, for any role. What a reviewer reads instead of Connect on Amazon is in the revoke test.
+    await expect(page.getByTestId('coming-soon-detail')).toHaveText('Sending to Flipkart is coming soon. Kuinn lists on Amazon for now.')
     await expect(page.getByRole('button', { name: /Connect|Reconnect|Revoke/ })).toHaveCount(0)
     await shot(page, 'reviewer')
 
@@ -240,10 +241,13 @@ test.describe('marketplaces', () => {
     expect(res.status()).toBe(403)
   })
 
-  test('admin sees Connect and Revoke', async ({ page }) => {
+  test('admin sees Reconnect and Revoke on Amazon; Flipkart says Coming soon', async ({ page }) => {
     await loginAs(page, USERS.bharat.admin, '/marketplaces')
-    await expect(page.getByTestId('marketplace-detail').getByRole('button', { name: 'Revoke' })).toBeVisible()
-    await expect(page.getByTestId('marketplace-card-flipkart').getByRole('button', { name: 'Connect Flipkart' })).toBeVisible()
+    const detail = page.getByTestId('marketplace-detail')
+    await expect(detail.getByRole('button', { name: 'Reconnect' })).toBeVisible()
+    await expect(detail.getByRole('button', { name: 'Revoke' })).toBeVisible()
+    await expect(page.getByTestId('coming-soon-flipkart')).toHaveText('Coming soon')
+    await expect(page.getByRole('button', { name: 'Connect Flipkart' })).toHaveCount(0)
   })
 
   test('another seller while Amazon is live: conflict panel, then Try again works after revoking', async ({
@@ -267,7 +271,8 @@ test.describe('marketplaces', () => {
     await page.goto(`${authorize_url}&seller=B1OTHER`)
 
     const conflict = page.getByTestId('connect-conflict')
-    await expect(conflict).toContainText(/This brand already has an? (Amazon )?account connected/, ROUND_TRIP)
+    // Started outside this screen, so the page does not know which marketplace it was.
+    await expect(conflict).toContainText('This brand already has an account connected', ROUND_TRIP)
     await expect(conflict.getByTestId('error-reference')).toBeVisible()
     await shot(page, 'conflict')
 
@@ -308,18 +313,34 @@ test.describe('marketplaces', () => {
 
     const history = page.getByRole('table', { name: 'Marketplace connection history' })
     // Newest first: the row just revoked is the first B1OTHER row (earlier runs leave revoked rows).
-    await expect(history.getByRole('row').filter({ hasText: 'B1OTHER' }).first().getByTestId('account-status')).toHaveText('Revoked')
+    await expect(history.getByRole('row').filter({ hasText: 'B1OTHER' }).first().getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.revoked)
     const accounts = await listAccounts(request, await ownerToken(request))
     expect(accounts.filter((a) => a.marketplace === 'amazon' && a.status !== 'revoked')).toHaveLength(0)
+
+    // With Amazon free again: an admin may connect it, a reviewer is told who can.
+    await loginAs(page, USERS.bharat.admin, '/marketplaces')
+    await expect(card.getByRole('button', { name: 'Connect Amazon' })).toBeVisible()
+    await loginAs(page, USERS.bharat.reviewer, '/marketplaces')
+    await expect(page.getByTestId('marketplace-detail')).toContainText('An owner or admin can connect Amazon.')
+    await expect(page.getByRole('button', { name: /Connect|Reconnect|Revoke/ })).toHaveCount(0)
   })
 
   test('owner connects Flipkart; seller comes from the token reply', async ({ page, context, request }) => {
     await routeCallbackToApi(context)
-    await loginAs(page, USERS.bharat.owner, '/marketplaces')
-    const authorize = page.waitForRequest((r) => r.url().startsWith(`${FAKE}/flipkart/authorize?`))
-    await page.getByTestId('marketplace-card-flipkart').getByRole('button', { name: 'Connect Flipkart' }).click()
-    const url = new URL((await authorize).url())
+    const tokens = await loginAs(page, USERS.bharat.owner, '/marketplaces')
+    // The screen offers no Connect while Flipkart is coming soon, so the same user starts it through the
+    // API and the browser walks the consent, the callback and the confirm page.
+    await expect(page.getByTestId('coming-soon-flipkart')).toBeVisible()
+    const res = await request.post(`${API_URL}/api/v1/marketplaces/connect`, {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+      data: { marketplace: 'flipkart' },
+    })
+    expect(res.status()).toBe(200)
+    const { authorize_url } = (await res.json()) as { authorize_url: string }
+    const url = new URL(authorize_url)
+    expect(`${url.origin}${url.pathname}`).toBe(`${FAKE}/flipkart/authorize`)
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    await page.goto(authorize_url)
 
     await expect(page.getByTestId('connect-success')).toContainText('Flipkart connected', ROUND_TRIP)
     await expect(page.getByTestId('connect-success').getByTestId('seller-id')).toHaveText('A1FAKESELLER')
@@ -351,8 +372,13 @@ test.describe('marketplaces', () => {
     await expect(page.getByText("Couldn't load marketplace accounts")).toBeVisible({ timeout: 20_000 })
     await shot(page, 'error')
     await page.unroute('**/api/v1/marketplaces/accounts**')
-    await page.getByRole('button', { name: 'Try again' }).click()
+    // The accounts and the history below them each say they failed; one Try again brings both back.
+    const accounts = page.getByRole('alert').filter({ hasText: "Couldn't load marketplace accounts" })
+    await accounts.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByTestId('marketplace-card-amazon')).toHaveAttribute('data-status', 'active')
+    const history = page.getByRole('table', { name: 'Marketplace connection history' })
+    await expect(history.getByRole('row').filter({ hasText: ACCOUNT_STATUS.active }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
   })
 
   test('screens: 375px', async ({ page }) => {
@@ -460,7 +486,7 @@ test.describe('marketplaces', () => {
     await loginAs(page, USERS.bharat.admin, '/marketplaces')
     const card = page.getByTestId('marketplace-card-amazon')
     await expect(card).toHaveAttribute('data-status', 'needs_reconnect')
-    await expect(card.getByTestId('account-status')).toHaveText('Reconnect needed')
+    await expect(card.getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.needsReconnect)
     const detail = page.getByTestId('marketplace-detail')
     const alert = detail.getByRole('status').filter({ hasText: 'rejected the token refresh' })
     await expect(alert).toContainText(/Amazon rejected the token refresh (just now|.+ ago)\./)
@@ -477,7 +503,7 @@ test.describe('marketplaces', () => {
     await authorize
     const success = page.getByTestId('connect-success')
     await expect(success).toContainText('Amazon connected', ROUND_TRIP)
-    await expect(success.getByTestId('account-status')).toHaveText('Connected')
+    await expect(success.getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.active)
     const after = (await listAccounts(request, token)).filter((a) => a.marketplace === 'amazon' && a.status !== 'revoked')
     expect(after.map((a) => [a.id, a.status])).toEqual([[account.id, 'active']])
 

@@ -238,7 +238,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
               <p className="mt-1 text-small text-ink-2">
                 {filteredStatus
                   ? 'No items with this status.'
-                  : 'When the agent needs a fact or a marketplace refuses something, it appears here.'}
+                  : 'When Kuinn needs a fact or a marketplace refuses something, it appears here.'}
               </p>
               <Button variant="secondary" size="sm" className="mt-4" asChild>
                 {filteredStatus ? (

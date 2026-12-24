@@ -206,7 +206,7 @@ function headerChip(scene: SceneId, beat: number): { status: ChipStatus; label: 
     case 'import':
       return { status: 'draft', label: 'Imported' }
     case 'draft':
-      return beat >= 4 ? { status: 'draft', label: 'Draft ready' } : { status: 'working', label: 'Drafting' }
+      return beat >= 4 ? { status: 'draft', label: 'Draft ready' } : { status: 'working', label: 'Writing' }
     case 'check':
       return beat >= 6 ? { status: 'needs-you', label: 'Needs a fix' } : { status: 'working', label: 'Checking' }
     case 'fix':
@@ -373,7 +373,7 @@ function Stage({ pos, playing }: { pos: Pos; playing: boolean }) {
               </p>
               <p className="flex items-center gap-2 text-small text-ink-2">
                 <Icon name="spark" size={14} className="text-brand" />
-                Next, the agent drafts the bullets and description
+                Next, Kuinn writes the bullets and description
               </p>
             </div>
           </Panel>

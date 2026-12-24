@@ -9,7 +9,7 @@
  *   GET /listings/{id}                       validation summary (Validation tab)
  *   GET /listings/{id}/history               per-listing history (Activity tab)
  *   GET /listings/{id}/versions              who made, edited and approved each version (Activity tab)
- * Writes: POST /listings/generate ("Draft for …", AddMarketplaceDialog); image upload in the Media tab.
+ * Writes: POST /listings/generate ("Write for …", AddMarketplaceDialog); image upload in the Media tab.
  */
 import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -47,7 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProductImagesCard } from '@/features/analytics-images/images/images-card'
 import { useFixCounts } from '@/features/home-inbox/api'
 import { AutoFixedChip } from '@/features/listing-flow/auto-fix'
-import { DRAFT_HINT, draftLabel } from '@/features/listing-flow/format'
+import { DRAFT_HINT, draftLabel, openListingLabel } from '@/features/listing-flow/format'
 import { currentFindings, dedupeFindings, type ErrorItem } from '@/features/listing-flow/gates'
 import { listingDetailQuery, listingPreviewQuery, useListingHistory, useListingVersions } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
@@ -74,8 +74,7 @@ import {
   variantAxis,
   matrixKey,
   mergeById,
-  OVERALL_CHIP,
-  overallStatus,
+  overallChip,
   sizeOnlyMatrix,
   variantMatrix,
   variantsSubtitle,
@@ -100,10 +99,10 @@ import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel } fro
 const TAB_LABEL: Record<DetailTab, string> = {
   overview: 'Overview',
   variants: 'Variants',
-  media: 'Media',
+  media: 'Photos',
   content: 'Content',
   marketplaces: 'Marketplaces',
-  validation: 'Validation',
+  validation: 'Checks',
   activity: 'Activity',
 }
 
@@ -192,9 +191,9 @@ function PendingSupportedGrid({ detailed }: { detailed?: boolean }) {
 /** The Media tab's images card while the product loads: head, drop zone, two image rows. */
 function ImagesCardSkeleton() {
   return (
-    <Card className="gap-0 py-0" aria-busy="true" aria-label="Loading images">
+    <Card className="gap-0 py-0" aria-busy="true" aria-label="Loading photos">
       <CardHeader className="flex h-12 flex-row items-center justify-between gap-3 border-b py-0 [.border-b]:pb-0">
-        <CardTitle>Images</CardTitle>
+        <CardTitle>Photos</CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-3 p-4 sm:p-5">
         <Skeleton className="h-9 w-40 rounded-control" />
@@ -387,7 +386,7 @@ function LoadedDetail({
   const editing = session.editing
   const p = data.product
   const refreshViews = useRefreshProductViews(productId)
-  const overall = OVERALL_CHIP[overallStatus(Object.values(data.listings), useChipContext())]
+  const overall = overallChip(Object.values(data.listings), useChipContext())
   // The header's one primary action: the first listing a person has to look at, if any.
   const review = data.listingsPending || data.listingsFailed ? undefined : listingsIn(data).find(needsReview)
   const setTab = (t: string) =>
@@ -497,7 +496,7 @@ function LoadedDetail({
           {review ? (
             <Button asChild data-testid="header-review">
               <Link to="/listings/$listingId/review" params={{ listingId: review.id }}>
-                Review {marketplaceName(review.marketplace)}
+                {openListingLabel(marketplaceName(review.marketplace))}
               </Link>
             </Button>
           ) : null}
@@ -536,11 +535,11 @@ function LoadedDetail({
             <ProductImagesCard product={p} />
           </div>
         </TabsContent>
-        <TabsContent value="content">
-          <ContentTab data={data} />
-        </TabsContent>
         <TabsContent value="marketplaces">
           <MarketplaceCards data={data} detailed />
+        </TabsContent>
+        <TabsContent value="content">
+          <ContentTab data={data} />
         </TabsContent>
         <TabsContent value="validation">
           <ValidationTab data={data} />
@@ -671,7 +670,7 @@ function MarketplaceCards({ data, detailed }: { data: DetailData; detailed?: boo
   )
 }
 
-/** The listings read failed: one error with Retry, never "Not listed" or a "Draft for" offer. */
+/** The listings read failed: one error with Retry, never "Not listed" or a "Write for" offer. */
 function ListingsFailed({ data }: { data: DetailData }) {
   return (
     <LaCard pad="none" data-testid="listings-failed">
@@ -780,8 +779,8 @@ function MarketplaceCard({
           {data.isVariant
             ? 'Variants are listed through their style.'
             : data.product.archived_at
-              ? `No listing drafted for this product. ${ARCHIVED_DRAFT_REASON}`
-              : `No listing drafted for this product yet. ${DRAFT_HINT}`}
+              ? `No listing written for this product. ${ARCHIVED_DRAFT_REASON}`
+              : `No listing written for this product yet. ${DRAFT_HINT}`}
         </p>
         {onList ? (
           <div className={CARD_ACTIONS}>
@@ -905,7 +904,7 @@ function MarketplaceCard({
       {busy ? (
         <p className="mt-3 flex items-center gap-2 text-small text-ink-2">
           <Spinner className="size-3.5 shrink-0 text-brand" aria-hidden />
-          {l.status === 'publishing' ? `Sending to ${m.name}…` : 'The agent is drafting this listing.'}
+          {l.status === 'publishing' ? `Sending to ${m.name}…` : 'Kuinn is writing this listing.'}
         </p>
       ) : null}
       <div className={CARD_ACTIONS}>
@@ -926,13 +925,13 @@ function MarketplaceCard({
         ) : chip.status === 'needs-you' || chip.status === 'blocked' ? (
           <Button variant="warn" size="sm" asChild>
             <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-              {chip.status === 'blocked' ? 'See why' : 'Review'}
+              {chip.status === 'blocked' ? 'See why' : openListingLabel(m.name)}
             </Link>
           </Button>
         ) : (
           <Button variant="secondary" size="sm" asChild>
             <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-              Open listing
+              {openListingLabel(m.name)}
             </Link>
           </Button>
         )}
@@ -940,7 +939,7 @@ function MarketplaceCard({
           <>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/listings/$listingId/mapping" params={{ listingId: l.id }}>
-                Field mapping
+                What {m.name} receives
               </Link>
             </Button>
             {live ? (
@@ -1186,7 +1185,7 @@ function NoListings({ data }: { data: DetailData }) {
       <EmptyState
         icon="store"
         title={data.isVariant ? 'Listed through its style' : 'No listings yet'}
-        description={data.isVariant ? 'Open the style to see its listings.' : 'Start a draft with “Draft for …” on the Overview tab.'}
+        description={data.isVariant ? 'Open the style to see its listings.' : 'Choose “Write for …” on the Overview tab.'}
         compact
       />
     </LaCard>
@@ -1214,7 +1213,7 @@ function ContentTab({ data }: { data: DetailData }) {
               <div className={CARD_ACTIONS}>
                 <Button variant="secondary" size="sm" asChild>
                   <Link to="/listings/$listingId/review" params={{ listingId: l.id }}>
-                    Open content
+                    {openListingLabel(marketplaceName(l.marketplace))}
                   </Link>
                 </Button>
               </div>
@@ -1362,28 +1361,27 @@ function ValidationCard({
       )}
       {!pending && rulesPassed && mapping > 0 ? (
         <p className="mt-2 text-small text-pretty text-ink-2" data-testid="validation-mapping-note">
-          The rules passed, but {mapping === 1 ? '1 mapping problem blocks' : `${mapping} mapping problems block`} this version. See
-          every check for what to fix.
+          {marketplaceName(listing.marketplace)} would refuse this version. See what to fix.
         </p>
       ) : !pending && rulesPassed && mappingErrors == null ? (
         <p className="mt-2 text-small text-pretty text-ink-2" data-testid="validation-mapping-unknown">
-          The rules passed, but the marketplace mapping could not be loaded. See every check for the details.
+          The rule checks passed, but Kuinn could not read what {marketplaceName(listing.marketplace)} would receive. Open the listing to check.
         </p>
       ) : !pending && marketplace ? (
         <p className="mt-2 text-small text-ink-2" data-testid="validation-marketplace-note">
-          The rules passed, but the marketplace check blocks this version. See every check for what to fix.
+          This version can’t go to {marketplaceName(listing.marketplace)} yet. See what to fix.
         </p>
       ) : !pending && held ? (
         <p className="mt-3 text-small text-pretty text-ink-2" data-testid="validation-held">
           {openIssues > 0
-            ? `The rules passed. ${openIssues} open ${openIssues === 1 ? 'issue still needs' : 'issues still need'} you.`
-            : `The rules passed, but the listing is ${listing.status === 'blocked' ? 'blocked' : 'failed'}. Open it to see why.`}
+            ? `The rule checks passed. ${openIssues} open ${openIssues === 1 ? 'issue still needs' : 'issues still need'} you.`
+            : `The rule checks passed, but the listing is ${listing.status === 'blocked' ? 'blocked' : 'failed'}. Open it to see why.`}
         </p>
       ) : null}
       <div className={CARD_ACTIONS}>
         <Button variant="secondary" size="sm" asChild>
           <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
-            See every check
+            {openListingLabel(marketplaceName(listing.marketplace))}
           </Link>
         </Button>
       </div>
@@ -1402,7 +1400,7 @@ function ValidationTab({ data }: { data: DetailData }) {
     <div className="flex flex-col gap-4">
       <Can action="listing:edit">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile border border-line bg-surface px-4 py-3">
-          <p className="text-small text-ink-2">Run this product against the current marketplace rules without drafting anything.</p>
+          <p className="text-small text-ink-2">Check this product against today’s marketplace rules. Nothing is written or sent.</p>
           <Button variant="secondary" size="sm" asChild>
             <Link to="/rules/check" search={{ product: data.product.id }} data-testid="check-rules">
               Check against rules
@@ -1478,7 +1476,7 @@ function HistoryList({
       ) : h.rows.length === 0 ? (
         // This list records people's reviews and edits, and Kuinn's fixes; drafting is on the card above.
         <p className="mt-1 text-small text-ink-2">
-          No reviews or edits yet. Drafted <RelativeTime iso={listing.created_at} />.
+          No reviews or edits yet. Started <RelativeTime iso={listing.created_at} />.
         </p>
       ) : (
         <ol className="mt-1 flex flex-col">

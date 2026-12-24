@@ -47,7 +47,7 @@ describe('resolutionHeadline: one calm line per state', () => {
 
   it('fix_ready asks a teammate to approve before it is sent', () => {
     const h = headline({ state: 'fix_ready' })
-    expect(h.title).toBe('Fix ready: approve to resend')
+    expect(h.title).toBe('Fix ready: approve to send again')
     expect(h.line).toMatch(/teammate who did not make the change approves it/)
     expect(h.working).toBe(false)
   })
@@ -56,7 +56,7 @@ describe('resolutionHeadline: one calm line per state', () => {
     const h = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true })
     expect(h.line).toBe('Kuinn changed the text. You can approve it, then it is sent again.')
     const paused = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true, publishingPaused: true })
-    expect(paused.line).toBe('Kuinn changed the text. You can approve it. Publishing to Amazon is paused for now, so nothing is sent.')
+    expect(paused.line).toBe('Kuinn changed the text. You can approve it. Sending to Amazon is paused for now, so nothing is sent.')
   })
 
   it('needs_you', () => {
@@ -221,7 +221,7 @@ describe('resolutionAction and helpers', () => {
 describe('QA 2026-11-09: truthful resolution copy', () => {
   it('an inactive listing is on the marketplace, not "waiting to confirm"', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive' })
-    expect(h.title).toBe('On Amazon, not buyable yet')
+    expect(h.title).toBe('On Amazon, but cannot be bought yet')
     expect(h.line).not.toContain('Waiting')
   })
   it('a reviewer is not told the answer is theirs to give', () => {

@@ -1,5 +1,5 @@
 /**
- * "Draft for <marketplace>" (p14 Next, p12 lanes, product detail; "List on" until the 11 Nov Chrome
+ * "Write for <marketplace>" (p14 Next, p12 lanes, product detail; "List on" until the 11 Nov Chrome
  * pass read it as a send): POST /listings/generate with an
  * Idempotency-Key, then the agent run for the returned job. Shown only to roles that hold
  * `listing:generate` (owner, operator) and only for a marketplace the API supports. Flipkart stays
@@ -18,14 +18,14 @@ import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { toastError } from '@/lib/toast'
 import { useListOn } from './api'
-import { DRAFT_HINT, draftLabel, mpName } from './format'
+import { DRAFT_HINT, draftLabel, mpName, WRITING_BUDGET_TEXT } from './format'
 
 /** One sentence for a refused generate, or null to fall back to the generic error toast. */
 export function generateRefusal(error: unknown): string | null {
   if (!isApiError(error)) return null
-  if (error.type === 'LISTING_BUSY') return 'The agent is already working on this listing.'
+  if (error.type === 'LISTING_BUSY') return 'Kuinn is already working on this listing.'
   if (error.type === 'INVALID_STATUS_TRANSITION') return 'This product already has a listing on this marketplace. Open it instead.'
-  if (error.type === 'BUDGET_EXCEEDED') return 'The daily generation budget is spent. Try again later.'
+  if (error.type === 'BUDGET_EXCEEDED') return WRITING_BUDGET_TEXT
   if (error.status === 422) {
     const { fields } = mapGenerateErrors(error.details)
     return fields.category ?? fields.product ?? fields.instructions ?? null
@@ -80,7 +80,7 @@ export function ListOnButton({
             if (isAiPausedError(e)) return
             const msg = generateRefusal(e)
             if (msg) toastError(e, msg)
-            else toastError(e, `Couldn’t start the ${mpName(marketplace)} draft`)
+            else toastError(e, `Kuinn couldn’t start writing for ${mpName(marketplace)}`)
           },
         })
       }

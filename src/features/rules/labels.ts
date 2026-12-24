@@ -1,4 +1,5 @@
 import type { Schema } from '@/api/types'
+import { fieldLabel as plainFieldName } from '@/features/listing-flow/format'
 
 export type Rule = Schema<'RuleOut'>
 export type RuleType = Rule['rule_type']
@@ -64,6 +65,9 @@ export const RULE_TYPE_INFO: Record<RuleType, { label: string; checks: string }>
 export function ruleTypeLabel(t: string): string {
   return RULE_TYPE_INFO[t as RuleType]?.label ?? t
 }
+
+/** The field in plain words, as the review screen names it ("content.title" → "Title"). */
+export const plainField = (field: string): string => (field === '*' ? fieldLabel(field) : plainFieldName(field))
 
 /** `*` targets every text field of the listing. */
 export function fieldLabel(field: string): string {

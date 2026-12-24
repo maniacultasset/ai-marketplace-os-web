@@ -26,7 +26,7 @@ import { HealthLink } from '@/features/listing-health/health-link'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
-import { contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
+import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { NOT_BUYABLE_NEXT } from '@/lib/listing-chip'
@@ -34,7 +34,7 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useListingResolution, useListingStatus, useProductListings } from './api'
-import { clock, mpName } from './format'
+import { clock, mpName, openListingLabel } from './format'
 import { plural } from './gates'
 import { ListOnButton } from './list-on'
 import { liveProof, maskId, type Proof } from './proof'
@@ -95,7 +95,7 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
         line: `${mp} confirmed ${confirmedWhat(p.variants)} at ${clock(p.confirmedAt)}.`,
       }
     case 'unconfirmed':
-      return { title: `${mp} reports ${title} live`, line: `We can’t confirm it yet: ${p.missing.join(', ')}.` }
+      return { title: `${mp} reports ${title} live`, line: `Kuinn can’t confirm it yet: ${p.missing.join(', ')}.` }
     case 'partial':
       return {
         title: `${title} is only partly live on ${mp}`,
@@ -103,7 +103,7 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
       }
     case 'not-buyable':
       return {
-        title: `${title} is on ${mp}, not buyable yet`,
+        title: `${title} is on ${mp} but cannot be bought yet`,
         line: mp === 'Amazon' ? NOT_BUYABLE_NEXT : `${mp} has the product page but is not selling it yet. Check its seller portal, then check status here.`,
       }
     case 'waiting':
@@ -204,7 +204,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           {proof.state === 'not-sent' ? (
             <Button variant="secondary" asChild>
               <Link to="/listings/$listingId/review" params={{ listingId: listing.id }} data-testid="live-open-review">
-                {approvedPaused ? 'Open the listing' : 'Review and approve'}
+                {approvedPaused ? openListingLabel(mp) : 'Review and approve'}
               </Link>
             </Button>
           ) : null}
@@ -239,7 +239,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <LaCard data-testid="proof">
-          <h3 className="text-h3 text-ink">{proof.state === 'live' ? 'Proof we hold' : 'What we hold so far'}</h3>
+          <h3 className="text-h3 text-ink">{proof.state === 'live' ? 'Proof it is live' : 'Proof so far'}</h3>
           {subs.isPending || product.isPending ? (
             // One row per proof line (7), term and value, so the list lands without a jump.
             <div className="mt-4 grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-2" aria-hidden>
@@ -284,7 +284,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                   ),
                 },
                 {
-                  term: 'Submitted',
+                  term: 'Sent',
                   value: proof.latest ? `${proof.sentAt ? clock(proof.sentAt) : 'Queued'} · attempt ${proof.attempt}` : <span className="text-ink-2">Not yet</span>,
                 },
                 { term: 'Confirmed', value: proof.confirmedAt ? clock(proof.confirmedAt) : <span className="text-ink-2">Not yet</span> },
@@ -294,7 +294,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           {proof.state !== 'live' && runJob && (listing.status === 'publishing' || (listing.status === 'approved' && !paused)) ? (
             <Button variant="link" size="sm" className="mt-3" asChild>
               <Link to="/runs/$runId" params={{ runId: runJob }}>
-                Watch the publish run
+                Watch it being sent
               </Link>
             </Button>
           ) : null}
@@ -321,7 +321,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                   return (
                     <Button key={m.id} variant="secondary" asChild>
                       <Link to="/listings/$listingId/review" params={{ listingId: existing.id }}>
-                        Open {m.name}
+                        {openListingLabel(m.name)}
                       </Link>
                     </Button>
                   )
@@ -397,7 +397,7 @@ function WhatKuinnDid({ listing, marketplaceState }: { listing: ListingDetail; m
   )
 }
 
-/** "What the agent did for you": only what the version and history prove. */
+/** "How this listing was written": only what the version and history prove. */
 function AgentDid({ listing }: { listing: ListingDetail }) {
   const history = useListingHistory(listing.id)
   const c = listing.content
@@ -405,19 +405,17 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   const approved = history.rows.find((e) => e.action === 'listing.approved')
   const edits = history.rows.filter((e) => e.action === 'listing.edited').length
   const regen = history.rows.filter((e) => e.action === 'listing.regenerate_requested' || (e.action === 'listing.rejected' && e.after?.['status'] === 'generating')).length
-  const author = contentAuthor(history.rows, !history.hasNextPage)
+  // An unread or half-read history proves no writer, so the line then names none.
+  const author = history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage)
+  const adopted = broughtIn(history.rows)
+  const firstText = adopted ? `The first text came from your ${mpName(listing.marketplace)} listing` : !history.error && !history.hasNextPage ? 'Kuinn wrote the first draft' : null
+  const byTeam = 'Your team made the last change to this text'
   const items: { text: string; tone: DotTone }[] = []
-  if (c)
-    items.push({
-      tone: 'ok',
-      text:
-        author === 'agent'
-          ? `Wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
-          : author === 'team'
-            ? 'Wrote the first draft. Your team made the last change to this text'
-            : 'Wrote the first draft',
-    })
-  if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `Chose ${plural(c.keywords.search_terms.length, 'search term')}` })
+  let writer = firstText
+  if (author === 'team') writer = firstText ? `${firstText}. ${byTeam}` : byTeam
+  else if (author === 'agent' && c && firstText && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
+  if (c && writer) items.push({ tone: 'ok', text: writer })
+  if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `${adopted ? 'Has' : 'Chose'} ${plural(c.keywords.search_terms.length, 'search term')}` })
   if (v && v.listing_version_id === listing.current_version_id)
     items.push(
       v.passed
@@ -431,14 +429,14 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   if (approved) items.push({ tone: 'ok', text: `Waited for approval (approved ${clock(approved.occurred_at)})` })
   return (
     <LaCard data-testid="agent-did">
-      <h3 className="text-h3 text-ink">What the agent did for you</h3>
+      <h3 className="text-h3 text-ink">How this listing was written</h3>
       {history.isPending ? (
         <div className="mt-4 flex flex-col gap-2" aria-hidden>
           <Skeleton className="h-4" />
           <Skeleton className="h-4 w-3/4" />
         </div>
       ) : items.length ? (
-        <Timeline className="mt-4" label="What the agent did">
+        <Timeline className="mt-4" label="How this listing was written">
           {items.map((t) => (
             <TimelineItem key={t.text} tone={t.tone}>
               <span className="text-ink">{t.text}</span>

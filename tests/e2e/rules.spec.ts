@@ -37,7 +37,8 @@ async function pickOption(page: Page, trigger: ReturnType<Page['getByLabel']>, n
 }
 
 const table = (page: Page) => page.getByRole('table', { name: 'Rules' })
-const bodyRows = (page: Page) => table(page).locator('tbody tr')
+/** Rows of a loaded table: while it loads (aria-busy) its rows are placeholders that open nothing. */
+const bodyRows = (page: Page) => table(page).and(page.locator('table:not([aria-busy])')).locator('tbody tr')
 
 test.describe('rules list', () => {
   test('any role lists rules; marketplace filter is server-side, in the URL and survives reload', async ({ page }) => {
@@ -82,7 +83,8 @@ test.describe('rules list', () => {
 
     await input.fill('zz_no_such_category')
     await input.press('Enter')
-    await expect(page.getByText('No rules match these filters')).toBeVisible()
+    // The phone cards hold the same empty state, hidden at this width: a person sees it once.
+    await expect(page.getByRole('heading', { name: 'No rules match these filters', exact: true })).toHaveCount(1)
     await shot(page, 'empty')
     await page.getByRole('button', { name: 'Reset filters' }).first().click()
     await expect(page).not.toHaveURL(/category=/)
@@ -129,7 +131,7 @@ test.describe('rules list', () => {
   const MISSING_RULE = '11111111-1111-4111-8111-111111111111'
 
   test('deep-linked sheet shows the list error and reference when GET /rules fails', async ({ page }) => {
-    await loginAs(page, USERS.acme.owner, '/')
+    await loginAs(page, USERS.acme.owner, '/account')
     await page.route('**/api/v1/rules?*', (route) => route.fulfill(fail500('req-rules-500')))
     await page.goto(`/rules?rule=${MISSING_RULE}`)
     const sheet = page.getByTestId('rule-sheet')
@@ -145,7 +147,7 @@ test.describe('rules list', () => {
   })
 
   test('deep-linked sheet stops loading and shows the error when a later page fails', async ({ page }) => {
-    await loginAs(page, USERS.acme.owner, '/')
+    await loginAs(page, USERS.acme.owner, '/account')
     // Page 1 is the real response but claims more pages; the next page then fails.
     await page.route('**/api/v1/rules?*', async (route) => {
       if (route.request().url().includes('cursor=')) return route.fulfill(fail500('req-rules-page2'))
@@ -161,6 +163,16 @@ test.describe('rules list', () => {
     await page.unroute('**/api/v1/rules?*')
   })
 })
+
+/** The other attributes Amazon's kurta set rules ask for; with these filled only the test's own fault is left. */
+const KURTA_ATTRS = [
+  ['style', 'Straight'],
+  ['fit', 'Regular'],
+  ['kurta_type', 'Straight'],
+  ['neckline', 'Round Neck'],
+  ['pattern', 'Solid'],
+  ['sleeve_length', 'Three-Quarter Sleeve'],
+] as const
 
 test.describe('rules dry run', () => {
   async function fillDraft(page: Page, opts: { marketplace: string; category: string; title: string }) {
@@ -186,6 +198,7 @@ test.describe('rules dry run', () => {
     await fillDraft(page, { marketplace: 'Amazon', category: 'ethnic_wear_kurta_sets', title: 'A'.repeat(221) })
     await addAttr(page, 0, 'color', 'indigo')
     await addAttr(page, 1, 'fabric_type', 'cotton')
+    for (const [i, [key, value]] of KURTA_ATTRS.entries()) await addAttr(page, i + 2, key, value)
 
     const resp = page.waitForResponse((r) => r.url().endsWith('/api/v1/rules/dry-run'))
     await page.getByTestId('run-dry-run').click()
@@ -499,7 +512,9 @@ test.describe('rules responsive', () => {
 
   test('375px dark: list and dry run fit without horizontal scroll', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/rules')
-    await expect(bodyRows(page).first()).toBeVisible()
+    // Below 1024px the table turns into cards.
+    await expect(page.getByTestId('rule-card').first()).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Rules' })).toBeHidden()
     const noHScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     expect(await noHScroll()).toBe(true)
     await shot(page, 'mobile-list')
@@ -511,9 +526,15 @@ test.describe('rules responsive', () => {
     await page.getByTestId('add-attribute').click()
     await page.getByTestId('attr-key-0').fill('color')
     await page.getByTestId('attr-value-0').fill('indigo')
+    for (const [i, [key, value]] of KURTA_ATTRS.entries()) {
+      await page.getByTestId('add-attribute').click()
+      await page.getByTestId(`attr-key-${i + 1}`).fill(key)
+      await page.getByTestId(`attr-value-${i + 1}`).fill(value)
+    }
     expect(await noHScroll()).toBe(true)
     await page.getByTestId('run-dry-run').click()
     await expect(page.getByTestId('dry-run-verdict')).toHaveText('Fail')
+    await expect(page.getByTestId('dry-run-issue')).toHaveCount(1)
     await expect(page.getByTestId('dry-run-issue').first()).toHaveAttribute('data-field', 'attributes.fabric_type')
     await page.waitForTimeout(400)
     expect(await noHScroll()).toBe(true)
@@ -522,8 +543,9 @@ test.describe('rules responsive', () => {
     // MISSING_ATTRIBUTE: "Edit field" adds a row with that key and focuses its value.
     const group = page.getByTestId('dry-run-issues').locator('> li').filter({ hasText: 'fabric_type' })
     await group.getByRole('button', { name: 'Edit field' }).click()
-    await expect(page.getByTestId('attr-key-1')).toHaveValue('fabric_type')
-    await expect(page.getByTestId('attr-value-1')).toBeFocused()
+    const added = KURTA_ATTRS.length + 1
+    await expect(page.getByTestId(`attr-key-${added}`)).toHaveValue('fabric_type')
+    await expect(page.getByTestId(`attr-value-${added}`)).toBeFocused()
     await page.keyboard.type('cotton')
     await page.getByTestId('run-dry-run').click()
     await expect(page.getByTestId('dry-run-verdict')).toHaveText('Pass')

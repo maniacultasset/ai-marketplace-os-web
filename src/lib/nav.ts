@@ -12,6 +12,7 @@ import type { IconName } from '@/components/la/icons'
 import type { Schema } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
 import { useCapabilityProbe } from '@/hooks/use-capabilities'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { useCan, type Policy } from '@/lib/permissions'
 
 export interface NavItem {
@@ -52,8 +53,8 @@ export type NavSection = 'Main' | 'Platform'
 export const NAV_SECTIONS: readonly NavSection[] = ['Main', 'Platform']
 
 /**
- * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Monitoring and Marketplace
- * listings (V2, each only while it is on for the brand), Marketplaces, Activity, Settings; then
+ * Sidebar order = hi-fi order: Home, Products, Add products, Inbox, Monitoring and Listings on
+ * Amazon (V2, each only while it is on for the brand), Marketplaces, Activity, Settings; then
  * Platform (platform admins only).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -90,7 +91,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     action: 'product:import',
     placement: 'main',
     keywords: ['new', 'create', 'upload', 'csv', 'bulk', 'import'],
-    description: 'Guided form or bulk spreadsheet',
+    description: 'Guided form or a spreadsheet upload',
     // /products/new is retired (it redirects to /add/guided). /imports/new is the Imports area's upload.
     activeFor: ['/imports/new'],
   },
@@ -123,13 +124,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // V2 Week 2 catalog import and Bring into Kuinn. Draft pending the team's flow review.
     id: 'marketplace-listings',
     section: 'Main',
-    label: 'Marketplace listings',
+    label: LISTINGS_ON_AMAZON,
     to: '/marketplace-listings',
     icon: 'download',
     action: 'tenant:read',
     tenantFlag: 'catalog_import_enabled',
     placement: 'main',
-    keywords: ['amazon', 'import', 'existing', 'catalog', 'adopt', 'bring into kuinn'],
+    keywords: ['marketplace listings', 'amazon', 'import', 'existing', 'catalog', 'adopt', 'bring into kuinn'],
     description: 'Your Amazon listings, including the ones Kuinn did not create',
   },
   {
@@ -152,7 +153,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     action: 'tenant:read',
     placement: 'main',
     keywords: ['history', 'log', 'agent'],
-    description: 'What the agent and your team did',
+    description: 'What Kuinn and your team did',
   },
   {
     id: 'settings',

@@ -37,15 +37,15 @@ const row = (over: Partial<Listing>): Listing =>
   }) as Listing
 
 describe('listing chip while Amazon publishing is paused', () => {
-  it('an approved Amazon listing says Approved · publishing paused, never Ready to list', () => {
+  it('an approved Amazon listing says Approved · publishing paused, never Approved, not sent', () => {
     expect(listingChip(row({}), PAUSED)).toEqual({ status: 'paused', label: APPROVED_PAUSED_LABEL })
-    expect(APPROVED_PAUSED_LABEL).toBe('Approved · publishing paused')
+    expect(APPROVED_PAUSED_LABEL).toBe('Approved · sending paused')
   })
 
   it('publishing on, another marketplace, or another status: the chip is unchanged', () => {
-    expect(listingChip(row({})).label).toBe('Ready to list')
-    expect(listingChip(row({}), { amazonPublishingPaused: false }).label).toBe('Ready to list')
-    expect(listingChip(row({ marketplace: 'flipkart' }), PAUSED).label).toBe('Ready to list')
+    expect(listingChip(row({})).label).toBe('Approved, not sent')
+    expect(listingChip(row({}), { amazonPublishingPaused: false }).label).toBe('Approved, not sent')
+    expect(listingChip(row({ marketplace: 'flipkart' }), PAUSED).label).toBe('Approved, not sent')
     expect(listingChip(row({ status: 'validated' }), PAUSED).label).toBe('Ready to approve')
     expect(listingChip(row({ status: 'published', marketplace_state: 'live' }), PAUSED).label).toBe('Live')
   })
@@ -55,7 +55,7 @@ describe('Products list and product overview card', () => {
   it('a product whose Amazon listing is approved is Publishing paused, in In progress, not Needs you', () => {
     const o = overallStatus([row({})], PAUSED)
     expect(o).toBe('paused')
-    expect(OVERALL_CHIP[o]).toEqual({ status: 'paused', label: 'Publishing paused' })
+    expect(OVERALL_CHIP[o]).toEqual({ status: 'paused', label: 'Sending paused' })
     expect(bucketOf(o)).toBe('progress')
     expect(cellChip(row({}), PAUSED).label).toBe(APPROVED_PAUSED_LABEL)
   })
@@ -83,7 +83,7 @@ describe('Home', () => {
       { tasks: { n: 0, more: false }, issues: { n: 0, more: false }, approve: 0, publish: 0, paused: 2, snapshotComplete: true },
       1000,
     )
-    expect(t).toMatchObject({ value: '0', caption: 'Nothing needs you right now.', aside: '2 listings approved · publishing paused.' })
+    expect(t).toMatchObject({ value: '0', caption: 'Nothing needs you right now.', aside: '2 listings approved · sending paused.' })
     expect(t.caption).not.toMatch(/publish/i)
   })
 
@@ -123,7 +123,7 @@ describe('agent run screen', () => {
 
   it('the send step of an approved listing says publishing is paused', () => {
     const steps = runSteps({ job: null, listing: row({}), publishingPaused: true })
-    expect(steps.find((s) => s.id === 'submit')).toMatchObject({ state: 'todo', sub: 'Publishing paused' })
+    expect(steps.find((s) => s.id === 'submit')).toMatchObject({ state: 'todo', sub: 'Sending paused' })
     expect(runSteps({ job: null, listing: row({}) }).find((s) => s.id === 'submit')?.sub).toBeUndefined()
   })
 })
@@ -138,18 +138,18 @@ describe('listing live screen', () => {
   })
 
   it('publishing on: the old line', () => {
-    expect(notSentHero('Kurta set', 'Amazon').line).toBe('It goes out after a person approves it and it is published.')
+    expect(notSentHero('Kurta set', 'Amazon').line).toBe('Nothing goes to Amazon yet. A person approves it first, then sends it.')
   })
 })
 
 describe('resolution card and Inbox', () => {
   const fixReady = { state: 'fix_ready' as const, attempts: [], cycles_used: 1, max_cycles: 3 as const }
 
-  it('paused: a fix is approved, never "approve to resend"', () => {
+  it('paused: a fix is approved, never "approve to send again"', () => {
     const h = resolutionHeadline(fixReady, { marketplace: 'amazon', publishingPaused: true })
     expect(h.title).toBe('Fix ready to approve')
-    expect(`${h.title} ${h.line}`).not.toMatch(/resend|sent again/)
-    expect(resolutionHeadline(fixReady, { marketplace: 'amazon' }).title).toBe('Fix ready: approve to resend')
+    expect(`${h.title} ${h.line}`).not.toMatch(/resend|sent again|send again/)
+    expect(resolutionHeadline(fixReady, { marketplace: 'amazon' }).title).toBe('Fix ready: approve to send again')
   })
 
   it('paused: an account task does not promise a send', () => {

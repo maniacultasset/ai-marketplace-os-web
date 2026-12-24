@@ -146,10 +146,10 @@ describe('Guided form: ticked before it is connected', () => {
   it('says a draft can be written now only while one can start', async () => {
     suggestOn = true
     setup(['amazon'])
-    expect(line()).toMatch(/^Amazon is ticked so Kuinn can write a draft now\. You connect Amazon before it is sent\./)
+    expect(line()).toMatch(/^You can add products before you connect Amazon\. Sending needs a connection\./)
     // The product then saves with no category, so no draft starts until one is chosen.
     await userEvent.click(screen.getByRole('switch'))
-    expect(line()).toMatch(/^Amazon is ticked\. Choose a category after you save, then start the draft\. You connect Amazon before it is sent\./)
+    expect(line()).toMatch(/^Amazon is ticked\. Choose a category after you save, then ask for the listing\. You connect Amazon before it is sent\./)
     await userEvent.click(screen.getByRole('switch'))
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     await userEvent.click(screen.getByTestId('category-not-listed'))
@@ -159,7 +159,7 @@ describe('Guided form: ticked before it is connected', () => {
   it('says AI drafting is paused, as the button does', () => {
     aiPaused = true
     setup(['amazon'])
-    expect(line()).toMatch(/^Amazon is ticked\. AI drafting is paused, so start the draft once it is back\./)
+    expect(line()).toMatch(/^Amazon is ticked\. AI is paused, so ask for the listing once it is back\./)
     expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
   })
 })

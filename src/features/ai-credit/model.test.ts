@@ -16,7 +16,7 @@ describe('isAiPausedError', () => {
 
 describe('pause copy', () => {
   it('promises no person, only that drafting resumes', () => {
-    expect(AI_PAUSED_REASON).toBe('AI drafting is paused. It starts again once AI is back, and your products and drafts are saved.')
+    expect(AI_PAUSED_REASON).toBe('AI is paused. Try again once it is back. Your products and listings are saved.')
     expect(AI_PAUSED_REASON).not.toMatch(/team|—/)
   })
 })

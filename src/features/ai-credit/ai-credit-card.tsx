@@ -39,7 +39,7 @@ function useResumeAi() {
       qc.setQueryData(keys.aiCredit(), data)
       // Every brand's /auth/me ai_paused follows the row.
       void qc.invalidateQueries({ queryKey: keys.me() })
-      toast.success('AI resumed', { description: 'New drafts can start again. The credit floor is still checked.' })
+      toast.success('AI resumed', { description: 'Writing can start again. The credit floor is still checked.' })
     },
   })
 }
@@ -64,7 +64,7 @@ export function AiCreditCard() {
         icon="spark"
         iconTone="brand"
         title="AI credit"
-        sub="Shared by every brand. When it runs low, drafting pauses and work stays saved."
+        sub="Shared by every brand. When it runs low, writing pauses and work stays saved."
         action={
           credit.data ? (
             <Button

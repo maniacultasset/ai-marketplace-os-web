@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { detailSearch } from './detail-tabs'
+import { DETAIL_TABS, detailSearch } from './detail-tabs'
 
 describe('product page deep links (prod QA 9 Nov, item 13)', () => {
   it('opens every tab by ?tab=, Validation included; an unknown tab falls back to Overview', () => {
     expect(detailSearch.parse({ tab: 'validation' })).toEqual({ tab: 'validation' })
     expect(detailSearch.parse({ tab: 'activity' })).toEqual({ tab: 'activity' })
     expect(detailSearch.parse({ tab: 'nope' })).toEqual({ tab: undefined })
+  })
+
+  it('puts Content and Checks after Marketplaces; the ids in the URL never change', () => {
+    expect(DETAIL_TABS).toEqual(['overview', 'variants', 'media', 'marketplaces', 'content', 'validation', 'activity'])
   })
 
   it('opens the editor at the barcode or an attribute by ?edit=; a malformed value is dropped', () => {

@@ -5,6 +5,7 @@
  * live), never from our `published` status alone (hi-fi build rule: "Live means confirmed").
  */
 import type { ChipStatus } from '@/components/la/status-chip'
+import { MARKETPLACES } from '@/components/la/marketplace'
 import type { Schema } from '@/api/types'
 
 type ListingStatus = Schema<'ListingStatus'>
@@ -15,34 +16,60 @@ export interface ChipView {
   label: string
 }
 
-const BY_MARKETPLACE: Record<MarketplaceState, ChipView> = {
-  not_submitted: { status: 'working', label: 'Working' },
-  processing: { status: 'working', label: 'Processing' },
-  pending_review: { status: 'working', label: 'In marketplace review' },
-  live: { status: 'live', label: 'Live' },
-  partially_live: { status: 'partly-live', label: 'Partly live' },
+/**
+ * The words for a listing's status (docs/DESIGN.md "Words"). Every map of listing states takes its
+ * words from here, so one listing never reads two ways on two screens.
+ */
+export const STATUS_WORD = {
+  draft: 'Draft',
+  writing: 'Writing',
+  readyToApprove: 'Ready to approve',
+  hasWarnings: 'Has warnings',
+  approvedNotSent: 'Approved, not sent',
+  sending: 'Sending',
+  inReview: 'In marketplace review',
+  live: 'Live',
+  partlyLive: 'Partly live',
+  liveNotBuyable: 'Live but cannot be bought',
+  needsYou: 'Needs you',
+  blocked: 'Blocked',
+  paused: 'Paused',
+  rejected: 'Rejected',
+  failed: 'Failed',
+  removed: 'Removed',
+} as const
+
+/** Sent, and the marketplace has not answered yet: "Waiting for Amazon". */
+export const waitingFor = (marketplace?: string) =>
+  `Waiting for ${MARKETPLACES.find((m) => m.id === marketplace)?.name ?? 'the marketplace'}`
+
+/** Published listings. `not_submitted` and `processing` have no answer yet: `waitingFor` words them. */
+const BY_MARKETPLACE: Record<Exclude<MarketplaceState, 'not_submitted' | 'processing'>, ChipView> = {
+  pending_review: { status: 'working', label: STATUS_WORD.inReview },
+  live: { status: 'live', label: STATUS_WORD.live },
+  partially_live: { status: 'partly-live', label: STATUS_WORD.partlyLive },
   // SI9: published and inactive = Amazon has the product page (ASIN) but it is not buyable yet.
-  inactive: { status: 'working', label: 'Live, not buyable yet' },
-  rejected: { status: 'error', label: 'Rejected' },
-  removed: { status: 'not-listed', label: 'Removed' },
+  inactive: { status: 'working', label: STATUS_WORD.liveNotBuyable },
+  rejected: { status: 'error', label: STATUS_WORD.rejected },
+  removed: { status: 'not-listed', label: STATUS_WORD.removed },
 }
 
 const BY_STATUS: Record<Exclude<ListingStatus, 'published'>, ChipView> = {
-  created: { status: 'draft', label: 'Draft' },
-  generating: { status: 'working', label: 'Working' },
-  validated: { status: 'ready', label: 'Ready to approve' },
-  needs_review: { status: 'needs-you', label: 'Has warnings' },
-  approved: { status: 'ready', label: 'Ready to list' },
-  publishing: { status: 'working', label: 'Submitting' },
-  blocked: { status: 'blocked', label: 'Blocked' },
-  failed: { status: 'error', label: 'Error' },
+  created: { status: 'draft', label: STATUS_WORD.draft },
+  generating: { status: 'working', label: STATUS_WORD.writing },
+  validated: { status: 'ready', label: STATUS_WORD.readyToApprove },
+  needs_review: { status: 'needs-you', label: STATUS_WORD.hasWarnings },
+  approved: { status: 'ready', label: STATUS_WORD.approvedNotSent },
+  publishing: { status: 'working', label: STATUS_WORD.sending },
+  blocked: { status: 'blocked', label: STATUS_WORD.blocked },
+  failed: { status: 'error', label: STATUS_WORD.failed },
 }
 
 /** SI9: on the marketplace (it has its ID) but not buyable yet. */
 export const isNotBuyable = (l: { status: ListingStatus; marketplace_state: MarketplaceState }) =>
   l.status === 'published' && l.marketplace_state === 'inactive'
 
-/** The one next step for "Live, not buyable yet". */
+/** The one next step for "Live but cannot be bought". */
 export const NOT_BUYABLE_NEXT =
   'Amazon made the product page but is not selling it yet. This often clears within a day. If it does not, check price, stock and any listing issue in Seller Central, then check status here.'
 
@@ -62,11 +89,11 @@ export function needsYourInfo(l: DisplayFields): boolean {
  */
 export function needsYourInfoLabel(l: DisplayFields): string {
   const n = l.needs_you_count ?? 0
-  return n > 0 ? `Needs you · ${n} to fix` : 'Needs you'
+  return n > 0 ? `${STATUS_WORD.needsYou} · ${n} to fix` : STATUS_WORD.needsYou
 }
 
 /** What every screen says about an approved Amazon listing while Amazon publishing is switched off. */
-export const APPROVED_PAUSED_LABEL = 'Approved · publishing paused'
+export const APPROVED_PAUSED_LABEL = 'Approved · sending paused'
 
 /** Deployment switches that change what a chip may promise (GET /tenants/me capabilities). */
 export interface ChipContext {
@@ -81,11 +108,15 @@ export const isApprovedPaused = (l: Pick<ChipInput, 'status' | 'marketplace'>, c
   !!ctx?.amazonPublishingPaused && l.marketplace === 'amazon' && l.status === 'approved'
 
 export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
-  if (l.status === 'published') return BY_MARKETPLACE[l.marketplace_state]
+  if (l.status === 'published') {
+    const state = l.marketplace_state
+    if (state === 'not_submitted' || state === 'processing') return { status: 'working', label: waitingFor(l.marketplace) }
+    return BY_MARKETPLACE[state]
+  }
   if (needsYourInfo(l)) return { status: 'needs-you', label: needsYourInfoLabel(l) }
   if (isApprovedPaused(l, ctx)) return { status: 'paused', label: APPROVED_PAUSED_LABEL }
   return BY_STATUS[l.status]
 }
 
-/** Listing statuses where the agent is actively working (drives the sidebar Agent card). */
+/** Listing statuses where Kuinn is actively working (drives the sidebar card). */
 export const AGENT_BUSY_STATUSES = ['generating', 'publishing'] as const satisfies readonly ListingStatus[]

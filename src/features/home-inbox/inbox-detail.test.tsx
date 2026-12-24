@@ -37,6 +37,9 @@ vi.mock('@/features/listings/regenerate-action', () => ({
 const health = vi.hoisted(() => ({ on: true }))
 vi.mock('@/features/listing-health/api', () => ({ useListingHealthEnabled: () => health.on }))
 
+const monitoring = vi.hoisted(() => ({ on: true }))
+vi.mock('@/features/monitoring/api', async (orig) => ({ ...(await orig<object>()), useMonitoringEnabled: () => monitoring.on }))
+
 const { InboxDetail } = await import('./inbox-detail')
 
 afterEach(() => {
@@ -77,6 +80,9 @@ function show(issue: Issue) {
   )
 }
 
+/** The badge comes from listing-flow/auto-fix.tsx, which takes the word "Kuinn" in its own change. */
+const REWRITTEN = /Rewritten by Kuinn/
+
 describe('Inbox issue pane', () => {
   it('a health issue reads "Listing health" and opens the health page, never its code', () => {
     show({ ...base, source: 'health', error_code: 'HEALTH_CONTENT_WEAK', message: 'Fix the open errors on Amazon.' })
@@ -86,6 +92,23 @@ describe('Inbox issue pane', () => {
     const link = screen.getByTestId('open-health')
     expect(link.textContent).toBe('Open health')
     expect(link.getAttribute('href')).toBe('/listings/$listingId/health')
+  })
+
+  it('an issue the monitor raised links to this listing’s alerts, only while Monitoring is on', () => {
+    const raised: Issue = { ...base, source: 'monitor', error_code: 'LISTING_SUPPRESSED' }
+    const { unmount } = show(raised)
+    const link = screen.getByTestId('open-monitoring')
+    expect(link.textContent).toBe('See what changed')
+    expect(link.getAttribute('href')).toBe('/monitoring')
+    expect(JSON.parse(link.getAttribute('data-search')!)).toEqual({ listing: raised.listing_id })
+    unmount()
+    monitoring.on = false
+    const off = show(raised)
+    monitoring.on = true
+    expect(screen.queryByTestId('open-monitoring')).toBeNull()
+    off.unmount()
+    show(base)
+    expect(screen.queryByTestId('open-monitoring')).toBeNull()
   })
 
   it('shows no health link for another issue, or while Listing Health is off', () => {
@@ -117,14 +140,14 @@ describe('Inbox issue pane', () => {
     expect(pane.textContent).not.toContain('Suggested fix')
     expect(pane.textContent).not.toContain('Needs a person')
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
-    expect(pane.textContent).not.toContain('Rewritten by the agent')
+    expect(pane.textContent).not.toMatch(REWRITTEN)
   })
 
   it('labels an AI rewrite of the field', () => {
     // An AI rewrite closes as resolved (the database allows auto_fixed only for code fixes).
     show({ ...base, status: 'resolved', resolution: 'ai_correction', resolved_at: '2026-11-07T09:00:01Z', action_taken: 'Rewrote the title to fit.' })
     const pane = screen.getByTestId('issue-pane')
-    expect(screen.getByTestId('issue-fix-trail').textContent).toContain('Rewritten by the agent')
+    expect(screen.getByTestId('issue-fix-trail').textContent).toMatch(REWRITTEN)
     expect(pane.textContent).toContain('Auto-fixed')
     expect(pane.textContent).toContain('Nothing. Kuinn fixed this on its own.')
   })
@@ -187,7 +210,7 @@ describe('Inbox image replacement task', () => {
     expect(screen.getByTestId('task-detail').textContent).not.toContain('coming soon')
     const how = screen.getByTestId('image-task-how').textContent ?? ''
     expect(how.includes('Make white background')).toBe(photoFixes === true)
-    expect(how).toContain('regenerate the listing')
+    expect(how).toContain('write the listing again')
   })
 
   it('words a stored reason with raw check codes for the seller (prod demo 9 Nov)', () => {
@@ -283,7 +306,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(pane).not.toContain('Missing fact')
     expect(screen.getByTestId('task-reason').textContent).toContain(`The marketplace needs the ${said} to list this product`)
     expect(pane).not.toMatch(/\bmrp\b/)
-    expect(pane).toContain('This holds your listing back. Regenerate the listing after you add it.')
+    expect(pane).toContain('This holds your listing back. Write the listing again after you add it.')
   })
 
   const mrpTask = () => mkTask({ target_path: 'facts.mrp', question: 'Add the mrp on the product.', blocking: true })
@@ -303,8 +326,8 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
   it('a price already saved: says so, and Regenerate is the main button', () => {
     productRead.value = { isPending: false, data: { mrp: '1999.00' } }
     showTask(mrpTask())
-    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. Regenerate the listing to use it.')
-    expect(screen.getByTestId('task-resume').textContent).toContain('This holds your listing back until it is regenerated.')
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. Write the listing again to use it.')
+    expect(screen.getByTestId('task-resume').textContent).toContain('This holds your listing back until it is written again.')
     expect(screen.getByTestId('task-detail').textContent).not.toContain('after you add it')
     const regenerate = screen.getByTestId('answer-regenerate')
     expect(regenerate.dataset.variant).toBe('primary')
@@ -318,7 +341,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     role.can = () => false
     productRead.value = { isPending: false, data: { mrp: '1999.00' } }
     showTask(mrpTask())
-    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. An owner, operator or reviewer regenerates the listing to use it.')
+    expect(screen.getByTestId('price-how').textContent).toBe('The MRP is saved. An owner, operator or reviewer asks Kuinn to write the listing again to use it.')
     expect(screen.getByTestId('task-open-product')).toBeTruthy()
   })
 
@@ -334,7 +357,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     showTask(mrpTask())
     expect(screen.getByTestId('price-task-loading')).toBeTruthy()
     expect(screen.queryByTestId('task-add-price')).toBeNull()
-    expect(screen.getByTestId('task-resume').textContent).not.toContain('Regenerate')
+    expect(screen.getByTestId('task-resume').textContent).not.toMatch(/regenerate|write the listing again/i)
   })
 
   it('tells a reviewer in plain sight who sets the price, with no grey button and no Regenerate yet', () => {
@@ -362,7 +385,7 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.getByTestId('answer-soon')).toBeTruthy()
     expect(screen.queryByTestId('task-add-price')).toBeNull()
     const line = screen.getByTestId('task-resume').textContent
-    expect(line).toContain('Regenerate the listing once this is done.')
+    expect(line).toContain('Write the listing again once this is done.')
     expect(line).not.toContain('resumes')
   })
 

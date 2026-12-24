@@ -1,5 +1,5 @@
 /**
- * "Check health" on Marketplace listings (V2 G2, decision D10): a health check of a listing as the
+ * "Check health" on Listings on Amazon (V2 G2, decision D10): a health check of a listing as the
  * marketplace shows it, whether or not it is in Kuinn. The target is the row's snapshot id.
  *
  *   POST /listing-health/scans {targets: [{snapshot_id}]}   202, one scan per target (Idempotency-Key)

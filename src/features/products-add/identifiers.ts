@@ -16,6 +16,9 @@ export const ID_HINT = {
   barcode: 'Sent to Amazon as the product ID (EAN, UPC or GTIN).',
 } as const
 
+/** Under the style number field. Where it is sent is in "Which IDs go to the marketplace". */
+export const STYLE_NUMBER_HINT = 'Your design code, if you have one.'
+
 export interface IdRow {
   key: keyof typeof ID_HINT
   name: string

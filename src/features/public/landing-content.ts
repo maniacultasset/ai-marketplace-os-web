@@ -166,12 +166,12 @@ export const AUDIENCE = {
 export const CAPABILITIES = {
   eyebrow: 'Product capabilities',
   title: 'An agent that knows the marketplaces’ rules.',
-  body: 'Every check runs as code against each marketplace’s own rulebook. The AI drafts and fixes; fixed rules judge; your team approves.',
+  body: 'Every check runs as code against each marketplace’s own rulebook. Kuinn drafts and fixes; fixed rules judge; your team approves.',
   numbers: [
     { value: '235', label: 'Marketplace rules', detail: 'Amazon and Flipkart, enforced as code' },
     { value: '88', label: 'Product attributes', detail: 'From fabric and fit to neckline and care' },
     { value: '8', label: 'Fashion and home categories', detail: 'Kurta sets, jeans, tees, lamps and more' },
-    { value: '3', label: 'Fix attempts', detail: 'Then the agent stops and shows you why' },
+    { value: '3', label: 'Fix attempts', detail: 'Then Kuinn stops and shows you why' },
   ],
 } as const
 
@@ -231,7 +231,7 @@ export const FINAL_CTA = {
   pill: 'Live on Amazon. Flipkart is next.',
   titleLead: 'Stop juggling marketplaces.',
   titleAccent: 'Start scaling revenue.',
-  body: 'Add your catalog once and let Kuinn handle the operational heavy lifting: drafting, rule checks, publishing and fixes. Your team approves every listing before it goes live.',
+  body: 'Add your catalog once and let Kuinn handle the operational heavy lifting: writing, rule checks, publishing and fixes. Your team approves every listing before it goes live.',
   primary: 'Request access',
   secondary: 'Book a demo',
   checks: ['Nothing goes live without your approval', 'Quote-based pricing for your catalog', 'Onboarding with our team', 'We never ask for your marketplace password'],

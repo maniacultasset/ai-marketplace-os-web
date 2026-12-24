@@ -10,7 +10,7 @@
  * alone: an operator or reviewer always shares the brand with an owner.
  *
  * Owner approval (ADR-0031): a brand can let its owners approve their own work
- * (TenantOut.owner_self_approval, off by default; Settings > Autonomy). With it on, a solo owner is
+ * (TenantOut.owner_self_approval, off by default; Settings > Approvals and auto-fix). With it on, a solo owner is
  * not blocked. Reviewers never approve their own work, and operators and admins never approve.
  * Where the server answers for one listing (ListingDetail.can_approve / approve_hint), that answer
  * wins over this team read (approverNoticeFor).
@@ -45,7 +45,7 @@ export const OWNER_APPROVAL_SETTING = {
 /** Next to Approve when the server says this approval is a self-approval (ListingDetail.self_approval). */
 export const SELF_APPROVAL_NOTE = 'You’re approving your own work. This is recorded.'
 
-/** The setting's anchor on Settings > Autonomy: link with `to="/settings" hash={OWNER_APPROVAL_HASH}`. */
+/** The setting's anchor on Settings > Approvals and auto-fix: link with `to="/settings" hash={OWNER_APPROVAL_HASH}`. */
 export const OWNER_APPROVAL_HASH = 'owner-approval'
 
 /** Roles that make drafts (listing:generate) or approve them (listing:approve), lib/permissions MATRIX. */
@@ -124,7 +124,7 @@ export function answerApprovalLine({ ownApproval, resend }: { ownApproval: boole
 export function approvalsNote(ownerSelfApproval: boolean): string {
   return ownerSelfApproval
     ? 'Owner approval is on: an owner can approve their own listings, and each one is recorded. Reviewers never approve their own work.'
-    : 'Approvals need a second person: the person who generated or edited a listing cannot approve it.'
+    : 'Approvals need a second person: the person who asked for or edited a listing cannot approve it.'
 }
 
 /** Whether this brand has a second person who can approve, or lets its owner approve alone. */

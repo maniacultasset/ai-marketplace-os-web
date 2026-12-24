@@ -8,7 +8,7 @@
  */
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { API_URL, FAKE_MARKETPLACE_URL } from './env'
-import { apiLogin, expect, loginViaUi, test, USERS } from './fixtures'
+import { ACCOUNT_STATUS, apiLogin, expect, loginViaUi, openUploads, test, USERS } from './fixtures'
 
 const FAKE = FAKE_MARKETPLACE_URL
 const RUN = Date.now().toString(36).toUpperCase()
@@ -16,7 +16,7 @@ const SELLER = `A1JRNY${RUN}`
 const TERMINAL = /^(succeeded|partial|failed|cancelled|dead_letter)$/
 
 const nav = (page: Page, name: string) =>
-  page.locator('[data-sidebar="sidebar"]').getByRole('link', { name, exact: true })
+  page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
 
 async function revokeAcme(request: APIRequestContext) {
   const { access_token: token } = await apiLogin(request, USERS.acme.owner)
@@ -83,7 +83,7 @@ test.describe('journey', () => {
     await page.getByTestId('route-guided').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided/)
-    await page.getByLabel('SKU', { exact: true }).fill(sku)
+    await page.getByRole('textbox', { name: 'SKU', exact: true }).fill(sku)
     await page.getByLabel('Product name').fill('Journey cotton kurta')
     await page.getByRole('button', { name: /^Category/ }).click()
     await page.getByTestId('g-category-trigger').click()
@@ -112,14 +112,14 @@ test.describe('journey', () => {
       `${importSkus[0]},Journey indigo kurta set,ethnic_wear_kurta_sets,indigo,https://cdn.example.com/j/${RUN}-a.jpg`,
       `${importSkus[1]},Journey rust kurta set,ethnic_wear_kurta_sets,rust,https://cdn.example.com/j/${RUN}-b.jpg`,
     ].join('\n')
-    await nav(page, 'Imports').click()
-    await page.getByRole('link', { name: 'Import spreadsheet' }).first().click()
+    await openUploads(page)
+    await page.getByRole('link', { name: 'Upload a spreadsheet' }).first().click()
     await expect(page).toHaveURL(/\/imports\/new$/)
     await page
       .getByLabel('CSV file', { exact: true })
       .setInputFiles({ name: `journey-${RUN}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
     const bulk = page.waitForResponse((r) => r.url().endsWith('/api/v1/products/bulk') && r.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await page.getByRole('button', { name: 'Upload the file' }).click()
     expect((await bulk).status()).toBe(202)
     await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}\?job=/)
     const progress = page.getByTestId('job-progress')
@@ -133,9 +133,10 @@ test.describe('journey', () => {
     await nav(page, 'Products').click()
     for (const s of importSkus) await expect(products.getByRole('link', { name: s, exact: true })).toBeVisible()
 
-    // Rules dry run against one of them, from its detail page.
+    // Rules dry run against one of them, from its Checks tab.
     await products.getByRole('link', { name: importSkus[0], exact: true }).click()
     await expect(page.getByTestId('product-title')).toHaveText('Journey indigo kurta set')
+    await page.getByRole('tab', { name: 'Checks' }).click()
     await page.getByTestId('check-rules').click()
     await expect(page).toHaveURL(/\/rules\/check\?.*product=/)
     await expect(page.getByTestId('draft-title')).toHaveValue('Journey indigo kurta set')
@@ -166,14 +167,15 @@ test.describe('journey', () => {
     const success = page.getByTestId('connect-success')
     await expect(success).toBeVisible({ timeout: 25_000 })
     await expect(success.getByTestId('seller-id')).toHaveText(SELLER)
-    await expect(success.getByTestId('account-status')).toHaveText('Connected')
+    await expect(success.getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.active)
     await page.getByRole('link', { name: 'View marketplaces' }).click()
     await expect(card).toHaveAttribute('data-status', 'active')
 
     // Team page shows the members.
-    await nav(page, 'Team').click()
-    await expect(page.getByRole('heading', { name: 'Team' })).toBeVisible()
-    const emails = page.getByTestId('member-email')
+    await nav(page, 'Settings').click()
+    await page.getByTestId('settings-nav').getByRole('link', { name: 'Team and brands' }).click()
+    await expect(page.getByRole('heading', { name: 'Team and brands', exact: true })).toBeVisible()
+    const emails = page.getByRole('table', { name: 'Team members' }).getByTestId('member-email')
     await expect(emails).toHaveCount(4)
     expect((await emails.allTextContents()).sort()).toEqual([...Object.values(USERS.acme)].sort())
 

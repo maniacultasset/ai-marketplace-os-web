@@ -149,8 +149,14 @@ export function sellerFinding(f: {
   return { message, action: AGENT_GUIDANCE.test(raw) ? `Fix ${label.toLowerCase()} on the product page, then check again.` : capital(plainMessage(raw)) }
 }
 
-/** The draft button's words: it only writes a draft, so it never says "List" (Chrome pass 2). */
-export const draftLabel = (marketplaceName: string) => `Draft for ${marketplaceName}`
+/** The day's writing budget is spent (429 BUDGET_EXCEEDED), wherever a listing is asked for. */
+export { WRITING_BUDGET_TEXT } from '@/features/listings/model'
 
-/** Said beside (or on) every draft button: drafting never sends anything to a marketplace. */
+/** Every plain door to a listing says the same thing. "See progress" and "See why" keep their own words. */
+export const openListingLabel = (marketplaceName: string) => `Open ${marketplaceName} listing`
+
+/** The write button's words: Kuinn writes the listing here and sends nothing, so it never says "List" (Chrome pass 2). */
+export const draftLabel = (marketplaceName: string) => `Write for ${marketplaceName}`
+
+/** Said beside (or on) every write button: writing never sends anything to a marketplace. */
 export const DRAFT_HINT = 'Nothing is sent until you approve.'

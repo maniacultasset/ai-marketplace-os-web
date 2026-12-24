@@ -24,16 +24,16 @@ export function RevokeDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const revoke = useRevokeAccount()
   const m = MARKETPLACE_META[account.marketplace]
+  // The dialog leaves the page with the account it belongs to, so the message cannot wait for `mutate`.
+  const revoke = useRevokeAccount((out) =>
+    toast.success(`${m.name} connection revoked`, { description: `Seller ${out.seller_id} is no longer connected.` }),
+  )
 
   const onConfirm = (e: MouseEvent) => {
     e.preventDefault()
     revoke.mutate(account.id, {
-      onSuccess: (out) => {
-        toast.success(`${m.name} connection revoked`, { description: `Seller ${out.seller_id} is no longer connected.` })
-        onOpenChange(false)
-      },
+      onSuccess: () => onOpenChange(false),
       onError: () => onOpenChange(false),
     })
   }

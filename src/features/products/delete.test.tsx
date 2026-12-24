@@ -62,7 +62,7 @@ describe('deleteBlock', () => {
   })
 
   it('names each server refusal in plain words', () => {
-    expect(refusalText('LISTING_BUSY')).toMatch(/drafting/)
+    expect(refusalText('LISTING_BUSY')).toMatch(/is writing a listing/)
     expect(refusalText('NOT_FOUND')).toMatch(/already deleted/)
     expect(refusalText(undefined)).toMatch(/couldn’t be deleted/)
   })
@@ -210,6 +210,6 @@ describe('DeleteProductsDialog', () => {
     await waitFor(() => expect(toasts.error).toHaveBeenCalled())
     const [title, opts] = toasts.error.mock.calls[0] as [string, { description: string }]
     expect(title).toBe('1 product deleted, 1 kept')
-    expect(opts.description).toMatch(/KRT-2: A listing is drafting/)
+    expect(opts.description).toMatch(/KRT-2: Kuinn is writing a listing for it/)
   })
 })

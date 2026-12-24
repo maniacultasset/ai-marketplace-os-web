@@ -63,7 +63,7 @@ export function regionText(account: Pick<MarketplaceAccount, 'marketplace' | 're
 }
 
 export const PUBLISHING_PAUSED_NOTE = (name: string) =>
-  `Publishing to ${name} is paused by Kuinn for now. You can still draft, fix and approve listings; approved listings wait here and nothing is sent.`
+  `Sending to ${name} is paused by Kuinn for now. You can still write, fix and approve listings; approved listings wait here and nothing is sent.`
 
 /**
  * What the seller does next on a connected marketplace (Chrome pass 2: "no next step"). An
@@ -76,7 +76,7 @@ export function connectedNext(account: Pick<MarketplaceAccount, 'status' | 'publ
   if (account.status !== 'active') return null
   return {
     paused: account.publishing_enabled === false ? PUBLISHING_PAUSED_NOTE(name) : null,
-    text: `Next: add a product, or open one and choose “Draft for ${name}”. Kuinn writes the listing and checks it; nothing is sent until you approve.`,
+    text: `Next: add a product, or open one and choose “Write for ${name}”. Kuinn writes the listing and checks it. Nothing goes to ${name} until you approve.`,
   }
 }
 
@@ -124,7 +124,7 @@ export const AUTO_FIX_SCOPE: readonly { label: string; mode: AutoFixMode }[] = [
   { label: 'Rewrite titles that break a marketplace rule', mode: 'approval' },
 ]
 
-/** Client item 20: the brand setting on Settings > Autonomy (`./auto-fix-setting`). */
+/** Client item 20: the brand setting on Settings > Approvals and auto-fix (`./auto-fix-setting`). */
 export const AUTO_FIX_HASH = 'auto-fix'
 export const AUTO_FIX_SETTING = {
   label: 'Let Kuinn fix safe listing errors automatically',
@@ -138,10 +138,10 @@ export const modeWith = (mode: AutoFixMode, enabled: boolean): AutoFixMode => (m
 /** SI11's cap (backend resolution/read.py MAX_CYCLES): automatic tries before it stops and asks. */
 export const AUTO_FIX_TRIES = 3
 
-export const NEVER_GUESSED = 'It never guesses fabric, measurements, origin, tax codes or care. Those always come from you.'
+export const ALWAYS_FROM_YOU = 'Fabric, measurements, origin, tax codes and care always come from you.'
 
 export const AUTONOMY_REASON = {
-  scope: 'Choosing what the agent fixes on its own is not available yet.',
+  scope: 'Choosing what Kuinn fixes on its own is not available yet.',
   retry: 'Changing the number of automatic tries is not available yet.',
   notify: NOT_YET.notifications,
   perMarketplace: 'Per-marketplace settings are not available yet. Approval is required on every marketplace.',

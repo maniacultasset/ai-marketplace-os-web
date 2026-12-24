@@ -4,7 +4,7 @@
  *   - tabs: the product's listings (GET /listings?product_id=), one per marketplace;
  *   - "How it will read": the current version (GET /listings/{id}) + the adapter preview
  *     (GET /listings/{id}/preview) for what is sent and its mapping problems;
- *   - quality gates: gates.ts over the latest validation, the rules and the preview; "Run checks"
+ *   - "Checks before sending": gates.ts over the latest validation, the rules and the preview; "Run checks"
  *     is POST /listings/validate;
  *   - claim card: only when the checks return UNSUPPORTED_CLAIM;
  *   - "Read from your photos": the product's photo values nobody has confirmed, with Confirm /
@@ -91,7 +91,7 @@ import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, type ErrorItem, type GateResult } from './gates'
+import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
 import { openRecommended } from './recommended'
@@ -210,6 +210,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
   const mp = mpName(listing.marketplace)
+  const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
@@ -291,7 +292,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       const blocking = approveBlockers(res, listing.id)
       setBlockers(blocking ? { version: listing.current_version_id, items: blocking } : null)
       if (blocking && rows.length === 1) {
-        toast.error(`Couldn’t approve ${mp}`, { description: 'The marketplace check found blocking issues. They are listed on this page.' })
+        toast.error(`Couldn’t approve ${mp}`, { description: refusedText })
       } else if (out.failed.length && !out.ok.length) {
         const f = out.failed[0]!
         toast.error(rows.length > 1 ? 'Nothing was approved' : `Couldn’t approve ${mp}`, {
@@ -299,7 +300,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         })
       } else
         toast.success(rows.length > 1 ? itemsSummary(out.ok.length, out.failed, 'approved') : `${mp} approved`, {
-          description: 'Nothing is sent until it is published.',
+          description: 'Nothing is sent yet. Sending is a separate step.',
         })
     } catch (e) {
       if (isApiError(e) && !e.isNetwork) approveKey.reset()
@@ -327,7 +328,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         const blocking = out.result ? approveBlockers(out.result, listing.id) : null
         setBlockers(blocking ? { version: listing.current_version_id, items: blocking } : null)
         toast.error(`Couldn’t approve ${mp}`, {
-          description: blocking ? 'The marketplace check found blocking issues. They are listed on this page.' : `${out.message}${ref(out.requestId)} Nothing was sent.`,
+          description: blocking ? refusedText : `${out.message}${ref(out.requestId)} Nothing was sent.`,
         })
       } else {
         // The approval stands; the page now offers Publish to try the send again.
@@ -353,11 +354,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         void navigate({ to: '/runs/$runId', params: { runId: ok.job_id } })
       } else if (out.failed[0]) {
         const f = out.failed[0]
-        toast.error(`Couldn’t publish to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
+        toast.error(`Couldn’t send to ${mp}`, { description: `${f.message}${f.requestId ? ` Reference: ${f.requestId}` : ''}` })
       }
     } catch (e) {
       if (isApiError(e) && !e.isNetwork) publishKey.reset()
-      toastError(e, 'Couldn’t publish')
+      toastError(e, 'Couldn’t send it')
     } finally {
       setSettling(null)
     }
@@ -468,7 +469,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             tone="neutral"
             role="status"
             className="mb-4 animate-page-in"
-            title={listing.status === 'generating' ? 'The agent is writing this listing…' : `Sending to ${mp}…`}
+            title={listing.status === 'generating' ? 'Kuinn is writing this listing…' : `Sending to ${mp}…`}
             action={
               runJob ? (
                 <Button size="sm" variant="secondary" asChild>
@@ -495,7 +496,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             action={
               actions.publish.show ? (
                 <ActionButton state={actions.publish} size="sm" disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
-                  {publishing ? 'Publishing…' : actions.publish.label}
+                  {publishing ? 'Sending…' : actions.publish.label}
                 </ActionButton>
               ) : undefined
             }
@@ -503,9 +504,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             {publishingPaused
               ? AMAZON_PUBLISHING_PAUSED_TEXT
               : actions.publish.show
-                ? 'Publishing sends this marketplace only.'
-                : 'An operator or owner publishes it.'}
-            {/* W3C-42: a calm label only; it never changes what Publish offers. */}
+                ? `Only ${mp} gets this listing.`
+                : `An operator or owner sends it to ${mp}.`}
+            {/* W3C-42: a calm label only; it never changes what the send button offers. */}
             <PublishNote category={listing.category} marketplace={listing.marketplace} className="mt-1" />
           </Banner>
         ) : null}
@@ -529,7 +530,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         {!listing.content ? (
           <LaCard className="flex flex-col items-start gap-3" data-testid="review-empty">
             <h3 className="text-h3 text-ink">Nothing to review yet</h3>
-            <p className="text-body text-ink-2">The agent has not written this listing. Start it and it comes back here for approval.</p>
+            <p className="text-body text-ink-2">Kuinn has not written this listing yet. Once written, it comes back here for approval.</p>
             {listing.status === 'created' ? <ListOnButton productId={listing.product_id} marketplace={listing.marketplace} /> : null}
           </LaCard>
         ) : (
@@ -538,7 +539,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             className={cn('grid items-start gap-4 transition-opacity duration-200 lg:grid-cols-[1.6fr_1fr]', busy && 'pointer-events-none opacity-60')}
           >
             <div className="flex min-w-0 flex-col gap-4">
-              {shownBlockers ? <ApproveBlockersCard items={shownBlockers} onClose={() => setBlockers(null)} /> : null}
+              {shownBlockers ? <ApproveBlockersCard mp={mp} items={shownBlockers} onClose={() => setBlockers(null)} /> : null}
               <ReadsAs
                 checks={checks}
                 listing={listing}
@@ -668,9 +669,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                   ))}
                 </span>
               ) : actions.publish.show ? (
-                `Publishing sends ${mp} only.`
+                `Approving does not send it. After that you can send it to ${mp}.`
               ) : (
-                `Approving does not send it. An operator or owner publishes it to ${mp}.`
+                `Approving does not send it. An operator or owner sends it to ${mp}.`
               )}
             </>
           }
@@ -680,7 +681,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           </ActionButton>
           {resend.kind === 'teammate' ? null : resend.kind === 'approve_and_resend' ? (
             <ActionButton state={resend.state} disabled={approving} onClick={() => void approveAndResend()} data-testid="approve-resend">
-              {approving ? 'Sending…' : 'Approve and resend'}
+              {approving ? 'Sending…' : 'Approve and send again'}
             </ActionButton>
           ) : (
             <ActionButton
@@ -711,7 +712,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             setSendBack(false)
             if (rewrite && item.job_id) {
               rememberJob(listing.id, item.job_id)
-              toast.success('Sent back. The agent is rewriting it.')
+              toast.success('Sent back. Kuinn is rewriting it.')
               void navigate({ to: '/runs/$runId', params: { runId: item.job_id } })
             } else toast.success('Sent back. The listing is blocked until someone changes it.')
           }}
@@ -838,7 +839,7 @@ function ReadsAs({
   const items = preview.data?.items ?? []
   const children = items.filter((i) => i.item_role === 'child').length
   const parents = items.filter((i) => i.item_role === 'parent').length
-  const mappingErrors = preview.data?.report.errors ?? []
+  const problems = previewProblems(preview.data?.report.errors ?? [], mp)
   const imageCount = canonical.images?.length ?? 0
   // The listing's lead photo, shown from the product read's signed views (refreshed before expiry).
   const product = checks.product.data
@@ -862,7 +863,7 @@ function ReadsAs({
             <span aria-hidden className="skeleton inline-block h-4 w-44 rounded-md bg-subtle align-middle" />
           ) : author === 'agent' && canonical.confidence_score != null ? (
             <span className="inline-flex items-center gap-1.5">
-              Written by the agent <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
+              Written by Kuinn <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
             </span>
           ) : author === 'team' ? (
             <span className="inline-flex items-center gap-1.5">
@@ -892,13 +893,13 @@ function ReadsAs({
             <figure className="relative m-0 size-[130px] shrink-0" data-testid="reads-as-photo">
               <SavedPhoto
                 src={leadView}
-                alt={`Main photo, one of ${plural(imageCount, 'image')} attached`}
+                alt={`Main photo, one of ${plural(imageCount, 'photo')} attached`}
                 onError={refreshViews}
                 iconSize={28}
                 className="size-full rounded-xl border border-line bg-field text-ink-2 shadow-inset-md"
               />
               <figcaption className="absolute bottom-2 left-2 rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">
-                {plural(imageCount, 'image')}
+                {plural(imageCount, 'photo')}
               </figcaption>
             </figure>
           ) : (
@@ -908,16 +909,16 @@ function ReadsAs({
                 imageCount ? 'border-line bg-field text-ink-2' : 'border-attention-line bg-attention-bg text-attention-ink',
               )}
               role="img"
-              aria-label={`${imageCount} images attached`}
+              aria-label={`${plural(imageCount, 'photo')} attached`}
             >
               <Icon name="image" size={28} />
-              <span className="text-caption">{imageCount ? plural(imageCount, 'image') : 'No images'}</span>
+              <span className="text-caption">{imageCount ? plural(imageCount, 'photo') : 'No photos'}</span>
             </div>
           )}
           {imageCount ? null : (
             <Button size="sm" variant="secondary" asChild>
               <Link to="/products/$productId" params={{ productId: listing.product_id }} search={{ tab: 'media' }} data-testid="add-images">
-                Add images
+                Add photos
               </Link>
             </Button>
           )}
@@ -956,17 +957,17 @@ function ReadsAs({
           </div>
         </div>
       </div>
-      {mappingErrors.length ? (
+      {problems ? (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-attention-bg px-3 py-2 text-small text-attention-ink" data-testid="mapping-problems">
-          <span className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="flex min-w-0 flex-1 basis-44 items-start gap-2">
             <Icon name="alert" size={16} className="mt-0.5 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">
-              <b>{plural(mappingErrors.length, 'mapping problem')}:</b> {sentenceCase(plainMessage(mappingErrors[0]!.message))}
+              <b>{problems.count}:</b> {sentenceCase(plainMessage(problems.first.message))}
             </span>
           </span>
           <Button size="sm" variant="ghost" asChild>
             <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
-              See field mapping
+              See what {mp} receives
             </Link>
           </Button>
         </div>
@@ -991,7 +992,7 @@ function ReadsAs({
         ) : null}
         {removed.length ? (
           <span className="mt-1 block" data-testid="removed-claims">
-            The agent left out {plural(removed.length, 'claim')} your product facts did not support ({removedShown.join(', ')}
+            Kuinn left out {plural(removed.length, 'claim')} your product facts did not support ({removedShown.join(', ')}
             {removedHidden ? `, and ${removedHidden} more` : ''}).
             {removedWhere.length > 2 ? (
               <Button variant="link" size="sm" className="ml-1 h-auto p-0 align-baseline text-caption" onClick={() => setRemovedOpen((o) => !o)} aria-expanded={removedOpen}>
@@ -1056,7 +1057,7 @@ function GatesCard({
   return (
     <LaCard data-testid="gates-card">
       <CardHead
-        title="Quality gates"
+        title={CHECKS_TITLE}
         action={
           validateState.show ? (
             <ActionButton state={validateState} size="sm" variant={onCurrent ? 'ghost' : 'secondary'} disabled={validating} onClick={onValidate} data-testid="run-checks">
@@ -1067,7 +1068,7 @@ function GatesCard({
         }
       />
       {!ready ? (
-        <div aria-busy="true" aria-label="Loading the quality gates">
+        <div aria-busy="true" aria-label="Loading the checks">
           {open ? <GateListSkeleton /> : <Skeleton className="mt-3 h-4 w-56" />}
           <Skeleton className="mt-3 h-3 w-64 max-w-full" />
         </div>
@@ -1185,7 +1186,7 @@ function GatesCard({
         <GateLegend className="mt-2" />
         <Button variant="ghost" size="sm" className="mt-2 -ml-2" asChild>
           <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
-            See field mapping
+            See what {mpName(listing.marketplace)} receives
           </Link>
         </Button>
       </div>
@@ -1224,14 +1225,14 @@ function GateRowDetails({ gate, findings }: { gate: string; findings: readonly E
 }
 
 /** SI9: why approve was refused: the marketplace check's blocking items, and what to do about each. */
-function ApproveBlockersCard({ items, onClose }: { items: readonly ErrorItem[]; onClose: () => void }) {
+function ApproveBlockersCard({ mp, items, onClose }: { mp: string; items: readonly ErrorItem[]; onClose: () => void }) {
   return (
     <LaCard emphasis="attention" data-testid="approve-blockers" role="alert">
       <CardHead
         icon="alert"
         iconTone="warn"
         title="Approve was stopped"
-        sub="The marketplace check found what it would refuse. Fix these, then approve."
+        sub={`${mp} would refuse this version. Fix these, then approve.`}
         action={
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Hide these issues">
             <Icon name="x" size={16} />

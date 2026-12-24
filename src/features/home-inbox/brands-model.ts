@@ -20,7 +20,7 @@ export function showBrandScope(me: { memberships: readonly unknown[] } | undefin
 export const BRAND_DEFINITION = {
   live: 'Listings live or partly live on a marketplace, in this brand.',
   progress: 'Listings Kuinn or the marketplace is working on, in this brand. Nothing to do.',
-  needsYou: 'What waits on you in this brand, for your role there: fixes, answers, approvals and listings to publish.',
+  needsYou: 'What waits on you in this brand, for your role there: fixes, answers, approvals and listings to send.',
   products: 'Products in this brand (styles and standalone products).',
 } as const
 

@@ -1,8 +1,8 @@
 /**
  * Add products: choose how (hi-fi p08). Three real routes:
  *   Guided form         → /add/guided (POST /products)
- *   Bulk spreadsheet    → /add/bulk (POST /products/bulk)
- *   Photos and basics   → the guided form opened on its Images section; the agent reads facts
+ *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
+ *   Photos and basics   → the guided form opened on its Photos section; Kuinn reads facts
  *                         from the photos when it drafts, and the seller confirms them.
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
  */
@@ -26,10 +26,13 @@ interface RouteDef {
 }
 
 const ROUTES: readonly RouteDef[] = [
-  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. We ask only for what a listing needs.' },
-  { id: 'bulk', icon: 'table', title: 'Bulk spreadsheet', body: 'Download the template, fill it in, then upload.' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. The agent reads fabric, colour and more from the photos, and you confirm.' },
+  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. Kuinn asks only for what a listing needs.' },
+  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
+  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from photos of clothes, and you confirm.' },
 ]
+
+/** Beside every step that only writes: what the seller fears does not happen here. */
+const NOTHING_GOES = 'Nothing goes to a marketplace until a person approves.'
 
 const LIVE: readonly RouteId[] = ROUTES.map((r) => r.id)
 
@@ -104,7 +107,7 @@ export function AddChooser() {
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
       <Page className="flex-1">
-        <PageHeader title="Add products" description="Give us what you have. We ask only for what a listing still needs." />
+        <PageHeader title="Add products" description="Give what you have. Kuinn asks only for what a listing still needs." />
         <div role="radiogroup" aria-label="How to add products" onKeyDown={onKey} className="grid gap-4 sm:grid-cols-2 sm:gap-y-0 lg:grid-cols-3">
           {ROUTES.map((r) => (
             <RouteCard key={r.id} def={r} selected={r.id === route} onSelect={() => setRoute(r.id)} />
@@ -118,8 +121,8 @@ export function AddChooser() {
             ? 'Loading marketplaces…'
             : listOn.length
               ? aiPaused
-                ? 'Nothing is sent yet. AI drafting is paused, so you start the draft once it is back.'
-                : 'Nothing is sent yet. Kuinn writes a draft first.'
+                ? `${NOTHING_GOES} AI is paused, so you ask for the listing once it is back.`
+                : `Kuinn writes the listing first. ${NOTHING_GOES}`
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }
       >

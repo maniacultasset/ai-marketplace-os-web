@@ -19,7 +19,7 @@ test('seed users are not platform admins, and the sign-up queue answers them 403
   expect(queue.status()).toBe(403)
   expect((await queue.json()).error.type).toBe('PERMISSION_DENIED')
 
-  await loginAs(page, USERS.acme.owner, '/')
+  await loginAs(page, USERS.acme.owner, '/home')
   await expect(page.locator('[data-nav-id="signups"]')).toHaveCount(0)
 })
 

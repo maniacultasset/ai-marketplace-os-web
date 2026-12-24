@@ -4,7 +4,7 @@
  * what the marketplace said, in its own words and in plain language, and the real next steps:
  *
  *   Open issue details  /issues/$issueId
- *   Open listing        /listings/$listingId/review (its status and what can be done next)
+ *   Open … listing      /listings/$listingId/review (its status and what can be done next)
  *   Edit product        /products/$productId (Edit is on its Overview)
  *   Generate again      POST /listings/{id}/regenerate (Idempotency-Key), marketplace errors only,
  *                       gated like everywhere else by listingActions().regenerate
@@ -22,6 +22,7 @@ import { Icon } from '@/components/la/icons'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { openListingLabel } from '@/features/listing-flow/format'
 import { usePublishGate } from '@/features/listing-flow/publishing'
 import { accountTaskHelp, issueHeadline, issuesByListing, MARKETPLACE_LABEL, type AccountReviewKind, type Issue, type Task } from '@/features/inbox/model'
 import { listingDetailQuery } from '@/features/listings/api'
@@ -112,7 +113,7 @@ function ListingBlock({ kind, issues, listing }: { kind: AccountReviewKind; issu
         {regen ? <RegenerateAction listing={listing} /> : null}
         <Button asChild variant={regen ? 'secondary' : 'primary'} data-testid="task-open-listing">
           <Link to="/listings/$listingId/review" params={{ listingId: first.listing_id }}>
-            Open listing
+            {openListingLabel(MARKETPLACE_LABEL[first.marketplace])}
           </Link>
         </Button>
         {listing ? (

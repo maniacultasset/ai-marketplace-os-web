@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
@@ -18,10 +18,21 @@ describe('AutonomySettings', () => {
         <AutonomySettings />
       </TooltipProvider>,
     )
+    // Both switches and the approval rule are in view; what cannot be changed is one click away.
     expect(screen.getByTestId('autonomy-auto-fix')).toBeTruthy()
-    expect(screen.getByTestId('autonomy-retry').textContent).toContain('3 automatic tries, then the agent stops and asks you.')
-    expect(screen.queryAllByRole('switch')).toHaveLength(0)
     expect(screen.getByTestId('owner-approval')).toBeTruthy()
+    expect(screen.getByText('Approval is always on')).toBeTruthy()
+    const more = screen.getByRole('button', { name: 'What Kuinn does on its own' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('autonomy-retry')).toBeNull()
+    fireEvent.click(more)
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('autonomy-retry').textContent).toContain('3 automatic tries, then Kuinn stops and asks you.')
+    expect(screen.getByTestId('autonomy-approval-detail').textContent).toContain('A person approves every listing before it is sent')
+    expect(screen.getByRole('radio', { name: 'Approval mode' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText('Choose what Kuinn fixes')).toBeTruthy()
+    expect(screen.getByText('Tell me about tasks by')).toBeTruthy()
+    expect(screen.queryAllByRole('switch')).toHaveLength(0)
   })
 
   it('lists each marketplace on one line with one separator, no stray comma (prod 16 Nov)', () => {
@@ -30,6 +41,7 @@ describe('AutonomySettings', () => {
         <AutonomySettings />
       </TooltipProvider>,
     )
+    fireEvent.click(screen.getByTestId('autonomy-more'))
     const line = screen.getByTestId('autonomy-per-marketplace').textContent ?? ''
     expect(line).not.toContain(',')
     expect(line).toMatch(/^Amazon: Approval required( · [A-Za-z]+: Approval required)*$/)

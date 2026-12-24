@@ -1,5 +1,5 @@
 /**
- * Marketplace listings (V2 Week 2): the latest read of each Amazon listing, the catalog import that
+ * Listings on Amazon (V2 Week 2): the latest read of each Amazon listing, the catalog import that
  * reads them, and Bring into Kuinn. Draft pending the team's flow review.
  *
  * Every word here comes from the backend's own rules (routers/listing_health.py,
@@ -10,6 +10,8 @@ import { z } from 'zod'
 import { isApiError, type ApiError } from '@/api/errors'
 import type { JobEnvelope, Schema } from '@/api/types'
 import { fieldLabel } from '@/features/listing-flow/format'
+import { STATUS_WORD } from '@/lib/listing-chip'
+import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import type { SnapshotFilters } from '@/lib/query-keys'
 
 export type ListingSnapshot = Schema<'ListingSnapshotOut'>
@@ -57,13 +59,13 @@ export function liveState(s: Pick<ListingSnapshot, 'suppressed' | 'suppressed_si
   const found = st.includes('DISCOVERABLE')
   if (buyable && found) return { label: 'Live', glyph: '✓', tone: 'success' }
   if (buyable) return { label: 'Buyable, not in search', glyph: '!', tone: 'attention' }
-  if (found) return { label: 'In search, not buyable', glyph: '!', tone: 'attention' }
+  if (found) return { label: STATUS_WORD.liveNotBuyable, glyph: '!', tone: 'attention' }
   return { label: 'Not buyable', glyph: '–', tone: 'neutral' }
 }
 
 /** Where the read came from, in words. */
 export const ORIGIN_LABEL: Record<ListingSnapshot['origin'], string> = {
-  catalog_import: 'Import from Amazon',
+  catalog_import: 'Read from Amazon',
   status_sync: 'Status check',
   monitor: 'Monitoring',
   fix_verify: 'Fix check',
@@ -101,8 +103,8 @@ export function importRefusal(err: unknown): Refusal | null {
   const e: ApiError = err
   if (e.status === 429)
     return {
-      title: 'Imported recently',
-      line: `Kuinn read this account’s listings less than a day ago. You can import again in about ${waitWords(e.retryAfter)}.`,
+      title: 'Read recently',
+      line: `Kuinn read this account’s listings less than a day ago. You can read them again in about ${waitWords(e.retryAfter)}.`,
       testId: 'import-cooldown',
     }
   if (e.type === 'AUTH_EXPIRED')
@@ -114,7 +116,7 @@ export function importRefusal(err: unknown): Refusal | null {
     }
   if (e.status === 404)
     return { title: 'Account not found', line: 'This Amazon account is no longer connected to your brand.', testId: 'import-no-account', link: { to: '/marketplaces', label: 'Go to marketplaces' } }
-  if (e.status === 422) return { title: 'Amazon only', line: 'Importing existing listings works for Amazon accounts only.', testId: 'import-amazon-only' }
+  if (e.status === 422) return { title: 'Amazon only', line: 'Kuinn reads existing listings from Amazon accounts only.', testId: 'import-amazon-only' }
   return null
 }
 
@@ -125,20 +127,20 @@ export function importJobView(job: Pick<JobEnvelope, 'status' | 'error'> | null 
   if (!job) return null
   switch (job.status) {
     case 'queued':
-      return { title: 'Import waiting to start', line: 'Kuinn starts reading your Amazon listings shortly. Nothing is changed on Amazon.', tone: 'neutral', working: true }
+      return { title: 'Waiting to start', line: 'Kuinn starts reading your Amazon listings shortly. Nothing is changed on Amazon.', tone: 'neutral', working: true }
     case 'running':
       return { title: 'Reading your Amazon listings…', line: 'This can take a while for a large catalog. You can leave this page; the list updates when it ends.', tone: 'neutral', working: true }
     case 'succeeded':
-      return { title: 'Import finished', line: 'The list below shows the latest read of each listing Kuinn could read.', tone: 'success', working: false }
+      return { title: 'Finished reading', line: 'The list below shows the latest read of each listing Kuinn could read.', tone: 'success', working: false }
     case 'partial':
-      return { title: 'Import finished with gaps', line: 'Kuinn read some of your listings, not all. The list below shows the ones it read.', tone: 'attention', working: false }
+      return { title: 'Finished reading, with gaps', line: 'Kuinn read some of your listings, not all. The list below shows the ones it read.', tone: 'attention', working: false }
     case 'cancelled':
-      return { title: 'Import stopped', line: 'The import was stopped. The list keeps what was read before it stopped.', tone: 'attention', working: false }
+      return { title: 'Reading stopped', line: 'The reading was stopped. The list keeps what was read before it stopped.', tone: 'attention', working: false }
     default: {
       const code = job.error?.error_code
       return {
-        title: 'The import did not finish',
-        line: code === 'AUTH_EXPIRED' ? 'Amazon needs you to sign in again. Reconnect, then import again.' : 'Kuinn could not read your listings this time. You can start the import again.',
+        title: 'Kuinn did not finish reading',
+        line: code === 'AUTH_EXPIRED' ? 'Amazon needs you to sign in again. Reconnect, then read them again.' : 'Kuinn could not read your listings this time. You can start it again.',
         tone: 'danger',
         working: false,
       }
@@ -162,7 +164,7 @@ export function adoptRefusal(err: unknown, on: 'list' | 'report' = 'list'): Refu
       title: e.type === 'STALE_VERSION' ? 'The marketplace shows a newer version' : 'Listing read not found',
       line: e.type === 'STALE_VERSION' ? 'Kuinn has a newer read of this listing.' : 'Kuinn no longer has this version of the listing.',
       testId: e.type === 'STALE_VERSION' ? 'adopt-stale' : 'adopt-not-found',
-      link: { to: '/marketplace-listings', label: 'Find it in Marketplace listings' },
+      link: { to: '/marketplace-listings', label: `Find it in ${LISTINGS_ON_AMAZON}` },
       lasting: true,
     }
   if (e.type === 'STALE_VERSION')
@@ -201,7 +203,7 @@ export function adoptRefusal(err: unknown, on: 'list' | 'report' = 'list'): Refu
       }
     return {
       title: 'Its text doesn’t fit Kuinn',
-      line: `${fieldLabel(field)} is missing or longer than Kuinn allows. Kuinn never cuts text; fix it on Amazon, import again, then try.`,
+      line: `${fieldLabel(field)} is missing or longer than Kuinn allows. Kuinn never cuts text; fix it on Amazon, read your listings again, then try.`,
       testId: 'adopt-text',
       lasting: true,
     }

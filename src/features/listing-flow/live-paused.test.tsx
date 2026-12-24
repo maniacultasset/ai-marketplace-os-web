@@ -2,10 +2,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const PAUSED = 'Publishing to Amazon is paused for now. Approving keeps the listing ready.'
+const PAUSED = 'Sending to Amazon is paused for now. Approving keeps the listing ready.'
 const s = vi.hoisted(() => ({
   tenant: undefined as undefined | { capabilities?: { amazon_publishing_enabled: boolean } },
   profit: false,
+  history: null as null | { rows: { id: string; action: string; occurred_at: string }[]; hasNextPage: boolean },
+  content: null as unknown,
 }))
 
 const listing = {
@@ -35,8 +37,8 @@ vi.mock('@/features/brand/api', async (orig) => {
   return { ...real, useAmazonPublishing: () => ({ paused: real.isAmazonPublishingPaused(s.tenant as Parameters<typeof real.isAmazonPublishingPaused>[0]), known: !!s.tenant }) }
 })
 vi.mock('@/features/listings/api', () => ({
-  useListing: () => ({ isPending: false, error: null, data: { data: listing } }),
-  useListingHistory: () => empty,
+  useListing: () => ({ isPending: false, error: null, data: { data: { ...listing, content: s.content } } }),
+  useListingHistory: () => ({ ...empty, ...s.history }),
   useListingSubmissions: () => empty,
   useRefreshStatus: () => ({ mutate: vi.fn(), isPending: false }),
 }))
@@ -61,6 +63,8 @@ afterEach(() => {
   cleanup()
   s.tenant = undefined
   s.profit = false
+  s.history = null
+  s.content = null
 })
 
 const hero = () => screen.getByTestId('live-hero').textContent ?? ''
@@ -69,19 +73,19 @@ describe('Live screen (tenant capabilities)', () => {
   it('while Amazon publishing is off: an approved listing reads Approved · publishing paused, with nothing to publish', () => {
     s.tenant = { capabilities: { amazon_publishing_enabled: false } }
     render(<LiveScreen listingId="l1" />)
-    expect(hero()).toContain('Approved · publishing paused')
+    expect(hero()).toContain('Approved · sending paused')
     expect(hero()).toContain(PAUSED)
-    expect(hero()).not.toMatch(/goes out|Review and approve/)
-    expect(screen.getByTestId('live-open-review').textContent).toBe('Open the listing')
-    expect(screen.queryByRole('button', { name: /publish|resend/i })).toBeNull()
-    expect(screen.queryByText('Watch the publish run')).toBeNull()
+    expect(hero()).not.toMatch(/then sends it|Review and approve/)
+    expect(screen.getByTestId('live-open-review').textContent).toBe('Open Amazon listing')
+    expect(screen.queryByRole('button', { name: /publish|send/i })).toBeNull()
+    expect(screen.queryByText('Watch it being sent')).toBeNull()
   })
 
   it('publishing on: the listing goes out once published, as before', () => {
     s.tenant = { capabilities: { amazon_publishing_enabled: true } }
     render(<LiveScreen listingId="l1" />)
-    expect(hero()).toContain('It goes out after a person approves it and it is published.')
-    expect(screen.getByText('Watch the publish run')).toBeTruthy()
+    expect(hero()).toContain('Nothing goes to Amazon yet. A person approves it first, then sends it.')
+    expect(screen.getByText('Watch it being sent')).toBeTruthy()
   })
 
   it('V2 Week 4: the profit check link shows only while profit is on', () => {
@@ -92,5 +96,36 @@ describe('Live screen (tenant capabilities)', () => {
     s.profit = true
     render(<LiveScreen listingId="l1" />)
     expect(screen.getByTestId('open-profit').textContent).toContain('Profit check')
+  })
+})
+
+describe('How this listing was written: only what the history proves', () => {
+  const did = (actions: string[], hasNextPage = false) => {
+    s.content = { version: 1, content: { bullets: ['a', 'b'] }, keywords: { search_terms: ['kurta'] } }
+    s.history = { rows: actions.map((action, i) => ({ id: String(i), action, occurred_at: '2026-11-09T10:00:00Z' })), hasNextPage }
+    render(<LiveScreen listingId="l1" />)
+    return screen.getByTestId('agent-did').textContent ?? ''
+  }
+
+  it('Kuinn wrote it: says so, also after an edit by the team', () => {
+    expect(did([])).toContain('Kuinn wrote the title, 2 bullets and the description')
+    cleanup()
+    expect(did(['listing.edited'])).toContain('Kuinn wrote the first draft. Your team made the last change to this text')
+  })
+
+  it('brought in from Amazon: never says Kuinn wrote or chose the text', () => {
+    for (const actions of [['listing.adopted'], ['listing.edited', 'listing.adopted'], ['listing.regenerate_requested', 'listing.adopted']]) {
+      const text = did(actions)
+      expect(text).toContain('The first text came from your Amazon listing')
+      expect(text).not.toMatch(/Kuinn wrote|Chose/)
+      cleanup()
+    }
+  })
+
+  it('a history not fully read names no first writer', () => {
+    expect(did(['listing.edited'], true)).toContain('Your team made the last change to this text')
+    expect(screen.getByTestId('agent-did').textContent).not.toMatch(/Kuinn wrote|came from/)
+    cleanup()
+    expect(did(['listing.regenerate_requested'], true)).not.toMatch(/Kuinn wrote|came from/)
   })
 })

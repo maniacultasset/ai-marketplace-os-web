@@ -156,14 +156,14 @@ test.describe('products', () => {
 
   test('a finished import refreshes a cached product detail', async ({ page }) => {
     test.setTimeout(120_000)
-    // Spreadsheet import lives under Add products (chooser -> Bulk upload, /add/bulk).
+    // Spreadsheet import lives under Add products (chooser -> Upload a spreadsheet, /add/bulk).
     await loginAs(page, USERS.bharat.operator, '/add/bulk')
     const sku = `PW-${RUN}-imp`
     const upload = async (title: string) => {
       const csv = `seller_sku,product_name,category,main_image\n${sku},${title},home_decor_lamps,https://cdn.example.com/pw/${RUN}.jpg\n`
       await page.getByTestId('bulk-next').click()
       await page
-        .getByLabel('CSV file', { exact: true })
+        .getByLabel(/^CSV( or Excel)? file$/)
         .setInputFiles({ name: `pw-${RUN}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) })
       // The app's own job polling sees the import succeed.
       const succeeded = page.waitForResponse(
@@ -177,7 +177,7 @@ test.describe('products', () => {
       await page.getByTestId('bulk-upload').click()
       await expect(page).toHaveURL(/\/add\/bulk\?import=[0-9a-f-]{36}/)
       await succeeded
-      await expect(page.getByText('Sending opens once the import has run.')).toHaveCount(0)
+      await expect(page.getByText('Kuinn can write the listings once every row is checked.')).toHaveCount(0)
     }
     await upload(`PW lamp ${RUN} v1`)
     // Cache the detail page (staleTime 30s), all in-app so the cache survives.

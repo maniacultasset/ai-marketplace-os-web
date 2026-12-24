@@ -22,6 +22,7 @@ import { AnswerCard, AnswerResult, type AnswerOutcome } from '@/features/photo-f
 import { factKey, isBlockingTask, isPhotoQuestion, taskImageId } from '@/features/photo-facts/answer-spec'
 import { fieldLabel } from '@/features/listing-flow/format'
 import { HealthLink } from '@/features/listing-health/health-link'
+import { useMonitoringEnabled } from '@/features/monitoring/api'
 import { usePublishGate } from '@/features/listing-flow/publishing'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews } from '@/features/products/image-views'
@@ -362,7 +363,7 @@ function TaskDetail({
       </div>
 
       <LaCard emphasis="tint" pad="sm">
-        <h3 className="text-[15px] font-bold text-ink">Why we are asking</h3>
+        <h3 className="text-[15px] font-bold text-ink">Why Kuinn asks</h3>
         {imageId ? (
           <div className="mt-1 flex items-start gap-3">
             <TaskPhoto productId={task.product_id} src={product?.views?.get(imageId)} />
@@ -403,20 +404,20 @@ function TaskDetail({
               : account
               ? ''
               : task.kind === 'category_review'
-                ? 'Drafts can start once the category is chosen.'
+                ? 'Kuinn can write the listing once the category is chosen.'
                 : identifier
-                ? 'This holds your listing back. Regenerate the listing after you add it.'
+                ? 'This holds your listing back. Write the listing again after you add it.'
                 : price
                 ? open ? <PriceResume task={task} price={price} blocking={blocking} /> : ''
                 : task.kind === 'reconnect_account'
                 ? ''
                 : fact && refusal
                   ? publishingPaused
-                    ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Publishing to Amazon is paused for now.</>
+                    ? <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend={false} /> Sending to Amazon is paused for now.</>
                     : <>Kuinn adds your answer to a new version and checks it. <AnswerApproval resend /></>
                   : fact
-                    ? `${photo ? 'This holds your listing back. ' : ''}Regenerate the listing after you answer to use it.`
-                    : 'Regenerate the listing once this is done.'}
+                    ? `${photo ? 'This holds your listing back. ' : ''}Write the listing again after you answer to use it.`
+                    : 'Write the listing again once this is done.'}
         </p>
       </LaCard>
 
@@ -503,7 +504,7 @@ function ImageTask({ productId, photoFixes, remaining }: { productId: string; ph
       <Banner tone="attention" icon="image">
         <span data-testid="image-task-how">
           <b>{photoFixes ? 'Fix or replace the photo on the product’s Photos tab.' : 'Replace the photo on the product’s Photos tab.'}</b>{' '}
-          {photoFixes ? 'Make white background can fix the background for you. ' : ''}Then regenerate the listing so it uses the new
+          {photoFixes ? 'Make white background can fix the background for you. ' : ''}Then write the listing again so it uses the new
           photo. This question closes once the new version passes the photo checks.
         </span>
       </Banner>
@@ -585,11 +586,11 @@ function usePriceGiven(task: Task) {
 function PriceResume({ task, price, blocking }: { task: Task; price: PriceQuestion; blocking: boolean }) {
   const { pending, given } = usePriceGiven(task)
   const canEdit = useCan()(OP_ACTION['PATCH /products/{product_id}'])
-  if (given) return blocking ? 'This holds your listing back until it is regenerated.' : null
+  if (given) return blocking ? 'This holds your listing back until it is written again.' : null
   const held = blocking ? 'This holds your listing back. ' : ''
   // Someone who can't set the price has nothing to regenerate yet.
   if (pending || !canEdit) return held
-  return `${held}Regenerate the listing after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
+  return `${held}Write the listing again after you ${price.verb === 'Add' ? 'add' : 'check'} it.`
 }
 
 /**
@@ -612,8 +613,8 @@ function PriceTask({ task, price, remaining }: { task: Task; price: PriceQuestio
             <>
               <b>{price.name.replace(/^the/, 'The')} is saved.</b>{' '}
               {can('listing:regenerate')
-                ? 'Regenerate the listing to use it.'
-                : 'An owner, operator or reviewer regenerates the listing to use it.'}
+                ? 'Write the listing again to use it.'
+                : 'An owner, operator or reviewer asks Kuinn to write the listing again to use it.'}
             </>
           ) : (
             <>
@@ -682,7 +683,7 @@ function ReconnectTask({ task, remaining }: { task: Task; remaining: number }) {
     <>
       <Banner tone="attention" icon="link">
         <span data-testid="reconnect-how">
-          <b>Reconnect the account to close this.</b> Publishing to this marketplace waits until you do. The task closes on its
+          <b>Reconnect the account to close this.</b> Sending to this marketplace waits until you do. The task closes on its
           own once the same seller account is connected again.
         </span>
       </Banner>
@@ -832,6 +833,7 @@ function IssuePane({ issue, position, product }: { issue: Issue; position: strin
             </Link>
           </Button>
           {isHealthIssue(issue) ? <HealthLink listingId={issue.listing_id} label="Open health" variant="secondary" /> : null}
+          {issue.source === 'monitor' ? <MonitoringLink issue={issue} /> : null}
           {product ? (
             <Button asChild variant="secondary" data-testid="issue-open-product">
               <Link to="/products/$productId" params={{ productId: product.id }}>
@@ -855,5 +857,18 @@ function DetailSkeleton() {
       <Skeleton className="h-12 w-full rounded-tile" />
       <Skeleton className="h-12 w-full rounded-tile" />
     </div>
+  )
+}
+
+/** This listing's alerts, for an issue the monitor raised. A closed issue asks for the fixed alerts too. */
+function MonitoringLink({ issue }: { issue: Issue }) {
+  const on = useMonitoringEnabled()
+  if (!on) return null
+  return (
+    <Button asChild variant="ghost">
+      <Link to="/monitoring" search={{ listing: issue.listing_id, ...(issue.status === 'open' ? {} : { state: 'all' as const }) }} data-testid="open-monitoring">
+        See what changed
+      </Link>
+    </Button>
   )
 }

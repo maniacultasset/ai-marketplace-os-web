@@ -146,7 +146,7 @@ describe('GroupDetail, one answer for many products', () => {
     const kept = screen.getAllByTestId('group-member').find((r) => r.dataset.kept)!
     expect(kept.textContent).toContain('Has its own value. Kept as it is.')
     expect(screen.getByTestId('group-redraft').getAttribute('data-state')).toBe('checked')
-    expect(screen.getByText('Redraft the affected listings (2)')).toBeTruthy()
+    expect(screen.getByText('Write the affected listings again (2)')).toBeTruthy()
 
     fireEvent.click(screen.getByTestId('group-submit'))
     expect(screen.getByTestId('answer-error').textContent).toBe('Pick one.')
@@ -172,10 +172,10 @@ describe('GroupDetail, one answer for many products', () => {
     expect(regens[1]!.body).toEqual({ sections: ['bullets'], for_answers: true })
     // The others say why they wait; never written or fed nothing is left out.
     expect(screen.getAllByTestId('group-held-row').map((r) => r.textContent)).toEqual([
-      'A listing: Still has 3 questions open. Kuinn redrafts it when they’re answered.',
-      'A listing: Already drafting.',
+      'A listing: Still has 3 questions open. Kuinn writes it again when they’re answered.',
+      'A listing: Kuinn is already writing it.',
     ])
-    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Redrafting 2 listings. 1 is waiting for a free slot.')
+    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Writing 2 listings again. 1 is waiting for a free slot.')
   })
 
   it('a colour group starts with no product ticked, so one click never sets them all', async () => {
@@ -253,7 +253,7 @@ describe('GroupDetail, one answer for many products', () => {
     expect(calls('/inbox/groups/answer')[0]!.body!.task_ids).toEqual([U(1002)])
     expect(screen.getByTestId('group-result-line').textContent).toBe('Saved for 1 product.')
     expect(calls('/listings/{listing_id}/regenerate')).toHaveLength(0)
-    expect(screen.getByTestId('group-redraft-now').textContent).toBe('Redraft 1 listing')
+    expect(screen.getByTestId('group-redraft-now').textContent).toBe('Write 1 listing again')
     fireEvent.click(screen.getByTestId('group-recheck'))
     await screen.findByTestId('group-recheck-result')
     expect(calls('/listings/validate')[0]!.body).toEqual({ listing_id: U(202), listing_version_id: null })
@@ -274,9 +274,9 @@ describe('GroupDetail, one answer for many products', () => {
     fireEvent.click(chip(/Unisex/))
     fireEvent.click(screen.getByTestId('group-submit'))
     await screen.findByTestId('group-redraft-failed')
-    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Redrafting 1 listing.')
+    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Writing 1 listing again.')
     expect(screen.getByTestId('group-redraft-busy').textContent).toBe('One is already being written.')
-    expect(screen.getByTestId('group-redraft-failed').textContent).toBe('Couldn’t start 2 redrafts. Try again in a few minutes.')
+    expect(screen.getByTestId('group-redraft-failed').textContent).toBe('Couldn’t start writing 2 listings again. Try again in a few minutes.')
     const first = calls('/listings/{listing_id}/regenerate')
     const keyOf = (id: string, list: Init[]) => list.find((c) => c.params!.path!.listing_id === id)?.params!.header!['Idempotency-Key']
     round = 1
@@ -285,7 +285,7 @@ describe('GroupDetail, one answer for many products', () => {
     const again = calls('/listings/{listing_id}/regenerate').slice(first.length)
     expect(again.map((c) => c.params!.path!.listing_id)).toEqual([U(203), U(204)])
     expect(keyOf(U(203), again)).toBe(keyOf(U(203), first))
-    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Redrafting 3 listings.')
+    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Writing 3 listings again.')
   })
 
   it('a value no category accepts lands under the input; nothing is redrafted', async () => {
@@ -314,7 +314,7 @@ describe('GroupDetail, one answer for many products', () => {
     ai.paused = true
     setup(group())
     expect(screen.getByTestId('group-redraft').hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(/AI drafting is paused/)).toBeTruthy()
+    expect(screen.getByText(/AI is paused/)).toBeTruthy()
   })
 })
 
@@ -335,7 +335,7 @@ describe('GroupDetail, other scopes', () => {
     expect(screen.getByTestId('party-card').dataset.role).toBe('manufacturer')
     expect(screen.queryByTestId('group-redraft-now')).toBeNull()
     fireEvent.click(screen.getByTestId('party-save'))
-    expect(screen.getByTestId('group-brand-set').textContent).toBe('Your brand manufacturer is set. These listings were written before that. Redraft them to use it.')
+    expect(screen.getByTestId('group-brand-set').textContent).toBe('Your brand manufacturer is set. These listings were written before that. Write them again to use it.')
     await screen.findByTestId('group-redraft-started')
     // No listing reads and no check of our own: the backend re-checked them in the save.
     expect(get).not.toHaveBeenCalled()
@@ -344,8 +344,8 @@ describe('GroupDetail, other scopes', () => {
     expect(regens.map((c) => c.params!.path!.listing_id)).toEqual([U(201), U(204)])
     expect(regens[0]!.body).toEqual({ sections: ['attributes'], for_answers: true })
     expect(regens[1]!.body).toEqual({ sections: ['attributes', 'bullets'], for_answers: true })
-    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Redrafting 2 listings.')
-    expect(screen.getAllByTestId('group-held-row').map((r) => r.textContent)).toEqual(['KTEST-002 · Kurta 2: Already drafting.'])
+    expect(screen.getByTestId('group-redraft-started').textContent).toBe('Writing 2 listings again.')
+    expect(screen.getAllByTestId('group-held-row').map((r) => r.textContent)).toEqual(['KTEST-002 · Kurta 2: Kuinn is already writing it.'])
     expect(screen.queryByTestId('group-recheck-result')).toBeNull()
   })
 
@@ -370,8 +370,8 @@ describe('GroupDetail, other scopes', () => {
     await screen.findByTestId('group-redraft-held')
     expect(calls('/listings/{listing_id}/regenerate')).toHaveLength(0)
     expect(screen.getAllByTestId('group-held-row').map((r) => r.textContent)).toEqual([
-      'KTEST-001 · Kurta 1: AI drafting is paused.',
-      'KTEST-002 · Kurta 2: AI drafting is paused.',
+      'KTEST-001 · Kurta 1: AI is paused.',
+      'KTEST-002 · Kurta 2: AI is paused.',
     ])
   })
 
@@ -407,7 +407,7 @@ describe('GroupDetail, other scopes', () => {
     setup(brand({ brand_value_set: true }))
     expect(screen.getByTestId('group-brand-set')).toBeTruthy()
     expect(calls('/listings/{listing_id}/regenerate')).toHaveLength(0)
-    expect(screen.getByTestId('group-redraft-now').textContent).toBe('Redraft 2 listings')
+    expect(screen.getByTestId('group-redraft-now').textContent).toBe('Write 2 listings again')
     fireEvent.click(screen.getByTestId('group-redraft-now'))
     await screen.findByTestId('group-redraft-started')
     expect(calls('/listings/{listing_id}/regenerate').map((c) => c.body)).toEqual([{}, {}])

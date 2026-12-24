@@ -39,7 +39,7 @@ export const DEFINITION = {
   live: 'Listings the marketplace has confirmed live, including ones with only some variants live. Each listing is one product on one marketplace.',
   progress: 'Listings Kuinn or the marketplace is working on: being written, being sent, or sent and waiting for the marketplace to confirm. Nothing to do.',
   needsYou:
-    'What waits on you: listings stopped by a check or the marketplace, questions that hold a listing back, and listings ready for you to approve or publish.',
+    'What waits on you: listings stopped by a check or the marketplace, questions that hold a listing back, and listings ready for you to approve or send.',
 } as const
 
 /** A link the UI turns into a router Link. */
@@ -94,7 +94,7 @@ export function needsYouCaption(y: HomeSummary['needs_you']): string {
   if (y.blocked) out.push(`${n(y.blocked)} blocked ${plural(y.blocked, 'listing')}`)
   if (y.questions) out.push(`${n(y.questions)} blocking ${plural(y.questions, 'question')}`)
   if (y.ready_to_approve) out.push(`${n(y.ready_to_approve)} to approve`)
-  if (y.ready_to_publish) out.push(`${n(y.ready_to_publish)} to publish`)
+  if (y.ready_to_publish) out.push(`${n(y.ready_to_publish)} to send`)
   if (out.length) return out.join(', ')
   return y.improve ? 'Nothing blocks your listings.' : 'Nothing needs you right now.'
 }
@@ -107,7 +107,7 @@ export function needsYouTile(s: HomeSummary): SummaryTile & { inbox: boolean; li
   const asides: string[] = []
   if (y.improve) asides.push(`${n(y.improve)} more ${plural(y.improve, 'question')} would improve a listing.`)
   if (y.own_work) asides.push(`${wait(y.own_work)} for someone else to approve, since you made or edited ${y.own_work === 1 ? 'it' : 'them'}.`)
-  if (y.publishing_paused) asides.push(`${wait(y.publishing_paused)} while publishing is paused.`)
+  if (y.publishing_paused) asides.push(`${wait(y.publishing_paused)} while sending is paused.`)
   if (y.waiting_on_account) asides.push(`${wait(y.waiting_on_account)} for the marketplace to be connected.`)
   // B16: the Inbox's own number, named as the Inbox names it, so the two screens reconcile.
   const box = s.inbox?.open_items ?? 0
@@ -118,7 +118,7 @@ export function needsYouTile(s: HomeSummary): SummaryTile & { inbox: boolean; li
   const products: { label: string; target: Target }[] = []
   if (y.blocked_without_issue) products.push({ label: 'See stopped listings', target: listingTarget('problem') })
   if (y.ready_to_approve) products.push({ label: 'Approve in Products', target: listingTarget('ready_to_approve') })
-  if (y.ready_to_publish) products.push({ label: 'Publish in Products', target: listingTarget('ready_to_publish') })
+  if (y.ready_to_publish) products.push({ label: 'Send in Products', target: listingTarget('ready_to_publish') })
   const inboxLink = { label: 'Open Inbox', target: { to: '/inbox' } as Target }
   return {
     value: n(y.total),
@@ -310,12 +310,12 @@ export const CARD_DEFINITION = {
   working: 'Being written or sent, or sent and waiting for this marketplace to confirm. Nothing to do.',
   approve: 'Written and checked with no blocking issue. A person approves next.',
   approved: 'Approved and ready to send to this marketplace.',
-  approvedPaused: 'Approved and ready. They wait here while publishing is paused.',
+  approvedPaused: 'Approved and ready. They wait here while sending is paused.',
   fix: 'Listings stopped by a check, a failed step or the marketplace, including ones that wait on your answer to a question.',
   all: 'Every listing on this marketplace, in any state.',
 } as const
 
-export const PUBLISHING_PAUSED = 'Publishing is paused by Kuinn for now'
+export const PUBLISHING_PAUSED = 'Sending is paused by Kuinn for now'
 
 /** One number on a marketplace card: its words, what it counts and the list behind it. */
 export interface CardStat {
@@ -376,9 +376,9 @@ export function marketCard(s: HomeSummary, m: Marketplace, soon: { reason: strin
   const publishing = status?.publishing_enabled !== false
   const approved = c?.ready_to_publish ?? 0
   stat('partly', t.partly, 'partly live', CARD_DEFINITION.partly, 'partly_live')
-  stat('working', t.working, 'processing', CARD_DEFINITION.working, 'in_progress')
+  stat('working', t.working, 'in progress', CARD_DEFINITION.working, 'in_progress')
   stat('approve', c?.ready_to_approve ?? 0, 'to approve', CARD_DEFINITION.approve, 'ready_to_approve')
-  stat('approved', approved, publishing ? 'ready to publish' : 'approved', publishing ? CARD_DEFINITION.approved : CARD_DEFINITION.approvedPaused, publishing ? 'ready_to_publish' : 'approved')
+  stat('approved', approved, publishing ? 'ready to send' : 'approved', publishing ? CARD_DEFINITION.approved : CARD_DEFINITION.approvedPaused, publishing ? 'ready_to_publish' : 'approved')
   // One listing to fix: name it and open its product; more: the count opens all of them.
   const one = t.problem === 1 && t.firstProblem ? t.firstProblem : null
   // B16: "listings to fix", not "to fix": the card counts listings, Home's tile counts work.

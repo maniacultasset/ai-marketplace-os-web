@@ -65,7 +65,7 @@ test.describe('listing flow', () => {
     const { access_token } = await loginAs(page, USERS.acme.operator, '/home')
     const product = await createProduct(page.request, access_token)
     // Start on Flipkart through the API (the UI keeps Flipkart drafts closed until it is connected),
-    // then the Amazon lane offers "Draft for Amazon".
+    // then the Amazon lane offers "Write for Amazon".
     const { job_id } = await generate(page.request, access_token, product.id, 'flipkart')
     await page.goto(`/runs/${job_id}`)
     const req = page.waitForRequest((r) => r.url().endsWith('/api/v1/listings/generate') && r.method() === 'POST')
@@ -154,6 +154,20 @@ test.describe('listing flow', () => {
       await page.goto(`/listings/${NIL}/${screen}`)
       await expect(page.getByText('Listing not found')).toBeVisible()
     }
+  })
+
+  test('mobile: the note on what Amazon would refuse keeps a readable width at 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const { access_token } = await loginAs(page, USERS.acme.owner, '/home')
+    const product = await createProduct(page.request, access_token)
+    const { job_id, listing_id } = await generate(page.request, access_token, product.id, 'amazon')
+    await waitForJob(page.request, access_token, job_id)
+    await page.goto(`/listings/${listing_id}/review`)
+    const note = page.getByTestId('mapping-problems')
+    await expect(note).toBeVisible()
+    // The link beside the text goes to its own row instead of squeezing the text to a word a line.
+    const text = await note.locator(':scope > span').boundingBox()
+    expect(text!.width).toBeGreaterThan(200)
   })
 
   test('mobile: review and run have no horizontal scroll at 390px', async ({ page }) => {

@@ -102,7 +102,7 @@ export function SizeRunAction({ product }: { product: ProductDetail }) {
           )
         })}
       </ul>
-      <p className="mt-3 text-caption text-ink-2">Listings of this product that are not sent yet are checked again and need a new draft.</p>
+      <p className="mt-3 text-caption text-ink-2">Listings of this product that are not sent yet are checked again and need to be written again.</p>
       {create.isError ? (
         <Banner tone="danger" role="alert" className="mt-3" data-testid="size-run-error">
           {sizeRunErrorMessage(create.error)}

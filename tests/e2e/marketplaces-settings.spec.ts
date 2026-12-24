@@ -1,5 +1,5 @@
 /**
- * Marketplaces (p04 layout), Settings (Autonomy, sub-nav, Imports history, Account, Sign-up
+ * Marketplaces (p04 layout), Settings (Approvals and auto-fix, sub-nav, Uploads, Account, Sign-up
  * requests) and Activity against the live backend. Read-only: nothing here connects, revokes or
  * changes data (the OAuth round trips live in marketplaces.spec.ts).
  *
@@ -78,14 +78,17 @@ test.describe('marketplaces: p04 list and detail', () => {
 })
 
 test.describe('settings', () => {
-  test('Autonomy: approval is always on; no autonomous option; the live auto-fix rules are shown', async ({ page }) => {
+  test('Approvals and auto-fix: approval is always on; no autonomous option; the live auto-fix rules are shown', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/settings')
     const s = page.getByTestId('autonomy-settings')
-    await expect(s.getByRole('heading', { name: 'Autonomy' })).toBeVisible()
+    await expect(s.getByRole('heading', { name: 'Approvals and auto-fix' })).toBeVisible()
     await expect(s.getByText('Approval is always on')).toBeVisible()
+    await expect(s.getByTestId('autonomy-auto-fix')).toContainText('On its own')
+    // What cannot be changed sits behind one closed line.
+    await expect(s.getByTestId('autonomy-retry')).toHaveCount(0)
+    await s.getByRole('button', { name: 'What Kuinn does on its own' }).click()
     await expect(s.getByRole('radio', { name: /Approval mode/ })).toHaveAttribute('aria-checked', 'true')
     await expect(s.getByText('Autonomous', { exact: true })).toHaveCount(0)
-    await expect(s.getByTestId('autonomy-auto-fix')).toContainText('On its own')
     await expect(s.getByTestId('autonomy-retry')).toContainText('3 automatic tries')
     await expect(s.getByRole('button', { name: 'Save changes' })).toHaveCount(0)
     await expect(s.getByTestId('autonomy-amazon')).toContainText('Approval required')
@@ -94,7 +97,10 @@ test.describe('settings', () => {
   test('sub-nav: hi-fi items, Soon items are not links, admin-only items follow the role', async ({ page }) => {
     await loginAs(page, USERS.acme.reviewer, '/settings')
     const nav = page.getByTestId('settings-nav')
-    for (const name of ['Brand profile', 'Compliance', 'Autonomy', 'Marketplace rules', 'Imports history', 'Account']) {
+    // The rare pages wait under Advanced, closed on an everyday page.
+    await expect(nav.getByRole('link', { name: 'Marketplace rules' })).toBeHidden()
+    await nav.getByRole('button', { name: 'Advanced' }).click()
+    for (const name of ['Brand profile', 'Legal details', 'Approvals and auto-fix', 'Marketplace rules', 'Uploads', 'Account']) {
       await expect(nav.getByRole('link', { name })).toBeVisible()
     }
     await expect(nav.getByRole('link', { name: 'Notifications' })).toHaveCount(0)
@@ -104,14 +110,15 @@ test.describe('settings', () => {
     await expect(nav.getByRole('link', { name: 'Sign-up requests' })).toHaveCount(0)
   })
 
-  test('Account and Imports history open inside Settings', async ({ page }) => {
+  test('Account and Uploads open inside Settings', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/account')
     await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Account' })).toHaveAttribute('data-status', 'active')
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
 
-    await page.getByTestId('settings-nav').getByRole('link', { name: 'Imports history' }).click()
+    await page.getByTestId('settings-advanced').click()
+    await page.getByTestId('settings-nav').getByRole('link', { name: 'Uploads' }).click()
     await expect(page).toHaveURL(/\/settings\/imports$/)
-    await expect(page.getByRole('heading', { name: 'Imports history' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Uploads', exact: true })).toBeVisible()
     await expect(page.getByTestId('history-note')).toContainText('this browser only')
   })
 
@@ -127,9 +134,9 @@ test.describe('settings', () => {
 })
 
 test.describe('activity', () => {
-  test('says the brand-wide feed is coming and opens real per-listing history', async ({ page }) => {
+  test('says it is the history of each listing, and opens the real one', async ({ page }) => {
     await loginAs(page, USERS.acme.owner, '/activity')
-    await expect(page.getByTestId('activity-coming-soon')).toContainText('One feed for the whole brand is coming')
+    await expect(page.getByText('The history of each listing: what Kuinn and your team did.')).toBeVisible()
     const rows = page.getByTestId('activity-listing')
     const empty = page.getByText('No listings yet')
     await expect(rows.first().or(empty)).toBeVisible()

@@ -39,16 +39,16 @@ export function ImportsHistory() {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-caption text-ink-3">
         <p className="flex items-center gap-1.5" data-testid="history-note">
           <Icon name="info" size={14} aria-hidden className="shrink-0" />
-          Uploads from this browser only. Imports from other browsers are not listed.
+          Uploads from this browser only. Uploads from other browsers are not listed.
         </p>
         {entries.length > 0 ? (
           <p className="tabular-nums">
-            {entries.length.toLocaleString('en-IN')} {entries.length === 1 ? 'import' : 'imports'}
+            {entries.length.toLocaleString('en-IN')} {entries.length === 1 ? 'upload' : 'uploads'}
           </p>
         ) : null}
       </div>
       <div className="overflow-hidden rounded-card border border-line bg-surface shadow-raised-md">
-        <Table aria-label="Recent imports">
+        <Table aria-label="Recent uploads">
           <TableHeader className="bg-sunken [&_tr]:border-line">
             <TableRow className="hover:bg-transparent">
               <TableHead className={HEAD}>File</TableHead>
@@ -64,18 +64,18 @@ export function ImportsHistory() {
                 <TableCell colSpan={5} className="p-0 whitespace-normal">
                   <EmptyState
                     icon="table"
-                    title="No imports from this browser yet"
+                    title="No uploads from this browser yet"
                     description={
                       can('product:import')
                         ? 'Upload a spreadsheet of products. Its progress and row results show up here.'
-                        : 'This list shows imports uploaded from this browser. Your role can open an import report from a link but cannot upload.'
+                        : 'This list shows spreadsheets uploaded from this browser. Your role can open an upload report from a link but cannot upload.'
                     }
                     actions={
                       can('product:import') ? (
                         <Button size="sm" asChild>
                           <Link to="/imports/new">
                             <Icon name="upload" size={16} data-icon="inline-start" />
-                            Import spreadsheet
+                            Upload a spreadsheet
                           </Link>
                         </Button>
                       ) : null
@@ -168,7 +168,7 @@ function HistoryRow({ entry }: { entry: ImportHistoryEntry }) {
             <JobStatusBadge status={polling.job.status} />
             {polling.job.status === 'running' ? (
               <>
-                <ProgressBar value={(polling.job.progress_pct ?? 0) / 100} label="Import progress" className="w-24" />
+                <ProgressBar value={(polling.job.progress_pct ?? 0) / 100} label="Upload progress" className="w-24" />
                 <span className="w-9 text-right text-caption text-ink-3 tabular-nums">{polling.job.progress_pct ?? 0}%</span>
               </>
             ) : null}

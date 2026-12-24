@@ -7,7 +7,7 @@ import { auth, expectNoAlert, onPhoneAs, session, V2, watchApi, type Capabilitie
 /**
  * V2 Week 2: monitoring alerts (/monitoring), the Monitoring row on Home, the alert's row in the
  * Inbox and the change timeline on a listing's health page. Live backend, no mocks. Nothing is
- * acknowledged.
+ * marked as seen.
  *
  * Switch: capabilities.monitoring_enabled (true only with listing_health_enabled). Off: no nav
  * item, no Home row, a calm "not on" page and 501 from the API. On: every count is checked
@@ -108,7 +108,7 @@ test.describe('V2 monitoring', V2, () => {
     await expectNoAlert(page)
   })
 
-  test('the alert list matches GET /monitoring/alerts, and Open / All live in the URL', async ({ page }) => {
+  test('the alert list matches GET /monitoring/alerts, and Not fixed yet / All live in the URL', async ({ page }) => {
     const { token, caps } = await session(page.request, OWNER)
     test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
     const res = await page.request.get('/api/v1/monitoring/alerts?state=open&limit=50', { headers: auth(token) })
@@ -125,7 +125,7 @@ test.describe('V2 monitoring', V2, () => {
     }
 
     const all = page.waitForRequest((r) => r.url().includes('/api/v1/monitoring/alerts') && r.url().includes('state=all'))
-    await page.getByRole('radio', { name: 'All, with resolved' }).click()
+    await page.getByRole('radio', { name: 'All', exact: true }).click()
     await all
     await expect(page).toHaveURL(/state=all/)
     await expectNoAlert(page)

@@ -26,7 +26,7 @@ describe('ListOnButton', () => {
     view('flipkart')
     const b = screen.getByTestId('list-on-flipkart')
     expect(b.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText('Connecting Flipkart is coming soon. Flipkart drafts open once it is connected.')).toBeTruthy()
+    expect(screen.getByText('Connecting Flipkart is coming soon. Flipkart listings open once it is connected.')).toBeTruthy()
   })
 
   it('a connected Flipkart can be listed', () => {
@@ -38,10 +38,10 @@ describe('ListOnButton', () => {
     s.flipkart = null
   })
 
-  it('says it only drafts: "Draft for Amazon", and nothing is sent until you approve', () => {
+  it('says it only writes: "Write for Amazon", and nothing is sent until you approve', () => {
     view('amazon')
     const b = screen.getByTestId('list-on-amazon')
-    expect(b.textContent).toBe('Draft for Amazon')
+    expect(b.textContent).toBe('Write for Amazon')
     expect(b.textContent).not.toMatch(/List on/)
     expect(b.getAttribute('title')).toBe('Nothing is sent until you approve.')
   })
@@ -55,7 +55,7 @@ describe('ListOnButton', () => {
     s.paused = true
     view('amazon')
     expect(screen.getByTestId('list-on-amazon').getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText(/AI drafting is paused. It starts again once AI is back/)).toBeTruthy()
+    expect(screen.getByText(/AI is paused. Try again once it is back/)).toBeTruthy()
     s.paused = false
   })
 })

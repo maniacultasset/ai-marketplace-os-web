@@ -108,13 +108,13 @@ describe('archive refreshes every view it changes (prod Chrome check 13 Nov)', (
 
 describe('archived product: draft off, variants kept', () => {
   it('blocks every draft action with the reason while archived_at is set', () => {
-    expect(ARCHIVED_DRAFT_REASON).toBe('Archived. Unarchive it to draft.')
+    expect(ARCHIVED_DRAFT_REASON).toBe('Archived. Unarchive it to write a listing.')
     expect(archivedDraftBlock({ archived_at: '2026-11-12T10:00:00Z' })).toBe(ARCHIVED_DRAFT_REASON)
     expect(archivedDraftBlock({ archived_at: null })).toBeNull()
     expect(archivedDraftBlock({})).toBeNull()
   })
   it('notes the variants as archived with the style, never a single item', () => {
-    expect(archivedFamilyNote(8)).toBe('8 variants, archived with this product. Unarchive it to edit or draft them.')
+    expect(archivedFamilyNote(8)).toBe('8 variants, archived with this product. Unarchive it to edit or list them.')
     expect(archivedFamilyNote(1)).toMatch(/^1 variant,/)
     expect(archivedFamilyNote(8)).not.toMatch(/single item/)
   })

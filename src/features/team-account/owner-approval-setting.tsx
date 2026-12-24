@@ -1,5 +1,5 @@
 /**
- * "Owners may approve their own listings" (ADR-0031), on Settings > Autonomy at
+ * "Owners may approve their own listings" (ADR-0031), on Settings > Approvals and auto-fix at
  * `#owner-approval` (OWNER_APPROVAL_HASH). Off by default. Everyone reads it from GET /tenants/me;
  * only an owner changes it, through PATCH /tenants/me with the profile's ETag as If-Match.
  *

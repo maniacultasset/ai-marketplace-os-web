@@ -5,21 +5,24 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
+const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
     <a href={to} {...rest}>
       {children}
     </a>
   ),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }))
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
   useSession: () => ({ tenantId: 't1', userId: 'u1' }),
   useMe: () => ({ data: undefined }),
 }))
-vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => false }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => (perm: string) => perm !== 'listing:generate' || mayWrite }))
+vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => aiPaused }))
+let mayWrite = true
+let aiPaused = false
 let suggestOn = false
 let lampsOn = false
 vi.mock('@/features/assist/flags', async (orig) => ({
@@ -34,12 +37,12 @@ vi.mock('@/api/client', async (orig) => ({
 
 const { GuidedForm } = await import('./guided-form')
 
-function setup(listOn: ('amazon' | 'flipkart')[], pending = false) {
+function setup(listOn: ('amazon' | 'flipkart')[], pending = false, photosFirst = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <GuidedForm listOn={listOn} listOnPending={pending} />
+        <GuidedForm listOn={listOn} listOnPending={pending} photosFirst={photosFirst} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -49,6 +52,9 @@ const labelOf = (id: string) => document.querySelector(`label[for="${id}"]`)!
 
 beforeEach(() => {
   localStorage.clear()
+  navigate.mockClear()
+  mayWrite = true
+  aiPaused = false
   suggestOn = false
   lampsOn = false
   Element.prototype.hasPointerCapture ??= () => false
@@ -148,7 +154,7 @@ describe('Guided form: no warning before the seller types', () => {
 
   it('uses two marks only, and draws no blank field as a problem', async () => {
     setup(['amazon'])
-    for (const section of [/^Identity/, /^Category/, /^Fabric and colour/, /^Size chart/, /^Images/, /^Price/, /^Tax and shipping/, /^Care and legal/]) {
+    for (const section of [/^Identity/, /^Category/, /^Fabric and colour/, /^Size chart/, /^Photos/, /^Price/, /^Tax and shipping/, /^Care and legal/]) {
       await open(section)
       const form = screen.getByTestId('guided-fields')
       const marks = [...form.querySelectorAll('[data-slot="field-required"], [data-testid="photo-slot-needed"]')].map((m) => m.textContent)
@@ -173,11 +179,66 @@ describe('Guided form: the default marketplaces', () => {
     setup([], true)
     const send = screen.getByTestId('guided-send') as HTMLButtonElement
     expect(send.disabled).toBe(true)
-    expect(send.textContent).toBe('Send to agent now')
+    expect(send.textContent).toBe('Save and write listing')
     expect(screen.getByText('Loading marketplaces…')).toBeTruthy()
     expect(screen.queryByText(/No marketplace chosen/)).toBeNull()
     cleanup()
     setup(['amazon'])
     expect((screen.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('says what the send button does, and names it to a screen reader', () => {
+    setup(['amazon'])
+    const send = screen.getByTestId('guided-send')
+    expect(screen.getByTestId('guided-send-note').textContent).toBe('Saves the product and writes the listing. Nothing goes to Amazon until you approve.')
+    expect(send.getAttribute('aria-describedby')).toBe('guided-send-note')
+    cleanup()
+    setup(['amazon', 'flipkart'])
+    expect(screen.getByTestId('guided-send').textContent).toBe('Save and write listings')
+    expect(screen.getByTestId('guided-send-note').textContent).toBe('Saves the product and writes the listings. Nothing goes to a marketplace until you approve.')
+  })
+
+  it.each([
+    ['no marketplace is ticked', () => setup([])],
+    ['AI is paused', () => ((aiPaused = true), setup(['amazon']))],
+    ['the role may not ask for a listing', () => ((mayWrite = false), setup(['amazon']))],
+  ])('promises no listing when %s', (_when, open) => {
+    open()
+    expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
+    expect(screen.queryByTestId('guided-send-note')).toBeNull()
+  })
+})
+
+describe('Guided form: "Photos and basics" (start=photos)', () => {
+  const heading = () => screen.getByRole('heading', { level: 2, name: /^(Photos|Identity|Category|Size chart|Price)$/ }).textContent
+
+  it('opens on the photos, then asks for the name and SKU, and never comes back to the photos', async () => {
+    setup(['amazon'], false, true)
+    expect(heading()).toBe('Photos')
+    expect(screen.getByText('Section 1 of 9')).toBeTruthy()
+    expect(screen.getByText('Add the front photo, then the name and SKU. Kuinn reads what it can from the photo and you confirm.')).toBeTruthy()
+    const next = () => screen.getByTestId('guided-step')
+    expect(next().textContent).toBe('Next: Name and SKU')
+    await userEvent.click(next())
+    expect(heading()).toBe('Identity')
+    expect(next().textContent).toBe('Next: Category')
+    await userEvent.click(screen.getByRole('button', { name: /^Size chart/ }))
+    expect(next().textContent).toBe('Next: Price')
+  })
+
+  it('Back from the photos returns to the Add page, and from the name to the photos', async () => {
+    setup(['amazon'], false, true)
+    await userEvent.click(screen.getByTestId('guided-step'))
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(heading()).toBe('Photos')
+    expect(navigate).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/add' })
+  })
+
+  it('the plain form keeps its order and its line', () => {
+    setup(['amazon'])
+    expect(heading()).toBe('Identity')
+    expect(screen.getByText('Fill in what you know. Only the name, SKU and category are needed to save.')).toBeTruthy()
   })
 })

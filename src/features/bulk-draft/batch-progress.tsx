@@ -25,17 +25,17 @@ import { downloadFailedCsv, useBatch, useFailedItems, useRetryFailed } from './a
 import { batchView, costText, type BatchView } from './model'
 
 const OUTCOME_CHIP: Record<BatchView['outcome'], { status: Parameters<typeof StatusChip>[0]['status']; label: string }> = {
-  running: { status: 'working', label: 'Drafting' },
+  running: { status: 'working', label: 'Writing' },
   succeeded: { status: 'ready', label: 'Done' },
   partial: { status: 'needs-you', label: 'Partly done' },
-  failed: { status: 'error', label: 'Not drafted' },
+  failed: { status: 'error', label: 'Not written' },
   stopped: { status: 'paused', label: 'Stopped' },
 }
 
 /** A run can end with no failed row and still leave rows undrafted because of their category: then it is not "Done". */
 function outcomeChip(view: BatchView) {
   if (view.outcome !== 'succeeded' || !view.noCategory) return OUTCOME_CHIP[view.outcome]
-  return view.drafted ? OUTCOME_CHIP.partial : { ...OUTCOME_CHIP.partial, label: 'Not drafted' }
+  return view.drafted ? OUTCOME_CHIP.partial : { ...OUTCOME_CHIP.partial, label: 'Not written' }
 }
 
 function Count({ value, label, tone }: { value: number; label: string; tone?: 'success' | 'attention' }) {
@@ -103,7 +103,7 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
   return (
     <LaCard pad="none" className="overflow-hidden" data-testid="failed-rows">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <CardHead title="Rows that were not drafted" sub="Why, and what to do next." />
+        <CardHead title="Rows with no listing written" sub="Why, and what to do next." />
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => void download()} disabled={downloading} data-testid="failed-csv">
             {downloading ? <Spinner data-icon="inline-start" aria-hidden /> : <Icon name="download" size={16} />}
@@ -129,13 +129,13 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
         <ErrorState error={rows.error} compact onRetry={() => void rows.refetch()} />
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full text-small" aria-label="Rows that were not drafted">
+          <table className="w-full text-small" aria-label="Rows with no listing written">
             <thead>
               <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
                 {/* `position` is the item's place in this drafting run (one item per product and
                     marketplace), not the file's row number: "Row 2" pointed at the wrong line. */}
                 <th className="w-14 px-4">
-                  Item<span className="sr-only"> in this drafting run</span>
+                  Item<span className="sr-only"> in this run</span>
                 </th>
                 <th className="px-2">SKU</th>
                 <th className="px-2">Marketplace</th>
@@ -197,7 +197,7 @@ export function RunRefusal({ error, title, nothingLeft }: { error: unknown; titl
 
 /** Shown only when the run's outcome changes, so a screen reader is not told every 3 s poll. */
 function announcement(view: BatchView): string {
-  return view.outcome === 'running' ? 'Drafting is running on the server.' : view.headline
+  return view.outcome === 'running' ? 'Kuinn is writing on the server.' : view.headline
 }
 
 export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv' }: { batchId: string; onRetried: (batchId: string) => void; filename?: string }) {
@@ -215,7 +215,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
   if (q.error)
     return (
       <LaCard pad="none" className="mt-4">
-        <ErrorState error={q.error} title="Couldn’t read the drafting run" onRetry={() => void q.refetch()} />
+        <ErrorState error={q.error} title="Couldn’t read this run" onRetry={() => void q.refetch()} />
       </LaCard>
     )
   const b = q.data
@@ -237,26 +237,26 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
           </div>
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
         </div>
-        <ProgressBar value={view.progress} tone={view.outcome === 'succeeded' && !view.noCategory ? 'success' : 'brand'} label="Drafting progress" className="mt-4" />
+        <ProgressBar value={view.progress} tone={view.outcome === 'succeeded' && !view.noCategory ? 'success' : 'brand'} label="Writing progress" className="mt-4" />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* The four counts add up to the run's rows: a blocked draft counts once, under attention. */}
-          <Count value={view.ready} label={view.blocked ? 'ready for review' : 'drafted'} tone="success" />
-          <Count value={view.waiting} label={stopped ? 'waiting' : 'queued or drafting'} />
+          <Count value={view.ready} label={view.blocked ? 'ready for review' : 'written'} tone="success" />
+          <Count value={view.waiting} label={stopped ? 'waiting' : 'queued or being written'} />
           <Count value={view.needsAttention} label={view.needsAttention === 1 ? 'needs attention' : 'need attention'} tone={view.needsAttention ? 'attention' : undefined} />
-          <Count value={view.skipped} label="needed no draft" />
+          <Count value={view.skipped} label="needed no new listing" />
         </div>
         {cost ? <p className="mt-3 text-caption text-ink-3">AI cost so far: {cost}</p> : null}
         {view.done && (stopped || view.drafted > 0) ? (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {stopped ? (
-              <RetryButton label={`Draft the remaining ${view.waiting.toLocaleString('en-IN')}`} testId="draft-remaining" pending={retry.isPending} onClick={start} />
+              <RetryButton label={`Write the remaining ${view.waiting.toLocaleString('en-IN')}`} testId="draft-remaining" pending={retry.isPending} onClick={start} />
             ) : null}
             {view.drafted > 0 ? (
               <Button variant="secondary" size="sm" asChild>
                 {/* All: a finished draft can also be "Has warnings" or blocked, so the default filter could open empty. */}
                 <Link to="/listings/bulk" search={{ status: 'all' }} data-testid="batch-review-drafts">
                   <Icon name="eye" size={16} />
-                  Review the drafts
+                  Review the listings
                 </Link>
               </Button>
             ) : null}
@@ -278,7 +278,7 @@ export function BatchProgress({ batchId, onRetried, filename = 'failed-rows.csv'
         ) : null}
         {stopped && retry.error ? (
           <div className="mt-4">
-            <RunRefusal error={retry.error} title="The remaining rows were not sent" nothingLeft="There is nothing left to draft in this run." />
+            <RunRefusal error={retry.error} title="The remaining rows were not started" nothingLeft="There is nothing left to write in this run." />
           </div>
         ) : null}
       </LaCard>

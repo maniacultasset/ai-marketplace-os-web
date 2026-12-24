@@ -63,7 +63,7 @@ import {
 import { ActionButton } from './ui'
 
 const fmt = (n: number) => n.toLocaleString('en-IN')
-const SAVE_NOTE = 'Saving keeps your text and locks it. The agent does not run.'
+const SAVE_NOTE = 'Saving keeps your text and locks it. Kuinn writes nothing new.'
 
 interface Shared {
   listing: ListingDetail
@@ -141,7 +141,7 @@ function useSectionActions(section: Section, { listing, etag, onSaved }: Pick<Sh
       save.mutate(
         { body: unlockPatch(listing.content, paths), etag },
         {
-          onSuccess: () => toast.success(`${SECTION_LABEL[section]} unlocked`, { description: 'Regenerate may rewrite it now.' }),
+          onSuccess: () => toast.success(`${SECTION_LABEL[section]} unlocked`, { description: 'Kuinn may rewrite it now.' }),
           onError,
         },
       )
@@ -417,11 +417,11 @@ function SectionShell({
               variant="ghost"
               disabled={actions.regenerating}
               onClick={actions.regenerate}
-              title="The agent rewrites only this section. The new version waits for approval."
+              title="Kuinn rewrites only this section. The new version waits for approval."
               data-testid={`section-${section}-regenerate`}
             >
               <Icon name="refresh" size={14} />
-              {actions.regenerating ? 'Starting…' : 'Regenerate this section'}
+              {actions.regenerating ? 'Starting…' : 'Write this section again'}
             </ActionButton>
           </>
         )}

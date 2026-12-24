@@ -35,6 +35,7 @@ import {
   formatSpendDay,
   isEmptyRange,
   nextGeneration,
+  spendLead,
   SPEND_RANGES,
   usedPercent,
   type AiSpend,
@@ -58,20 +59,25 @@ function CapCard({ kind, cap, note }: { kind: 'brand' | 'scans'; cap: AiSpendCap
         <Usd value={cap.cap_usd} />
       </p>
       {pct !== null ? <ProgressBar className="mt-3" value={pct / 100} label={`${text.title}: ${pct}% of today’s budget used`} /> : null}
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
-        <dt className="text-ink-3">Spent</dt>
-        <dd className="text-ink" data-testid={`cap-${kind}-spent`}>
-          <Usd value={cap.spent_usd} />
-        </dd>
-        <dt className="text-ink-3">Held by running jobs</dt>
-        <dd className="text-ink" data-testid={`cap-${kind}-reserved`}>
-          <Usd value={cap.reserved_usd} />
-        </dd>
-        <dt className="text-ink-3">Left today</dt>
-        <dd className="text-ink">
-          <Usd value={cap.remaining_usd} />
-        </dd>
-      </dl>
+      <details className="mt-3 text-small">
+        <summary className="focus-ring w-fit cursor-pointer rounded-sm font-semibold text-ink-2 hover:text-ink">
+          See the details<span className="sr-only">: {text.title}</span>
+        </summary>
+        <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+          <dt className="text-ink-3">Spent</dt>
+          <dd className="text-right text-ink" data-testid={`cap-${kind}-spent`}>
+            <Usd value={cap.spent_usd} />
+          </dd>
+          <dt className="text-ink-3">Set aside for work in progress</dt>
+          <dd className="text-right text-ink" data-testid={`cap-${kind}-reserved`}>
+            <Usd value={cap.reserved_usd} />
+          </dd>
+          <dt className="text-ink-3">Left today</dt>
+          <dd className="text-right text-ink">
+            <Usd value={cap.remaining_usd} />
+          </dd>
+        </dl>
+      </details>
       <p className="mt-3 text-caption text-ink-2" data-testid={`cap-${kind}-line`}>
         {capStateLine(state)}
       </p>
@@ -88,21 +94,26 @@ function NextGenerationChip({ value }: { value: AiSpend['next_generation'] }) {
       data-value={value}
       className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full border px-[9px] text-caption font-semibold whitespace-nowrap', CHIP_TONE[m.tone])}
     >
-      Next draft: {m.label}
+      Next listing: {m.label}
     </span>
   )
 }
 
-function Today({ spend }: { spend: AiSpend }) {
+function Today({ spend, canDraft }: { spend: AiSpend; canDraft: boolean }) {
   const next = nextGeneration(spend.next_generation)
+  const resetTime = resetFmt.format(new Date(spend.resets_at))
+  const lead = spendLead(spend, resetTime, canDraft)
   return (
     <section aria-label="Today" className="flex flex-col gap-3">
+      {lead ? (
+        <p className="text-body font-semibold text-ink" data-testid="spend-lead">
+          {lead}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="font-display text-h3 text-ink">Today</h2>
         <NextGenerationChip value={spend.next_generation} />
-        <span className="text-caption text-ink-3">
-          Resets at {resetFmt.format(new Date(spend.resets_at))} IST (midnight UTC)
-        </span>
+        <span className="text-caption text-ink-3">Resets at {resetTime} IST</span>
       </div>
       <p className="text-small text-ink-2" data-testid="next-generation-line">
         {next.line}
@@ -111,7 +122,7 @@ function Today({ spend }: { spend: AiSpend }) {
         <CapCard kind="brand" cap={spend.brand} />
         <CapCard kind="scans" cap={spend.scans} note={spend.scan_enabled ? null : 'Listing Health is off for this brand, so no scans run.'} />
         <LaCard data-testid="spend-total" className="min-w-0">
-          <CardHead title="All AI spend today" sub="Drafting and scans together. There is no cap on the sum." />
+          <CardHead title="All AI spend today" sub="Writing and scans together. There is no cap on the sum." />
           <p className="mt-4">
             <Usd value={spend.total.used_usd} className="font-display text-h2 text-ink" />
           </p>
@@ -125,13 +136,13 @@ function DaysTable({ spend }: { spend: AiSpend }) {
   return (
     <LaCard pad="none" className="min-w-0">
       <div className="p-5 pb-3">
-        <CardHead title="Day by day" sub="Recorded spend per UTC day, oldest first. Running jobs are not in it." />
+        <CardHead title="Day by day" sub="Oldest first. Each day runs 5:30 am to 5:30 am IST. Work in progress is not in it." />
       </div>
       <Table aria-label="AI spend per day" data-testid="spend-days">
         <TableHeader>
           <TableRow>
             <TableHead>Day</TableHead>
-            <TableHead className="text-right">Drafting</TableHead>
+            <TableHead className="text-right">Writing</TableHead>
             <TableHead className="text-right">Scans</TableHead>
             <TableHead className="text-right">Total</TableHead>
           </TableRow>
@@ -183,7 +194,7 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
   if (!enabled)
     return (
       <Page>
-        <NotFound title="AI spend is not on for this brand" description="Your caps still apply to every draft and scan." backTo="/home" backLabel="Go to home" />
+        <NotFound title="AI spend is not on for this brand" description="Your caps still apply to every listing and scan." backTo="/home" backLabel="Go to home" />
       </Page>
     )
   if (!can('analytics:read') || isForbidden(q.error))
@@ -214,7 +225,7 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
         </div>
       ) : isNotImplemented(q.error) ? (
         <LaCard pad="none">
-          <NotAvailableYet title="AI spend is not available yet" description="Your caps still apply to every draft and scan." />
+          <NotAvailableYet title="AI spend is not available yet" description="Your caps still apply to every listing and scan." />
         </LaCard>
       ) : q.error && !q.data ? (
         <LaCard pad="none">
@@ -222,10 +233,10 @@ export function AiSpendPage({ range, onRange }: { range: SpendRange; onRange: (r
         </LaCard>
       ) : q.data ? (
         <div className={cn('flex flex-col gap-6', q.isPlaceholderData && 'opacity-60')}>
-          <Today spend={q.data} />
+          <Today spend={q.data} canDraft={can('listing:generate')} />
           {isEmptyRange(q.data) ? (
             <LaCard pad="none" data-testid="spend-empty">
-              <EmptyState icon="check" title="No AI spend in this range" description="Nothing was drafted or scanned on these days." />
+              <EmptyState icon="check" title="No AI spend in this range" description="Nothing was written or scanned on these days." />
             </LaCard>
           ) : (
             <>

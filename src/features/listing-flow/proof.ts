@@ -64,7 +64,7 @@ export function liveProof(
 
   const missing: string[] = []
   if (marketplaceState !== 'live') missing.push('the marketplace has not reported it live')
-  if (!liveUrl) missing.push('we do not hold the marketplace’s listing ID yet')
+  if (!liveUrl) missing.push('Kuinn does not have the marketplace’s listing ID yet')
   if (!confirmedAt) missing.push('no confirmed sync time is recorded')
 
   let state: ProofState

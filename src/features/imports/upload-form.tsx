@@ -35,12 +35,11 @@ import { ErrorReportList } from './error-report-list'
 import { useImportHistory } from './history'
 import { useSheetPhotos } from './sheet-photos'
 import { markJobLive } from './use-import-job'
+import { uploadLimitMessage } from './upload-limit'
 
 type Problem =
   | { kind: 'client'; message: string }
   | { kind: 'server'; message: string; error: ApiError }
-
-const IMPORT_CAP_MESSAGE = 'Two imports are already running. Wait for one to finish.'
 
 function serverMessage(err: ApiError): string {
   switch (err.type) {
@@ -51,7 +50,7 @@ function serverMessage(err: ApiError): string {
     case 'IDEMPOTENCY_KEY_REUSED':
       return 'This upload conflicted with an earlier one. Please submit again.'
     case 'RATE_LIMITED':
-      return err.retryAfter === null ? IMPORT_CAP_MESSAGE : `Too many requests. Retry in ${err.retryAfter} s.`
+      return uploadLimitMessage(err.retryAfter)
     case 'NETWORK':
       return "Can't reach the server. Your file was kept; upload again when you're back online."
     default:
@@ -181,7 +180,7 @@ export function UploadForm() {
                       {file.name}
                     </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      {formatBytes(file.size)} · {upload.isPending ? 'Uploading…' : 'Ready to import'}
+                      {formatBytes(file.size)} · {upload.isPending ? 'Uploading…' : 'Ready to upload'}
                     </p>
                   </div>
                   <Button
@@ -280,7 +279,7 @@ export function UploadForm() {
                 }}
               >
                 {upload.isPending ? <Spinner data-icon="inline-start" /> : <Icon name="upload" size={16} data-icon="inline-start" />}
-                {upload.isPending ? 'Uploading…' : 'Upload and import'}
+                {upload.isPending ? 'Uploading…' : 'Upload the file'}
               </Button>
             </div>
           </div>
@@ -302,13 +301,13 @@ export function UploadForm() {
             </ul>
             <p className="text-[0.8125rem] leading-relaxed text-muted-foreground" data-testid="photos-note">
               {sheetPhotos
-                ? 'Photos are downloaded from main_image and additional_images after the import. Separate several links with |.'
-                : 'Photos are not read from the file. Add them on each product’s Media tab after the import.'}
+                ? 'Photos are downloaded from main_image and additional_images after the upload. Separate several links with |.'
+                : 'Photos are not read from the file. Add them on each product’s Photos tab after the upload.'}
             </p>
           </section>
 
           <section className="space-y-2 border-t px-5 py-5" data-testid="template-categories">
-            <h3 className={GUIDE_HEADING}>Categories the agent can list</h3>
+            <h3 className={GUIDE_HEADING}>Categories Kuinn can list</h3>
             <CategoryCodes lampsEnabled={lamps.pending ? null : lamps.enabled} />
             <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
               Put the code in the <code className={INLINE_CODE}>category</code> column. Rows with any other category fail with{' '}
@@ -341,7 +340,7 @@ export function UploadForm() {
                     {g.notStored ? <span className="font-normal text-muted-foreground"> · accepted, not stored (warning when filled)</span> : null}
                     {g.photoLinks ? (
                       <span className="font-normal text-muted-foreground">
-                        {sheetPhotos ? ' · downloaded after the import' : ' · accepted, no photo is downloaded from them'}
+                        {sheetPhotos ? ' · downloaded after the upload' : ' · accepted, no photo is downloaded from them'}
                       </span>
                     ) : null}
                   </h3>

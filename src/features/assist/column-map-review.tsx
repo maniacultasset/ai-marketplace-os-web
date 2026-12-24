@@ -23,7 +23,7 @@ const pct = (c: number) => `${Math.round(Math.min(1, Math.max(0, c)) * 100)}%`
 
 function UsedField({ entry, answers }: { entry: ColumnMapEntry; answers: Answers }) {
   const key = resolvedKey(entry, answers)
-  return key ? <code className="font-mono text-small text-ink">{key}</code> : <span className="text-small text-ink-3">Not imported</span>
+  return key ? <code className="font-mono text-small text-ink">{key}</code> : <span className="text-small text-ink-3">Not used</span>
 }
 
 function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: ColumnMapEntry; label: string; answers: Answers; onAnswer: (key: string | null) => void; invalid: boolean }) {
@@ -44,7 +44,7 @@ function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: Colu
         <SelectValue placeholder={waiting ? 'Confirm or choose' : 'Choose a field'} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={SKIP}>Don’t import this column</SelectItem>
+        <SelectItem value={SKIP}>Don’t use this column</SelectItem>
         {choices.map((k) => (
           <SelectItem key={k} value={k} className="font-mono">
             {k}
@@ -110,7 +110,7 @@ export function ColumnMapReview({
     <div data-testid="column-map-review" data-status={map.status}>
       <p className="border-t border-line px-4 py-2.5 text-small text-ink-2" role="status" data-testid="column-map-summary">
         {readOnly
-          ? `The import read ${usedColumns(map, answers)} of ${map.mappings.length} columns as below.`
+          ? `Kuinn read ${usedColumns(map, answers)} of ${map.mappings.length} columns as below.`
           : left
             ? `${left} ${left === 1 ? 'column needs' : 'columns need'} your check before the rows are read.`
             : map.status === 'confirmed'

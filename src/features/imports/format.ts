@@ -45,12 +45,12 @@ export function formatDuration(fromIso: string | null | undefined, toIso?: strin
 }
 
 export const JOB_KIND_LABEL: Record<string, string> = {
-  bulk_import: 'CSV import',
-  listing_generate: 'Listing generation',
-  listing_publish: 'Listing publish',
-  listing_status_sync: 'Listing status sync',
-  image_compliance: 'Image compliance',
-  brand_embed: 'Brand document indexing',
+  bulk_import: 'Spreadsheet upload',
+  listing_generate: 'Writing a listing',
+  listing_publish: 'Sending a listing',
+  listing_status_sync: 'Listing status check',
+  image_compliance: 'Photo checks',
+  brand_embed: 'Reading a brand document',
 }
 
 /** `/api/v1/imports/<id>` -> `<id>` (job.result_url for bulk_import). */

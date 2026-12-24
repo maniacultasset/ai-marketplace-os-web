@@ -33,7 +33,7 @@ export const QUALITY_METRICS: readonly QualityMetric[] = [
     label: 'Blocked rate',
     kind: 'rate',
     better: 'lower',
-    help: 'Listings that were blocked at least once, out of the listings generated.',
+    help: 'Listings that were blocked at least once, out of the listings written.',
   },
   {
     id: 'edit_rate',
@@ -47,7 +47,7 @@ export const QUALITY_METRICS: readonly QualityMetric[] = [
     label: 'Cost per listing',
     kind: 'usd',
     better: 'lower',
-    help: 'Model cost of generating each listing. Category and column suggestions are not included.',
+    help: 'AI cost of writing each listing. Category and column suggestions are not included.',
   },
 ]
 

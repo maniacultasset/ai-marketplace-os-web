@@ -116,6 +116,8 @@ test.describe('V2 switch: profit', V2, () => {
     const id = await anyListing(page.request, token)
 
     await loginAs(page, OWNER, '/settings')
+    // Fee tables sits in the Advanced group, closed on /settings.
+    await page.getByTestId('settings-advanced').click()
     await page.getByRole('link', { name: 'Fee tables' }).click()
     await expect(page).toHaveURL(/\/settings\/fees$/)
     await expect(page.getByRole('heading', { name: 'Fee tables' }).first()).toBeVisible()

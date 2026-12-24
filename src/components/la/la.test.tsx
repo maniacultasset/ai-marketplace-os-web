@@ -26,7 +26,7 @@ describe('status chip', () => {
 
 describe('source badge', () => {
   it('always shows the agent confidence', () => {
-    expect(sourceLabel({ kind: 'agent', confidence: 0.82, detail: 'from photos' })).toBe('Agent · from photos · 82%')
+    expect(sourceLabel({ kind: 'agent', confidence: 0.82, detail: 'from photos' })).toBe('Kuinn · from photos · 82%')
     expect(sourceLabel({ kind: 'photo' })).toBe('From photo')
     expect(sourceLabel({ kind: 'photo', unconfirmed: true })).toBe('From photo, not confirmed')
     expect(formatConfidence(94)).toBe('94%')

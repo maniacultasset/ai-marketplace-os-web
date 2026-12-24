@@ -56,7 +56,7 @@ export function ArchivedProducts({
     )
   return (
     <LaCard pad="none" className="overflow-hidden">
-      <p className="px-5 pt-4 pb-3 text-small text-ink-2">Archived products are out of your list and nothing is drafted or sent for them. Open one to unarchive it.</p>
+      <p className="px-5 pt-4 pb-3 text-small text-ink-2">Archived products are out of your list and nothing is written or sent for them. Open one to unarchive it.</p>
       <ul aria-label="Archived products" data-testid="archived-products">
         {rows.map(({ product: p, variants }) => (
           <li key={p.id} className="relative flex min-h-16 items-center justify-between gap-3 border-t border-line px-5 py-3 hover:bg-subtle">

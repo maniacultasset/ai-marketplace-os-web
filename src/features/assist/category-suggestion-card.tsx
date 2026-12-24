@@ -213,7 +213,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
               catalog={catalogItems}
               required={false}
               disabled={busy}
-              hint={view.kind === 'candidates' ? 'Or pick another category.' : 'Decides which marketplace template the agent fills.'}
+              hint={view.kind === 'candidates' ? 'Or pick another category.' : 'Pick the closest match. It decides which details the marketplace asks for.'}
             />
             {other ? <CategoryMappingLine category={other} catalog={catalogItems} data-testid="category-other-mapping" /> : null}
           </div>

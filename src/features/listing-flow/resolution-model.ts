@@ -57,7 +57,7 @@ export interface StepItem {
 
 export interface StepChange extends StepItem {
   kind: Change['kind']
-  /** An AI rewrite of the field (shows the "Rewritten by the agent" badge). */
+  /** An AI rewrite of the field (shows the "Rewritten by Kuinn" badge). */
   rewritten: boolean
 }
 
@@ -129,18 +129,18 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
   const h = (title: string, line: string, tone: ResolutionTone, working = false): ResolutionHeadline => ({ state: r.state, title, line, tone, working })
   switch (r.state) {
     case 'checking':
-      return h(`Checking with ${mp}`, `Kuinn asked ${mp} to check this version. Nothing is published by this check.`, 'working', true)
+      return h(`Checking with ${mp}`, `Kuinn asked ${mp} to check this version. Nothing goes live from this check.`, 'working', true)
     case 'fixing':
       return h('Kuinn is fixing this', `Kuinn found a problem it can fix and is working on it. This page updates on its own.`, 'working', true)
     case 'resubmitted':
       return resendAccepted(attempts)
-        ? h('Fixed for you', `Kuinn changed how a value is sent, and ${mp} accepted the resend. Your product facts and text stayed the same.`, 'success', true)
+        ? h('Fixed for you', `Kuinn changed how a value is sent, and ${mp} accepted it. Your product facts and text stayed the same.`, 'success', true)
         : h(`Sent again to ${mp}`, `Kuinn changed how a value is sent and sent it again. Your product facts and text stayed the same.`, 'working', true)
     case 'fix_ready': {
       const who = ctx.ownApproval ? 'You can approve it' : 'A teammate who did not make the change approves it'
       return ctx.publishingPaused
-        ? h('Fix ready to approve', `Kuinn changed the text. ${who}. Publishing to Amazon is paused for now, so nothing is sent.`, 'attention')
-        : h('Fix ready: approve to resend', `Kuinn changed the text. ${who}, then it is sent again.`, 'attention')
+        ? h('Fix ready to approve', `Kuinn changed the text. ${who}. Sending to Amazon is paused for now, so nothing is sent.`, 'attention')
+        : h('Fix ready: approve to send again', `Kuinn changed the text. ${who}, then it is sent again.`, 'attention')
     }
     case 'needs_you':
       return ctx.canAnswer === false
@@ -151,10 +151,10 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
     case 'stopped':
       return (r.cycles_used ?? 0) >= max
         ? h(`Stopped after ${max} tries`, 'Kuinn will not send it again on its own. Change the listing or answer the open question to try again.', 'danger')
-        : h('Kuinn stopped', 'Kuinn could not fix this on its own. Change the listing or generate it again to try again.', 'danger')
+        : h('Kuinn stopped', 'Kuinn could not fix this on its own. Change the listing, or write it again.', 'danger')
     case 'live':
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
-      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, not buyable yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
+      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':
     default:

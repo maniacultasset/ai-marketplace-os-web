@@ -128,7 +128,7 @@ export function ValidationResultPanel({
                 ? warnings
                   ? `No blocking issues. ${plural(warnings, 'warning')} to review.`
                   : 'No issues found. This draft would pass validation.'
-                : `${plural(errors, 'blocking issue')}${warnings ? ` and ${plural(warnings, 'warning')}` : ''}. Fix ${errors === 1 ? 'it' : 'them'} before publishing.`}
+                : `${plural(errors, 'blocking issue')}${warnings ? ` and ${plural(warnings, 'warning')}` : ''}. Fix ${errors === 1 ? 'it' : 'them'} before sending.`}
             </p>
           </div>
         </div>

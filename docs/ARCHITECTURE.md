@@ -28,9 +28,9 @@ and appears when the route exists, the role allows it, and its backend capabilit
 | `features/onboarding` | Setup frame steps 02-04 (`staticData.solo`) |
 | `features/home-inbox` | Home first-run and working (05, 06), Inbox (11), issue detail (16) |
 | `features/inbox-groups` | Inbox groups (G1): identical open items across products as one card, one answer for many |
-| `features/products-add` | Products (07), product detail (17), add chooser, guided form, bulk upload, variants (08-10) |
-| `features/listing-flow` | Agent run, review and approve, field mapping, live (12-15) |
-| `features/marketplaces-settings` | Marketplaces (18), Autonomy, settings sub-nav, activity |
+| `features/products-add` | Products (07), product detail (17), add chooser, guided form, spreadsheet upload, variants (08-10) |
+| `features/listing-flow` | Listing run, review and approve, field mapping, live (12-15) |
+| `features/marketplaces-settings` | Marketplaces (18), Approvals and auto-fix, settings sub-nav, activity |
 | `features/listing-health`, `features/bulk-draft`, `features/bulk-review` | V2 Week 1 (docs/V2-W1-FLOWS.md): listing health page, draft score card on Review, server bulk drafting with XLSX and the failure report, bulk review. All behind `GET /tenants/me` `capabilities.listing_health_enabled` (`useListingHealthEnabled`). |
 | `features/{imports,rules,brand,team-account,signup-admin,analytics-images}` | Shared pieces reused by the screens above |
 

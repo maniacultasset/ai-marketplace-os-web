@@ -1,6 +1,6 @@
 /**
  * Client item 20 bullet 3: "Let Kuinn fix safe listing errors automatically", on Settings >
- * Autonomy at `#auto-fix`. On by default (today's behaviour). Everyone reads it from
+ * Approvals and auto-fix at `#auto-fix`. On by default (today's behaviour). Everyone reads it from
  * GET /tenants/me (`auto_fix_enabled`); only an owner changes it, through PATCH /tenants/me with
  * the profile's ETag as If-Match. Off, every fix Kuinn finds waits as a suggested fix that the
  * seller applies from the listing ("Issues and fixes").
@@ -24,7 +24,7 @@ import { useMe } from '@/lib/auth'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { AUTO_FIX_HASH, AUTO_FIX_SCOPE, AUTO_FIX_SETTING, NEVER_GUESSED, modeWith, type AutoFixMode } from './model'
+import { AUTO_FIX_HASH, AUTO_FIX_SCOPE, AUTO_FIX_SETTING, ALWAYS_FROM_YOU, modeWith, type AutoFixMode } from './model'
 
 const MODE_CHIP: Record<AutoFixMode, { status: ChipStatus; label: string }> = {
   auto: { status: 'live', label: 'On its own' },
@@ -122,9 +122,9 @@ export function AutoFixSetting() {
       </ul>
       <p className="mt-4 text-caption text-ink-3">
         {enabled
-          ? 'A data fix is checked again, or sent again after a failed submission, without asking you. '
+          ? 'A data fix is checked again, or sent again after sending failed, without asking you. '
           : 'Each data fix waits on the listing until you apply it; then Kuinn checks again or sends it again. '}
-        A change to the title, bullets or description becomes a new version that a person approves. {NEVER_GUESSED}
+        A change to the title, bullets or description becomes a new version that a person approves. {ALWAYS_FROM_YOU}
       </p>
     </LaCard>
   )

@@ -413,7 +413,7 @@ export function AnswerResult({ outcome, next, regenerate, auto = false }: { outc
             <b data-testid="answer-saved-value">{answerText('value' in outcome.body ? outcome.body.value : '')}</b>.{' '}
             {auto
               ? 'Kuinn adds it to a new version and checks it. The listing stays a draft until it is approved.'
-              : 'Regenerate the listing to use your answer. It stays a draft until it is approved.'}
+              : 'Write the listing again to use your answer. It stays a draft until it is approved.'}
           </>
         )}
       </Banner>
