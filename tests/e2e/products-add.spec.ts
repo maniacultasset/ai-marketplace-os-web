@@ -111,6 +111,46 @@ test('on a phone a long SKU leaves the size of a variant in view', async ({ page
   expect(size.x + size.width).toBeLessThanOrEqual(390)
 })
 
+test('on a phone a row with no listing written shows its reason and next step stacked, not in five columns', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // Layout only: the run and its failed rows are answered here.
+  const batchId = '44444444-4444-4444-8444-444444444441'
+  await page.route(`**/api/v1/batches/${batchId}`, (route) =>
+    route.fulfill({
+      json: {
+        batch_id: batchId,
+        kind: 'generate',
+        item_count: 2,
+        counts_by_state: {},
+        created_at: '2026-12-09T10:00:00Z',
+        items: { counts: { drafted: 1, failed: 1 }, outcome: 'partial', needs_attention: 1, cost_usd: '0', failed_items_url: 'x', failed_items_csv_url: 'y', retry_url: 'z' },
+      },
+    }),
+  )
+  const failed = {
+    item_id: 'i1',
+    position: 0,
+    product_id: null,
+    sku: `KS-${'LONGSKU'.repeat(6)}`,
+    marketplace: 'amazon',
+    error_code: 'TIMEOUT',
+    retryable: true,
+    reason: 'The AI model did not answer in time.',
+    next_step: 'Retry the row.',
+    attempts: 3,
+    cost_usd: '0',
+  }
+  await page.route(/\/api\/v1\/batches\/[^/]+\/failed-items\?/, (route) => route.fulfill({ json: { data: [failed], page: { has_more: false, next_cursor: null, limit: 200 } } }))
+  await loginAs(page, USERS.acme.owner, `/products?batch=${batchId}`)
+  const row = page.getByTestId('failed-row-stacked')
+  await expect(row).toBeVisible()
+  await expect(row).toContainText('Next step: Retry the row.')
+  await expect(page.getByTestId('failed-row')).toBeHidden()
+  const box = (await row.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test('on a phone a photo that waits for its check keeps its name, with the badge and the buttons under it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const tokens = await loginAs(page, USERS.acme.owner, '/products')
