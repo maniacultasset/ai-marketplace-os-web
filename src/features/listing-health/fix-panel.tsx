@@ -60,6 +60,7 @@ import {
   rollbackRefusal,
   rollbackSentence,
   rollbackTarget,
+  rollbackWaits,
   skipReason,
   valueAt,
   valueText,
@@ -393,6 +394,10 @@ function FixStatus({
           statusRef={statusRef}
           onAsked={rollback.onAsked}
         />
+      ) : rollback && rollbackWaits(fix) ? (
+        <p className="text-small text-ink-2" data-testid="rollback-waits">
+          You can put the earlier text back once that check is done.
+        </p>
       ) : null}
       <ValidationResults listingId={listingId} fix={fix} />
       <BeforeAfter listingId={listingId} fix={fix} listing={listing} />

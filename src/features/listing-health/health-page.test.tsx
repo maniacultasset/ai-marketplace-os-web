@@ -508,9 +508,28 @@ describe('HealthPage', () => {
       )
     const posts = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/rollback'))
 
-    it.each(['published', 'verified_live', 'verify_failed'])('is offered on a %s fix', async (state) => {
+    it.each(['verified_live', 'verify_failed'])('is offered on a %s fix', async (state) => {
       open({ ...sent, state })
       expect((await screen.findByTestId('fix-rollback')).textContent).toBe('Put the earlier text back')
+      expect(screen.queryByTestId('rollback-waits')).toBeNull()
+    })
+
+    it('while Kuinn still checks a sent fix live, says when it can be asked for instead of a button the server refuses', async () => {
+      open({ ...sent, state: 'published' })
+      expect((await screen.findByTestId('rollback-waits')).textContent).toBe('You can put the earlier text back once that check is done.')
+      expect(screen.queryByTestId('fix-rollback')).toBeNull()
+    })
+
+    it.each([
+      ['a role that may not ask for a fix', {}, { role: 'admin' as const }],
+      ['a brand with fixes switched off', {}, { fixes: false }],
+      ['a rollback that was sent', { rollback_of: 'f0' }, {}],
+    ])('promises no undo after the live check to %s', async (_, over, opts) => {
+      open({ ...sent, state: 'published', ...over }, {}, opts)
+      await screen.findByTestId('fix-status')
+      await screen.findByTestId('checks-pending')
+      expect(screen.queryByTestId('rollback-waits')).toBeNull()
+      expect(screen.queryByTestId('fix-rollback')).toBeNull()
     })
 
     it.each([
@@ -585,6 +604,15 @@ describe('HealthPage', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
       await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('fix-rollback')))
+    })
+
+    it('an edit that was never sent is named, not "Scan again first", which would not help', async () => {
+      const { user } = open(sent, { [POST]: () => envelope(409, 'INVALID_STATUS_TRANSITION', 'm', [{ loc: ['listing', 'unpublished_edit'], msg: 'm' }]) })
+      await user.click(await screen.findByTestId('fix-rollback'))
+      await user.click(await screen.findByTestId('rollback-confirm'))
+      const calm = await screen.findByTestId('rollback-refused')
+      expect(calm.textContent).toContain('Send the newest version first')
+      expect(calm.textContent).not.toContain('Scan again first')
     })
 
     it('a fault is an alert with its reference, and trying again is the same request', async () => {

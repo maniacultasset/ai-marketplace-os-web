@@ -23,6 +23,7 @@ import {
   rollbackRefusal,
   rollbackSentence,
   rollbackTarget,
+  rollbackWaits,
   scanReason,
   scoreChangeText,
   skipReason,
@@ -394,8 +395,8 @@ describe('healthSentence', () => {
 describe('put the earlier text back', () => {
   const fix = (state: string, rollback_of: string | null | undefined = null) => ({ id: 'f1', state: state as never, rollback_of })
 
-  it('is offered on a sent fix, and again on the undone fix once its rollback stopped', () => {
-    for (const s of ['published', 'verified_live', 'verify_failed']) expect(rollbackTarget(fix(s))).toBe('f1')
+  it('is offered once a sent fix was checked live, and again on the undone fix once its rollback stopped', () => {
+    for (const s of ['verified_live', 'verify_failed']) expect(rollbackTarget(fix(s))).toBe('f1')
     for (const s of ['proposed', 'validated', 'approved', 'rejected', 'brand_new_state']) expect(rollbackTarget(fix(s))).toBeNull()
     expect(rollbackTarget(fix('rejected', 'f0'))).toBe('f0')
     // A rollback that went out is not undone here: its "earlier text" is the text the seller took back.
@@ -406,6 +407,14 @@ describe('put the earlier text back', () => {
   })
   it('is not offered by a backend that does not know it (no rollback_of at all)', () => {
     expect(rollbackTarget({ id: 'f1', state: 'verified_live' })).toBeNull()
+    expect(rollbackWaits({ state: 'published' })).toBe(false)
+  })
+  it('waits while Kuinn still checks a sent fix live (the server refuses it then: still_checking)', () => {
+    expect(rollbackTarget(fix('published'))).toBeNull()
+    expect(rollbackWaits(fix('published'))).toBe(true)
+    // A rollback that was sent offers nothing after its check either, so it promises nothing.
+    expect(rollbackWaits(fix('published', 'f0'))).toBe(false)
+    for (const s of ['proposed', 'validated', 'approved', 'rejected', 'verified_live', 'verify_failed']) expect(rollbackWaits(fix(s))).toBe(false)
   })
 
   it('says in one sentence what changes, that a person approves it, and that nothing is sent until then', () => {
@@ -436,21 +445,21 @@ describe('put the earlier text back', () => {
     const state = (seq: number, fix_id: string, to_state: string) => ev({ seq, fix_id, kind: 'state', to_state: to_state as never, created_at: at(10 + seq) })
     const texts = (...events: HealthFixEvent[]) => historyRows(events).map((r) => r.text)
 
-    it('says that one change undid another, on both changes', () => {
-      const rows = texts(request(1, 'f1'), state(2, 'f1', 'published'), request(3, 'r1', 'f1'), state(4, 'r1', 'published'), state(5, 'f1', 'verify_failed'), state(6, 'r1', 'verified_live'))
-      expect(rows[0]).toBe('Fix with Kuinn was asked for')
-      expect(rows[1]).toBe('Sent')
-      expect(rows[2]).toMatch(/^Asked to put back the text from before the change of 9 Dec, \d\d:\d\d$/)
-      expect(rows[3]).toMatch(/^Earlier text sent: this undid the change of 9 Dec, \d\d:\d\d$/)
-      expect(rows[4]).toMatch(/^Undone by the change of 9 Dec, \d\d:\d\d$/)
+    it('says which change a rollback undid once it was sent, and leaves the undone change’s own rows as they were', () => {
+      const rows = texts(request(1, 'f1'), state(2, 'f1', 'published'), state(3, 'f1', 'verified_live'), request(4, 'r1', 'f1'), state(5, 'r1', 'published'), state(6, 'r1', 'verified_live'))
+      expect(rows.slice(0, 3)).toEqual(['Fix with Kuinn was asked for', 'Sent', 'Live on the marketplace'])
+      expect(rows[3]).toMatch(/^Asked to put back the text from before the change of 9 Dec, \d\d:\d\d$/)
+      expect(rows[4]).toMatch(/^Earlier text sent: this undid the change of 9 Dec, \d\d:\d\d$/)
       expect(rows[5]).toBe('The earlier text is live on the marketplace')
     })
     it('calls nothing undone while the rollback is only asked for, or was turned down', () => {
-      const rows = texts(request(1, 'f1'), request(2, 'r1', 'f1'), state(3, 'f1', 'verify_failed'), state(4, 'r1', 'rejected'))
-      expect(rows[2]).toBe('Not seen live')
+      const rows = texts(request(1, 'f1'), state(2, 'f1', 'verify_failed'), request(3, 'r1', 'f1'), state(4, 'r1', 'rejected'))
+      expect(rows[1]).toBe('Not seen live')
       expect(rows[3]).toBe('The earlier text was not put back')
-      // It was already not seen live before the rollback went out.
-      expect(texts(state(1, 'f1', 'verify_failed'), request(2, 'r1', 'f1'), state(3, 'r1', 'published'))[0]).toBe('Not seen live')
+      expect(rows.join()).not.toMatch(/undid|undone/i)
+    })
+    it('never words a change’s own live check as the undo: no rollback moves the change it names', () => {
+      expect(texts(request(1, 'r1', 'f1'), state(2, 'r1', 'published'), state(3, 'f1', 'verify_failed'))[2]).toBe('Not seen live')
     })
     it('names no date for a change whose request is not in the list, and leaves other events as they were', () => {
       expect(texts(request(1, 'r1', 'f-old'))[0]).toBe('Asked to put back the text from before an earlier change')
@@ -471,11 +480,21 @@ describe('put the earlier text back', () => {
       ['text_changed', 'The text was changed again later', 'Server: Title.'],
       ['was_empty', 'There is no earlier text', 'Server: Title.'],
       ['locked', 'A field is locked', 'Server: Title.'],
+      ['still_checking', 'Kuinn is still checking this change', 'Server: Title.'],
       ['brand_new_cause', 'Kuinn can’t put this text back', 'Server: Title.'],
     ])('409 INVALID_STATUS_TRANSITION at fix.%s', (cause, title, line) => {
       const r = rollbackRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'Server: Title.', cause))
       expect(r?.title).toBe(title)
       expect(r?.line).toContain(line)
+    })
+    it('409 at listing.unpublished_edit says to send the newest version first: a scan alone would not help', () => {
+      const r = rollbackRefusal(
+        new ApiError({ type: 'INVALID_STATUS_TRANSITION', status: 409, message: 'm', details: [{ loc: ['listing', 'unpublished_edit'], msg: 'm' }] }),
+      )
+      expect(r).toEqual({
+        title: 'Send the newest version first',
+        line: 'The newest version of this listing is not sent yet. Send it, or edit it again and send that. Then scan and ask again.',
+      })
     })
     it.each([
       [409, 'INVALID_STATUS_TRANSITION', 'Not now'],

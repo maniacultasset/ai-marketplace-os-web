@@ -13,7 +13,7 @@ import { auth, expectNoAlert, makeListing, session, V2, waitForScan, watchApi, t
  * the report and score card checks then switch to that state. The fix runs only on a
  * succeeded report with an issue at Medium or above; otherwise it checks the calm "no change"
  * block. Nothing here approves or publishes (Fix stops at "Open Review"). "Put the earlier text back"
- * needs a fix that was sent before the run; without one its test is skipped.
+ * needs a fix that was sent and checked live before the run; without one its test is skipped.
  *
  * Tenant: Acme Apparel (owner). Each run makes its own product and draft (stub AI).
  */
@@ -236,8 +236,8 @@ test.describe('V2 put the earlier text back', V2, () => {
     // Newest first: the page shows a listing's newest fix, so only that one counts.
     const newest = new Map<string, Fix>()
     for (const f of ((await list.json()) as PageBody<Fix>).data) if (!newest.has(f.listing_id)) newest.set(f.listing_id, f)
-    const fix = [...newest.values()].find((f) => ['published', 'verified_live', 'verify_failed'].includes(f.state) && f.rollback_of === null)
-    test.skip(!fix, 'no listing of this brand has a sent fix as its newest one')
+    const fix = [...newest.values()].find((f) => ['verified_live', 'verify_failed'].includes(f.state) && f.rollback_of === null)
+    test.skip(!fix, 'no listing of this brand has a fix that was sent and checked live as its newest one')
 
     await loginAs(page, OWNER, `/listings/${fix!.listing_id}/health`)
     const panel = page.getByTestId('fix-panel')
@@ -263,9 +263,9 @@ test.describe('V2 put the earlier text back', V2, () => {
     const out = (await res.json()) as { fix: Fix }
     expect(out.fix.rollback_of).toBe(fix!.id)
     await expect(panel.getByTestId('rollback-note')).toBeVisible()
-    // Asking changes nothing about the change it undoes (a sent one may be seen live meanwhile).
+    // Asking changes nothing about the change it undoes.
     const before = await page.request.get(`/api/v1/listing-health/fixes/${fix!.id}`, { headers: auth(token) })
-    expect([fix!.state, 'verified_live']).toContain(((await before.json()) as Fix).state)
+    expect(((await before.json()) as Fix).state).toBe(fix!.state)
     await expectNoAlert(page)
   })
 })

@@ -314,21 +314,27 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
   return { current: Math.max(0, at), done, stoppedAt: null, stopped: null, next }
 }
 
-/** The states of a fix that was sent: only such a fix has replaced text the seller can ask back. */
-const SENT_STATES: readonly FixState[] = ['published', 'verified_live', 'verify_failed']
+/** A fix that was sent and whose live check has ended: only such a fix has replaced text the seller can ask back. */
+const CHECKED_LIVE: readonly FixState[] = ['verified_live', 'verify_failed']
 
 /**
  * The fix whose replaced text "Put the earlier text back" asks for, or null when there is none to ask:
- * the shown fix once it was sent; or, when the shown fix is a rollback that stopped before it was sent
+ * the shown fix once it was sent and checked live; or, when the shown fix is a rollback that stopped before it was sent
  * (`stalled`: its job ended early), the fix it was undoing, so the seller can ask again. A rollback that
  * was sent offers nothing: "the earlier text" would then mean the text the seller just took back.
  * An older backend sends no `rollback_of` at all and has no such route: nothing is offered.
  */
 export function rollbackTarget(fix: Pick<HealthFix, 'id' | 'state' | 'rollback_of'>, stalled = false): string | null {
   if (fix.rollback_of === undefined) return null
-  if (SENT_STATES.includes(fix.state)) return fix.rollback_of ? null : fix.id
+  if (CHECKED_LIVE.includes(fix.state)) return fix.rollback_of ? null : fix.id
   return fix.state === 'rejected' || stalled ? fix.rollback_of : null
 }
+
+/**
+ * A sent fix that Kuinn still checks live: the server refuses its rollback until that ends
+ * (`still_checking`), because a listing holds one open fix and a rollback never moves the fix it names.
+ */
+export const rollbackWaits = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): boolean => fix.state === 'published' && fix.rollback_of === null
 
 /** What a rollback is, above its steps. Only its own state says whether the text went back. */
 export const rollbackNote = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): string | null =>
@@ -463,7 +469,7 @@ function changeAt(at: string | undefined): string {
 /**
  * A listing's fix events in plain words, in the order given, saying where one change undid another.
  * The link is `rollback_of` on a rollback's request. A change is called undone only once its rollback
- * was sent: asking for one, or one that was turned down, changes nothing.
+ * was sent, on the rollback's own row: a rollback never moves the change it names.
  */
 export function historyRows(events: readonly HealthFixEvent[]): { id: string; text: string; at: string }[] {
   const askedAt = new Map<string, string>()
@@ -473,12 +479,6 @@ export function historyRows(events: readonly HealthFixEvent[]): { id: string; te
     askedAt.set(e.fix_id, e.created_at)
     if (e.rollback_of) undoes.set(e.fix_id, e.rollback_of)
   }
-  // Undone change -> the rollback that was sent, and when.
-  const undone = new Map<string, { by: string; at: string }>()
-  for (const e of events) {
-    const target = undoes.get(e.fix_id)
-    if (target && e.kind === 'state' && e.to_state === 'published') undone.set(target, { by: e.fix_id, at: e.created_at })
-  }
   const text = (e: HealthFixEvent): string => {
     const target = undoes.get(e.fix_id)
     if (target && e.kind === 'request') return `Asked to put back the text from before ${changeAt(askedAt.get(target))}`
@@ -486,10 +486,6 @@ export function historyRows(events: readonly HealthFixEvent[]): { id: string; te
       if (e.to_state === 'published') return `Earlier text sent: this undid ${changeAt(askedAt.get(target))}`
       return lookup<string | null>(ROLLBACK_STATE_WORD, e.to_state, null) ?? eventText(e)
     }
-    // The server stops waiting for a change that a rollback replaced: that is not "Not seen live".
-    const by = undone.get(e.fix_id)
-    if (by && e.kind === 'state' && e.to_state === 'verify_failed' && Date.parse(e.created_at) >= Date.parse(by.at))
-      return `Undone by ${changeAt(askedAt.get(by.by))}`
     return eventText(e)
   }
   return events.map((e) => ({ id: e.id, text: text(e), at: e.created_at }))
@@ -565,7 +561,8 @@ export function fixUnavailable(err: unknown): 'off' | 'not-yet' | null {
 }
 
 /** The backend's refusal for a brought-in listing whose newest version is not published: an edit that waits, or one a reviewer sent back (health_fix_requests.py). */
-export const UNPUBLISHED_EDIT_LINE = 'The newest version of this listing is not sent yet. Send it, or edit it again and send that. Then scan and fix.'
+const SEND_NEWEST = 'The newest version of this listing is not sent yet. Send it, or edit it again and send that.'
+export const UNPUBLISHED_EDIT_LINE = `${SEND_NEWEST} Then scan and fix.`
 
 /** The 422 "Nothing in this report can be fixed.": VALIDATION_FAILED at body.issue_keys. */
 function nothingFixable(e: ApiError): boolean {
@@ -616,9 +613,10 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
 /**
  * Why the earlier text can't be put back, by the cause the server names in `details.loc`
  * (`['fix', cause]`, backend listing_health/fix_rollback.py). `line` null: the server's own sentence is
- * shown, because it names the fields.
+ * shown, because it names the fields or what to wait for.
  */
 const ROLLBACK_CAUSE: Record<string, { title: string; line: string | null }> = {
+  still_checking: { title: 'Kuinn is still checking this change', line: null },
   not_sent: { title: 'This change was never sent', line: 'So there is no earlier text to put back.' },
   already_back: { title: 'The earlier text is already back', line: 'There is nothing to change.' },
   text_changed: { title: 'The text was changed again later', line: null },
@@ -636,6 +634,9 @@ export function rollbackRefusal(err: unknown): { title: string; line: string } |
   if (!isApiError(err)) return null
   switch (err.type) {
     case 'INVALID_STATUS_TRANSITION': {
+      // A brought-in listing whose newest version is not published: scanning again does not help.
+      if (err.details.some((d) => d.loc.includes('unpublished_edit')))
+        return { title: 'Send the newest version first', line: `${SEND_NEWEST} Then scan and ask again.` }
       const cause = err.details.find((d) => d.loc[0] === 'fix')?.loc[1]
       if (cause === undefined) return { title: 'Not now', line: 'Kuinn can’t change this listing in its current status. Nothing was changed.' }
       const known = lookup<{ title: string; line: string | null }>(ROLLBACK_CAUSE, String(cause), { title: 'Kuinn can’t put this text back', line: null })
