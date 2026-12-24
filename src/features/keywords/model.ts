@@ -30,7 +30,7 @@ export const CLUSTER_NAME: Record<ClusterKind, string> = {
   material: 'Material',
   fit: 'Fit',
   style: 'Style',
-  wrong_intent: 'Wrong intent',
+  wrong_intent: 'Not for this product',
 }
 
 export const clusterName = (kind: string) => lookup<string>(CLUSTER_NAME, kind, 'Other terms')
@@ -45,7 +45,7 @@ export const RELEVANCE_META: Record<Relevance, { label: string; glyph: string; t
   high: { label: 'Strong match', glyph: '●', tone: 'success' },
   medium: { label: 'Good match', glyph: '◐', tone: 'brand' },
   low: { label: 'Weak match', glyph: '○', tone: 'neutral' },
-  wrong: { label: 'Wrong intent', glyph: '✕', tone: 'attention' },
+  wrong: { label: 'Not for this product', glyph: '✕', tone: 'attention' },
 }
 
 export const relevanceMeta = (r: string) => lookup<(typeof RELEVANCE_META)[Relevance]>(RELEVANCE_META, r, { label: 'Not rated', glyph: '–', tone: 'neutral' })
@@ -64,7 +64,7 @@ export const PLACEMENTS: readonly Placement[] = ['title', 'bullets', 'descriptio
 
 export const PLACEMENT_NAME: Record<Placement, string> = {
   title: 'Title',
-  bullets: 'Bullets',
+  bullets: 'Key features',
   description: 'Description',
   backend: 'Search terms',
 }
@@ -108,11 +108,17 @@ export function pickableTerms(clusters: readonly Pick<KeywordCluster, 'kind' | '
   return [...first.values()].filter((p) => !blocked.has(p.key))
 }
 
-/** The coverage map rows: one per kind the server reports, in its order, each placement yes/no. */
-export function coverageRows(coverage: readonly ClusterCoverage[]): { kind: string; name: string; cells: { placement: Placement; covered: boolean }[] }[] {
+/** What the coverage map says for a group no copy should use, when none does. */
+export const NOT_USED = 'Not used, as it should be'
+
+/**
+ * The coverage map rows: one per kind the server reports, in its order, each placement yes/no.
+ * `unused`: the words of a group that is not for this product, found nowhere, which is right.
+ */
+export function coverageRows(coverage: readonly ClusterCoverage[]): { kind: string; name: string; unused: boolean; cells: { placement: Placement; covered: boolean }[] }[] {
   return coverage.map((c) => {
     const inSet = new Set(c.covered_in ?? [])
-    return { kind: c.kind, name: clusterName(c.kind), cells: PLACEMENTS.map((placement) => ({ placement, covered: inSet.has(placement) })) }
+    return { kind: c.kind, name: clusterName(c.kind), unused: c.kind === 'wrong_intent' && !inSet.size, cells: PLACEMENTS.map((placement) => ({ placement, covered: inSet.has(placement) })) }
   })
 }
 
@@ -126,15 +132,19 @@ export const SKIP_REASON: Record<KeywordSkip['reason'], string> = {
 
 export const skipReason = (r: string) => lookup<string>(SKIP_REASON, r, 'Not added')
 
+/** Who approves the new version, before it is saved. `ownApproval`: useOwnerMayApproveOwn. */
+export const applyNote = (ownApproval: boolean) =>
+  ownApproval ? 'Saves a new version. You can approve it yourself. This is recorded.' : 'Saves a new version. Someone else must approve it before it is sent.'
+
 /** The apply's answer in words. Only a real addition makes a new version to approve. */
-export function applyResult(out: Pick<KeywordApplyOut, 'added' | 'skipped'>): { title: string; line: string; added: string[]; skipped: KeywordSkip[] } {
+export function applyResult(out: Pick<KeywordApplyOut, 'added' | 'skipped'>, ownApproval: boolean): { title: string; line: string; added: string[]; skipped: KeywordSkip[] } {
   const added = out.added ?? []
   const skipped = out.skipped ?? []
   if (!added.length)
     return { title: 'Nothing was added', line: 'None of the chosen terms could be added, so the listing did not change.', added, skipped }
   return {
     title: `${added.length} ${added.length === 1 ? 'term' : 'terms'} added`,
-    line: 'Saved as a new version of the listing. Another team member must approve it on the Review screen before it goes to the marketplace. You can’t approve your own change.',
+    line: ownApproval ? 'Saved as a new version. Open Review to approve it.' : 'Saved as a new version. Someone else must approve it on Review.',
     added,
     skipped,
   }

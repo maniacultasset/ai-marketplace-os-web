@@ -5,15 +5,17 @@
  * The latest keyword set from the listing's health scan: its clusters in the server's order, each
  * term with its relevance and where it comes from (no search volumes), the coverage map, a notice
  * when the listing changed after the scan, and "Add to search terms" for the strong and good
- * matches. An apply is a seller edit: one new version that another team member approves.
+ * matches. An apply is a seller edit: one new version that another person approves, or the owner while
+ * owner approval is on. Below lg a bar at the bottom carries the count and the button.
  * Behind GET /tenants/me `capabilities.keywords_enabled`; a 501 or 404 read hides the screen.
  */
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, LaCard } from '@/components/la'
+import { FooterBar } from '@/components/la/footer-bar'
 import { CHIP_TONE } from '@/components/la/status-chip'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
@@ -27,16 +29,19 @@ import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useListing } from '@/features/listings/api'
+import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { useApplyKeywords, useKeywordsEnabled, useListingKeywords } from './api'
 import {
+  applyNote,
   applyRefusal,
   applyResult,
   CLUSTER_NOTE,
   clusterName,
   coverageRows,
   MAX_APPLY_TERMS,
+  NOT_USED,
   PLACEMENT_NAME,
   PLACEMENTS,
   pickableTerms,
@@ -96,14 +101,31 @@ function TermRow({
   )
 }
 
+const placementNames = (cells: readonly { placement: (typeof PLACEMENTS)[number] }[]) => cells.map((c) => PLACEMENT_NAME[c.placement]).join(', ')
+
 function CoverageMap({ set }: { set: KeywordSet }) {
   const rows = coverageRows(set.coverage)
   return (
     <LaCard data-testid="coverage-map">
       <CardHead title="Where the copy covers each group" sub="Checked by Kuinn on the scanned version of the listing." />
       {rows.length ? (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-small">
+        <div className="mt-4 md:overflow-x-auto">
+          {/* A phone has no room for five columns: one block per group. */}
+          <ul className="flex flex-col gap-3 md:hidden" aria-label="Groups">
+            {rows.map((r) => {
+              const inCopy = r.cells.filter((c) => c.covered)
+              const notIn = r.cells.filter((c) => !c.covered)
+              return (
+                <li key={r.kind} className="text-small text-ink-2" data-testid="coverage-group">
+                  <p className="font-semibold text-ink">{r.name}</p>
+                  {r.unused ? <p>{NOT_USED}</p> : null}
+                  {inCopy.length ? <p>In: {placementNames(inCopy)}</p> : null}
+                  {notIn.length && !r.unused ? <p>Not in: {placementNames(notIn)}</p> : null}
+                </li>
+              )
+            })}
+          </ul>
+          <table className="hidden w-full text-small md:table">
             <thead>
               <tr className="text-left text-caption text-ink-3">
                 <th scope="col" className="py-1.5 pr-3 font-semibold">
@@ -122,12 +144,18 @@ function CoverageMap({ set }: { set: KeywordSet }) {
                   <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">
                     {r.name}
                   </th>
-                  {r.cells.map((c) => (
-                    <td key={c.placement} className={cn('px-2 py-2', c.covered ? 'text-success' : 'text-ink-3')}>
-                      <span aria-hidden>{c.covered ? '● ' : '– '}</span>
-                      {c.covered ? 'Covered' : 'Not covered'}
+                  {r.unused ? (
+                    <td colSpan={PLACEMENTS.length} className="px-2 py-2 text-ink-2">
+                      {NOT_USED}
                     </td>
-                  ))}
+                  ) : (
+                    r.cells.map((c) => (
+                      <td key={c.placement} className={cn('px-2 py-2', c.covered ? 'text-success' : 'text-ink-3')}>
+                        <span aria-hidden>{c.covered ? '● ' : '– '}</span>
+                        {c.covered ? 'Covered' : 'Not covered'}
+                      </td>
+                    ))
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -140,8 +168,8 @@ function CoverageMap({ set }: { set: KeywordSet }) {
   )
 }
 
-function ApplyOutcome({ out, listingId }: { out: KeywordApplyOut; listingId: string }) {
-  const r = applyResult(out)
+function ApplyOutcome({ out, listingId, ownApproval }: { out: KeywordApplyOut; listingId: string; ownApproval: boolean }) {
+  const r = applyResult(out, ownApproval)
   return (
     <Banner tone={r.added.length ? 'success' : 'neutral'} role="status" title={r.title} data-testid="apply-result">
       <p>{r.line}</p>
@@ -214,6 +242,7 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
   const enabled = useKeywordsEnabled()
   const can = useCan()
   const canApply = can(OP_ACTION['POST /keywords/listings/{listing_id}/apply'])
+  const ownApproval = useOwnerMayApproveOwn()
   const listing = useListing(listingId, { enabled })
   const read = useListingKeywords(listingId)
   const apply = useApplyKeywords(listingId)
@@ -235,6 +264,13 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
   useEffect(() => {
     reset()
   }, [set?.id, versionId, reset])
+
+  // The answer shows above the groups, and the bar can be pressed from far below it.
+  const answer = useRef<HTMLDivElement>(null)
+  const answered = !!result || !!apply.error
+  useEffect(() => {
+    if (answered) answer.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [answered])
 
   const toggle = (key: string) => {
     intent.reset()
@@ -295,130 +331,147 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
 
   const detail = listing.data?.data
   const title = detail?.content?.content?.title
+  const choice = `${chosen.length ? `${chosen.length} of ${MAX_APPLY_TERMS} chosen` : 'Pick terms from the groups.'}${full ? ' That is the most you can add at once.' : ''}`
+  const applyLabel = (
+    <>
+      {apply.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+      Add to search terms
+    </>
+  )
 
   return (
-    <Page className="max-w-[1180px]">
-      <PageHeader
-        title="Keywords"
-        description={detail ? `${title ?? 'Untitled listing'} · ${mpName(detail.marketplace)}` : <span aria-hidden className="inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />}
-        breadcrumbs={[{ label: 'Products', to: '/products' }, { label: 'Health', to: `/listings/${listingId}/health` }, { label: 'Keywords' }]}
-        actions={
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/listings/$listingId/health" params={{ listingId }}>
-              Back to health
-            </Link>
-          </Button>
-        }
-      />
-      <div className="flex flex-col gap-4">
-        {read.isPending || listing.isPending ? (
-          <KeywordsSkeleton />
-        ) : read.error ? (
-          isNotImplemented(read.error) ? (
-            <LaCard pad="none">
-              <NotAvailableYet title="Keywords are not available yet" description="Your listings keep the search terms they have." />
+    <div className="flex min-h-[calc(100svh-56px)] flex-col">
+      <Page className="max-w-[1180px] flex-1">
+        <PageHeader
+          title="Keywords"
+          description={detail ? `${title ?? 'Untitled listing'} · ${mpName(detail.marketplace)}` : <span aria-hidden className="inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />}
+          breadcrumbs={[{ label: 'Products', to: '/products' }, { label: 'Health', to: `/listings/${listingId}/health` }, { label: 'Keywords' }]}
+          actions={
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/listings/$listingId/health" params={{ listingId }}>
+                Back to health
+              </Link>
+            </Button>
+          }
+        />
+        <div className="flex flex-col gap-4">
+          {read.isPending || listing.isPending ? (
+            <KeywordsSkeleton />
+          ) : read.error ? (
+            isNotImplemented(read.error) ? (
+              <LaCard pad="none">
+                <NotAvailableYet title="Keywords are not available yet" description="Your listings keep the search terms they have." />
+              </LaCard>
+            ) : (
+              <LaCard pad="none">
+                <ErrorState error={read.error} title="Couldn’t load the keywords" onRetry={() => void read.refetch()} />
+              </LaCard>
+            )
+          ) : !set ? (
+            <LaCard pad="none" data-testid="keywords-empty">
+              <EmptyState
+                icon="search"
+                title="No keywords yet"
+                description="Kuinn finds keywords when it scans the listing. Scan it on the Listing health page, then come back here."
+                actions={
+                  <Button variant="secondary" size="sm" asChild>
+                    <Link to="/listings/$listingId/health" params={{ listingId }}>
+                      Go to listing health
+                    </Link>
+                  </Button>
+                }
+              />
             </LaCard>
           ) : (
-            <LaCard pad="none">
-              <ErrorState error={read.error} title="Couldn’t load the keywords" onRetry={() => void read.refetch()} />
-            </LaCard>
-          )
-        ) : !set ? (
-          <LaCard pad="none" data-testid="keywords-empty">
-            <EmptyState
-              icon="search"
-              title="No keywords yet"
-              description="Kuinn finds keywords when it scans the listing. Scan it on the Listing health page, then come back here."
-              actions={
-                <Button variant="secondary" size="sm" asChild>
-                  <Link to="/listings/$listingId/health" params={{ listingId }}>
-                    Go to listing health
-                  </Link>
-                </Button>
-              }
-            />
-          </LaCard>
-        ) : (
-          <>
-            {set.stale ? (
-              <Banner tone="attention" role="status" title="The listing changed after this scan" data-testid="keywords-stale">
-                These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.
-              </Banner>
-            ) : null}
-            {result ? <ApplyOutcome out={result} listingId={listingId} /> : null}
-            {apply.error ? <ApplyError error={apply.error} /> : null}
-            <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-              <div className="flex min-w-0 flex-col gap-4">
-                {set.clusters.length ? (
-                  set.clusters.map((c, ci) => (
-                    <LaCard key={c.kind} data-testid="keyword-cluster" data-kind={c.kind}>
-                      <CardHead title={clusterName(c.kind)} sub={CLUSTER_NOTE[c.kind]} />
-                      {c.terms?.length ? (
-                        <ul className="mt-3 flex flex-col" aria-label={clusterName(c.kind)}>
-                          {c.terms.map((t, i) => {
-                            // Only the first copy of a term the server would add carries a checkbox.
-                            const key = canApply && versionId ? boxAt.get(termAt(ci, i)) : undefined
-                            return (
-                              <TermRow
-                                key={`${c.kind}:${i}:${t.term}`}
-                                id={`kw-${ci}-${i}`}
-                                term={t}
-                                selectable={key !== undefined}
-                                checked={key !== undefined && chosen.includes(key)}
-                                full={full}
-                                locked={apply.isPending}
-                                onToggle={() => {
-                                  if (key !== undefined) toggle(key)
-                                }}
-                              />
-                            )
-                          })}
-                        </ul>
-                      ) : (
-                        <p className="mt-3 text-small text-ink-2">No terms in this group.</p>
-                      )}
-                    </LaCard>
-                  ))
-                ) : (
-                  <LaCard>
-                    <p className="text-small text-ink-2">This scan found no keyword groups.</p>
-                  </LaCard>
-                )}
+            <>
+              {set.stale ? (
+                <Banner tone="attention" role="status" title="The listing changed after this scan" data-testid="keywords-stale">
+                  These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.
+                </Banner>
+              ) : null}
+              <div ref={answer} className="flex scroll-mt-4 flex-col gap-4 empty:hidden">
+                {result ? <ApplyOutcome out={result} listingId={listingId} ownApproval={ownApproval} /> : null}
+                {apply.error ? <ApplyError error={apply.error} /> : null}
               </div>
-              <div className="flex min-w-0 flex-col gap-4">
-                <LaCard data-testid="apply-panel">
-                  <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s hidden search terms." />
-                  {canApply && !versionId ? (
-                    <p className="mt-3 text-small text-ink-2" data-testid="apply-no-draft">
-                      The listing has no draft to add terms to yet.
-                    </p>
-                  ) : canApply ? (
-                    <>
-                      <p className="mt-3 text-small text-ink-2" aria-live="polite">
-                        {chosen.length ? `${chosen.length} of ${MAX_APPLY_TERMS} chosen` : 'Pick terms from the groups.'}
-                        {full ? ' That is the most you can add at once.' : ''}
-                      </p>
-                      <Button className="mt-3" onClick={submit} disabled={!chosen.length || !versionId || apply.isPending} data-testid="apply-keywords">
-                        {apply.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-                        Add to search terms
-                      </Button>
-                      <p className="mt-3 text-caption text-ink-3">
-                        This saves a new version of the listing. Another team member must approve it before it goes to the marketplace.
-                      </p>
-                    </>
+              <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  {set.clusters.length ? (
+                    set.clusters.map((c, ci) => (
+                      <LaCard key={c.kind} data-testid="keyword-cluster" data-kind={c.kind}>
+                        <CardHead title={clusterName(c.kind)} sub={CLUSTER_NOTE[c.kind]} />
+                        {c.terms?.length ? (
+                          <ul className="mt-3 flex flex-col" aria-label={clusterName(c.kind)}>
+                            {c.terms.map((t, i) => {
+                              // Only the first copy of a term the server would add carries a checkbox.
+                              const key = canApply && versionId ? boxAt.get(termAt(ci, i)) : undefined
+                              return (
+                                <TermRow
+                                  key={`${c.kind}:${i}:${t.term}`}
+                                  id={`kw-${ci}-${i}`}
+                                  term={t}
+                                  selectable={key !== undefined}
+                                  checked={key !== undefined && chosen.includes(key)}
+                                  full={full}
+                                  locked={apply.isPending}
+                                  onToggle={() => {
+                                    if (key !== undefined) toggle(key)
+                                  }}
+                                />
+                              )
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="mt-3 text-small text-ink-2">No terms in this group.</p>
+                        )}
+                      </LaCard>
+                    ))
                   ) : (
-                    <p className="mt-3 text-small text-ink-2" data-testid="apply-no-permission">
-                      Only an owner or operator can add search terms.
-                    </p>
+                    <LaCard>
+                      <p className="text-small text-ink-2">This scan found no keyword groups.</p>
+                    </LaCard>
                   )}
-                </LaCard>
-                <CoverageMap set={set} />
-                <p className="text-caption text-ink-3">Found {clock(set.created_at)}.</p>
+                </div>
+                <div className="flex min-w-0 flex-col gap-4">
+                  <LaCard data-testid="apply-panel">
+                    <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s hidden search terms." />
+                    {canApply && !versionId ? (
+                      <p className="mt-3 text-small text-ink-2" data-testid="apply-no-draft">
+                        The listing has no draft to add terms to yet.
+                      </p>
+                    ) : canApply ? (
+                      <>
+                        {/* Below lg the bar at the bottom takes both over once a term is chosen. */}
+                        <p className={cn('mt-3 text-small text-ink-2', chosen.length && 'max-lg:hidden')} aria-live="polite">
+                          {choice}
+                        </p>
+                        <Button className={cn('mt-3', chosen.length && 'max-lg:hidden')} onClick={submit} disabled={!chosen.length || !versionId || apply.isPending} data-testid="apply-keywords">
+                          {applyLabel}
+                        </Button>
+                        <p className="mt-3 text-caption text-ink-3">{applyNote(ownApproval)}</p>
+                      </>
+                    ) : (
+                      <p className="mt-3 text-small text-ink-2" data-testid="apply-no-permission">
+                        Only an owner or operator can add search terms.
+                      </p>
+                    )}
+                  </LaCard>
+                  <CoverageMap set={set} />
+                  <p className="text-caption text-ink-3">Found {clock(set.created_at)}.</p>
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </div>
-    </Page>
+            </>
+          )}
+        </div>
+      </Page>
+      {chosen.length ? (
+        <div className="contents lg:hidden" data-testid="apply-bar">
+          <FooterBar status={choice}>
+            <Button onClick={submit} disabled={!versionId || apply.isPending}>
+              {applyLabel}
+            </Button>
+          </FooterBar>
+        </div>
+      ) : null}
+    </div>
   )
 }
