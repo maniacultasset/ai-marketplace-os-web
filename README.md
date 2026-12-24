@@ -168,7 +168,7 @@ repo). Put these in `.env.local` or the environment:
 | `E2E_PASSWORD` | no | Seed users' password, default `devpassword123` |
 | `E2E_RESET_RATE_LIMITS` | no | `0` skips the rate-limit reset |
 | `E2E_MFA_SLOW` | no | `1` runs the login-code spec's 10-minute step-up test |
-| `E2E_SHOTS_DIR` | no | A folder outside the repo: `v2-journey.spec.ts` saves each step there at 1280 and 360 px |
+| `E2E_SHOTS_DIR` | no | A folder outside the repo: `v2-journey.spec.ts` and `v2-bulk-upload.spec.ts` save each step there at 1280 and 360 px |
 
 ### What CI runs
 
@@ -262,6 +262,10 @@ backend's API and worker restarted between them, cover every test but one:
   products and drafts of the last two tests. It needs run 1's setup and
   `CREATION_GATE_MODE=score`, and `RATE_LIMIT_PER_TENANT_PER_MIN` and `RATE_LIMIT_PER_IP_PER_MIN` far
   above their defaults. It replaces Acme's Amazon connection and revokes it at the end.
+- `v2-bulk-upload.spec.ts` is the bulk upload page on its own (about 30 seconds): an Excel file with one row Kuinn
+  refuses and one it cannot write a listing for, both named with their reason; the count moving while
+  the server writes; then the product fixed on its page and only the failed row retried. It connects no
+  marketplace and deletes its 120 products at the end.
 - The stub engine sends no keywords yet, so `v2-keywords.spec.ts` ends on "No keywords yet"; it checks
   the groups as soon as the API returns a set.
 
