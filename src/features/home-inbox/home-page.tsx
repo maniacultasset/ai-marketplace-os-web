@@ -21,7 +21,7 @@ import { StatusChip } from '@/components/la/status-chip'
 import { ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TapTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAiSpendEnabled } from '@/features/ai-spend/api'
 import { useBrandName } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
@@ -241,19 +241,16 @@ function TileChip({ chip, definition, testId }: { chip: ReactNode; definition: s
   return (
     <span className="flex max-w-full flex-wrap items-center gap-1.5 max-sm:gap-x-0.5">
       {chip}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={`What this counts: ${definition}`}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-3 hover:text-ink-2 focus-visible:text-ink-2 max-sm:-mr-[5px]"
-            data-testid={`${testId}-definition`}
-          >
-            <Icon name="info" size={14} aria-hidden />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-72">{definition}</TooltipContent>
-      </Tooltip>
+      <TapTooltip content={definition} contentClassName="max-w-72">
+        <button
+          type="button"
+          aria-label={`What this counts: ${definition}`}
+          className="hit-area inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-3 hover:text-ink-2 focus-visible:text-ink-2 max-sm:-mr-[5px] pointer-coarse:after:-inset-x-2.5"
+          data-testid={`${testId}-definition`}
+        >
+          <Icon name="info" size={14} aria-hidden />
+        </button>
+      </TapTooltip>
     </span>
   )
 }

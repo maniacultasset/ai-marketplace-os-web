@@ -53,4 +53,38 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }
+/**
+ * A tooltip that a tap opens too. Radix ignores touch and closes on click, so on a phone the words
+ * would never show. A tap opens and never toggles: where the same tap already opened it through
+ * focus, a toggle would close it again. Outside tap, Escape and blur close it through Radix.
+ * Inside a link or another control the tap belongs to that control, so nothing is held back there.
+ */
+function TapTooltip({
+  content,
+  contentClassName,
+  children,
+}: {
+  content: React.ReactNode
+  contentClassName?: string
+  /** The one element that carries the tooltip. */
+  children: React.ReactElement
+}) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger
+        asChild
+        onClick={(e) => {
+          if (e.currentTarget.parentElement?.closest("a, button, label")) return
+          e.preventDefault()
+          setOpen(true)
+        }}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent className={contentClassName}>{content}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { TapTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }

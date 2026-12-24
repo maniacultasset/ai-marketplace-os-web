@@ -157,6 +157,30 @@ test.describe('home', () => {
     }
   })
 
+  test('on a touch phone a tap on the info mark of a tile says what it counts, with a 44px target', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    try {
+      const page = await context.newPage()
+      const { access_token } = await apiLogin(page.request, USERS.acme.owner)
+      const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })
+      test.skip(((await l.json()) as PageBody<unknown>).data.length === 0, 'first run: no dashboard tiles')
+      await loginAs(page, USERS.acme.owner, '/home')
+      const info = page.getByTestId('tile-live-definition')
+      await expect(info).toBeVisible()
+      const reach = await info.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        const hit = (dx: number, dy: number) => document.elementFromPoint(x + dx, y + dy)?.closest('button') === el
+        return [hit(-21, 0), hit(21, 0), hit(0, -21), hit(0, 21)]
+      })
+      expect(reach).toEqual([true, true, true, true])
+      await info.tap()
+      await expect(page.getByRole('tooltip')).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  })
+
   test('Needs you and "Waiting for you" match open tasks and issues', async ({ page }) => {
     const { access_token } = await apiLogin(page.request, USERS.acme.owner)
     const l = await page.request.get('/api/v1/listings?limit=1', { headers: auth(access_token) })

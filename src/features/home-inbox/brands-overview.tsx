@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TapTooltip } from '@/components/ui/tooltip'
 import { switchTenant, useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useHomeBrands } from './api'
@@ -82,18 +82,15 @@ function ColumnHead({ label, definition }: { label: string; definition: string }
   return (
     <span className="flex items-center justify-end gap-1">
       {label}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={`What ${label} counts: ${definition}`}
-            className="focus-ring inline-flex size-6 items-center justify-center rounded-full text-ink-3 hover:text-ink-2"
-          >
-            <Icon name="info" size={14} aria-hidden />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64">{definition}</TooltipContent>
-      </Tooltip>
+      <TapTooltip content={definition} contentClassName="max-w-64">
+        <button
+          type="button"
+          aria-label={`What ${label} counts: ${definition}`}
+          className="focus-ring hit-area inline-flex size-6 items-center justify-center rounded-full text-ink-3 hover:text-ink-2 pointer-coarse:after:-inset-x-2.5"
+        >
+          <Icon name="info" size={14} aria-hidden />
+        </button>
+      </TapTooltip>
     </span>
   )
 }
