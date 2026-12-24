@@ -22,6 +22,7 @@ import {
   scoreText,
   SEVERITY_META,
   toNumber,
+  causeText,
   kuinnAsks,
   kuinnCanFix,
   sellerPlace,
@@ -460,6 +461,18 @@ describe('IssueCard', () => {
     expect(sellerPlace({ ...base, check_ids: ['C01'] }, 'manual')).toBe('review')
     // Fix with Kuinn is the way.
     expect(sellerPlace({ ...base, check_ids: ['T03'] }, 'manual')).toBeNull()
+  })
+
+  it('the cause of an issue Kuinn can settle blames the text, not the seller’s facts', () => {
+    const why = (root_cause: string, effort: number, check_ids: string[]) => causeText({ root_cause, effort, check_ids } as never)
+    expect(why('facts_incomplete', 1, ['S02', 'T03'])).toBe('Your product details are not used in the text')
+    expect(why('wrong_fact', 1, ['S07', 'T06'])).toBe('The text says something your product details do not')
+    // the seller has to act: as before
+    expect(why('facts_incomplete', 2, ['A02', 'S02'])).toBe('Some product facts are missing')
+    expect(why('facts_incomplete', 1, ['A02'])).toBe('Some product facts are missing')
+    expect(why('wrong_fact', 2, ['S07', 'T06'])).toBe('A fact looks wrong')
+    expect(why('keyword_mapping_incomplete', 1, ['K01'])).toBe('Keywords are not mapped fully')
+    expect(why('something_new', 1, ['K01'])).toBeNull()
   })
 
   it('a wrong fact left to the seller is not one Kuinn rewrites, whatever its checks', () => {

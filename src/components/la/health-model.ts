@@ -461,6 +461,16 @@ export function kuinnAsks(issue: Pick<HealthIssue, 'check_ids' | 'fix'>): boolea
   )
 }
 
+/** The two causes that read differently when Kuinn can settle them: the facts are there, the text is not right. */
+const TEXT_CAUSE: Readonly<Record<string, string>> = {
+  facts_incomplete: 'Your product details are not used in the text',
+  wrong_fact: 'The text says something your product details do not',
+}
+
+/** Why an issue is there, in words that agree with who has to act (`whoText`). */
+export const causeText = (issue: Pick<HealthIssue, 'effort' | 'check_ids' | 'root_cause'>): string | null =>
+  (issue.effort <= 1 && kuinnCanFix(issue) && issue.root_cause ? TEXT_CAUSE[issue.root_cause] : undefined) ?? rootCauseText(issue.root_cause)
+
 /**
  * Who does the work. Effort 1-3 is the server's (2.6), but effort 1 also comes with problems Kuinn
  * never rewrites, such as a missing MRP: those say they need the seller.
