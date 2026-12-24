@@ -318,11 +318,26 @@ export const HEALTH_CHECK_NAME: Record<string, string> = {
 export const healthCheckName = (id: string) => lookup<string>(HEALTH_CHECK_NAME, id, id)
 
 /**
+ * The health engine's root-cause sentences were written for a developer. Stored reports keep them, so
+ * each one is matched whole and said to the seller; any other text is left as it is.
+ */
+const ENGINE_SENTENCE: Record<string, string> = {
+  'Fill the missing required attributes (a code fix or one seller question).': 'Add the missing details the marketplace needs.',
+  'Ask the seller the missing facts once (Inbox), then regenerate.': 'Add the missing product facts, then write the listing again.',
+  'Confirm the fact with the seller, then fix every field that states it.': 'One product fact does not match across the listing. Check it and correct it.',
+  // A listing already sent keeps its category, so this asks to look at it, never to choose another.
+  'Re-classify the product into the right category and product type, then regenerate.': 'The category may be wrong. Check it on the product.',
+  'Re-run keywords, then rewrite the title and bullets with them.': 'Use the main search words in the title and key features.',
+}
+
+/**
  * An issue's recommendation as the seller reads it. A leading "Fix what fails A01:" goes when the
  * code is a check this build names (the card and the banner already say which check it is); any other
  * code stays, so nothing is hidden by a guess. Field keys lose their underscores, MRP is in capitals.
  */
 export function recommendationText(text: string): string {
+  const own = lookup<string | null>(ENGINE_SENTENCE, text.trim(), null)
+  if (own) return own
   const m = /^Fix what fails ([A-Z]\d{2}):\s*(\S[\s\S]*)$/.exec(text)
   const said = m && Object.hasOwn(HEALTH_CHECK_NAME, m[1]!) ? m[2]! : text
   const plain = withAcronyms(said.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (key) => key.replace(/_/g, ' ')))

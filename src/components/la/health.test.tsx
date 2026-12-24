@@ -421,6 +421,17 @@ describe('IssueCard', () => {
     expect(recommendationText('Use the main keyword in the first bullet')).toBe('Use the main keyword in the first bullet')
   })
 
+  it.each([
+    ['Fill the missing required attributes (a code fix or one seller question).', 'Add the missing details the marketplace needs.'],
+    ['Ask the seller the missing facts once (Inbox), then regenerate.', 'Add the missing product facts, then write the listing again.'],
+    ['Confirm the fact with the seller, then fix every field that states it.', 'One product fact does not match across the listing. Check it and correct it.'],
+    ['Re-classify the product into the right category and product type, then regenerate.', 'The category may be wrong. Check it on the product.'],
+    ['Re-run keywords, then rewrite the title and bullets with them.', 'Use the main search words in the title and key features.'],
+  ])('says an engine sentence to the seller, also from a stored report: %s', (stored, said) => {
+    expect(recommendationText(stored)).toBe(said)
+    expect(recommendationText(` ${stored} `)).toBe(said)
+  })
+
   it('says Kuinn can fix it only when Fix with Kuinn rewrites it, and else sends the seller to the Inbox', () => {
     const base = { ...blocked.issues![0]!, root_cause: null, effort: 1 }
     const mrp = { ...base, check_ids: ['A01'], recommendation: 'Fix what fails A01: mrp is required.' }
