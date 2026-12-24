@@ -73,7 +73,7 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div className={cn('inline-flex min-h-[34px] max-w-full min-w-0 rounded-tile inset-track pointer-coarse:min-h-[50px]', fill && 'w-full', className)}>
+    <div className={cn('inline-flex min-h-[34px] max-w-full min-w-0 rounded-tile inset-track pointer-coarse:min-h-[50px]', fill ? 'w-full' : 'w-fit', className)}>
       <div
         ref={scrollRow}
         role="radiogroup"
