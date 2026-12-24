@@ -436,9 +436,11 @@ export function notMeasuredText(item: string): string {
  * Whether Fix with Kuinn rewrites this issue: every check on it is about the title, the description
  * and bullets, or the search words (backend listing_health/fix_routes.py `FIX_ROUTES`). An attribute
  * is asked of the seller, or changed by them, and a compliance check is never rewritten, whatever
- * the issue's `fix` or `effort` says. An issue without a `fix` can still be one Kuinn rewrites.
+ * the issue's `fix` says. An issue without a `fix` can still be one Kuinn rewrites. The effort is read
+ * for a wrong fact only: above 1 the report leaves it to the seller (`route_issue`).
  */
-export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids'>) => issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id))
+export const kuinnCanFix = (issue: Pick<HealthIssue, 'check_ids' | 'effort' | 'root_cause'>) =>
+  issue.check_ids.length > 0 && issue.check_ids.every((id) => /^[TSK]\d/.test(id)) && !(issue.root_cause === 'wrong_fact' && issue.effort > 1)
 
 /** The checks a missing or unclear product fact fails: Kuinn asks the seller for it (`FIX_ROUTES`). */
 const FACT_CHECKS: ReadonlySet<string> = new Set(['A01', 'A02', 'A04'])

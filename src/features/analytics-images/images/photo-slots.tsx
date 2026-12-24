@@ -152,7 +152,7 @@ export function PhotoTile({
             className="absolute inset-0 size-full bg-sunken text-ink-3"
           />
         ) : (
-          <span className={cn('absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center', !large && 'pb-7')}>
+          <span className={cn('absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center', !large && (state.filled ? 'pb-7' : 'pb-7 max-sm:pb-12'))}>
             <span
               className={cn(
                 'flex items-center justify-center rounded-tile bg-surface text-ink-2 shadow-raised-sm',
@@ -176,8 +176,9 @@ export function PhotoTile({
             ) : null}
           </span>
         )}
-        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1">
-          <span className="truncate rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">{def.label}</span>
+        {/* On a small tile the level goes under the name, so the name is never cut. */}
+        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1">
+          <span data-testid="photo-slot-name" className="max-w-full truncate rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">{def.label}</span>
           {wanted && neededText !== undefined ? (
             // A small tile has no room for the words: they sit under it instead.
             neededText && large ? (

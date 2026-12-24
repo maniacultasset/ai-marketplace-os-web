@@ -257,9 +257,10 @@ function Calm({ title, children, testId }: { title: string; children?: ReactNode
   )
 }
 
-/** "Nothing to fix yet": the 202 named no fix. The questions went to the Inbox; the skipped issues say why. */
+/** "Nothing to fix yet": the 202 named no fix. The questions went to the Inbox. An ask with no task opened none there: it says so, as the skipped issues say why. */
 function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonly HealthIssue[] }) {
-  const asks = out.asks ?? []
+  const asks = (out.asks ?? []).filter((a) => a.task_id)
+  const yours = (out.asks ?? []).filter((a) => !a.task_id)
   const skipped = out.skipped ?? []
   const named = new Map(issues.map((i) => [i.issue_key, recommendationText(i.recommendation)]))
   return (
@@ -272,8 +273,13 @@ function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonl
           </Link>
         </p>
       ) : null}
-      {skipped.length ? (
+      {skipped.length || yours.length ? (
         <ul className="mt-1 flex flex-col gap-0.5" aria-label="Issues left as they are">
+          {yours.map((a) => (
+            <li key={a.issue_key}>
+              <span className="text-ink">{named.get(a.issue_key) ?? 'An issue in this report'}</span>: only you can settle this. Change it on the product or on Review.
+            </li>
+          ))}
           {skipped.map((s) => (
             <li key={s.issue_key}>
               <span className="text-ink">{named.get(s.issue_key) ?? 'An issue in this report'}</span>: {skipReason(s.reason)}
@@ -281,7 +287,7 @@ function NothingToFix({ out, issues }: { out: HealthFixAccepted; issues: readonl
           ))}
         </ul>
       ) : null}
-      {!asks.length && !skipped.length ? <p>No issue here is one Kuinn can change on its own.</p> : null}
+      {!asks.length && !yours.length && !skipped.length ? <p>No issue here is one Kuinn can change on its own.</p> : null}
     </Calm>
   )
 }

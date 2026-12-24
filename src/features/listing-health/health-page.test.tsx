@@ -317,6 +317,17 @@ describe('HealthPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('Fix with Kuinn: an ask that opened no question never sends the seller to the Inbox', async () => {
+    const { user } = setup({
+      'POST /listing-health/scans/s1/fix': () => json(202, { fix: null, asks: [{ issue_key: 'k01:main_keyword_bullets', check_ids: ['K01'], task_id: null }], skipped: [] }),
+    })
+    await user.click(await screen.findByTestId('fix-with-kuinn'))
+    const calm = await screen.findByTestId('fix-nothing')
+    expect(calm.textContent).toContain('only you can settle this')
+    expect(within(calm).queryByRole('link', { name: 'Open the Inbox' })).toBeNull()
+    expect(calm.textContent).not.toContain('No issue here')
+  })
+
   it('Fix with Kuinn: the 422 "nothing in this report can be fixed" is the same calm state', async () => {
     const { user } = setup({
       'POST /listing-health/scans/s1/fix': () =>

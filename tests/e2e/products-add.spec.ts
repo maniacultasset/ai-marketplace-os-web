@@ -162,12 +162,15 @@ test('on a phone a photo that waits for its check keeps its name, with the badge
     if (route.request().method() !== 'GET') return route.continue()
     const res = await route.fetch()
     const image = { image_id: imageId, slot: 'main', position: 0, status: 'ready', origin: 'seller', compliance_status: 'pending' }
-    await route.fulfill({ response: res, json: { ...(await res.json()), images: [`t/p/images/${imageId}`], image_details: [image] } })
+    await route.fulfill({ response: res, json: { ...(await res.json()), images: [`${imageId}/${product.id}/images/${imageId}`], image_details: [image] } })
   })
   await page.route(`**/api/v1/images/${imageId}/report`, (route) =>
     route.fulfill({ json: { image_id: imageId, product_id: product.id, compliance_status: 'pending', reports: null } }),
   )
   await page.goto(`/products/${product.id}?tab=media`)
+  // A small tile keeps its whole name: the level goes under it.
+  const cut = await page.getByTestId('photo-slot-name').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))
+  expect(cut).toEqual([])
   const row = page.getByTestId('image-row').first()
   await expect(row.getByTestId('compliance-badge')).toContainText('Waiting to be checked')
   const name = (await row.getByTestId('image-title').boundingBox())!

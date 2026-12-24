@@ -23,6 +23,7 @@ import {
   SEVERITY_META,
   toNumber,
   kuinnAsks,
+  kuinnCanFix,
   sellerPlace,
   whoText,
   type CheckResult,
@@ -459,6 +460,13 @@ describe('IssueCard', () => {
     expect(sellerPlace({ ...base, check_ids: ['C01'] }, 'manual')).toBe('review')
     // Fix with Kuinn is the way.
     expect(sellerPlace({ ...base, check_ids: ['T03'] }, 'manual')).toBeNull()
+  })
+
+  it('a wrong fact left to the seller is not one Kuinn rewrites, whatever its checks', () => {
+    const issue = { check_ids: ['T06', 'S07'], effort: 2, root_cause: 'wrong_fact' as const }
+    expect(kuinnCanFix(issue)).toBe(false)
+    expect(kuinnCanFix({ ...issue, effort: 1 })).toBe(true) // the report says Kuinn can settle it
+    expect(kuinnCanFix({ ...issue, root_cause: 'facts_incomplete' })).toBe(true) // only a wrong fact reads the effort
   })
 
   it('says Kuinn asks only where the backend opens a question: a known fact, and no check it leaves alone', () => {
