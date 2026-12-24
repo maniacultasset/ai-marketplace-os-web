@@ -227,6 +227,12 @@ describe('Section cards', () => {
       expect(color().textContent).toContain('Set on each variant.')
     })
 
+    it('gives an optional one its row too, so the seller sees where the size is', () => {
+      show(style(), [], {}, { ...REQ, attributes: [...REQ.attributes!, { key: 'size', level: 'optional', allowed_count: 0, held_by_variants: true }, { key: 'season', level: 'optional', allowed_count: 0, held_by_variants: false }] })
+      expect(screen.getByTestId('section-attributes-row-size').textContent).toBe('SizeSet on each variant.')
+      expect(screen.queryByTestId('section-attributes-row-season')).toBeNull()
+    })
+
     it('shows the listing’s own value when it has one', () => {
       show(listing(), [], {}, held('color'))
       expect(color().textContent).toContain('Blue')

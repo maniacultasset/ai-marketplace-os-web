@@ -193,7 +193,7 @@ export interface AttributeRow {
   requirement?: AttributeRequirement
 }
 
-/** The listing's attributes, then the required, conditional and recommended keys it lacks. */
+/** The listing's attributes, then the required, conditional and recommended keys it lacks, and those its variants hold. */
 export function attributeRows(
   attributes: Record<string, AttributeValue>,
   req: ListingRequirements | null | undefined,
@@ -204,7 +204,7 @@ export function attributeRows(
   const rows: AttributeRow[] = keys.map((key) => ({ key, value: attributes[key], requirement: byKey.get(key) }))
   const have = new Set(keys)
   const wanted = new Set<string>()
-  for (const a of req?.attributes ?? []) if (a.level === 'required' || a.level === 'conditional' || a.level === 'recommended') wanted.add(a.key)
+  for (const a of req?.attributes ?? []) if (a.level === 'required' || a.level === 'conditional' || a.level === 'recommended' || a.held_by_variants) wanted.add(a.key)
   // A key a finding names (MISSING_ATTRIBUTE) gets its row even when the rules list was not read.
   for (const k of findingKeys) if (k.startsWith('attributes.')) wanted.add(k.slice('attributes.'.length))
   const missing = [...wanted].filter((k) => !have.has(k))
