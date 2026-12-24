@@ -28,7 +28,11 @@ export function closeRefusal(e: unknown): string {
   return describeError(e)
 }
 
-export function useCloseTask(taskId: string) {
+/**
+ * `onClosed` runs as soon as the answer is in, even when the task has left the Inbox by the time every
+ * list has been read again. A callback passed to `mutate` would be dropped then.
+ */
+export function useCloseTask(taskId: string, onClosed?: (resolution: Resolution) => void) {
   const qc = useQueryClient()
   const keys = useKeys()
   const intent = useIntentKey()
@@ -45,7 +49,10 @@ export function useCloseTask(taskId: string) {
         }),
       )
     },
-    onSuccess: () => intent.reset(),
+    onSuccess: (_task, resolution) => {
+      intent.reset()
+      onClosed?.(resolution)
+    },
     onError: (err) => {
       if (!isApiError(err) || err.status !== 0) intent.reset()
     },

@@ -63,8 +63,10 @@ export function useTasksList(status: TaskStatus, opts: { enabled?: boolean; refe
 /**
  * Dismiss (accept) one open warning. One Idempotency-Key per issue intent: a network retry of the
  * same click replays the stored answer. Errors are handled by the caller (`meta.toast: false`).
+ * `said` runs as soon as the answer is in, even when the button is gone by the time every list has
+ * been read again. A callback passed to `mutate` would be dropped then.
  */
-export function useDismissIssue(issue: Pick<Issue, 'id' | 'listing_id'>) {
+export function useDismissIssue(issue: Pick<Issue, 'id' | 'listing_id'>, said: { onDismissed?: () => void; onRefused?: (err: Error) => void } = {}) {
   const keys = useKeys()
   const qc = useQueryClient()
   const intent = useIntentKey()
@@ -76,10 +78,14 @@ export function useDismissIssue(issue: Pick<Issue, 'id' | 'listing_id'>) {
           params: { path: { issue_id: issue.id }, header: idempotencyHeader(intent.get()) },
         }),
       ),
-    onSuccess: () => intent.reset(),
+    onSuccess: () => {
+      intent.reset()
+      said.onDismissed?.()
+    },
     onError: (err) => {
       // A 409 means the state moved (or the key was reused): the next click is a new intent.
       if (isApiError(err) && err.status === 409) intent.reset()
+      said.onRefused?.(err)
     },
     onSettled: () =>
       Promise.all([

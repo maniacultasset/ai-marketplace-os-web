@@ -22,22 +22,19 @@ import { dismissFailure, issueHeadline, type Issue } from './model'
  */
 export function DismissIssueButton({ issue }: { issue: Issue }) {
   const [open, setOpen] = useState(false)
-  const dismiss = useDismissIssue(issue)
+  // The button goes once the issue is no longer open, so neither message can wait for `mutate`.
+  const dismiss = useDismissIssue(issue, {
+    onDismissed: () => toast.success('Warning dismissed', { description: 'Find it under Dismissed.' }),
+    onRefused: (err) => {
+      const f = dismissFailure(err)
+      if (f.kind === 'info') toast.info(f.title, { description: f.description })
+      else toastError(err, f.title)
+    },
+  })
 
   const onConfirm = (e: MouseEvent) => {
     e.preventDefault()
-    dismiss.mutate(undefined, {
-      onSuccess: () => {
-        toast.success('Warning dismissed', { description: 'Find it under Dismissed.' })
-        setOpen(false)
-      },
-      onError: (err) => {
-        const f = dismissFailure(err)
-        if (f.kind === 'info') toast.info(f.title, { description: f.description })
-        else toastError(err, f.title)
-        setOpen(false)
-      },
-    })
+    dismiss.mutate(undefined, { onSettled: () => setOpen(false) })
   }
 
   return (
