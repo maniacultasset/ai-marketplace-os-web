@@ -47,9 +47,10 @@ export async function apiLogin(request: APIRequestContext, email: string, passwo
 /**
  * Sign `page` in as `email` without the UI: log in via the API, hand the refresh token to the
  * app (localStorage `mkos.rt`, exactly what the app persists) and load `path`. The app then
- * restores the session through its own single-flight refresh.
+ * restores the session through its own single-flight refresh. `path` is a page of the app: `/` is
+ * the public home page for everyone, so it never shows the user menu waited for here.
  */
-export async function loginAs(page: Page, email: string, path = '/') {
+export async function loginAs(page: Page, email: string, path: string) {
   const tokens = await apiLogin(page.request, email)
   await page.goto('/login')
   await page.evaluate((rt) => localStorage.setItem('mkos.rt', rt), tokens.refresh_token)
@@ -116,9 +117,14 @@ export async function fillStable(page: Page, label: string, value: string) {
   }).toPass({ timeout: 10_000 })
 }
 
+/** The connection status chip: its glyph and its word, so the status is never told by colour alone. */
+export const ACCOUNT_STATUS = { active: '●Connected', needsReconnect: '▲Reconnect needed', revoked: '–Revoked' } as const
+
 /** Settings, Advanced, Uploads: the way a seller reaches their spreadsheets. Never a page load. */
 export async function openUploads(page: Page) {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings', exact: true }).click()
+  // An import page has an Uploads breadcrumb of its own: wait until that page is gone.
+  await expect(page).toHaveURL(/\/settings/)
   const uploads = page.getByRole('link', { name: 'Uploads', exact: true })
   const advanced = page.getByTestId('settings-advanced')
   await expect(uploads.or(advanced).first()).toBeVisible()

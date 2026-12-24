@@ -160,7 +160,7 @@ repo). Put these in `.env.local` or the environment:
 | Variable | Required | |
 |---|---|---|
 | `E2E_API_URL` | yes | Backend base URL |
-| `E2E_FAKE_MARKETPLACE_URL` | for marketplace and journey specs | The backend's fake Amazon/Flipkart OAuth server (`make fake-marketplace`) |
+| `E2E_FAKE_MARKETPLACE_URL` | for marketplace and journey specs | The backend's fake Amazon/Flipkart OAuth server (`make fake-marketplace`). Start the API with `DASHBOARD_BASE_URL` set to `E2E_BASE_URL`: the connect flow comes back there |
 | `E2E_BACKEND_DIR` | no | Path to a local backend checkout. It resets the local login rate limiter between runs, and enables the token-refresh test and the monitoring alert the V2 specs make. |
 | `E2E_BASE_URL` | no | App URL, default `http://localhost:5173` |
 | `E2E_WORKERS` | no | Default 1, because login is rate limited per user |

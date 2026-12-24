@@ -8,7 +8,7 @@
  */
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { API_URL, FAKE_MARKETPLACE_URL } from './env'
-import { apiLogin, expect, loginViaUi, openUploads, test, USERS } from './fixtures'
+import { ACCOUNT_STATUS, apiLogin, expect, loginViaUi, openUploads, test, USERS } from './fixtures'
 
 const FAKE = FAKE_MARKETPLACE_URL
 const RUN = Date.now().toString(36).toUpperCase()
@@ -83,7 +83,7 @@ test.describe('journey', () => {
     await page.getByTestId('route-guided').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided/)
-    await page.getByLabel('SKU', { exact: true }).fill(sku)
+    await page.getByRole('textbox', { name: 'SKU', exact: true }).fill(sku)
     await page.getByLabel('Product name').fill('Journey cotton kurta')
     await page.getByRole('button', { name: /^Category/ }).click()
     await page.getByTestId('g-category-trigger').click()
@@ -133,9 +133,10 @@ test.describe('journey', () => {
     await nav(page, 'Products').click()
     for (const s of importSkus) await expect(products.getByRole('link', { name: s, exact: true })).toBeVisible()
 
-    // Rules dry run against one of them, from its detail page.
+    // Rules dry run against one of them, from its Checks tab.
     await products.getByRole('link', { name: importSkus[0], exact: true }).click()
     await expect(page.getByTestId('product-title')).toHaveText('Journey indigo kurta set')
+    await page.getByRole('tab', { name: 'Checks' }).click()
     await page.getByTestId('check-rules').click()
     await expect(page).toHaveURL(/\/rules\/check\?.*product=/)
     await expect(page.getByTestId('draft-title')).toHaveValue('Journey indigo kurta set')
@@ -166,14 +167,15 @@ test.describe('journey', () => {
     const success = page.getByTestId('connect-success')
     await expect(success).toBeVisible({ timeout: 25_000 })
     await expect(success.getByTestId('seller-id')).toHaveText(SELLER)
-    await expect(success.getByTestId('account-status')).toHaveText('Connected')
+    await expect(success.getByTestId('account-status')).toHaveText(ACCOUNT_STATUS.active)
     await page.getByRole('link', { name: 'View marketplaces' }).click()
     await expect(card).toHaveAttribute('data-status', 'active')
 
     // Team page shows the members.
-    await nav(page, 'Team').click()
-    await expect(page.getByRole('heading', { name: 'Team' })).toBeVisible()
-    const emails = page.getByTestId('member-email')
+    await nav(page, 'Settings').click()
+    await page.getByTestId('settings-nav').getByRole('link', { name: 'Team and brands' }).click()
+    await expect(page.getByRole('heading', { name: 'Team and brands', exact: true })).toBeVisible()
+    const emails = page.getByRole('table', { name: 'Team members' }).getByTestId('member-email')
     await expect(emails).toHaveCount(4)
     expect((await emails.allTextContents()).sort()).toEqual([...Object.values(USERS.acme)].sort())
 

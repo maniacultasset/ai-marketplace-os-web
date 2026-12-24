@@ -118,7 +118,7 @@ test.describe('settings', () => {
     await page.getByTestId('settings-advanced').click()
     await page.getByTestId('settings-nav').getByRole('link', { name: 'Uploads' }).click()
     await expect(page).toHaveURL(/\/settings\/imports$/)
-    await expect(page.getByRole('heading', { name: 'Uploads' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Uploads', exact: true })).toBeVisible()
     await expect(page.getByTestId('history-note')).toContainText('this browser only')
   })
 
