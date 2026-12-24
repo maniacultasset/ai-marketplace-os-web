@@ -40,7 +40,7 @@ import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
-import { dataAsOf, eventText, healthSentence, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
+import { dataAsOf, healthSentence, historyRows, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
 
 export function HealthSkeleton() {
   return (
@@ -170,10 +170,10 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string | null; 
         <ol className="mt-2 flex flex-col gap-1.5" aria-label="Fix events, oldest first">
           {/* Truncated keeps the newest events, so the gap is before the first one shown. */}
           {fixes.data?.truncated ? <li className="text-caption text-ink-3">Older events are not shown.</li> : null}
-          {events.map((e) => (
+          {historyRows(events).map((e) => (
             <li key={e.id} className="flex justify-between gap-3 text-small">
-              <span className="text-ink">{eventText(e)}</span>
-              <span className="shrink-0 text-caption text-ink-3">{clock(e.created_at)}</span>
+              <span className="min-w-0 text-ink">{e.text}</span>
+              <span className="shrink-0 text-caption text-ink-3">{clock(e.at)}</span>
             </li>
           ))}
         </ol>

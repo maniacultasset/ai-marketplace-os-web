@@ -12,7 +12,9 @@ import { auth, expectNoAlert, makeListing, session, V2, waitForScan, watchApi, t
  * running (scans and fixes are jobs). A scan of a fresh draft may honestly end `unavailable`;
  * the report and score card checks then switch to that state. The fix runs only on a
  * succeeded report with an issue at Medium or above; otherwise it checks the calm "no change"
- * block. Nothing here approves or publishes (Fix stops at "Open Review").
+ * block. Nothing here approves or publishes (Fix stops at "Open Review"). "Put the earlier text back"
+ * needs a fix that was sent and checked live before the run; without one its test is skipped. There a
+ * reviewer sends the rollback back, so nothing of it goes out either.
  *
  * Tenant: Acme Apparel (owner). Each run makes its own product and draft (stub AI).
  */
@@ -229,6 +231,79 @@ test.describe('V2 Fix with Kuinn', V2, () => {
     }
     // The four checks, or "no check results yet" when the fix stopped before a round.
     await expect(panel.locator('[data-testid="validation-results"], [data-testid="checks-pending"]').first()).toBeVisible()
+    await expectNoAlert(page)
+  })
+})
+
+test.describe('V2 put the earlier text back', V2, () => {
+  test('asks first, follows the new change, and can be asked for again after a reviewer turned it down', async ({ page }) => {
+    test.setTimeout(300_000)
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.listing_health_enabled !== true || caps.listing_health_fixes_enabled !== true, 'listing health or its fixes are off for this brand')
+    type Fix = { id: string; listing_id: string; state: string; rollback_of?: string | null; rolled_back_by?: string | null; after_version_id?: string | null }
+    const list = await page.request.get('/api/v1/listing-health/fixes?limit=100', { headers: auth(token) })
+    expect(list.status()).toBe(200)
+    // Newest first: the page shows a listing's newest fix, so only that one counts.
+    const newest = new Map<string, Fix>()
+    for (const f of ((await list.json()) as PageBody<Fix>).data) if (!newest.has(f.listing_id)) newest.set(f.listing_id, f)
+    const fix = [...newest.values()].find((f) => ['verified_live', 'verify_failed'].includes(f.state) && f.rollback_of === null)
+    test.skip(!fix, 'no listing of this brand has a fix that was sent and checked live as its newest one')
+
+    await loginAs(page, OWNER, `/listings/${fix!.listing_id}/health`)
+    const panel = page.getByTestId('fix-panel')
+    const button = panel.getByTestId('fix-rollback')
+    await expect(button).toHaveText('Put the earlier text back')
+    await button.click()
+    const dialog = page.getByRole('alertdialog', { name: 'Put the earlier text back?' })
+    await expect(dialog).toContainText('a person approves it first, and nothing is sent until then.')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(button).toBeFocused()
+
+    await button.click()
+    const asked = page.waitForResponse((r) => r.url().endsWith(`/api/v1/listing-health/fixes/${fix!.id}/rollback`) && r.request().method() === 'POST')
+    await page.getByTestId('rollback-confirm').click()
+    const res = await asked
+    await expect(dialog).toHaveCount(0)
+    expect(res.status()).toBe(202)
+    const out = (await res.json()) as { fix: Fix }
+    expect(out.fix.rollback_of).toBe(fix!.id)
+    await expect(panel.getByTestId('rollback-note')).toBeVisible()
+    const read = async (id: string) => (await (await page.request.get(`/api/v1/listing-health/fixes/${id}`, { headers: auth(token) })).json()) as Fix
+    // Asking changes nothing about the change it undoes.
+    expect((await read(fix!.id)).state).toBe(fix!.state)
+    await expectNoAlert(page)
+
+    // Its four checks run by themselves; then a reviewer turns it down.
+    let back = await read(out.fix.id)
+    await expect(async () => {
+      back = await read(out.fix.id)
+      expect(back.state).not.toBe('proposed')
+    }).toPass({ timeout: 180_000, intervals: [2_000, 5_000] })
+    // The earlier text has to pass them: a rollback the checks drop is one that never works.
+    expect(back.state).toBe('validated')
+    const reviewer = await session(page.request, USERS.acme.reviewer)
+    const sentBack = await page.request.post('/api/v1/listings/approve', {
+      headers: { ...auth(reviewer.token), 'Idempotency-Key': randomUUID() },
+      data: { items: [{ listing_id: fix!.listing_id, listing_version_id: back.after_version_id, decision: 'reject', reason_code: 'off_brand_voice', feedback: 'Keep the newer text.' }] },
+    })
+    expect(sentBack.status()).toBe(200)
+    expect((await read(out.fix.id)).state).toBe('rejected')
+    // The change it would have undone is as it was, and does not read as undone.
+    const kept = await read(fix!.id)
+    expect([kept.state, kept.rolled_back_by]).toEqual([fix!.state, fix!.rolled_back_by])
+
+    await page.reload()
+    await expect(panel.getByTestId('rollback-note')).toContainText('It was not put back.')
+    await panel.getByTestId('fix-rollback').click()
+    const again = page.waitForResponse((r) => r.url().endsWith(`/api/v1/listing-health/fixes/${fix!.id}/rollback`) && r.request().method() === 'POST')
+    await page.getByTestId('rollback-confirm').click()
+    const second = await again
+    // The marketplace still shows the change, so "already back" would be untrue. At most it needs a new scan.
+    if (second.status() !== 202) {
+      expect(((await second.json()) as { error: { type: string } }).error.type).toBe('STALE_VERSION')
+      await expect(panel.getByTestId('rollback-refused')).toContainText('Scan again first')
+    } else await expect(panel.getByTestId('rollback-note')).toContainText('This change puts back the text')
     await expectNoAlert(page)
   })
 })
