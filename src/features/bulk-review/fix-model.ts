@@ -21,7 +21,7 @@ export function fixItemLine(code: ErrorCode | null | undefined, message?: string
     case 'LISTING_NOT_IN_KUINN':
       return 'It is not a Kuinn listing on this seller account, so Kuinn can’t write a fix.'
     case 'STALE_VERSION':
-      return 'The listing changed after its last health check. Check it again, then ask for the fix.'
+      return 'The listing or Kuinn’s checks changed after its last health check. Check it again, then ask for the fix.'
     case 'LISTING_BUSY':
       return 'Kuinn is already fixing or writing it.'
     case 'VALIDATION_FAILED':
