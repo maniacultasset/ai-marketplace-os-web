@@ -77,7 +77,7 @@ export function MarketplaceConnections({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
       <section
         aria-labelledby={showHeading ? 'where-heading' : undefined}
         aria-label={showHeading ? undefined : 'Marketplace accounts'}
@@ -248,8 +248,8 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
       data-status={account?.status ?? 'none'}
       aria-labelledby="mp-detail-title"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3 sm:flex-1 sm:basis-56">
           <MarketplaceTile id={marketplace} size="big" />
           <div className="min-w-0">
             <h2 id="mp-detail-title" className="font-display text-h2 text-ink">
@@ -267,7 +267,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
             </p>
           </div>
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
 
       {kind === 'reconnect' && account ? (
@@ -387,11 +387,11 @@ function ConnectedNext({ account, name }: { account: NonNullable<Connection['acc
           </span>
         </Banner>
       ) : null}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-small text-ink-2" data-testid="marketplace-next-text">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p className="text-small text-ink-2 sm:flex-1 sm:basis-56" data-testid="marketplace-next-text">
           {next.text}
         </p>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2">
           <Button size="sm" asChild>
             <Link to="/add">Add a product</Link>
           </Button>

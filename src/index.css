@@ -269,14 +269,29 @@
   }
 }
 
+/* Toasts clear a pinned bar: three lines of text from lg, and below lg its buttons under its text.
+   narrow-layouts.spec.ts measures the bars against these heights and the scroll paddings below. */
+html:has([data-slot='footer-bar']) {
+  --toast-clear: 7rem;
+}
+@media (width < 80rem) {
+  html:has([data-slot='footer-bar'][data-status-row]) {
+    --toast-clear: 9.5rem;
+  }
+}
+@media (width < 64rem) {
+  html:has([data-slot='footer-bar']) {
+    --toast-clear: 9.5rem;
+  }
+}
 /* Below lg, Review's bar (`FooterBar statusRow`) puts its text above its buttons: toasts clear both. */
 @media (width < 64rem) {
   html:has([data-slot='footer-bar'][data-status-row]) {
     --toast-clear: 13rem;
   }
 }
-/* Add a new product: its note under the save state makes the bar as tall on a phone. */
-@media (width < 48rem) {
+/* Add a new product: its note under the save state makes the bar as tall there. */
+@media (width < 64rem) {
   html:has([data-slot='footer-bar'][data-tall-on-phone]) {
     --toast-clear: 13rem;
   }
@@ -457,13 +472,26 @@
      focused or scrolled-to control clear of it instead of hidden underneath (e.g. "Add attribute"
      on a phone). */
   html:has([data-slot='footer-bar']) {
-    scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
   /* From 768px the shell's <main> and the split panes are the scroll containers: same rule there. */
   @media (width >= 48rem) {
     #main:has([data-slot='footer-bar']),
     [data-slot='scroll-pane']:has([data-slot='footer-bar']) {
-      scroll-padding-bottom: 6rem;
+      scroll-padding-bottom: 7rem;
+    }
+  }
+  /* Until lg its buttons may go under its text there too. */
+  @media (48rem <= width < 64rem) {
+    #main:has([data-slot='footer-bar']),
+    [data-slot='scroll-pane']:has([data-slot='footer-bar']) {
+      scroll-padding-bottom: 9.5rem;
+    }
+  }
+  /* Beside the sidebar Review's text takes more lines until xl. */
+  @media (width < 80rem) {
+    #main:has([data-slot='footer-bar'][data-status-row]) {
+      scroll-padding-bottom: 9.5rem;
     }
   }
   /* Review's bar (`statusRow`) stacks its text over its buttons below lg, so it is taller. */
@@ -475,9 +503,12 @@
       scroll-padding-bottom: 13rem;
     }
   }
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     html:has([data-slot='footer-bar'][data-tall-on-phone]) {
       scroll-padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+    }
+    #main:has([data-slot='footer-bar'][data-tall-on-phone]) {
+      scroll-padding-bottom: 13rem;
     }
   }
   body {
@@ -601,6 +632,35 @@
 @utility inset-track {
   background-color: var(--subtle);
   box-shadow: var(--shadow-inset-sm);
+}
+/* One line of controls that swipes sideways when it does not fit (tabs, step chips, thumbnails).
+   Never a bar: `overflow-x: auto` alone also turns on a vertical one, and where bars are always
+   visible the two cover the controls. The edge fades only on a side that has more
+   (`scrollRow` in lib/scroll-row.ts sets the marks). A data table keeps its bar: do not use this there. */
+@utility scroll-row {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &[data-more-start] {
+    --fade-start: 24px;
+  }
+  &[data-more-end] {
+    --fade-end: 24px;
+  }
+  &[data-more-start],
+  &[data-more-end] {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  }
+  /* The box cuts what is painted outside a control, so the ring sits inside it. */
+  & :focus-visible {
+    outline-offset: -2px;
+  }
 }
 /* Tactile motion: transform, opacity, shadow and colour only, 160ms. */
 @utility tactile {

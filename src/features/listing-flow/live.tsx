@@ -162,7 +162,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
       <h1 className="sr-only">{reading ? 'Listing status' : hero.title}</h1>
       <LaCard
         emphasis={proof.state === 'live' ? 'success' : 'default'}
-        className={cn('flex flex-col gap-4 sm:flex-row sm:items-center', HERO[proof.state].tone === 'danger' && 'border-danger-line bg-danger-bg')}
+        className={cn('flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center', HERO[proof.state].tone === 'danger' && 'border-danger-line bg-danger-bg')}
         data-testid="live-hero"
         data-state={reading ? 'reading' : proof.state}
         aria-busy={reading || undefined}
@@ -177,7 +177,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             className="animate-page-in"
           />
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 sm:basis-64">
           {/* A Skeleton is a div: it replaces the heading while loading, never sits inside it. */}
           {reading || product.isPending ? (
             <Skeleton className="my-0.5 h-[22px] w-72 max-w-full" />
@@ -188,7 +188,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             {reading ? 'Reading the marketplace status…' : hero.line}
           </p>
         </div>
-        <div className={cn('flex shrink-0 flex-wrap gap-2', reading && 'hidden')}>
+        <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
           {(proof.state === 'live' || proof.state === 'not-buyable') && proof.liveUrl ? (
             <Button variant="secondary" asChild>
               <a href={proof.liveUrl} target="_blank" rel="noreferrer noopener" data-testid="view-live">

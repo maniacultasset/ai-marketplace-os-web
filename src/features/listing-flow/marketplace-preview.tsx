@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { ListingDetail } from '@/features/listings/model'
 import type { Product } from '@/features/products/api'
 import { useRefreshProductViews } from '@/features/products/image-views'
+import { scrollRow } from '@/lib/scroll-row'
 import { cn } from '@/lib/utils'
 import { mpName } from './format'
 import { previewModel, type PreviewModel } from './marketplace-preview-model'
@@ -99,7 +100,7 @@ function Gallery({ model, onError }: { model: PreviewModel; onError: () => void 
   return (
     <div className="flex min-w-0 flex-col-reverse gap-3 sm:flex-row" data-testid="mp-preview-gallery">
       {photos.length > 1 ? (
-        <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto sm:max-h-[440px] sm:flex-col sm:overflow-y-auto">
+        <div ref={scrollRow} role="group" aria-label="Photos" className="max-sm:scroll-row -m-1 flex gap-2 p-1 sm:max-h-[440px] sm:flex-col sm:overflow-y-auto">
           {photos.map((p, i) => (
             <button
               key={p.id}

@@ -118,7 +118,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-caption text-ink-3">{label}</dt>
-      <dd className="mt-0.5 truncate font-semibold text-ink tabular-nums">{value}</dd>
+      <dd className="mt-0.5 font-semibold break-words text-ink tabular-nums">{value}</dd>
     </div>
   )
 }

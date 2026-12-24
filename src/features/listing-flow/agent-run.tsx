@@ -304,7 +304,7 @@ function RunBody({
           <LaCard data-testid="run-marketplaces">
             <h3 className="text-h3 text-ink">Marketplaces</h3>
             {siblings.isPending ? (
-              <ul className="m-0 mt-4 flex list-none flex-col p-0" aria-hidden>
+              <ul className="@container m-0 mt-4 flex list-none flex-col p-0" aria-hidden>
                 {[0, 1].map((i) => (
                   <li key={i} className={LANE_ROW}>
                     <Skeleton className="size-9 rounded-tile" />
@@ -555,7 +555,7 @@ function LaneAction({ l, quiet = false }: { l: Listing; quiet?: boolean }) {
 }
 
 /** One row shape for every lane, listed or not, so the edges and the first row's top line up. */
-const LANE_ROW = 'flex min-h-[72px] flex-wrap items-center gap-3 border-b border-line py-3.5 sm:flex-nowrap first:pt-0 last:border-b-0 last:pb-0'
+const LANE_ROW = 'flex min-h-[72px] flex-wrap items-center gap-3 border-b border-line py-3.5 @min-[30rem]:flex-nowrap first:pt-0 last:border-b-0 last:pb-0'
 /**
  * Chip and action in a fixed grid: chips end on the same line across lanes and an empty action
  * cell keeps its width. The action column fits the longest label, "Write for Flipkart".
@@ -581,14 +581,14 @@ function Lanes({
   const missing = SUPPORTED_MARKETPLACES.filter((m) => !listings.some((l) => l.marketplace === m.id))
   const chipCtx = useChipContext()
   return (
-    <ul className="m-0 mt-4 flex list-none flex-col p-0">
+    <ul className="@container m-0 mt-4 flex list-none flex-col p-0">
       {listings.map((l) => {
         const run = l.id === runListingId
         const chip = run && active ? { status: 'working' as const, label: runWord(l, job) } : listingChip(l, chipCtx)
         return (
           <li key={l.id} data-lane={l.marketplace} className={LANE_ROW}>
             <MarketplaceTile id={l.marketplace} />
-            <div className="min-w-0 flex-1 basis-[calc(100%-60px)] sm:basis-0">
+            <div className="min-w-0 flex-1 basis-[calc(100%-60px)] @min-[30rem]:basis-0">
               <b className="font-semibold text-ink">{mpName(l.marketplace)}</b>
               <div className="text-caption text-ink-3">{laneSub(l, run, job)}</div>
               {run && active && job.kind === 'listing_generate' ? (
@@ -605,7 +605,7 @@ function Lanes({
       {missing.map((m) => (
         <li key={m.id} data-lane={m.id} className={LANE_ROW}>
           <MarketplaceTile id={m.id} />
-          <div className="min-w-0 flex-1 basis-[calc(100%-60px)] sm:basis-0">
+          <div className="min-w-0 flex-1 basis-[calc(100%-60px)] @min-[30rem]:basis-0">
             <b className="font-semibold text-ink">{m.name}</b>
             <div className="text-caption text-ink-3">Not listed yet. Uses the same product record. {DRAFT_HINT}</div>
           </div>

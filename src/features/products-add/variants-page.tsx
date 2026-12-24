@@ -732,7 +732,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
           </Banner>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           <TagInput
             id="v-colours"
             label="Colours"

@@ -240,8 +240,8 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 | `Banner` | `la/banner` | `tone` info, success, attention, danger or neutral; optional `action`. Copy says what happened and the one next action. |
 | `MarketplaceTile`, `MarketplaceName`, `MarketplaceCell`, `VariantCell`, `MARKETPLACES` | `la/marketplace` | All six marketplaces from the design. Only `supported` ones (amazon, flipkart) exist in the API. The cell is an icon-only chip with the listing id in 12px ink-3 under it. The variant cell is 34px, and "not made" cells are dashed. |
 | `LaCard`, `CardHead`, `AttentionCard`, `DashedCard`, `TaskRow`, `MetricTile` | `la/cards` | `emphasis` default, attention, success, selected (raised md), dashed or tint (flat). `CardHead icon=… iconTone=…` adds a 36px icon tile. Never nest cards. |
-| `Tabs` | `ui/tabs` | `variant="line"` is the hi-fi tabs (42px, 2px brand underline). The default variant is the segmented look. |
-| `RouteTabs`, `Segmented` | `la/tabs` | Link tabs (product detail). The status filter is a radio group, and its counts come from the API and sum to the total. On touch each choice is 44px high, as are menu and select rows. |
+| `Tabs` | `ui/tabs` | `variant="line"` is the hi-fi tabs (42px, 2px brand underline). The default variant is the segmented look. A row that does not fit swipes, with no scrollbar, and the side that has more fades (`scroll-row` with `ref={scrollRow}`). `overflow-x-auto` is for wide data tables only. |
+| `RouteTabs`, `Segmented` | `la/tabs` | Link tabs (product detail). The status filter is a radio group, and its counts come from the API and sum to the total. With a mouse it wraps when it does not fit; `fill` shares a narrow column, as in the Inbox. On touch each choice is 44px high, as are menu and select rows. |
 | `Stepper`, `ProgressBar`, `ProgressRing` | `la/progress` | Use the stepper only for real sequences (setup, bulk). The ring is 56px with a 7px stroke and shows "3/4". |
 | `DataTable` | `components/data-table` | Raised md container, 38px sunken header (sticky), quiet rows (hairline, `bg-sunken` hover), rows 48 or `density="tall"` 68, `bg-brand-bg` selection. `renderCard` turns rows into cards below 1024px (required for catalog tables). `bulkBar` renders a `BulkBar` (sticky, raised lg, floating) while rows are selected. |
 | `FooterBar` | `la/footer-bar` | Pinned footer for setup, guided and bulk screens: save state on the left, Back and the primary action on the right. `statusRow` (Review only) gives the text its own full row above the buttons below lg. `tallOnPhone` (Add a new product) keeps the page and the toasts clear of a bar with a long note. |
@@ -352,6 +352,9 @@ The landing's one bold moment. Everything else on the page stays quiet.
   rail (Products and Inbox, as in p07 and p15), and `{ solo: true }` uses the setup frame (logo header and
   "Save and exit", no sidebar).
 - Pages: `<Page>` (padding 28, 16 on mobile) and `<PageHeader title description actions>` (H1 26 display, ink-2 line).
+- Text beside buttons: the text keeps a floor (`basis-64`, `min-w-32`) in a `flex-wrap` row and the buttons are never
+  `shrink-0`, so they go under it. The sidebar takes 232px: columns inside a page answer to the page's width (`@container`)
+  or start at `xl`, never at `lg` beside a fixed column. `narrow-layouts.spec.ts` checks the pages at 1024, 768 and 390.
 - Settings (`routes/_app/_settings.tsx`) is a pathless layout with a sub-nav, each item with a 16px icon: Brand
   profile `/brand`, Legal details `/settings/compliance`, Approvals and auto-fix `/settings`, Team and brands `/team`,
   Account, Security, then the Advanced group: Marketplace rules `/rules`, Fee tables (while on), Uploads

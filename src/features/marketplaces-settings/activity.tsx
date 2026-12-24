@@ -96,12 +96,12 @@ export function ActivityView() {
 }
 
 /**
- * One row from lg: marketplace | product | status | actions, on fixed columns so every row's
- * chip and buttons line up down the list. Below lg (the card sits beside the sidebar and is too
+ * One row from xl: marketplace | product | status | actions, on fixed columns so every row's
+ * chip and buttons line up down the list. Below xl (the card sits beside the sidebar and is too
  * narrow for four columns) it wraps, product first.
  */
 const ROW =
-  'flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 lg:grid lg:grid-cols-[8rem_minmax(0,1fr)_13rem_auto] lg:items-center'
+  'flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 xl:grid xl:grid-cols-[8rem_minmax(0,1fr)_13rem_auto] xl:items-center'
 
 function ListingActivityRow({ listing }: { listing: Listing }) {
   const [open, setOpen] = useState(false)
@@ -110,20 +110,20 @@ function ListingActivityRow({ listing }: { listing: Listing }) {
   return (
     <li className="border-b border-line last:border-b-0" data-testid="activity-listing">
       <div className={ROW}>
-        <MarketplaceName id={listing.marketplace} size="sm" className="w-32 lg:w-auto" />
-        <div className="order-first min-w-0 basis-full lg:order-none lg:basis-auto">
+        <MarketplaceName id={listing.marketplace} size="sm" className="w-32 xl:w-auto" />
+        <div className="order-first min-w-0 basis-full xl:order-none xl:basis-auto">
           <ListingProductName productId={listing.product_id} />
-          <p className="text-caption text-ink-3 lg:truncate">
+          <p className="text-caption text-ink-3 xl:truncate">
             {listing.category ? `${categoryLabel(listing.category)} · ` : ''}Status changed{' '}
             <time dateTime={listing.status_changed_at} title={formatDateTime(listing.status_changed_at)}>
               {formatRelative(listing.status_changed_at)}
             </time>
           </p>
         </div>
-        <StatusChip status={chip.status} className="lg:justify-self-start">
+        <StatusChip status={chip.status} className="xl:justify-self-start">
           {chip.label}
         </StatusChip>
-        <div className="flex basis-full items-center gap-1 lg:basis-auto">
+        <div className="flex basis-full items-center gap-1 lg:ml-auto lg:basis-auto xl:ml-0">
           <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
             History
             <Icon
@@ -152,7 +152,7 @@ function ListingProductName({ productId }: { productId: string }) {
   if (product.isPending) return <Skeleton className="my-0.5 h-4 w-48" aria-label="Loading product name" />
   if (!product.data) return <p className="truncate text-body text-ink-2">Product name unavailable</p>
   return (
-    <p className="text-body text-ink lg:truncate">
+    <p className="text-body text-ink xl:truncate">
       <span className="font-semibold">{product.data.title}</span>
       {/* The SKU moves to the next line whole; it never splits at a hyphen. */}
       <span className="ml-2 inline-block max-w-full truncate align-bottom text-small text-ink-3" title={product.data.sku}>

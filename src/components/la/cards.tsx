@@ -52,13 +52,14 @@ export function CardHead({
   className?: string
 }) {
   return (
-    <div className={cn('flex items-start justify-between gap-3', className)}>
+    // The title keeps 8rem: an action that does not fit beside it goes under it.
+    <div className={cn('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', className)}>
       {icon ? <IconTile icon={icon} tone={iconTone} className="-my-0.5" /> : null}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-32 flex-1">
         <h3 className="text-h3 text-ink">{title}</h3>
         {sub ? <p className="mt-0.5 text-small text-ink-2">{sub}</p> : null}
       </div>
-      {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+      {action ? <div className="flex max-w-full items-center gap-2">{action}</div> : null}
     </div>
   )
 }
