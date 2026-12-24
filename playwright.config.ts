@@ -17,6 +17,8 @@ export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
   fullyParallel: false,
+  // A test.only left in would make a green run of one test.
+  forbidOnly: !!process.env.CI,
   workers: Number(process.env.E2E_WORKERS ?? 1),
   retries: process.env.CI ? 1 : 0,
   timeout: 45_000,

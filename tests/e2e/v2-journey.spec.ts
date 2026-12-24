@@ -15,8 +15,13 @@ import { xlsx, XLSX_MIME } from './xlsx'
  *    Amazon refuses names Amazon's reason and never reads as live;
  * 3. 50 drafts approved, then sent, in one flow, and how long that took.
  *
- * What a seller does is done on the screen. The API makes only what no column of the file holds
- * (style, size chart, photos) and the products tests 2 and 3 start from, and checks the 50 jobs.
+ * Done through the API, not on a screen:
+ * - the Amazon connection (beforeAll); marketplaces.spec.ts connects on the screen;
+ * - test 1, after the upload: the style, which has no column in the file; the measured size chart,
+ *   since the file takes a link to a chart only; the photos, since the file takes links only, and a
+ *   backend downloads them only with SHEET_PHOTOS_ENABLED (on in production, off by default). A
+ *   seller adds these on the product's own screens, which this spec does not open;
+ * - the products and drafts tests 2 and 3 start from, and the check of the 50 publish jobs.
  *
  * Switches: listing_health_enabled and listing_health_fixes_enabled, and CREATION_GATE_MODE=score
  * (each draft is scored as it is written). It also needs the job worker, the stub AI engine,
@@ -131,7 +136,7 @@ test.describe('V2 seller journey', V2, () => {
       'read the imported rows',
     )
     const productIds = names.map((n) => imported.data.find((r) => r.sku === skuOf(n))!.product_id)
-    // What the file has no column for.
+    // The style has no column; the size chart and photos have, but for links only (see the top).
     for (const id of productIds) {
       const etag = (await page.request.get(`/api/v1/products/${id}`, { headers: auth(token) })).headers().etag!
       const { attributes, size_chart } = READY_FACTS
@@ -186,16 +191,8 @@ test.describe('V2 seller journey', V2, () => {
       await expect(page.getByTestId('fix-panel').getByRole('button', { name: /^(Approve|Send|Publish)/ })).toHaveCount(0)
       await page.getByTestId('fix-open-review').click()
       await expect(page.getByTestId('waiting-for-reviewer')).toContainText('Waiting for a reviewer to approve.')
-      // KNOWN FAULT, so this step may reload: nothing re-reads the listing when a fix passes its
-      // checks, so Open Review shows Version 1, the text before the fix. Once it re-reads, the first
-      // look must be Version 2 and the reload goes.
-      const fixed = page.getByText('Version 2', { exact: true })
-      if (!(await fixed.waitFor({ timeout: 5_000 }).then(() => true, () => false))) {
-        test.info().annotations.push({ type: 'known fault', description: 'Open Review shows the text before the fix until a reload' })
-        await look(page, '07-asker-review-before-reload')
-        await page.reload()
-      }
-      await expect(fixed).toBeVisible()
+      // The text with the fix, with no reload: Version 1 is the text before it.
+      await expect(page.getByText('Version 2', { exact: true })).toBeVisible()
       await expect(page.getByTestId('gates-card')).toBeVisible()
       await expect(page.getByTestId('approve')).toHaveCount(0)
       await expect(page.getByTestId('publish')).toHaveCount(0)
@@ -233,16 +230,8 @@ test.describe('V2 seller journey', V2, () => {
     await test.step('Amazon sells it: Check status now turns it Live', async () => {
       await fakeControl(page.request, { spapi_get: { [skuOf(names[0]!)]: 'buyable' } })
       await page.getByTestId('refresh-status').click()
-      // KNOWN FAULT, so this step reloads: the open page polls only the status, never the listing
-      // and its submissions again. It then says "Kuinn does not have the marketplace's listing ID
-      // yet" about an ID the server already has, until the seller reloads. Once the page reads them
-      // again, `live` is the only state to accept here and the reload goes.
-      await expect(hero).toHaveAttribute('data-state', /^(live|unconfirmed)$/, { timeout: 90_000 })
-      if ((await hero.getAttribute('data-state')) !== 'live') {
-        test.info().annotations.push({ type: 'known fault', description: 'the live page needs a reload to show a confirmed listing as Live' })
-        await page.reload()
-      }
-      await expect(hero).toHaveAttribute('data-state', 'live')
+      // With no reload: the page polls the status every 30 s and reads the rest when it moves.
+      await expect(hero).toHaveAttribute('data-state', 'live', { timeout: 90_000 })
       await expect(hero).toContainText(`${first} is live on Amazon`)
       await expect(page.getByTestId('view-live')).toBeVisible()
       await look(page, '11-live')
@@ -309,12 +298,9 @@ test.describe('V2 seller journey', V2, () => {
 
       await page.goto(`/listings/${good.id}/live`)
       const hero = page.getByTestId('live-hero')
-      // KNOWN FAULT: the headline of a refused listing reads "Waiting for Amazon to confirm", because
-      // any listing that was sent counts as waiting. The history beside it is right. `problem`
-      // ("... is not live on Amazon") is the only state to accept here once that is fixed.
-      await expect(hero).toHaveAttribute('data-state', /^(problem|waiting)$/)
-      if ((await hero.getAttribute('data-state')) !== 'problem')
-        test.info().annotations.push({ type: 'known fault', description: 'the live page says a refused listing is waiting for Amazon' })
+      await expect(hero).toHaveAttribute('data-state', 'problem')
+      await expect(hero).toContainText(`${ready} is not live on Amazon`)
+      await expect(hero).toContainText('Amazon refused it.')
       await expect(page.getByTestId('view-live')).toHaveCount(0)
       const main = page.getByRole('main')
       await expect(main).toContainText(/Sent 1\s*Refused/)

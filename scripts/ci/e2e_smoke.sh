@@ -14,6 +14,9 @@
 #    ports and the demo seed. The marketplace error maps and capabilities and the health checks are
 #    loaded, and the fake marketplace and one job worker (stub AI engine) start.
 # 3. Vite serves this checkout on WEB_PORT (default 5273) in front of that API, and Playwright runs.
+# 4. A green smoke run is then checked for tests that skipped themselves (e2e_smoke_ran.ts): it fails
+#    unless the seller journey and the health tests ran. Only a switch that is off in production
+#    excuses them, and the run then says so in a warning.
 # Everything started here is stopped and the stack removed at the end, whatever happened. After a
 # failure the backend's logs are in test-results/backend-logs/.
 set -euo pipefail
@@ -22,7 +25,11 @@ web="$(cd "$(dirname "$0")/../.." && pwd)"
 : "${BACKEND_DIR:?BACKEND_DIR must name a checkout of the backend}"
 backend="$(cd "$BACKEND_DIR" && pwd)"
 port="${WEB_PORT:-5273}"
-[ $# -gt 0 ] || set -- --grep @smoke
+smoke=""
+if [ $# -eq 0 ]; then
+  smoke=1
+  set -- --grep @smoke --reporter=list,html,json
+fi
 
 fail() { echo "e2e_smoke: $*" >&2; exit 1; }
 
@@ -114,6 +121,14 @@ done
 
 started="$(date +%s)"
 result=0
+export PLAYWRIGHT_JSON_OUTPUT_FILE="$web/test-results/smoke.json" PLAYWRIGHT_HTML_OPEN=never
 pnpm exec playwright test "$@" || result=$?
+if [ -n "$smoke" ] && [ "$result" -eq 0 ]; then
+  is_on() { grep -qiE "^$1=(true|on|pilot)\$" "$switches"; }
+  may_skip=(v2-switches.spec.ts) # it holds a test for each state of a switch: one of them skips
+  is_on LISTING_HEALTH_ENABLED || may_skip+=(v2-listing-health.spec.ts v2-journey.spec.ts)
+  is_on LISTING_HEALTH_FIXES_ENABLED || may_skip+=(v2-journey.spec.ts)
+  node scripts/ci/e2e_smoke_ran.ts "$PLAYWRIGHT_JSON_OUTPUT_FILE" "${may_skip[@]}" || result=1
+fi
 echo "e2e_smoke: browser part $(($(date +%s) - started)) s, status $result"
 exit "$result"

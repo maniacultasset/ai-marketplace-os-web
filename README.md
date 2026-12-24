@@ -175,8 +175,10 @@ repo). Put these in `.env.local` or the environment:
 `.github/workflows/e2e-smoke.yml` runs the tests tagged `@smoke` on every pull request and on every
 push to `main`, against the backend's `main` branch: sign-in, the guided form creates a product, a
 draft on the Review screen, a health scan and a fix, the V2 switch states, and one seller journey
-from an Excel file to Live, approval by a second person included. It uses no secret, and keeps the report and the backend's logs for 7 days
-when it fails. It is not a required check: a red run does not block a merge, so read it.
+from an Excel file to Live, approval by a second person included (the Amazon connection, the
+photos, the style and the size chart are made through the API). It uses no secret, and keeps the
+report and the backend's logs for 7 days when it fails. It is not a required check: a red run does
+not block a merge, so read it.
 
 `scripts/ci/e2e_smoke.sh` does the work and runs the same on a developer's machine. It needs Docker,
 uv and a backend checkout with a `.env` (`cp .env.example .env`) and its packages
@@ -188,8 +190,11 @@ BACKEND_DIR=../ai-marketplace-os scripts/ci/e2e_smoke.sh tests/e2e/v2-journey.sp
 ```
 
 The V2 switches are the ones the backend's `scripts/deploy/gcp/prod.env` names, so the run follows
-production. The stack has its own ports and is removed at the end; `WEB_PORT` (default 5273) is the
-app's port.
+production. A smoke run in which the journey or a health test skipped itself is red
+(`scripts/ci/e2e_smoke_ran.ts`), unless production has Listing Health or its fixes off: it then
+passes with a warning that names the test. With `CREATION_GATE_MODE=off` in production the journey
+fails, because no draft is scored as it is written. The stack has its own ports and is removed at
+the end; `WEB_PORT` (default 5273) is the app's port.
 
 **The full suite stays a local run before each web release** (`pnpm e2e`, and the V2 runs below). A
 green smoke run does not replace it.
@@ -252,7 +257,9 @@ backend's API and worker restarted between them, cover every test but one:
   one by hand on the fake to run it.
 - `v2-journey.spec.ts` is the seller journey through the screens: an Excel file to Live with a fix by
   Kuinn on the way; a blocked draft and a listing Amazon refuses; and 50 drafts approved and sent in
-  one flow, which takes about 7 minutes and prints its times. It needs run 1's setup and
+  one flow, which takes about 7 minutes and prints its times. Made through the API, not on a
+  screen: the Amazon connection, the photos, style and size chart of the uploaded products, and the
+  products and drafts of the last two tests. It needs run 1's setup and
   `CREATION_GATE_MODE=score`, and `RATE_LIMIT_PER_TENANT_PER_MIN` and `RATE_LIMIT_PER_IP_PER_MIN` far
   above their defaults. It replaces Acme's Amazon connection and revokes it at the end.
 - The stub engine sends no keywords yet, so `v2-keywords.spec.ts` ends on "No keywords yet"; it checks
