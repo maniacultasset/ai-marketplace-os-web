@@ -4,6 +4,8 @@
  * the one primary action. From md up the buttons never wrap under a long status line. On a phone the
  * status keeps a readable width, and buttons that no longer fit beside it go under it.
  * `statusRow` (Review): below lg the status has its own full row above the buttons.
+ * `tallOnPhone` (Add a new product): a long note makes the bar taller on a phone; the page and the
+ * toasts keep clear of that height (index.css).
  */
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -16,6 +18,7 @@ export function FooterBar({
   className,
   innerClassName,
   statusRow = false,
+  tallOnPhone = false,
 }: {
   status?: ReactNode
   children: ReactNode
@@ -24,6 +27,8 @@ export function FooterBar({
   innerClassName?: string
   /** For a long status: below lg it takes its own row, and the buttons sit under it. */
   statusRow?: boolean
+  /** The status has a note of its own, so on a phone the bar is about as tall as Review's. */
+  tallOnPhone?: boolean
 }) {
   const row = cn(ROW, statusRow ? 'lg:flex-nowrap' : 'md:flex-nowrap')
   const content = (
@@ -38,6 +43,7 @@ export function FooterBar({
     <div
       data-slot="footer-bar"
       data-status-row={statusRow || undefined}
+      data-tall-on-phone={tallOnPhone || undefined}
       className={cn(
         'sticky bottom-0 z-20 border-t border-line bg-surface px-4 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-raised-up md:px-7',
         innerClassName ? 'flex items-center' : row,

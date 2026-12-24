@@ -2,7 +2,8 @@
  * Sidebar (hi-fi app shell): 232px white column (72px icon rail when collapsed), Kuinn
  * mark, brand switcher, nav (38px rows, 40px on touch; active = brand label on one raised tile
  * that slides between rows), Platform section for platform admins, Agent status card at the
- * bottom (an icon with a tooltip in the rail), collapse control.
+ * bottom (an icon with a tooltip in the rail), collapse control. On a short screen only the pages
+ * scroll: the brand and the Kuinn card stay in view.
  */
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
@@ -41,41 +42,44 @@ export function AppSidebar({
     <nav
       aria-label="Main navigation"
       data-collapsed={collapsed || undefined}
-      className={cn('flex h-full flex-col gap-0.5 border-r border-line bg-canvas px-3 py-4', className)}
+      className={cn('flex h-full flex-col gap-0.5 border-r border-line bg-canvas px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]', className)}
     >
       <Link
         to="/"
         onClick={onNavigate}
-        className={cn('mb-3.5 flex items-center gap-2.5 rounded-control px-1.5 font-display text-[15px] font-bold text-ink', collapsed && 'justify-center px-0')}
+        className={cn('mb-3.5 flex shrink-0 items-center gap-2.5 rounded-control px-1.5 font-display text-[15px] font-bold text-ink', collapsed && 'justify-center px-0')}
         aria-label="Kuinn home"
       >
         <LogoMark />
         <span className={cn(collapsed && 'sr-only')}>Kuinn</span>
       </Link>
       <BrandSwitcher collapsed={collapsed} />
-      <div ref={navRef} data-testid="main-nav" className="relative flex flex-col gap-0.5">
-        {/* One raised tile under the active row; it slides to the new row on navigation. */}
-        {indicatorY === null ? null : (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-11 rounded-tile border border-line bg-surface shadow-raised-sm transition-transform duration-[var(--dur-spring)] ease-[var(--ease-spring)] motion-reduce:transition-none md:h-[38px]"
-            style={{ transform: `translateY(${indicatorY}px)` }}
-          />
-        )}
-        {sections.map(({ section, items: sectionItems }) => (
-          <div key={section} className="flex flex-col gap-0.5" role="group" aria-label={section === 'Main' ? undefined : section}>
-            {section !== 'Main' ? (
-              <p className={cn('mt-4 mb-1 px-2.5 text-caption text-ink-3', collapsed && 'sr-only')}>{section}</p>
-            ) : null}
-            {sectionItems.map((item) =>
-              item.id === 'inbox' ? (
-                <InboxNavRow key={item.id} item={item} active={item.id === activeId} collapsed={collapsed} onNavigate={onNavigate} />
-              ) : (
-                <NavRow key={item.id} item={item} active={item.id === activeId} collapsed={collapsed} onNavigate={onNavigate} />
-              ),
-            )}
-          </div>
-        ))}
+      {/* The padding gives the raised tile and the focus ring room inside the scroller. */}
+      <div className="-mx-3 -my-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1" data-testid="main-nav-scroll">
+        <div ref={navRef} data-testid="main-nav" className="relative flex flex-col gap-0.5">
+          {/* One raised tile under the active row; it slides to the new row on navigation. */}
+          {indicatorY === null ? null : (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-11 rounded-tile border border-line bg-surface shadow-raised-sm transition-transform duration-[var(--dur-spring)] ease-[var(--ease-spring)] motion-reduce:transition-none md:h-[38px]"
+              style={{ transform: `translateY(${indicatorY}px)` }}
+            />
+          )}
+          {sections.map(({ section, items: sectionItems }) => (
+            <div key={section} className="flex flex-col gap-0.5" role="group" aria-label={section === 'Main' ? undefined : section}>
+              {section !== 'Main' ? (
+                <p className={cn('mt-4 mb-1 px-2.5 text-caption text-ink-3', collapsed && 'sr-only')}>{section}</p>
+              ) : null}
+              {sectionItems.map((item) =>
+                item.id === 'inbox' ? (
+                  <InboxNavRow key={item.id} item={item} active={item.id === activeId} collapsed={collapsed} onNavigate={onNavigate} />
+                ) : (
+                  <NavRow key={item.id} item={item} active={item.id === activeId} collapsed={collapsed} onNavigate={onNavigate} />
+                ),
+              )}
+            </div>
+          ))}
+        </div>
       </div>
       <AgentStatusCard collapsed={collapsed} onNavigate={onNavigate} />
       {onToggleCollapsed ? (
@@ -85,7 +89,7 @@ export function AppSidebar({
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-expanded={!collapsed}
           className={cn(
-            'tactile press mt-2 flex h-10 items-center gap-2.5 rounded-tile px-2.5 text-caption font-semibold text-ink-3 hover:bg-hover hover:text-ink active:shadow-pressed',
+            'tactile press mt-2 flex h-10 shrink-0 items-center gap-2.5 rounded-tile px-2.5 text-caption font-semibold text-ink-3 hover:bg-hover hover:text-ink active:shadow-pressed',
             'md:h-8',
             collapsed && 'justify-center px-0',
           )}

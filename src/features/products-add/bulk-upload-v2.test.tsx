@@ -273,6 +273,13 @@ describe('Bulk upload, V2 on', () => {
     expect(rows[0]!.textContent).toContain('The fabric is not known.')
     expect(rows[0]!.textContent).toContain('Add the fabric on the product, then retry.')
     expect(rows[1]!.textContent).toContain('Temporary: tried 3 times.')
+    // Below lg the same rows stack instead of five squeezed columns, with nothing left out.
+    const stacked = screen.getAllByTestId('failed-row-stacked')
+    expect(stacked).toHaveLength(2)
+    expect(stacked[0]!.textContent).toContain('KS-5')
+    expect(stacked[0]!.textContent).toContain('The fabric is not known.')
+    expect(stacked[0]!.textContent).toContain('Next step: Add the fabric on the product, then retry.')
+    expect(stacked[1]!.textContent).toContain('Temporary: tried 3 times.')
 
     await userEvent.click(screen.getByTestId('failed-csv'))
     await waitFor(() => expect(get).toHaveBeenCalledWith('/batches/{batch_id}/failed-items.csv', expect.objectContaining({ parseAs: 'text' })))

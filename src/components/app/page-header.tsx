@@ -61,7 +61,7 @@ export function PageHeader({
           >
             {title}
           </h1>
-          {description ? <p className="mt-1 max-w-[70ch] text-body text-ink-2">{description}</p> : null}
+          {description ? <p className="mt-1 max-w-[70ch] text-body [overflow-wrap:anywhere] text-ink-2">{description}</p> : null}
         </div>
         {/* -2px: a 36px button centres on the 32px first line of the title. */}
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full sm:-mt-0.5">{actions}</div> : null}

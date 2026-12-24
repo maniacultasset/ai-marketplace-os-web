@@ -68,7 +68,7 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex h-[34px] max-w-full gap-0.5 overflow-x-auto rounded-tile inset-track p-[3px]', className)}>
+    <div role="radiogroup" aria-label={label} className={cn('inline-flex h-[34px] max-w-full gap-0.5 overflow-x-auto rounded-tile inset-track p-[3px] pointer-coarse:h-[50px]', className)}>
       {options.map((o) => {
         const on = o.value === value
         return (
@@ -89,7 +89,7 @@ export function Segmented<T extends string>({
             }}
             tabIndex={on || (value === null && o === options[0]) ? 0 : -1}
             className={cn(
-              'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-small font-semibold whitespace-nowrap text-ink-2 transition-[color,background-color,box-shadow] duration-150 hover:text-ink',
+              'inline-flex h-7 shrink-0 pointer-coarse:h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-small font-semibold whitespace-nowrap text-ink-2 transition-[color,background-color,box-shadow] duration-150 hover:text-ink',
               on && 'bg-surface text-ink shadow-thumb',
             )}
           >

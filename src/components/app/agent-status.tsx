@@ -118,7 +118,7 @@ export function AgentStatusCard({ collapsed, onNavigate }: { collapsed?: boolean
 
   if (collapsed) {
     return (
-      <div className="mt-auto flex justify-center">
+      <div className="mt-auto flex shrink-0 justify-center">
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -146,7 +146,7 @@ export function AgentStatusCard({ collapsed, onNavigate }: { collapsed?: boolean
         onClick={onNavigate}
         aria-label={label}
         data-testid="agent-status"
-        className="focus-ring tactile press mt-auto flex items-center gap-2.5 rounded-card border border-line bg-surface px-3 py-2.5 shadow-raised-sm hover:bg-hover"
+        className="focus-ring tactile press mt-auto flex shrink-0 items-center gap-2.5 rounded-card border border-line bg-surface px-3 py-2.5 shadow-raised-sm hover:bg-hover"
       >
         {tile}
         <span className="min-w-0">

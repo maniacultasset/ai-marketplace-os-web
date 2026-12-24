@@ -1144,32 +1144,34 @@ function VariantsTab({ data }: { data: DetailData }) {
           compact
         />
       ) : (
-        <table className="w-full text-small" aria-label="Variants">
-          <thead>
-            <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
-              <th className="px-5">SKU</th>
-              {hasColour ? <th className="px-3">Colour</th> : null}
-              <th className="px-3">Size</th>
-              <th className="hidden px-3 sm:table-cell">Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.variants.map((v) => (
-              <tr key={v.id} className="h-12 border-t border-line">
-                <td className="px-5">
-                  <Link to="/products/$productId" params={{ productId: v.id }} className="font-semibold text-ink hover:underline">
-                    {v.sku}
-                  </Link>
-                </td>
-                {hasColour ? <td className="px-3">{variantAxis(v, 'color') ?? '—'}</td> : null}
-                <td className="px-3">{variantAxis(v, 'size') ?? '—'}</td>
-                <td className="hidden px-3 sm:table-cell">
-                  <RelativeTime iso={v.updated_at} className="text-ink-2" />
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-small" aria-label="Variants">
+            <thead>
+              <tr className="h-[38px] bg-sunken text-left text-caption font-bold text-ink-2">
+                <th className="px-5">SKU</th>
+                {hasColour ? <th className="px-3">Colour</th> : null}
+                <th className="px-3">Size</th>
+                <th className="hidden px-3 sm:table-cell">Updated</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.variants.map((v) => (
+                <tr key={v.id} className="h-12 border-t border-line">
+                  <td className="min-w-[7rem] px-5">
+                    <Link to="/products/$productId" params={{ productId: v.id }} className="font-semibold [overflow-wrap:anywhere] text-ink hover:underline">
+                      {v.sku}
+                    </Link>
+                  </td>
+                  {hasColour ? <td className="px-3">{variantAxis(v, 'color') ?? '—'}</td> : null}
+                  <td className="px-3">{variantAxis(v, 'size') ?? '—'}</td>
+                  <td className="hidden px-3 sm:table-cell">
+                    <RelativeTime iso={v.updated_at} className="text-ink-2" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </LaCard>
   )

@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { PLATFORM_ADMIN_EMAIL, PLATFORM_ADMIN_PASSWORD } from './env'
 import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
 
@@ -34,6 +35,41 @@ test('platform admin sees is_platform_admin and can list the queue', async ({ pa
   expect(queue.status()).toBe(200)
   const body = (await queue.json()) as { data: unknown[]; page: { has_more: boolean } }
   expect(Array.isArray(body.data)).toBe(true)
+})
+
+test('on a short screen every page in the menu can be reached, and the brand and Kuinn card stay whole', async ({ page }) => {
+  await loginAs(page, USERS.acme.owner, '/home')
+  const inView = (locator: Locator, height: number) =>
+    expect
+      .poll(async () => {
+        const box = await locator.boundingBox()
+        return !!box && box.y >= 0 && box.y + box.height <= height
+      })
+      .toBe(true)
+  for (const [width, height] of [
+    [390, 560],
+    [740, 360],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    const menu = page.getByRole('dialog', { name: 'Navigation' })
+    await inView(menu.getByTestId('agent-status'), height)
+    const last = menu.getByTestId('main-nav').getByRole('link').last()
+    await last.scrollIntoViewIfNeeded()
+    await inView(last, height)
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+  }
+  await page.setViewportSize({ width: 1100, height: 500 })
+  for (const change of [null, /^(Collapse|Expand) sidebar$/]) {
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    if (change) await nav.getByRole('button', { name: change }).click()
+    await inView(nav.getByTestId('agent-status'), 500)
+    const last = nav.getByTestId('main-nav').getByRole('link').last()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test('brand profile: ETag on read, stale If-Match is 409 STALE_VERSION, missing If-Match is 422', async ({ page }) => {

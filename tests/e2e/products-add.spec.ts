@@ -52,6 +52,65 @@ test('on a phone every field is 16 px, so iOS does not zoom, and the form does n
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
+test('on a touch phone the filters and the menu rows are 44 px high', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    const page = await context.newPage()
+    await loginAs(page, USERS.acme.owner, '/products')
+    const filter = page.getByRole('radio').first()
+    await expect(filter).toBeVisible()
+    expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await page.getByRole('combobox').first().tap()
+    const option = page.getByRole('option').first()
+    await expect(option).toBeVisible()
+    await expect.poll(async () => (await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await context.close()
+  }
+})
+
+test('on a phone the guided form keeps its last field clear of the bottom bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginAs(page, USERS.acme.owner, '/add/guided')
+  const bar = page.locator('[data-slot="footer-bar"]')
+  await expect(bar).toHaveAttribute('data-tall-on-phone', 'true')
+  const reserved = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom))
+  expect(reserved).toBeGreaterThanOrEqual((await bar.boundingBox())!.height)
+})
+
+test('on a phone a long file name wraps inside the upload card', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { access_token } = await loginAs(page, USERS.acme.operator, '/add/bulk')
+  const caps = await capabilities(page.request, access_token)
+  await page.getByTestId('bulk-next').click()
+  const name = `${'autumn_catalogue_final_version_'.repeat(4)}.csv`
+  await bulkFile(page, caps).setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from('seller_sku,product_name,category\nPW-LONG,PW kurta,ethnic_wear_kurta_sets\n') })
+  const zone = page.getByTestId('csv-dropzone')
+  await expect(zone).toContainText(name)
+  const box = (await zone.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('on a phone a long SKU leaves the size of a variant in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { access_token } = await loginAs(page, USERS.acme.owner, '/products')
+  const variant = (await walk<ProductOut>(page.request, access_token, '/products')).find((p) => p.parent_product_id)
+  test.skip(!variant, 'no variant in the brand')
+  // Layout only: every variant is read with a long SKU.
+  await page.route(/\/api\/v1\/products\?/, async (route) => {
+    const res = await route.fetch()
+    const body = (await res.json()) as { data: ProductOut[] }
+    await route.fulfill({ response: res, json: { ...body, data: body.data.map((p) => (p.parent_product_id ? { ...p, sku: `${p.sku}-${'LONGSKU'.repeat(6)}` } : p)) } })
+  })
+  await page.goto(`/products/${variant!.parent_product_id}?tab=variants`)
+  const table = page.getByRole('table', { name: 'Variants' })
+  await expect(table).toContainText('LONGSKU')
+  const size = (await table.getByRole('columnheader', { name: 'Size' }).boundingBox())!
+  expect(size.x + size.width).toBeLessThanOrEqual(390)
+})
+
 test('on a phone a photo that waits for its check keeps its name, with the badge and the buttons under it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const tokens = await loginAs(page, USERS.acme.owner, '/products')

@@ -1357,6 +1357,7 @@ export function GuidedForm({
       </div>
 
       <FooterBar
+        tallOnPhone
         status={
           <>
             {busy && phaseLabel
