@@ -8,6 +8,7 @@
  *   POST /listing-health/scans                     202, one queued scan per target (Idempotency-Key)
  *   GET  /listing-health/scans/{scan_id}           queued | running | succeeded | unavailable | failed
  *   POST /listing-health/scans/{scan_id}/fix       202 {fix | null, asks, skipped} (Idempotency-Key); 501 while fixes are off
+ *   POST /listing-health/fixes/{fix_id}/rollback   202 {fix}: a new fix that puts back the text a sent fix replaced (Idempotency-Key)
  *   GET  /listing-health/fixes?listing_id          newest first
  *   GET  /listing-health/fixes/{fix_id}            its state, the before / after / verify scores and the changed text (`changes`)
  *   GET  /listing-health/fixes/{fix_id}/history    its events, oldest first (the four checks per round)
@@ -114,10 +115,23 @@ export function useInvalidateHealth(listingId: string) {
   return useCallback(() => qc.invalidateQueries({ queryKey: keys.listings.health(listingId) }), [qc, keys, listingId])
 }
 
-/** POST /listing-health/scans/{scan_id}/fix: no body fixes the default selection (critical, high, medium). */
-export function useRequestFix(listingId: string) {
+/** What a 202 with a new fix changes: the fix itself, the fix lists, the listing and its tasks. */
+function useFixAsked(listingId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
+  return (out: HealthFixAccepted) => {
+    if (out.fix) qc.setQueryData(keys.listings.healthFix(listingId, out.fix.id), out.fix)
+    void qc.invalidateQueries({ queryKey: keys.listings.healthFixes(listingId) })
+    void qc.invalidateQueries({ queryKey: keys.listings.healthFixHistory(listingId) })
+    // A fix writes a new listing version: the listing, its review and its issues change.
+    void qc.invalidateQueries({ queryKey: keys.listings.detail(listingId), exact: true })
+    void qc.invalidateQueries({ queryKey: keys.tasks.all() })
+  }
+}
+
+/** POST /listing-health/scans/{scan_id}/fix: no body fixes the default selection (critical, high, medium). */
+export function useRequestFix(listingId: string) {
+  const onSuccess = useFixAsked(listingId)
   return useMutation({
     meta: { toast: false },
     mutationFn: ({ scanId, key, issueKeys }: { scanId: string; key: string; issueKeys?: string[] }): Promise<HealthFixAccepted> =>
@@ -127,14 +141,21 @@ export function useRequestFix(listingId: string) {
           body: issueKeys?.length ? { issue_keys: issueKeys } : null,
         }),
       ),
-    onSuccess: (out) => {
-      if (out.fix) qc.setQueryData(keys.listings.healthFix(listingId, out.fix.id), out.fix)
-      void qc.invalidateQueries({ queryKey: keys.listings.healthFixes(listingId) })
-      void qc.invalidateQueries({ queryKey: keys.listings.healthFixHistory(listingId) })
-      // A fix writes a new listing version: the listing, its review and its issues change.
-      void qc.invalidateQueries({ queryKey: keys.listings.detail(listingId), exact: true })
-      void qc.invalidateQueries({ queryKey: keys.tasks.all() })
-    },
+    onSuccess,
+  })
+}
+
+/**
+ * POST /listing-health/fixes/{fix_id}/rollback: a new fix that puts back the text `fixId` replaced.
+ * It is followed like any other fix (the four checks, then a person's approval); nothing is sent by it.
+ */
+export function useRollbackFix(listingId: string) {
+  const onSuccess = useFixAsked(listingId)
+  return useMutation({
+    meta: { toast: false },
+    mutationFn: ({ fixId, key }: { fixId: string; key: string }): Promise<HealthFixAccepted> =>
+      unwrap(api.POST('/listing-health/fixes/{fix_id}/rollback', { params: { path: { fix_id: fixId }, header: idempotencyHeader(key) } })),
+    onSuccess,
   })
 }
 

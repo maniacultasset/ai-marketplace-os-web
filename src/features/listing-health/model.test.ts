@@ -9,6 +9,7 @@ import {
   eventText,
   fixStepView,
   fixUnavailable,
+  historyRows,
   healthSentence,
   earlierStops,
   latestRound,
@@ -18,6 +19,10 @@ import {
   scanFailure,
   scanForListing,
   scannedText,
+  rollbackNote,
+  rollbackRefusal,
+  rollbackSentence,
+  rollbackTarget,
   scanReason,
   scoreChangeText,
   skipReason,
@@ -383,5 +388,112 @@ describe('healthSentence', () => {
   it('stays quiet on a Critical or a past report', () => {
     expect(of({ critical: true, issues: [{ severity: 'critical' }] })).toBeNull()
     expect(of({ past: true, issues: [{ severity: 'medium' }] })).toBeNull()
+  })
+})
+
+describe('put the earlier text back', () => {
+  const fix = (state: string, rollback_of: string | null | undefined = null) => ({ id: 'f1', state: state as never, rollback_of })
+
+  it('is offered on a sent fix, and again on the undone fix once its rollback stopped', () => {
+    for (const s of ['published', 'verified_live', 'verify_failed']) expect(rollbackTarget(fix(s))).toBe('f1')
+    for (const s of ['proposed', 'validated', 'approved', 'rejected', 'brand_new_state']) expect(rollbackTarget(fix(s))).toBeNull()
+    expect(rollbackTarget(fix('rejected', 'f0'))).toBe('f0')
+    expect(rollbackTarget(fix('proposed', 'f0'))).toBeNull()
+    expect(rollbackTarget(fix('proposed', 'f0'), true)).toBe('f0')
+    expect(rollbackTarget(fix('proposed'), true)).toBeNull()
+  })
+  it('is not offered by a backend that does not know it (no rollback_of at all)', () => {
+    expect(rollbackTarget({ id: 'f1', state: 'verified_live' })).toBeNull()
+  })
+
+  it('says in one sentence what changes, that a person approves it, and that nothing is sent until then', () => {
+    const end = '; a person approves it first, and nothing is sent until then.'
+    expect(rollbackSentence(['content.title'])).toBe(`Kuinn will bring back the earlier title${end}`)
+    expect(rollbackSentence(['content.title', 'content.bullets[0]', 'content.bullets[2]', 'content.description'])).toBe(
+      `Kuinn will bring back the earlier title, bullet points and description${end}`,
+    )
+    expect(rollbackSentence(['content.title', 'content.bullets', 'content.description', 'attributes.material'])).toBe(
+      `Kuinn will bring back the earlier text of the 4 changed fields${end}`,
+    )
+    expect(rollbackSentence([])).toBe(`Kuinn will bring back the earlier text${end}`)
+  })
+
+  it('words the steps of a rollback by the earlier text, and only its own stop says it did not go back', () => {
+    const next = (state: string) => fixStepView({ state: state as never, verify_failed_reason: null, rollback_of: 'f0' }).next
+    expect(next('proposed')).toBe('Kuinn is checking the earlier text…')
+    expect(next('validated')).toBe('The earlier text passed its checks and waits for a reviewer on the Review screen.')
+    expect(next('verified_live')).toBe('Live: the marketplace shows the earlier text.')
+    expect(rollbackNote(fix('verified_live'))).toBeNull()
+    expect(rollbackNote(fix('proposed', 'f0'))).toBe('This change puts back the text from before an earlier change.')
+    expect(rollbackNote(fix('rejected', 'f0'))).toContain('It was not put back.')
+  })
+
+  describe('history', () => {
+    const at = (h: number) => `2026-12-09T${h}:00:00Z`
+    const request = (seq: number, fix_id: string, rollback_of: string | null = null) => ev({ seq, fix_id, kind: 'request', rollback_of, created_at: at(10 + seq) })
+    const state = (seq: number, fix_id: string, to_state: string) => ev({ seq, fix_id, kind: 'state', to_state: to_state as never, created_at: at(10 + seq) })
+    const texts = (...events: HealthFixEvent[]) => historyRows(events).map((r) => r.text)
+
+    it('says that one change undid another, on both changes', () => {
+      const rows = texts(request(1, 'f1'), state(2, 'f1', 'published'), request(3, 'r1', 'f1'), state(4, 'r1', 'published'), state(5, 'f1', 'verify_failed'), state(6, 'r1', 'verified_live'))
+      expect(rows[0]).toBe('Fix with Kuinn was asked for')
+      expect(rows[1]).toBe('Sent')
+      expect(rows[2]).toMatch(/^Asked to put back the text from before the change of 9 Dec, \d\d:\d\d$/)
+      expect(rows[3]).toMatch(/^Earlier text sent: this undid the change of 9 Dec, \d\d:\d\d$/)
+      expect(rows[4]).toMatch(/^Undone by the change of 9 Dec, \d\d:\d\d$/)
+      expect(rows[5]).toBe('The earlier text is live on the marketplace')
+    })
+    it('calls nothing undone while the rollback is only asked for, or was turned down', () => {
+      const rows = texts(request(1, 'f1'), request(2, 'r1', 'f1'), state(3, 'f1', 'verify_failed'), state(4, 'r1', 'rejected'))
+      expect(rows[2]).toBe('Not seen live')
+      expect(rows[3]).toBe('The earlier text was not put back')
+      // It was already not seen live before the rollback went out.
+      expect(texts(state(1, 'f1', 'verify_failed'), request(2, 'r1', 'f1'), state(3, 'r1', 'published'))[0]).toBe('Not seen live')
+    })
+    it('names no date for a change whose request is not in the list, and leaves other events as they were', () => {
+      expect(texts(request(1, 'r1', 'f-old'))[0]).toBe('Asked to put back the text from before an earlier change')
+      const plain = [ev({ seq: 1, kind: 'validation', round: 1, passed: true }), state(2, 'f1', 'approved'), ev({ seq: 3, kind: 'feedback', reason_code: 'tone', note: 'Too long' })]
+      expect(texts(...plain)).toEqual(plain.map(eventText))
+    })
+  })
+
+  describe('refusals', () => {
+    const e = (status: number, type: string, message = 'm', cause?: string) =>
+      new ApiError({ type: type as ApiError['type'], status, message, details: cause ? [{ loc: ['fix', cause], msg: message }] : [] })
+
+    it.each([
+      ['not_sent', 'This change was never sent', 'no earlier text'],
+      ['already_back', 'The earlier text is already back', 'nothing to change'],
+      ['unreadable', 'The earlier text can’t be read any more', 'change the text yourself'],
+      // The server names the fields, so its sentence is the one shown.
+      ['text_changed', 'The text was changed again later', 'Server: Title.'],
+      ['was_empty', 'There is no earlier text', 'Server: Title.'],
+      ['locked', 'A field is locked', 'Server: Title.'],
+      ['brand_new_cause', 'Kuinn can’t put this text back', 'Server: Title.'],
+    ])('409 INVALID_STATUS_TRANSITION at fix.%s', (cause, title, line) => {
+      const r = rollbackRefusal(e(409, 'INVALID_STATUS_TRANSITION', 'Server: Title.', cause))
+      expect(r?.title).toBe(title)
+      expect(r?.line).toContain(line)
+    })
+    it.each([
+      [409, 'INVALID_STATUS_TRANSITION', 'Not now'],
+      [409, 'STALE_VERSION', 'Scan again first'],
+      [409, 'LISTING_BUSY', 'Another change is not finished yet'],
+      [409, 'LISTING_PAUSED', 'The listing is paused'],
+      [409, 'LISTING_ARCHIVED', 'The listing is archived'],
+      [409, 'NOT_IMPLEMENTED', 'Not available yet'],
+      [501, 'NOT_IMPLEMENTED', 'Not available yet'],
+      [404, 'NOT_FOUND', 'This change was not found'],
+      [429, 'BUDGET_EXCEEDED', 'No more changes today'],
+      [503, 'AI_CREDIT_EXHAUSTED', 'AI is paused'],
+      [503, 'AI_PROVIDER_KEY_INVALID', 'AI is paused'],
+    ])('%s %s reads as a state', (status, type, title) => {
+      expect(rollbackRefusal(e(status, type))?.title).toBe(title)
+    })
+    it('anything else is an error, not a state', () => {
+      for (const [status, type] of [[409, 'IDEMPOTENCY_KEY_REUSED'], [403, 'PERMISSION_DENIED'], [500, 'INTERNAL_ERROR'], [0, 'NETWORK']] as const)
+        expect(rollbackRefusal(e(status, type))).toBeNull()
+      expect(rollbackRefusal(new Error('x'))).toBeNull()
+    })
   })
 })

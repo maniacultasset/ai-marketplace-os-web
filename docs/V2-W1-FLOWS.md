@@ -74,6 +74,25 @@ Fix with Kuinn: `POST /listing-health/scans/{scan_id}/fix` (Idempotency-Key).
   for a role that can approve). It never shows Approve or Publish itself (maker-checker stays on
   the Review screen).
 
+Put the earlier text back: `POST /listing-health/fixes/{fix_id}/rollback` (Idempotency-Key,
+`listing:regenerate`, so the roles that may ask for a fix).
+
+- A quiet secondary button on the shown fix once it was sent (`published`, `verified_live`,
+  `verify_failed`). It asks first, in one sentence: what comes back, that a person approves it, and that
+  nothing is sent until then. Hidden while fixes are off, for other roles, and for a backend that sends
+  no `rollback_of`; unavailable with its reason while AI is paused (the text is scored again).
+- 202: a new fix (`rollback_of`). The panel follows it through the same steps, worded as "the earlier
+  text", and focus moves to its status. The undone fix keeps its state until this one is approved and
+  sent, so the page never says the text is back before that.
+- A rollback that was turned down or stopped says the text was not put back, and offers the button
+  again for the fix it was undoing.
+- Refusals are calm lines by the button (`rollbackRefusal`): 409 INVALID_STATUS_TRANSITION by the cause
+  in `details.loc` (`fix`, then `not_sent`, `already_back`, `text_changed`, `was_empty`, `locked`,
+  `unreadable`), a scan that no longer fits, a busy, paused or archived listing, not available, not
+  found, today's allowance and AI paused. Anything else is an error with its reference id.
+- The history says which change undid which (`historyRows`), and calls a change undone only once its
+  rollback was sent.
+
 History: 20 scans at a time ("Show older scans" follows the cursor). A finished scan opens its own
 report in place, marked "You are looking at a past report", with "Back to the latest" and without Fix
 with Kuinn. Each scan row shows the overall band in its own slot, then the Content Quality score

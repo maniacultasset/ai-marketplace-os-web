@@ -5,7 +5,7 @@
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
-import { lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
+import { fieldLabel, lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { clock } from '@/features/listing-flow/format'
 import { AI_PAUSED_CODES, AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 
@@ -266,8 +266,10 @@ function rejectedWhy(events: readonly StepEvent[] | null | undefined): string {
   return 'This fix stopped before it went out: a reviewer turned it down, the listing changed, or Kuinn could not finish it.'
 }
 
-export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason'>, events?: readonly StepEvent[] | null): FixStepView {
+export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason' | 'rollback_of'>, events?: readonly StepEvent[] | null): FixStepView {
   const order = FIX_STEPS.map((s) => s.state)
+  // A rollback follows the same steps, but what it carries is the earlier text, not a fix Kuinn wrote.
+  const what = fix.rollback_of ? 'the earlier text' : 'the fix'
   if (fix.state === 'rejected') {
     // The furthest step the fix really reached (the 0046 trigger logs every state move as a `state`
     // event), then it stopped at the next one. A passed round proves Checked even without its event.
@@ -287,14 +289,14 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
         fix.verify_failed_reason === 'superseded'
           ? 'A newer change replaced this fix before it could be checked live.'
           : fix.verify_failed_reason === 'not_live'
-            ? 'The marketplace did not show the fix in time. An Inbox warning is open for it.'
-            : 'Kuinn could not confirm the fix live on the marketplace.',
+            ? `The marketplace did not show ${what} in time. An Inbox warning is open for it.`
+            : `Kuinn could not confirm ${what} live on the marketplace.`,
       next: null,
     }
   }
   if (fix.state === 'verified_live') {
     // Past the last step, so the stepper ticks every step.
-    return { current: FIX_STEPS.length, done: order.map(() => true), stoppedAt: null, stopped: null, next: 'Live: the marketplace shows the fix.' }
+    return { current: FIX_STEPS.length, done: order.map(() => true), stoppedAt: null, stopped: null, next: `Live: the marketplace shows ${what}.` }
   }
   const at = order.indexOf(fix.state)
   // A state this build does not know yet: no step is claimed, and the line says so plainly.
@@ -303,13 +305,47 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
   const done = order.map((_, i) => i < at)
   const next =
     fix.state === 'proposed'
-      ? 'Kuinn is checking the fix…'
+      ? `Kuinn is checking ${what}…`
       : fix.state === 'validated'
-        ? 'The fix passed its checks and waits for a reviewer on the Review screen.'
+        ? `${fix.rollback_of ? 'The earlier text' : 'The fix'} passed its checks and waits for a reviewer on the Review screen.`
         : fix.state === 'approved'
           ? 'Approved. It goes out when the listing is sent.'
           : 'Sent. Kuinn checks that the marketplace shows it.'
   return { current: Math.max(0, at), done, stoppedAt: null, stopped: null, next }
+}
+
+/** The states of a fix that was sent: only such a fix has replaced text the seller can ask back. */
+const SENT_STATES: readonly FixState[] = ['published', 'verified_live', 'verify_failed']
+
+/**
+ * The fix whose replaced text "Put the earlier text back" asks for, or null when there is none to ask:
+ * the shown fix once it was sent; or, when the shown fix is a rollback that stopped before it was sent
+ * (`stalled`: its job ended early), the fix it was undoing, so the seller can ask again.
+ * An older backend sends no `rollback_of` at all and has no such route: nothing is offered.
+ */
+export function rollbackTarget(fix: Pick<HealthFix, 'id' | 'state' | 'rollback_of'>, stalled = false): string | null {
+  if (fix.rollback_of === undefined) return null
+  if (SENT_STATES.includes(fix.state)) return fix.id
+  return fix.state === 'rejected' || stalled ? fix.rollback_of : null
+}
+
+/** What a rollback is, above its steps. Only its own state says whether the text went back. */
+export const rollbackNote = (fix: Pick<HealthFix, 'state' | 'rollback_of'>): string | null =>
+  !fix.rollback_of
+    ? null
+    : fix.state === 'rejected'
+      ? 'You asked for the text from before an earlier change. It was not put back.'
+      : 'This change puts back the text from before an earlier change.'
+
+/** The one sentence before the seller confirms: what changes, who approves, and that nothing is sent yet. */
+export function rollbackSentence(paths: readonly string[] | null | undefined): string {
+  const names = [...new Set((paths ?? []).map(fieldLabel))].map((n) => n[0]!.toLowerCase() + n.slice(1))
+  const what = !names.length
+    ? 'the earlier text'
+    : names.length > 3
+      ? `the earlier text of the ${names.length} changed fields`
+      : `the earlier ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)}`
+  return `Kuinn will bring back ${what}; a person approves it first, and nothing is sent until then.`
 }
 
 /** Poll the fix while Kuinn is still working on it; after that a person moves it. */
@@ -406,6 +442,56 @@ const STATE_WORD: Record<FixState, string> = {
   published: 'Sent',
   verified_live: 'Live on the marketplace',
   verify_failed: 'Not seen live',
+}
+
+/** The states of a rollback: what moved is the earlier text. */
+const ROLLBACK_STATE_WORD: Partial<Record<FixState, string>> = {
+  validated: 'The earlier text passed its checks',
+  approved: 'The earlier text was approved',
+  rejected: 'The earlier text was not put back',
+  verified_live: 'The earlier text is live on the marketplace',
+  verify_failed: 'The earlier text was not seen live',
+}
+
+/** "the change of 9 Dec, 10:00", by when it was asked for; "an earlier change" when that is not in the list. */
+function changeAt(at: string | undefined): string {
+  const t = clock(at)
+  return t ? `the change of ${t.includes(',') ? t : `today, ${t}`}` : 'an earlier change'
+}
+
+/**
+ * A listing's fix events in plain words, in the order given, saying where one change undid another.
+ * The link is `rollback_of` on a rollback's request. A change is called undone only once its rollback
+ * was sent: asking for one, or one that was turned down, changes nothing.
+ */
+export function historyRows(events: readonly HealthFixEvent[]): { id: string; text: string; at: string }[] {
+  const askedAt = new Map<string, string>()
+  const undoes = new Map<string, string>()
+  for (const e of events) {
+    if (e.kind !== 'request') continue
+    askedAt.set(e.fix_id, e.created_at)
+    if (e.rollback_of) undoes.set(e.fix_id, e.rollback_of)
+  }
+  // Undone change -> the rollback that was sent, and when.
+  const undone = new Map<string, { by: string; at: string }>()
+  for (const e of events) {
+    const target = undoes.get(e.fix_id)
+    if (target && e.kind === 'state' && e.to_state === 'published') undone.set(target, { by: e.fix_id, at: e.created_at })
+  }
+  const text = (e: HealthFixEvent): string => {
+    const target = undoes.get(e.fix_id)
+    if (target && e.kind === 'request') return `Asked to put back the text from before ${changeAt(askedAt.get(target))}`
+    if (target && e.kind === 'state') {
+      if (e.to_state === 'published') return `Earlier text sent: this undid ${changeAt(askedAt.get(target))}`
+      return lookup<string | null>(ROLLBACK_STATE_WORD, e.to_state, null) ?? eventText(e)
+    }
+    // The server stops waiting for a change that a rollback replaced: that is not "Not seen live".
+    const by = undone.get(e.fix_id)
+    if (by && e.kind === 'state' && e.to_state === 'verify_failed' && Date.parse(e.created_at) >= Date.parse(by.at))
+      return `Undone by ${changeAt(askedAt.get(by.by))}`
+    return eventText(e)
+  }
+  return events.map((e) => ({ id: e.id, text: text(e), at: e.created_at }))
 }
 
 /** A fix event in plain words, for the history list. */
@@ -524,4 +610,53 @@ export function calmRefusal(err: unknown): { title: string; line: string; testId
     return { title: 'No more fixes today', line: e.message || 'It resets at 5:30 am IST; ask for the fix then.', testId: 'fix-budget' }
   if (isAiPausedError(e)) return { title: 'AI is paused', line: AI_PAUSED_NEXT, testId: 'fix-ai-paused' }
   return null
+}
+
+/**
+ * Why the earlier text can't be put back, by the cause the server names in `details.loc`
+ * (`['fix', cause]`, backend listing_health/fix_rollback.py). `line` null: the server's own sentence is
+ * shown, because it names the fields.
+ */
+const ROLLBACK_CAUSE: Record<string, { title: string; line: string | null }> = {
+  not_sent: { title: 'This change was never sent', line: 'So there is no earlier text to put back.' },
+  already_back: { title: 'The earlier text is already back', line: 'There is nothing to change.' },
+  text_changed: { title: 'The text was changed again later', line: null },
+  was_empty: { title: 'There is no earlier text', line: null },
+  locked: { title: 'A field is locked', line: null },
+  unreadable: { title: 'The earlier text can’t be read any more', line: 'Kuinn can’t put it back. You can change the text yourself on the Review screen.' },
+}
+
+/**
+ * A refusal of "Put the earlier text back" that is a state, not a fault (backend
+ * health_fix_rollback.py, surface `_FIX_ROLLBACK`). Null for anything else: that is an error with its
+ * reference. Every refusal is before anything is written, so nothing was changed.
+ */
+export function rollbackRefusal(err: unknown): { title: string; line: string } | null {
+  if (!isApiError(err)) return null
+  switch (err.type) {
+    case 'INVALID_STATUS_TRANSITION': {
+      const cause = err.details.find((d) => d.loc[0] === 'fix')?.loc[1]
+      if (cause === undefined) return { title: 'Not now', line: 'Kuinn can’t change this listing in its current status. Nothing was changed.' }
+      const known = lookup<{ title: string; line: string | null }>(ROLLBACK_CAUSE, String(cause), { title: 'Kuinn can’t put this text back', line: null })
+      return { title: known.title, line: known.line ?? (err.message || 'Nothing was changed.') }
+    }
+    case 'STALE_VERSION':
+      return { title: 'Scan again first', line: 'Kuinn needs a new scan of this listing before it can put the text back. Scan it, then ask again.' }
+    case 'LISTING_BUSY':
+      return { title: 'Another change is not finished yet', line: 'Kuinn is working on this listing, or another change waits for approval. Ask again once that is done.' }
+    case 'LISTING_PAUSED':
+    case 'LISTING_ARCHIVED':
+      return {
+        title: err.type === 'LISTING_PAUSED' ? 'The listing is paused' : 'The listing is archived',
+        line: 'Kuinn doesn’t change a listing in this state. Nothing was changed.',
+      }
+    case 'NOT_IMPLEMENTED':
+      return { title: 'Not available yet', line: 'Kuinn can’t put earlier text back for this brand yet. You can change the text yourself on the Review screen.' }
+    case 'NOT_FOUND':
+      return { title: 'This change was not found', line: 'Refresh the page to see where the listing is now.' }
+    case 'BUDGET_EXCEEDED':
+      return { title: 'No more changes today', line: err.message || 'Today’s allowance is used. It resets at 5:30 am IST; ask again then.' }
+    default:
+      return isAiPausedError(err) ? { title: 'AI is paused', line: AI_PAUSED_NEXT } : null
+  }
 }

@@ -7,17 +7,31 @@
  * Calm states, never errors: nothing to fix (202 with no fix: the questions and the skipped
  * issues), fixes not available yet (501 Listing Health off, or 409 NOT_IMPLEMENTED with no fix step), no change needed (no issue at Medium or above).
  *
+ * A fix that was sent offers "Put the earlier text back" (RollbackAction): a new fix, followed here the
+ * same way, that restores the text the sent one replaced. Nothing changes until a person approves it.
+ *
  * "Not available yet" shows up front, with no button, while GET /tenants/me
  * `capabilities.listing_health_fixes_enabled` is false (the switch "Fix selected" reads). The 501 and
  * 409 NOT_IMPLEMENTED answers still lead there when the switch is on or could not be read.
  */
 import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ScoreSummary, Stepper, UnavailableButton } from '@/components/la'
 import { fieldLabel, recommendationText, type HealthIssue, type UngradedReason } from '@/components/la/health-model'
 import { ReferenceId } from '@/components/states/reference-id'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
@@ -29,7 +43,7 @@ import type { ListingDetail } from '@/features/listings/model'
 import { isTerminalJob, useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix } from './api'
+import { useFixEvents, useHealthFix, useHealthScan, useInvalidateHealth, useLatestFix, useRequestFix, useRollbackFix } from './api'
 import {
   calmRefusal,
   checkName,
@@ -42,6 +56,10 @@ import {
   latestRound,
   outcomeLine,
   outcomeMeta,
+  rollbackNote,
+  rollbackRefusal,
+  rollbackSentence,
+  rollbackTarget,
   skipReason,
   valueAt,
   valueText,
@@ -120,7 +138,7 @@ export function ValidationResults({ listingId, fix }: { listingId: string; fix: 
       ) : null}
       {round.passed === false ? (
         <p className="mt-2 text-small text-ink" role="status">
-          Kuinn couldn’t fix this safely, so the change never reached approval. The reasons are above.
+          {fix.rollback_of ? 'Kuinn couldn’t put this text back safely' : 'Kuinn couldn’t fix this safely'}, so the change never reached approval. The reasons are above.
         </p>
       ) : null}
     </div>
@@ -210,15 +228,141 @@ export function BeforeAfter({ listingId, fix, listing }: { listingId: string; fi
   )
 }
 
-function FixStatus({ listingId, fix, listing }: { listingId: string; fix: HealthFixDetail; listing: ListingDetail | null | undefined }) {
+/**
+ * "Put the earlier text back": a quiet action that asks first, then asks Kuinn for a new fix with the
+ * text `fixId` replaced. The panel follows that fix (`onAsked`); a refusal is said right here.
+ */
+function RollbackAction({
+  listingId,
+  scanId,
+  fixId,
+  sentence,
+  disabled,
+  statusRef,
+  onAsked,
+}: {
+  listingId: string
+  /** The shown scan: a refusal about an older one is gone once the listing was scanned again. */
+  scanId: string
+  fixId: string
+  sentence: string
+  disabled: boolean
+  /** Where focus goes once asked: this button is gone then. */
+  statusRef: RefObject<HTMLDivElement | null>
+  onAsked: (out: HealthFixAccepted) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [refusedOn, setRefusedOn] = useState<string | null>(null)
+  const asked = useRef(false)
+  const intent = useIntentKey()
+  const rollback = useRollbackFix(listingId)
+  const aiPaused = useAiPaused()
+  const err = refusedOn === scanId ? rollback.error : null
+  const refusal = rollbackRefusal(err)
+  const label = 'Put the earlier text back'
+
+  const confirm = (e: MouseEvent) => {
+    // The dialog stays open until the server has answered.
+    e.preventDefault()
+    rollback.mutate(
+      { fixId, key: intent.get() },
+      {
+        onSuccess: (out) => {
+          intent.reset()
+          asked.current = true
+          setOpen(false)
+          onAsked(out)
+        },
+        onError: (e) => {
+          if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
+          setRefusedOn(scanId)
+          setOpen(false)
+        },
+      },
+    )
+  }
+
+  if (aiPaused)
+    return (
+      <div>
+        <UnavailableButton variant="secondary" size="sm" reason={AI_PAUSED_REASON}>
+          {label}
+        </UnavailableButton>
+      </div>
+    )
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <AlertDialog open={open} onOpenChange={(o) => !rollback.isPending && setOpen(o)}>
+        <AlertDialogTrigger asChild>
+          <Button variant="secondary" size="sm" disabled={disabled} data-testid="fix-rollback">
+            {label}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent
+          data-testid="rollback-dialog"
+          onCloseAutoFocus={(e) => {
+            if (!asked.current) return
+            e.preventDefault()
+            statusRef.current?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Put the earlier text back?</AlertDialogTitle>
+            <AlertDialogDescription>{sentence}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollback.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirm} disabled={rollback.isPending} data-testid="rollback-confirm">
+              {rollback.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+              {rollback.isPending ? 'Asking Kuinn…' : label}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {refusal ? (
+        <div className="w-full">
+          <Calm title={refusal.title} testId="rollback-refused">
+            <p>{refusal.line}</p>
+          </Calm>
+        </div>
+      ) : err ? (
+        <Banner tone="danger" role="alert" title="Kuinn couldn’t put the earlier text back" className="w-full">
+          <p>{describeError(err)}</p>
+          {isApiError(err) ? <ReferenceId id={err.correlationId} /> : null}
+        </Banner>
+      ) : null}
+    </div>
+  )
+}
+
+function FixStatus({
+  listingId,
+  fix,
+  listing,
+  rollback,
+}: {
+  listingId: string
+  fix: HealthFixDetail
+  listing: ListingDetail | null | undefined
+  /** How to ask for the earlier text; null when this viewer can't, or fixes are off. */
+  rollback: { scanId: string; stalled: boolean; disabled: boolean; onAsked: (out: HealthFixAccepted) => void } | null
+}) {
   const can = useCan()
+  const statusRef = useRef<HTMLDivElement>(null)
+  const note = rollbackNote(fix)
+  const target = rollback ? rollbackTarget(fix, rollback.stalled) : null
   // The same read as ValidationResults (one query): a stopped fix's step and words come from its events.
   const events = useFixEvents(listingId, fix)
   const view = fixStepView(fix, events.data?.events)
   const mayApprove = can(OP_ACTION['POST /listings/approve'])
   return (
     <div className="flex flex-col gap-4" data-testid="fix-status" data-state={fix.state}>
-      <div>
+      <div ref={statusRef} tabIndex={-1} role="group" aria-label="Status of this change" className="outline-none">
+        {note ? (
+          <p className="mb-3 text-small text-ink-2" data-testid="rollback-note">
+            {note}
+          </p>
+        ) : null}
         {/* Below md the labels go to screen readers only (as in setup); the sentence under it carries the state. */}
         <Stepper steps={FIX_STEPS} current={view.current} done={view.done} stopped={view.stoppedAt} className="max-md:[&_li>span:last-child]:sr-only" />
         <p className="mt-3 text-small text-ink" role="status">
@@ -237,6 +381,18 @@ function FixStatus({ listingId, fix, listing }: { listingId: string; fix: Health
           </Button>
           {mayApprove ? null : <p className="mt-1.5 text-caption text-ink-3">A teammate who can approve takes it from there.</p>}
         </div>
+      ) : null}
+      {rollback && target ? (
+        <RollbackAction
+          key={target}
+          listingId={listingId}
+          scanId={rollback.scanId}
+          fixId={target}
+          sentence={rollbackSentence(fix.changed_paths)}
+          disabled={rollback.disabled}
+          statusRef={statusRef}
+          onAsked={rollback.onAsked}
+        />
       ) : null}
       <ValidationResults listingId={listingId} fix={fix} />
       <BeforeAfter listingId={listingId} fix={fix} listing={listing} />
@@ -338,6 +494,7 @@ export function FixPanel({
   })
   const stalled = !!currentJob && jobEnded === currentJob && isTerminalJob(job.job?.status)
   const mayFix = can(OP_ACTION['POST /listing-health/scans/{scan_id}/fix'])
+  const mayRollback = can(OP_ACTION['POST /listing-health/fixes/{fix_id}/rollback'])
   const err = request.error
   // Keyed on the type: 501 NOT_IMPLEMENTED (Listing Health off) and 409 NOT_IMPLEMENTED (no fix step
   // installed) both read "not available yet"; other 409s are the stale and busy states below.
@@ -417,7 +574,25 @@ export function FixPanel({
         ) : null}
         {asked && !asked.fix ? <NothingToFix out={asked} issues={issues} /> : null}
         {fix.data ? (
-          <FixStatus listingId={listingId} fix={fix.data} listing={listing} />
+          <FixStatus
+            listingId={listingId}
+            fix={fix.data}
+            listing={listing}
+            rollback={
+              mayRollback && !notAvailable
+                ? {
+                    scanId,
+                    stalled,
+                    disabled: request.isPending,
+                    onAsked: (out) => {
+                      // An earlier refusal of "Fix with Kuinn" is not about this change.
+                      request.reset()
+                      setAsked(out)
+                    },
+                  }
+                : null
+            }
+          />
         ) : fixId && fix.isPending ? (
           <Skeleton className="h-28 w-full rounded-tile" />
         ) : null}

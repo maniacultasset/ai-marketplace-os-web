@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query-client'
 import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import critical from '@/test/fixtures/health-report-critical.json'
@@ -17,6 +18,12 @@ import report from '@/test/fixtures/health-report.json'
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
+// The tooltip of an unavailable button measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, 'data-testid': testId }: { children: ReactNode; to?: string; 'data-testid'?: string }) => (
     <a href={to} data-testid={testId}>
@@ -75,10 +82,10 @@ const summary = (id: string, over: Record<string, unknown> = {}) => ({
 const scan = (id: string, body: unknown, over: Record<string, unknown> = {}) => ({ ...summary(id, over), report: body })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 20, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; fixes?: boolean; scanId?: string } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; fixes?: boolean; scanId?: string; role?: 'owner' | 'operator' | 'reviewer' | 'admin' } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
-    'GET /auth/me': () => json(200, me),
+    'GET /auth/me': () => json(200, { ...me, role: opts.role ?? 'owner' }),
     'GET /tenants/me': () => json(200, tenant(opts.on ?? true, opts.fixes ?? true), { ETag: 'W/"1"' }),
     'GET /listings/l1': () => json(200, listing, { ETag: 'W/"1"' }),
     'GET /listing-health/scans': () => json(200, page([summary('s1')])),
@@ -92,7 +99,9 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: bo
   const urlScan = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
-      <HealthPage listingId="l1" scanId={opts.scanId ?? null} onScanId={urlScan} />
+      <TooltipProvider>
+        <HealthPage listingId="l1" scanId={opts.scanId ?? null} onScanId={urlScan} />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
   return { ...api, user, urlScan }
@@ -465,6 +474,168 @@ describe('HealthPage', () => {
       const list = await open({ changes: changes.slice(0, 1) })
       expect(within(list).getAllByRole('term')).toHaveLength(2)
       expect(screen.getByTestId('before-after').textContent).toContain('Some of the earlier text is kept with the fix but can’t be shown here.')
+    })
+  })
+
+  describe('put the earlier text back', () => {
+    const sent = {
+      id: 'f1',
+      listing_id: 'l1',
+      state: 'verified_live',
+      before_version_id: 'v0',
+      after_version_id: 'v1',
+      before_scan_id: 's1',
+      after_scan_id: 's1',
+      proposed_at: '2026-12-09T10:01:00Z',
+      changed_paths: ['content.title', 'content.description'],
+      rollback_of: null,
+      rolled_back_by: null,
+    }
+    const undo = { ...sent, id: 'r1', state: 'proposed', after_version_id: null, after_scan_id: null, changed_paths: [], proposed_at: '2026-12-10T10:01:00Z', rollback_of: 'f1' }
+    const none = (id: string) => () => json(200, { listing_id: 'l1', fix_id: id, events: [] })
+    const POST = 'POST /listing-health/fixes/f1/rollback'
+    const open = (fix: Record<string, unknown>, routes: Record<string, Handler | Handler[]> = {}, opts: Parameters<typeof setup>[1] = {}) =>
+      setup(
+        {
+          'GET /listing-health/fixes': () => json(200, page([fix])),
+          'GET /listing-health/fixes/f1/history': none('f1'),
+          'GET /listing-health/fixes/r1': () => json(200, undo),
+          [`GET /listing-health/fixes/${fix.id as string}`]: () => json(200, fix),
+          'GET /listing-health/fixes/r1/history': none('r1'),
+          ...routes,
+        },
+        opts,
+      )
+    const posts = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/rollback'))
+
+    it.each(['published', 'verified_live', 'verify_failed'])('is offered on a %s fix', async (state) => {
+      open({ ...sent, state })
+      expect((await screen.findByTestId('fix-rollback')).textContent).toBe('Put the earlier text back')
+    })
+
+    it.each([
+      ['a fix still being checked', { state: 'proposed' }, {}],
+      ['a fix that waits for approval', { state: 'validated' }, {}],
+      ['a fix that was turned down', { state: 'rejected' }, {}],
+      ['a role that may not ask for a fix', {}, { role: 'admin' as const }],
+      ['a brand with fixes switched off', {}, { fixes: false }],
+      ['a backend that does not know it yet', { rollback_of: undefined }, {}],
+    ])('is not offered for %s', async (_, over, opts) => {
+      open({ ...sent, ...over }, {}, opts)
+      await screen.findByTestId('fix-status')
+      await screen.findByTestId('checks-pending')
+      expect(screen.queryByTestId('fix-rollback')).toBeNull()
+    })
+
+    it('can’t be used while AI is paused, and says why', async () => {
+      const { user, calls } = open(sent, { 'GET /auth/me': () => json(200, { ...me, ai_paused: true }) })
+      const button = () => screen.getByRole('button', { name: 'Put the earlier text back', description: /^AI is paused\./ })
+      await waitFor(() => expect(button().getAttribute('aria-disabled')).toBe('true'))
+      await user.click(button())
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(posts(calls)).toHaveLength(0)
+    })
+
+    it('asks first, from the keyboard too, and Cancel or Escape sends nothing and returns to the button', async () => {
+      const { user, calls } = open(sent)
+      const button = await screen.findByTestId('fix-rollback')
+      button.focus()
+      await user.keyboard('{Enter}')
+      const dialog = await screen.findByRole('alertdialog', { name: 'Put the earlier text back?' })
+      expect(within(dialog).getByText('Kuinn will bring back the earlier title and description; a person approves it first, and nothing is sent until then.')).toBeTruthy()
+      expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(button))
+      await user.click(button)
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(posts(calls)).toHaveLength(0)
+    })
+
+    it('says it is asking, then follows the new change and moves focus to its status', async () => {
+      let answer: (r: Response) => void = () => {}
+      const { user, calls } = open(sent, { [POST]: () => new Promise<Response>((r) => (answer = r)) })
+      await user.click(await screen.findByTestId('fix-rollback'))
+      await user.click(await screen.findByTestId('rollback-confirm'))
+      const confirm = await screen.findByRole('button', { name: 'Asking Kuinn…' })
+      expect((confirm as HTMLButtonElement).disabled).toBe(true)
+      // It can't be closed half way.
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('alertdialog')).toBeTruthy()
+      await act(async () => answer(json(202, { fix: undo, asks: [], skipped: [] })))
+      await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('proposed'))
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.getByTestId('rollback-note').textContent).toBe('This change puts back the text from before an earlier change.')
+      expect(screen.getByText('Kuinn is checking the earlier text…')).toBeTruthy()
+      expect(screen.queryByTestId('fix-rollback')).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Status of this change' })))
+      expect(posts(calls)).toHaveLength(1)
+    })
+
+    it('says a refusal calmly by the button, in the server’s words when they name the field, and keeps the button', async () => {
+      const line = 'Changed again after this fix: Title. Kuinn does not replace newer text.'
+      const { user } = open(sent, { [POST]: () => envelope(409, 'INVALID_STATUS_TRANSITION', line, [{ loc: ['fix', 'text_changed'], msg: line }]) })
+      await user.click(await screen.findByTestId('fix-rollback'))
+      await user.click(await screen.findByTestId('rollback-confirm'))
+      const calm = await screen.findByTestId('rollback-refused')
+      expect(calm.getAttribute('role')).toBe('status')
+      expect(calm.textContent).toBe(`The text was changed again later${line}`)
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('fix-rollback')))
+    })
+
+    it('a fault is an alert with its reference, and trying again is the same request', async () => {
+      const { user, fetchMock } = open(sent, { [POST]: () => envelope(500, 'INTERNAL_ERROR') })
+      for (let i = 0; i < 2; i++) {
+        await user.click(await screen.findByTestId('fix-rollback'))
+        await user.click(await screen.findByTestId('rollback-confirm'))
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      }
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toContain('Kuinn couldn’t put the earlier text back')
+      expect(alert.textContent).toContain('req-test')
+      const keys = fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.url.endsWith('/rollback')).map((r) => r.headers.get('Idempotency-Key'))
+      expect(keys).toHaveLength(2)
+      expect(keys[0]).toBeTruthy()
+      expect(keys[1]).toBe(keys[0])
+    })
+
+    it('"Scan again first" goes away once the listing was scanned again', async () => {
+      const { user } = open(sent, {
+        [POST]: () => envelope(409, 'STALE_VERSION'),
+        'GET /listing-health/scans': [() => json(200, page([summary('s1')])), () => json(200, page([summary('s9', { created_at: '2026-12-10T10:00:00Z' }), summary('s1')]))],
+        'POST /listing-health/scans': () => json(202, { data: [summary('s9', { status: 'queued', score: null, band: null })] }),
+        'GET /listing-health/scans/s9': () => json(200, scan('s9', report, { created_at: '2026-12-10T10:00:00Z' })),
+      })
+      await user.click(await screen.findByTestId('fix-rollback'))
+      await user.click(await screen.findByTestId('rollback-confirm'))
+      expect((await screen.findByTestId('rollback-refused')).textContent).toContain('Scan again first')
+      await user.click(screen.getByTestId('scan-now'))
+      await waitFor(() => expect(screen.queryByTestId('rollback-refused')).toBeNull(), { timeout: 4000 })
+      expect(screen.getByTestId('fix-rollback')).toBeTruthy()
+    })
+
+    it('a rollback that was turned down says the text was not put back, and can be asked for again', async () => {
+      const { user, calls } = open({ ...undo, state: 'rejected' }, { [POST]: () => json(202, { fix: { ...undo, id: 'r2' }, asks: [], skipped: [] }), 'GET /listing-health/fixes/r2': () => json(200, { ...undo, id: 'r2' }) })
+      expect((await screen.findByTestId('rollback-note')).textContent).toContain('It was not put back.')
+      await user.click(await screen.findByTestId('fix-rollback'))
+      await user.click(await screen.findByTestId('rollback-confirm'))
+      // The change it asks to undo is the first one, not the rollback that stopped.
+      await waitFor(() => expect(posts(calls).map((c) => c.path)).toEqual(['/listing-health/fixes/f1/rollback']))
+      await waitFor(() => expect(screen.getByTestId('fix-status').getAttribute('data-state')).toBe('proposed'))
+    })
+
+    it('the history says which change undid which', async () => {
+      const e = (seq: number, fix_id: string, over: Record<string, unknown>) => ({ id: `e${seq}`, fix_id, listing_id: 'l1', seq, created_at: `2026-12-09T1${seq}:00:00Z`, ...over })
+      open(sent, {
+        'GET /listing-health/listings/l1/fix-history': () =>
+          json(200, { listing_id: 'l1', events: [e(1, 'f1', { kind: 'request', rollback_of: null }), e(2, 'r1', { kind: 'request', rollback_of: 'f1' }), e(3, 'r1', { kind: 'state', to_state: 'published' })] }),
+      })
+      const list = await screen.findByRole('list', { name: 'Fix events, oldest first' })
+      expect(list.children[1]!.textContent).toContain('Asked to put back the text from before the change of 9 Dec')
+      expect(list.children[2]!.textContent).toContain('this undid the change of 9 Dec')
     })
   })
 
