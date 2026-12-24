@@ -256,11 +256,7 @@ test.describe('V2 put the earlier text back', V2, () => {
     await page.getByTestId('rollback-confirm').click()
     const res = await asked
     await expect(dialog).toHaveCount(0)
-    if (res.status() !== 202) {
-      await expect(panel.getByTestId('rollback-refused')).toBeVisible()
-      await expectNoAlert(page)
-      return
-    }
+    expect(res.status()).toBe(202)
     const out = (await res.json()) as { fix: Fix }
     expect(out.fix.rollback_of).toBe(fix!.id)
     await expect(panel.getByTestId('rollback-note')).toBeVisible()
@@ -275,14 +271,14 @@ test.describe('V2 put the earlier text back', V2, () => {
       back = await read(out.fix.id)
       expect(back.state).not.toBe('proposed')
     }).toPass({ timeout: 180_000, intervals: [2_000, 5_000] })
-    if (back.state === 'validated') {
-      const reviewer = await session(page.request, USERS.acme.reviewer)
-      const sentBack = await page.request.post('/api/v1/listings/approve', {
-        headers: { ...auth(reviewer.token), 'Idempotency-Key': randomUUID() },
-        data: { items: [{ listing_id: fix!.listing_id, listing_version_id: back.after_version_id, decision: 'reject', reason_code: 'off_brand_voice', feedback: 'Keep the newer text.' }] },
-      })
-      expect(sentBack.status()).toBe(200)
-    }
+    // The earlier text has to pass them: a rollback the checks drop is one that never works.
+    expect(back.state).toBe('validated')
+    const reviewer = await session(page.request, USERS.acme.reviewer)
+    const sentBack = await page.request.post('/api/v1/listings/approve', {
+      headers: { ...auth(reviewer.token), 'Idempotency-Key': randomUUID() },
+      data: { items: [{ listing_id: fix!.listing_id, listing_version_id: back.after_version_id, decision: 'reject', reason_code: 'off_brand_voice', feedback: 'Keep the newer text.' }] },
+    })
+    expect(sentBack.status()).toBe(200)
     expect((await read(out.fix.id)).state).toBe('rejected')
     // The change it would have undone is as it was, and does not read as undone.
     const kept = await read(fix!.id)
