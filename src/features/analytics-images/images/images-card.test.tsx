@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 const uploadImage = vi.fn()
 vi.mock('./upload', async (orig) => ({ ...(await orig<typeof import('./upload')>()), uploadImage: (...a: unknown[]) => uploadImage(...a) }))
@@ -56,10 +57,19 @@ function setup(p: Parameters<typeof ProductImagesCard>[0]['product'] = product) 
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
-      <ProductImagesCard product={p} />
+      <TooltipProvider>
+        <ProductImagesCard product={p} />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
 }
+
+// An open tooltip measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 beforeEach(() => {
   live = false
@@ -369,6 +379,9 @@ describe('ProductImagesCard photo QA warnings (SI14)', () => {
     for (const c of chips) expect(within(c).getAllByRole('listitem').map((li) => li.dataset.check)).toEqual(['text_overlay', 'fill_ratio'])
     expect(within(screen.getByTestId('photo-slot-front')).getByText('Checked')).toBeTruthy()
     expect(within(screen.getByTestId('photo-slot-front')).getByText('Low fill')).toBeTruthy()
+    // What to do about it opens on a tap or on focus, not on a mouse hover only.
+    await userEvent.click(within(screen.getByTestId('photo-slot-front')).getByText('Low fill'))
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Zoom or crop so the product fills the frame')
     // A warning, never a block: no alert role on the chips.
     expect(within(chips[0]!).queryByRole('alert')).toBeNull()
   })

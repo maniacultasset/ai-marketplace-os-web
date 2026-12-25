@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TapTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { MARKETPLACE_META } from '@/features/marketplaces/meta'
 import { cn } from '@/lib/utils'
 import { qualityEnabled } from '@/features/assist/flags'
@@ -230,19 +230,21 @@ function Kpi({
 function DeltaChip({ delta }: { delta: Delta }) {
   const arrow = delta.direction === 'up' ? ArrowUpRight : delta.direction === 'down' ? ArrowDownRight : ArrowRight
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 text-caption font-semibold tabular-nums',
-        delta.direction === 'up' && 'text-success-ink',
-        delta.direction === 'down' && 'text-danger-ink',
-        delta.direction === 'flat' && 'text-ink-3',
-      )}
-      title="Change against the previous period of the same length"
-    >
-      <IconGlyph icon={arrow} size={14} />
-      {delta.label}
-      <span className="sr-only"> against the previous period</span>
-    </span>
+    <TapTooltip content="Change against the previous period of the same length">
+      <span
+        tabIndex={0}
+        className={cn(
+          'inline-flex cursor-help items-center gap-0.5 rounded-sm text-caption font-semibold tabular-nums',
+          delta.direction === 'up' && 'text-success-ink',
+          delta.direction === 'down' && 'text-danger-ink',
+          delta.direction === 'flat' && 'text-ink-3',
+        )}
+      >
+        <IconGlyph icon={arrow} size={14} />
+        {delta.label}
+        <span className="sr-only"> against the previous period</span>
+      </span>
+    </TapTooltip>
   )
 }
 

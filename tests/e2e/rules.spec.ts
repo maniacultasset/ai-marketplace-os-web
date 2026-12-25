@@ -425,7 +425,8 @@ test.describe('rules dry run', () => {
     const tokens = await loginAs(page, USERS.acme.operator, '/rules/check')
     const all = await apiRules(page.request, tokens.access_token, '')
     const cats = [...new Set(all.map((r) => r.category).filter((c): c is string => !!c))].sort()
-    await page.getByLabel('Category').click()
+    // It is a combobox only once there is something to suggest: the rules have loaded.
+    await page.getByRole('combobox', { name: 'Category' }).click()
     const list = page.getByRole('listbox', { name: 'Suggestions' })
     await expect(list.getByRole('option')).toHaveCount(cats.length)
     // Under the box, as wide as the box, and it fills the box.
