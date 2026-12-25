@@ -32,7 +32,7 @@
 import { DraftScoreCard } from '@/features/listing-health/draft-score-card'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page } from '@/components/app/page-header'
@@ -153,6 +153,8 @@ export function ReviewScreen({ listingId }: { listingId: string }) {
   return <ReviewBody checks={c} listing={listing} />
 }
 
+const NO_EDITS: ReadonlySet<Section> = new Set()
+
 /** Shaped like the screen: product line, approval banner, marketplace tabs, the two columns, the footer. */
 function ReviewSkeleton() {
   const can = useCan()
@@ -215,6 +217,22 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const product = checks.product.data
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
+  // The sections with an unsaved edit: approving now would leave that text out.
+  const [openEdits, setOpenEdits] = useState<ReadonlySet<Section>>(NO_EDITS)
+  const onEditing = useCallback(
+    (section: Section, on: boolean) =>
+      setOpenEdits((was) => {
+        if (was.has(section) === on) return was
+        const next = new Set(was)
+        if (on) next.add(section)
+        else next.delete(section)
+        return next
+      }),
+    [],
+  )
+  /** A button that is on waits for the open edit; one that is off keeps its own reason. */
+  const held = (state: ActionState): ActionState =>
+    openEdits.size && state.show && state.enabled ? { show: true, enabled: false, reason: 'Save or cancel your edit first.' } : state
   const actions = listingActions({
     listing,
     validation: listing.validation,
@@ -227,11 +245,13 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // The server is the authority on maker-checker; until the history is read, say so instead of guessing.
   // The reviewer sees what Kuinn fixed before approving: Approve waits for that read too.
   // With the server's own answer (SI10 can_approve) there is nothing to wait for in the history.
-  const approveState = reviewApproveState(actions.approve, {
-    canApprove: listing.can_approve,
-    historySettled: !history.isPending && !history.isFetching,
-    fixesPending: fixesQ.isPending,
-  })
+  const approveState = held(
+    reviewApproveState(actions.approve, {
+      canApprove: listing.can_approve,
+      historySettled: !history.isPending && !history.isFetching,
+      fixesPending: fixesQ.isPending,
+    }),
+  )
   // The product line and tabs land together, once the product and its listings are read.
   const siblingsPending = checks.siblings.isPending
   const approver = useApproverState()
@@ -555,6 +575,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 editState={actions.edit}
                 regenerateState={actions.regenerate}
                 requirements={requirements}
+                onEditing={onEditing}
                 onSaved={(section) => {
                   // Item 17: with owner approval on, the owner approves their own edit (as EditDialog says).
                   const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp })
@@ -677,7 +698,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             </>
           }
         >
-          <ActionButton state={actions.reject} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
+          <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
             Send back with a note
           </ActionButton>
           {resend.kind === 'teammate' ? null : resend.kind === 'approve_and_resend' ? (

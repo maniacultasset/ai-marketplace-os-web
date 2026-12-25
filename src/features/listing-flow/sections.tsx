@@ -9,10 +9,10 @@
  * your edit is kept" and offers Unlock.
  */
 import { Link } from '@tanstack/react-router'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { describeError, isApiError } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
-import { fieldHintId, Icon, LaCard, StatusChip, TagChip } from '@/components/la'
+import { CONCEPT_ICON, fieldHintId, Icon, IconGlyph, LaCard, StatusChip, TagChip } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -78,6 +78,8 @@ interface Shared {
   onSaved: (section: Section) => void
   /** GET /listings/{id}/requirements: undefined while it loads, null when it is not available. */
   requirements?: ListingRequirements | null
+  /** Tells the page which sections hold an open, unsaved edit. Must be a stable function. */
+  onEditing?: (section: Section, on: boolean) => void
 }
 
 /** The five cards, in the order the marketplace shows them. */
@@ -314,11 +316,13 @@ function SectionShell({
   onSave,
   saveDisabled,
   rules,
+  onEditing,
   children,
   editor,
 }: {
   section: Section
   listing: ListingDetail
+  onEditing?: Shared['onEditing']
   counter?: ReactNode
   warning?: string | null
   findings: readonly ErrorItem[]
@@ -339,6 +343,11 @@ function SectionShell({
 }) {
   const paused = useAiPaused()
   const headingId = useId()
+  useEffect(() => {
+    if (!editing || !onEditing) return
+    onEditing(section, true)
+    return () => onEditing(section, false)
+  }, [editing, onEditing, section])
   const locks = sectionLocks(section, listing.locked_paths)
   const locked = locks.length > 0
   const allLocked = fullyLocked(section, listing.locked_paths)
@@ -412,7 +421,7 @@ function SectionShell({
         ) : (
           <>
             <ActionButton state={editState} size="sm" variant="secondary" onClick={onEdit} data-testid={`section-${section}-edit`}>
-              <Icon name="file" size={14} />
+              <IconGlyph icon={CONCEPT_ICON.edit} size={14} />
               Edit
             </ActionButton>
             <ActionButton

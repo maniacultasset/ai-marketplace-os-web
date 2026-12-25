@@ -4,7 +4,7 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
@@ -146,6 +146,24 @@ describe('why Approve is off, beside the button', () => {
     expect(screen.getByText('Approving does not send it. After that you can send it to Amazon.')).toBeTruthy()
   }, 20_000)
 })
+
+it('holds Approve and Send back while a section has an unsaved edit', async () => {
+  open({ listing: ready })
+  const approve = () => screen.getByTestId('approve')
+  await vi.waitFor(() => expect(approve().getAttribute('aria-disabled')).toBeNull(), wait)
+  fireEvent.click(screen.getByTestId('section-title-edit'))
+  expect(approve().getAttribute('aria-disabled')).toBe('true')
+  expect(screen.getByTestId('send-back').getAttribute('aria-disabled')).toBe('true')
+  expect(screen.getByTestId('approve-off').textContent).toBe('Save or cancel your edit first.')
+  // A second open edit still holds it when the first one closes.
+  fireEvent.click(screen.getByTestId('section-description-edit'))
+  fireEvent.click(within(screen.getByTestId('section-title')).getByRole('button', { name: 'Cancel' }))
+  expect(approve().getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(within(screen.getByTestId('section-description')).getByRole('button', { name: 'Cancel' }))
+  expect(approve().getAttribute('aria-disabled')).toBeNull()
+  expect(screen.getByTestId('send-back').getAttribute('aria-disabled')).toBeNull()
+  expect(screen.queryByTestId('approve-off')).toBeNull()
+}, 20_000)
 
 it('keeps the marketplace product type for support, closed, out of the sentence', async () => {
   open({ listing: ready })
