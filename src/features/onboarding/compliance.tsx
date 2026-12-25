@@ -64,9 +64,6 @@ export function ComplianceAside() {
           <Declared where="On each product">Country of origin</Declared>
           <Declared where="On each product">Size, MRP and care</Declared>
         </ul>
-        <p className="mt-3 text-caption text-ink-3">
-          The manufacturer is set once here. The rest are set on each product, in the guided form or the spreadsheet.
-        </p>
       </LaCard>
       <div className="flex items-start gap-3 rounded-card border border-line bg-canvas px-4 py-3">
         <IconTile icon="shield" size="sm" />
