@@ -1,12 +1,9 @@
 import * as React from "react"
 import { ChevronDownIcon, CheckIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { placeFor, type ListPlace } from "@/components/ui/list-place"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-
-/** The list's full height (`max-h` below), and the gap it keeps from the edges and a pinned bar. */
-const LIST_REM = 16
-const GAP = 8
 
 const words = (text: string) => text.trim().toLowerCase().replace(/_/g, " ")
 
@@ -16,25 +13,11 @@ function matching(all: readonly string[], text: string) {
   return found.length === 1 && found[0] === text.trim() ? [] : found
 }
 
-/** Under the box when the list fits there, else on the side with more room; never over a pinned footer. */
-function placeFor(box: HTMLElement) {
-  const within = box.closest("[role=dialog], [role=alertdialog]") ?? document
-  const bar = within.querySelector("[data-slot=footer-bar], [data-slot=dialog-footer], [data-slot=alert-dialog-footer]")
-  const barTop = bar?.getBoundingClientRect().top ?? window.innerHeight
-  const rect = box.getBoundingClientRect()
-  // A bar further down the page, or one the box itself sits below, takes no room here.
-  const floor = barTop > rect.bottom ? Math.min(barTop, window.innerHeight) : window.innerHeight
-  const below = floor - rect.bottom - GAP
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const side: "top" | "bottom" = below >= LIST_REM * rem || below >= rect.top - GAP ? "bottom" : "top"
-  return { side, bottom: window.innerHeight - floor + GAP }
-}
-
 interface OpenList {
   text: string
   /** False when a click or an arrow key opened it: the whole list shows, so a value can be swapped. */
   typed: boolean
-  place: ReturnType<typeof placeFor>
+  place: ListPlace
 }
 
 /**
@@ -153,7 +136,7 @@ function SuggestInput({
           aria-label="Suggestions"
           align="start"
           side={list.place.side}
-          collisionPadding={{ top: GAP, bottom: list.place.bottom }}
+          collisionPadding={list.place.collisionPadding}
           // The box keeps the focus the whole time, and a press on it is not a press outside.
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
