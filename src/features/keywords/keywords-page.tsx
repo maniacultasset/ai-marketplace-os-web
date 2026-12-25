@@ -438,7 +438,8 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
         <div className="flex flex-col gap-4">
           {read.isPending || listing.isPending ? (
             <KeywordsSkeleton />
-          ) : read.error ? (
+          ) : read.error && (!read.data || isNotImplemented(read.error)) ? (
+            // A later read that fails keeps the loaded keywords and the choice; a 501 still hides them.
             isNotImplemented(read.error) ? (
               <LaCard pad="none">
                 <NotAvailableYet title="Keywords are not available yet" description="Your listings keep the search terms they have." />
@@ -453,7 +454,7 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
               <EmptyState
                 icon="search"
                 title="No keywords found for this listing"
-                description="Kuinn scanned it and found none. Scanning the same text again will normally not help. If the listing changes, scan it again."
+                description="Kuinn scanned it and found none. A wrong category can cause this. Check it on the product. Scanning the same text again will normally not help. If the listing changes, scan it again."
                 actions={
                   <Button variant="secondary" size="sm" className="max-lg:h-11" asChild>
                     <Link to="/listings/$listingId/health" params={{ listingId }}>
@@ -483,7 +484,7 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
               {set.stale ? (
                 <Banner tone="attention" role="status" title="The listing changed after this scan" data-testid="keywords-stale">
                   {foundNone
-                    ? 'These keywords were found on an older version. A scan of the new text found no keywords, so scanning it again will normally not help. You can still add terms from this set.'
+                    ? 'These keywords were found on an older version. A scan of the new text found no keywords, so scanning it again will normally not help. A wrong category can cause this. Check it on the product. You can still add terms from this set.'
                     : 'These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.'}
                 </Banner>
               ) : null}

@@ -4,7 +4,7 @@
  * stale notice, how full the search terms are, and the apply with its result and each refusal.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -155,6 +155,8 @@ describe('KeywordsPage', () => {
     expect(none.textContent).toContain('Scanning the same text again will normally not help.')
     // The scan stays within reach: another day can give another answer.
     expect(within(none).getByText('Go to listing health').getAttribute('href')).toBe('/listings/$listingId/health')
+    // A wrong category gives the same answer from the server, so the seller is told to check it.
+    expect(none.textContent).toContain('A wrong category can cause this. Check it on the product.')
     // The cause is often not the text (the category, say), so no change is promised to help.
     expect(none.textContent).toContain('If the listing changes, scan it again.')
     expect(within(none).queryByText('Open Review')).toBeNull()
@@ -167,6 +169,39 @@ describe('KeywordsPage', () => {
     const banner = await screen.findByTestId('keywords-stale')
     expect(banner.textContent).toContain('A scan of the new text found no keywords')
     expect(banner.textContent).not.toContain('for a fresh set')
+    expect(banner.textContent).toContain('A wrong category can cause this. Check it on the product.')
+  })
+
+  describe('a later read that fails', () => {
+    const readAgain = async (failure: Handler) => {
+      const { user, calls } = setup({ [READ]: [() => json(200, readNow(keywordSet())), failure] })
+      await user.click(await screen.findByRole('checkbox', { name: 'organic cotton' }))
+      const query = queryClient.getQueryCache().findAll({ predicate: (q) => q.queryKey.at(-1) === 'keywords' })
+      expect(query).toHaveLength(1)
+      await act(() => queryClient.refetchQueries({ queryKey: query[0]!.queryKey, exact: true }))
+      expect(calls.filter((c) => c.path === '/keywords/listings/l1')).toHaveLength(2)
+      await waitFor(() => expect(query[0]!.state.status).toBe('error'))
+    }
+
+    it('keeps the loaded keywords and the choice', async () => {
+      await readAgain(() => envelope(400, 'BAD_REQUEST'))
+      expect(screen.queryByText('Couldn’t load the keywords')).toBeNull()
+      expect(screen.getAllByTestId('keyword-cluster')).toHaveLength(3)
+      expect(screen.getByRole('checkbox', { name: 'organic cotton' }).getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('still hides the screen when keywords were switched off meanwhile', async () => {
+      await readAgain(() => envelope(501, 'NOT_IMPLEMENTED'))
+      expect(await screen.findByText('Keywords are not available yet')).toBeTruthy()
+      expect(screen.queryByTestId('keyword-cluster')).toBeNull()
+    })
+  })
+
+  it('a first read that fails shows the error with a retry', async () => {
+    const { user } = setup({ [READ]: [() => envelope(400, 'BAD_REQUEST'), () => json(200, readNow(keywordSet()))] })
+    expect(await screen.findByText('Couldn’t load the keywords')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /try again|retry/i }))
+    expect(await screen.findAllByTestId('keyword-cluster')).toHaveLength(3)
   })
 
   it('shows the clusters in the server order, each term with relevance and source, and no search volumes', async () => {
