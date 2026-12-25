@@ -33,6 +33,8 @@ const { SectionCards } = await import('./sections')
 
 afterEach(cleanup)
 beforeEach(() => {
+  // The lists keep their active row in view; jsdom cannot scroll.
+  Element.prototype.scrollIntoView ??= () => {}
   save.mockReset()
   regenerate.mockReset()
   paused = false
@@ -402,6 +404,27 @@ describe('Section cards', () => {
     await userEvent.type(count, '3')
     await userEvent.click(screen.getByTestId('section-attributes-save'))
     expect(lastBody().attributes).toEqual({ pattern: 'solid', color: 'Blue', sleeve_count: 3 })
+  })
+
+  it('offers the allowed values under the box, and Yes or No in our own list', async () => {
+    show(listing({}, { attributes: { pattern: 'solid', is_lined: false, style: ['Casual', 'Party'] }, attribute_sources: {} }), [], {}, {
+      ...REQ,
+      attributes: [...REQ.attributes!, { key: 'style', level: 'optional', allowed_values: ['Casual', 'Formal'], allowed_count: 2 }],
+    })
+    await userEvent.click(screen.getByTestId('section-attributes-edit'))
+    // Several values in one box: a suggestion would replace them all, so none are offered.
+    await userEvent.click(screen.getByTestId('section-attributes-input-style'))
+    expect(screen.queryByRole('option')).toBeNull()
+    await userEvent.click(screen.getByTestId('section-attributes-input-pattern'))
+    await userEvent.click(screen.getByRole('option', { name: 'Printed' }))
+    const lined = within(screen.getByTestId('section-attributes-row-is_lined')).getByRole('combobox')
+    expect(lined.textContent).toBe('No')
+    expect((lined as HTMLButtonElement).labels![0]!.htmlFor).toBe(lined.id)
+    lined.focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(await screen.findByRole('option', { name: 'Yes' }))
+    await userEvent.click(screen.getByTestId('section-attributes-save'))
+    expect(lastBody().attributes).toEqual({ pattern: 'Printed', is_lined: true, style: ['Casual', 'Party'] })
   })
 
   it('sends an untouched attribute value exactly as stored', async () => {

@@ -44,6 +44,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { Switch } from '@/components/ui/switch'
 import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
@@ -1578,13 +1579,12 @@ function ExtraAttributes({
       {values.extra.map((x, i) => (
         <div key={i} className="grid items-end gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <LaField label={`Attribute ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
-            <Input
+            <SuggestInput
               id={`g-extra-${i}-key`}
               name={`g-extra-${i}-key`}
               value={x.key}
-              list="g-extra-keys"
+              suggestions={options}
               placeholder="for example occasion"
-              autoComplete="off"
               spellCheck={false}
               autoCapitalize="none"
               maxLength={64 + 8}
@@ -1617,11 +1617,6 @@ function ExtraAttributes({
           </Button>
         </div>
       ))}
-      <datalist id="g-extra-keys">
-        {options.map((k) => (
-          <option key={k} value={k} />
-        ))}
-      </datalist>
       <div>
         <Button variant="secondary" size="sm" onClick={() => setValues((v) => ({ ...v, extra: [...v.extra, { key: '', value: '' }] }))}>
           <Icon name="plus" size={16} />

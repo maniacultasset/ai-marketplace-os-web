@@ -16,7 +16,9 @@ import { fieldHintId, Icon, LaCard, StatusChip, TagChip } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { Textarea } from '@/components/ui/textarea'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
@@ -892,7 +894,6 @@ function AttributesCard(props: Shared) {
     const kind = present ? attributeKind(r.value as AttributeValue) : 'text'
     const err = tried ? parsed[k]?.error : undefined
     const refused = !!actions.refusal && fieldKey(actions.refusal.path) === `attributes.${k}`
-    const listId = `${id}-allowed`
     // The rule beside the value only while it helps: editing, something to fix, or a needed value to add.
     const ruled = editing || refused || about(k).some((f) => !isRecommendation(f)) || (missing(r) && needed(r))
     return (
@@ -908,36 +909,27 @@ function AttributesCard(props: Shared) {
         <div className="min-w-0">
           {canEdit ? (
             kind === 'boolean' ? (
-              <select
-                id={id}
-                className="focus-ring h-9 w-full rounded-control border border-line bg-field px-2 text-body text-ink"
-                value={draft?.[k] ?? 'No'}
-                onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
-              >
-                <option>Yes</option>
-                <option>No</option>
-              </select>
+              <Select value={draft?.[k] ?? 'No'} onValueChange={(v) => setDraft((d) => ({ ...(d ?? {}), [k]: v }))}>
+                <SelectTrigger id={id} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Yes">Yes</SelectItem>
+                  <SelectItem value="No">No</SelectItem>
+                </SelectContent>
+              </Select>
             ) : (
-              <>
-                <Input
-                  id={id}
-                  value={draft?.[k] ?? ''}
-                  inputMode={kind === 'number' ? 'decimal' : undefined}
-                  autoComplete="off"
-                  list={req?.allowed_values?.length ? listId : undefined}
-                  aria-invalid={!!err || refused}
-                  aria-describedby={fieldHintId(id)}
-                  onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
-                  data-testid={`section-attributes-input-${k}`}
-                />
-                {req?.allowed_values?.length ? (
-                  <datalist id={listId}>
-                    {req.allowed_values.map((v) => (
-                      <option key={v} value={v} />
-                    ))}
-                  </datalist>
-                ) : null}
-              </>
+              <SuggestInput
+                id={id}
+                value={draft?.[k] ?? ''}
+                inputMode={kind === 'number' ? 'decimal' : undefined}
+                // A suggestion replaces the whole text, so none are offered over several values.
+                suggestions={kind === 'list' && draft?.[k]?.includes(',') ? [] : (req?.allowed_values ?? [])}
+                aria-invalid={!!err || refused}
+                aria-describedby={fieldHintId(id)}
+                onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
+                data-testid={`section-attributes-input-${k}`}
+              />
             )
           ) : present ? (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 text-small break-words text-ink">

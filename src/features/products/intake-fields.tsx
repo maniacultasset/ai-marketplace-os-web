@@ -10,6 +10,7 @@ import { chipFor, type ChipProps } from './field-sources'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { cn } from '@/lib/utils'
 import { DEFAULT_SIZE_PROFILE, type SizeProfile } from './size-profile'
 import {
@@ -44,7 +45,6 @@ export function TextField({
   hint,
   critical,
   placeholder,
-  list,
   autoFocus,
   onBlur,
   submitCount,
@@ -71,7 +71,6 @@ export function TextField({
   /** A quiet "Required" mark beside the label (LaField `required`); a string replaces the word. */
   required?: boolean | string
   placeholder?: string
-  list?: string
   autoFocus?: boolean
   onBlur?: () => void
   submitCount?: number
@@ -109,7 +108,6 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={fieldHintId(id)}
         placeholder={placeholder}
-        list={list}
         autoFocus={autoFocus}
         autoComplete={autoComplete}
         inputMode={inputMode}
@@ -337,7 +335,6 @@ export function CompositionEditor({
   submitCount?: number
   critical?: boolean
 }) {
-  const listId = `${id}-fibres`
   const shown = rows.length ? rows : [{ fibre: '', percent: '' }]
   /** After "Add fibre", the new row's fibre input takes focus once it has rendered. */
   const focusRow = useRef<number | null>(null)
@@ -370,14 +367,13 @@ export function CompositionEditor({
           return (
             <div key={i} className="flex flex-col gap-1">
               <div className="flex items-start gap-2">
-                <Input
+                <SuggestInput
                   id={`${id}-${i}-fibre`}
                   value={r.fibre}
                   onChange={(e) => set(i, { fibre: e.target.value })}
                   onBlur={() => onBlur?.(`composition.rows.${i}.fibre`)}
-                  placeholder={i === 0 ? 'for example Cotton' : 'Fibre'}
-                  list={listId}
-                  autoComplete="off"
+                  placeholder={i === 0 ? 'like Cotton' : 'Fibre'}
+                  suggestions={FIBRE_SUGGESTIONS}
                   maxLength={120}
                   className="min-w-0 flex-1"
                   aria-label={`Fibre ${i + 1}`}
@@ -420,11 +416,6 @@ export function CompositionEditor({
             </div>
           )
         })}
-        <datalist id={listId}>
-          {FIBRE_SUGGESTIONS.map((f) => (
-            <option key={f} value={f} />
-          ))}
-        </datalist>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <Button
             type="button"
