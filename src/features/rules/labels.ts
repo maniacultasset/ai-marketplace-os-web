@@ -66,8 +66,14 @@ export function ruleTypeLabel(t: string): string {
   return RULE_TYPE_INFO[t as RuleType]?.label ?? t
 }
 
+/** Rule targets the review screen has no name for: every key feature at once, and the terms shoppers never see. */
+const RULE_FIELD: Record<string, string> = { 'content.bullets[*]': 'Key features', 'keywords.hidden_terms': 'Backend keywords' }
+
 /** The field in plain words, as the review screen names it ("content.title" → "Title"). */
-export const plainField = (field: string): string => (field === '*' ? fieldLabel(field) : plainFieldName(field))
+export const plainField = (field: string): string => (field === '*' ? fieldLabel(field) : (RULE_FIELD[field] ?? plainFieldName(field)))
+
+/** What a rule means for the seller. It is a rule, not a problem found, so it never reads "Error". */
+export const severityText = (severity: Rule['severity']): string => (severity === 'error' ? 'Must pass' : 'Advice')
 
 /** `*` targets every text field of the listing. */
 export function fieldLabel(field: string): string {

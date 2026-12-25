@@ -2,8 +2,8 @@ import { columnHelper, DataTable } from '@/components/data-table'
 import { EmptyState } from '@/components/states/empty-state'
 import { Button } from '@/components/ui/button'
 import type { RulesFilters } from '@/lib/query-keys'
-import { plainField, ruleTypeLabel, type Rule } from './labels'
-import { CategoryText, EnabledDot, MarketplaceMark, ScopeBadge, SeverityBadge } from './rule-badges'
+import { plainField, ruleTypeLabel, severityText, type Rule } from './labels'
+import { CategoryText, EnabledDot, MarketplaceMark, ScopeBadge } from './rule-badges'
 import { RulesFiltersBar } from './rules-filters'
 import type { useRulesList } from './use-rules'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
@@ -41,9 +41,9 @@ const columns = col.columns([
     ),
   }),
   col.accessor('severity', {
-    header: 'Severity',
-    cell: (c) => <SeverityBadge severity={c.getValue()} />,
-    meta: { className: 'hidden w-24 sm:table-cell' },
+    header: 'If it fails',
+    cell: (c) => <span className="text-ink-2">{severityText(c.getValue())}</span>,
+    meta: { className: 'hidden w-24 whitespace-nowrap sm:table-cell' },
   }),
   col.accessor('version', {
     header: 'Version',
@@ -87,6 +87,7 @@ export function RulesTable({
       getRowId={(r) => r.id}
       onRowClick={onOpenRule}
       renderCard={(r) => <RuleCard rule={r} onOpen={() => onOpenRule(r)} />}
+      cardBreakpoint="xl"
       toolbar={<RulesFiltersBar value={filters} onChange={onFiltersChange} meta={meta} />}
       empty={
         filtered ? (
@@ -118,7 +119,7 @@ export function RulesTable({
   )
 }
 
-/** Below 1024px the table becomes cards (hi-fi build notes). The whole card opens the rule sheet. */
+/** Below 1280px the table becomes cards (hi-fi build notes). The whole card opens the rule sheet. */
 function RuleCard({ rule, onOpen }: { rule: Rule; onOpen: () => void }) {
   return (
     <button
@@ -129,7 +130,7 @@ function RuleCard({ rule, onOpen }: { rule: Rule; onOpen: () => void }) {
     >
       <span className="flex items-center justify-between gap-2">
         <MarketplaceMark marketplace={rule.marketplace} />
-        <SeverityBadge severity={rule.severity} />
+        <span className="shrink-0 text-caption text-ink-2">{severityText(rule.severity)}</span>
       </span>
       <span className="font-semibold text-ink">{ruleTypeLabel(rule.rule_type)}</span>
       <span className="break-words text-ink-2" title={rule.field}>

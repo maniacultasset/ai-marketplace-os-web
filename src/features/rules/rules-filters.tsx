@@ -94,7 +94,7 @@ export function RulesFiltersBar({
               maxLength={64}
               autoComplete="off"
               enterKeyHint="search"
-              placeholder="Exact category, e.g. home_decor_lamps"
+              placeholder="Category code"
               className="pr-8 pl-8"
               aria-invalid={!!error}
               aria-describedby={hintId}
