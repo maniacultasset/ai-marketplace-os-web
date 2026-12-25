@@ -9,6 +9,16 @@ import type { Schema } from '@/api/types'
 export type ListingVersion = Schema<'ListingVersionOut'>
 type Person = Schema<'VersionPersonOut'>
 
+/**
+ * Who last changed the text, by the version itself: the only read that knows a fix by Kuinn, which
+ * the listing's history does not name as a change of the text. Null for an import and while unread
+ * (`contentAuthor` over the history then decides).
+ */
+export function versionAuthor(v: Pick<ListingVersion, 'origin' | 'written_by'> | undefined): 'agent' | 'team' | null {
+  if (v?.written_by === 'kuinn') return 'agent'
+  return v?.origin === 'edit' ? 'team' : null
+}
+
 export interface VersionRow {
   id: string
   /** "Version 2 · Edited by Asha Mehta" */

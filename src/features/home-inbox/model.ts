@@ -284,6 +284,13 @@ export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>)
   return i.severity === 'error' || i.error_code === 'LISTING_NOT_BUYABLE' ? 'live' : 'improves'
 }
 
+/**
+ * The open issue that says buyers cannot buy this listing, if there is one. The marketplace can still
+ * report the listing live, so a page that has the issues must not read as a plain "Live".
+ */
+export const notBuyableIssue = <T extends Pick<Issue, 'status' | 'error_code'>>(issues: readonly T[] | undefined): T | undefined =>
+  issues?.find((i) => i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE')
+
 export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []): Stake {
   if (item.kind === 'issue') return issueStake(item.issue)
   return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'

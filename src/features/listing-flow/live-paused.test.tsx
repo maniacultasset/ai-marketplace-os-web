@@ -8,6 +8,7 @@ const s = vi.hoisted(() => ({
   profit: false,
   history: null as null | { rows: { id: string; action: string; occurred_at: string }[]; hasNextPage: boolean },
   content: null as unknown,
+  versions: [] as unknown[],
 }))
 
 const listing = {
@@ -40,10 +41,12 @@ vi.mock('@/features/listings/api', () => ({
   useListing: () => ({ isPending: false, error: null, data: { data: { ...listing, content: s.content } } }),
   useListingHistory: () => ({ ...empty, ...s.history }),
   useListingSubmissions: () => empty,
+  useListingVersions: () => ({ ...empty, rows: s.versions }),
   useRefreshStatus: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 // Item 17: owner approval off (the brand read is mocked above without a QueryClient).
 vi.mock('@/features/team-account/approver', async (orig) => ({ ...(await orig<object>()), useOwnerMayApproveOwn: () => false }))
+vi.mock('@/features/home-inbox/api', () => ({ useListingIssues: () => ({ isPending: false, data: [] }) }))
 vi.mock('./list-on', () => ({ ListOnButton: () => null }))
 vi.mock('@/features/listing-health/health-link', () => ({ HealthLink: () => null }))
 // The real ProfitLink on a mocked switch (V2 Week 4).
@@ -65,6 +68,7 @@ afterEach(() => {
   s.profit = false
   s.history = null
   s.content = null
+  s.versions = []
 })
 
 const hero = () => screen.getByTestId('live-hero').textContent ?? ''
@@ -108,9 +112,19 @@ describe('How this listing was written: only what the history proves', () => {
   }
 
   it('Kuinn wrote it: says so, also after an edit by the team', () => {
-    expect(did([])).toContain('Kuinn wrote the title, 2 bullets and the description')
+    expect(did([])).toContain('Kuinn wrote the title, 2 key features and the description')
     cleanup()
     expect(did(['listing.edited'])).toContain('Kuinn wrote the first draft. Your team made the last change to this text')
+  })
+
+  it('a fix by Kuinn after an edit by the team: the last change is Kuinn’s, which the history does not say', () => {
+    s.versions = [
+      { id: 'v1', version: 3, origin: 'regeneration', written_by: 'kuinn' },
+      { id: 'v0', version: 2, origin: 'edit', written_by: 'person' },
+    ]
+    const text = did(['listing.fix_requested', 'listing.edited'])
+    expect(text).toContain('Kuinn wrote the first draft. Kuinn made the last change to this text')
+    expect(text).not.toContain('Your team made the last change')
   })
 
   it('brought in from Amazon: never says Kuinn wrote or chose the text', () => {

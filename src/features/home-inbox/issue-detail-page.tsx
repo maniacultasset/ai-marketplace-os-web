@@ -62,6 +62,7 @@ import {
   issueTrailLink,
   isCategoryIssue,
   issueTitle,
+  notBuyableIssue,
   plural,
   retriesStopped,
 } from './model'
@@ -118,7 +119,8 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   // Only once the attempts have loaded: the banner lands with them, in the same paint.
   const stopped = submissions.isPending ? null : retriesStopped(submissions.rows, issue)
   const marketplace = MARKETPLACE_LABEL[issue.marketplace]
-  const chip = l ? listingChip(l, chipCtx) : null
+  // Reported live, but an open issue here says buyers cannot buy it: never a plain "Live".
+  const chip = l ? listingChip(l.marketplace_state === 'live' && notBuyableIssue(issues.data) ? { ...l, marketplace_state: 'inactive' } : l, chipCtx) : null
   // The head paints once: title, SKU line and chip together. Until the listing (and then its
   // product) has answered, each slot holds a skeleton of its own size. "<Marketplace> listing"
   // is only the fallback when one of those reads failed.
