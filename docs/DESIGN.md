@@ -68,7 +68,8 @@ focus ring, text at 4.5:1 or more, and status chips with a glyph plus a word.
 |---|---|---|
 | Raised sm | `shadow-raised-sm` (or `raised` utility = surface + hairline + shadow) | Buttons (secondary, danger), brand switcher, active nav tile, icon tiles, monogram tiles, the "what Kuinn is doing" card, chips that are controls |
 | Raised md | `shadow-raised-md` | Cards (`LaCard`, `Card`), DataTable container, mobile row cards |
-| Raised lg | `shadow-raised-lg` | Floating things: popover, dropdown, select list, dialog, alert dialog, sheet, toast, `BulkBar`, `StickyActions` on desktop |
+| Raised lg | `shadow-raised-lg` | Floating things on the page: popover, dropdown, select list, toast, `BulkBar`, `StickyActions` on desktop |
+| Overlay | `shadow-overlay` | A box on the dark page cover: dialog, alert dialog, sheet. Raised lg without its light part, which would glow there |
 | Raised up | `shadow-raised-up` | Bars pinned to the bottom edge (`FooterBar`, `StickyActions` on mobile) |
 | Raised brand / warn | `shadow-raised-brand`, `shadow-raised-warn` | Filled primary and warn buttons, logo mark, avatar, checked checkbox, current stepper dot |
 | Inset sm / md | `shadow-inset-sm`, `shadow-inset-md`; utilities `inset-field` (field fill + strong hairline + inset) and `inset-track` | Inputs, textareas, select triggers, top-bar search, segmented and progress tracks, switch track, unchecked checkbox, todo stepper dot |
