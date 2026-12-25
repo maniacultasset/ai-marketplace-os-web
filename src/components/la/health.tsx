@@ -294,13 +294,13 @@ export function ScanScoreLine({
   // No number under "Not enough data" (or a band this build does not know): it would read as earned.
   const showScore = score !== null && coverage !== null && !!summary.confidence && !isUngraded(summary.band)
   return (
-    <span className={cn('flex flex-col items-end gap-0.5 text-right', className)} data-testid="scan-score-line">
+    <span className={cn('flex flex-col items-start gap-0.5 text-left', className)} data-testid="scan-score-line">
       <span className="flex items-center gap-1.5">
         <span className="text-caption text-ink-3">Overall:</span>
         <BandChip band={summary.band} />
       </span>
       {showScore ? (
-        <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-caption text-ink-2">
+        <span className="flex flex-wrap items-center justify-start gap-x-1.5 text-caption text-ink-2">
           <span className="font-semibold text-ink tabular-nums">Health score {score}</span>
           {isProvisional(summary.confidence) ? <ProvisionalTag /> : null}
           {/* no leading separator: this part wraps to its own line in the narrow history column */}

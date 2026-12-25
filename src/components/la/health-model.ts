@@ -335,6 +335,7 @@ const ENGINE_SENTENCE: Record<string, string> = {
  * An issue's recommendation as the seller reads it. A leading "Fix what fails A01:" goes when the
  * code is a check this build names (the card and the banner already say which check it is); any other
  * code stays, so nothing is hidden by a guess. Field keys lose their underscores, MRP is in capitals.
+ * A field the category's template asks for reads as what to add, never as a "mapping".
  */
 export function recommendationText(text: string): string {
   const own = lookup<string | null>(ENGINE_SENTENCE, text.trim(), null)
@@ -342,6 +343,8 @@ export function recommendationText(text: string): string {
   const m = /^Fix what fails ([A-Z]\d{2}):\s*(\S[\s\S]*)$/.exec(text)
   const said = m && Object.hasOwn(HEALTH_CHECK_NAME, m[1]!) ? m[2]! : text
   const plain = withAcronyms(said.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (key) => key.replace(/_/g, ' ')))
+  const asked = /^(.+) is required by the (Amazon|Flipkart) category mapping\.$/.exec(plain)
+  if (asked) return `Add the ${asked[1]!.replace(/\b[A-Z](?=[a-z])/g, (c) => c.toLowerCase())}. ${asked[2]} needs it for this category.`
   return plain ? plain[0]!.toUpperCase() + plain.slice(1) : text
 }
 

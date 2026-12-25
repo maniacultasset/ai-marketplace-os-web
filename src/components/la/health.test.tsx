@@ -367,6 +367,8 @@ describe('ScanScoreLine', () => {
     expect(line.textContent).toContain('Health score 85')
     expect(line.textContent).toContain('Rough score')
     expect(line.textContent).toContain('80% of checks · Low confidence')
+    // One left edge: the band and the number under it never sit at two sides of the cell.
+    expect(line.outerHTML).not.toMatch(/items-end|justify-end|text-right/)
   })
 
   it('never shows the number without coverage and confidence', () => {
@@ -434,6 +436,18 @@ describe('IssueCard', () => {
   ])('says an engine sentence to the seller, also from a stored report: %s', (stored, said) => {
     expect(recommendationText(stored)).toBe(said)
     expect(recommendationText(` ${stored} `)).toBe(said)
+  })
+
+  it.each([
+    ['Fabric type is required by the Amazon category mapping.', 'Add the fabric type. Amazon needs it for this category.'],
+    ['HSN code is required by the Flipkart category mapping.', 'Add the HSN code. Flipkart needs it for this category.'],
+    ['mrp is required by the Amazon category mapping.', 'Add the MRP. Amazon needs it for this category.'],
+    ['Fix what fails A01: fabric_type is required by the Amazon category mapping.', 'Add the fabric type. Amazon needs it for this category.'],
+    // Only that sentence, whole: anything else stays as it is.
+    ['Fabric type is required by the Myntra category mapping.', 'Fabric type is required by the Myntra category mapping.'],
+    ['Fabric type is required by the Amazon category mapping. Ask the seller.', 'Fabric type is required by the Amazon category mapping. Ask the seller.'],
+  ])('says what to add, not that a mapping asks for it: %s', (stored, said) => {
+    expect(recommendationText(stored)).toBe(said)
   })
 
   it('says Kuinn can fix it only when Fix with Kuinn rewrites it, and else sends the seller to the Inbox', () => {
