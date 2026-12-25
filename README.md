@@ -266,8 +266,10 @@ backend's API and worker restarted between them, cover every test but one:
   refuses and one it cannot write a listing for, both named with their reason; the count moving while
   the server writes; then the product fixed on its page and only the failed row retried. It connects no
   marketplace and deletes its 120 products at the end.
-- The stub engine sends no keywords yet, so `v2-keywords.spec.ts` ends on "No keywords yet"; it checks
-  the groups as soon as the API returns a set.
+- `v2-keywords.spec.ts` adds terms from the set the stub engine's scan leaves. Its test for full search
+  terms also needs `E2E_BACKEND_DIR` and an exported `ALEMBIC_DATABASE_URL` on this machine: it stores
+  the byte limit a fresh database does not have (`tests/e2e/v2-search-limit.ts`). Without them it is a
+  named skip.
 
 Sign in with Google has unit tests for every state (`src/features/google/*.test.ts*`). A Playwright
 spec needs the backend's fake Google provider (served next to the fake marketplace) and is not

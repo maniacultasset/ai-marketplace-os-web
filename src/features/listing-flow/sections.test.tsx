@@ -122,7 +122,7 @@ describe('Section cards', () => {
     for (const s of ['title', 'bullets', 'description', 'keywords', 'attributes']) expect(screen.getByTestId(`section-${s}`)).toBeTruthy()
     expect(screen.getByTestId('section-title-count').textContent).toBe('16 / 200')
     expect(screen.getByTestId('section-bullets-count').textContent).toBe('2 / 5')
-    expect(screen.getByTestId('section-keywords-count').textContent).toBe('12 / 250 bytes')
+    expect(screen.getByTestId('section-keywords-count').textContent).toBe('18 / 250 bytes')
     expect(screen.getByTestId('section-attributes-count').textContent).toBe('3 values · 1 required missing')
   })
 
@@ -309,7 +309,45 @@ describe('Section cards', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('saves search terms and backend keywords, and counts the backend bytes', async () => {
+  it('counts search terms and backend keywords as the one value the marketplace gets', async () => {
+    const words = (search_terms: string[], hidden_terms: string[] = []) => listing({}, { keywords: { search_terms, hidden_terms } })
+    const count = () => screen.getByTestId('section-keywords-count').textContent
+    show(words(['kurta']))
+    expect(count()).toBe('5 / 250 bytes')
+    cleanup()
+    show(words(['kurta', 'linen'], [' Kurta ', 'ethnic']))
+    expect(count()).toBe('18 / 250 bytes')
+    // It follows the search terms while they are edited.
+    await userEvent.click(screen.getByTestId('section-keywords-edit'))
+    await userEvent.clear(screen.getByTestId('section-keywords-search'))
+    expect(count()).toBe('12 / 250 bytes')
+    cleanup()
+    // Three bytes per Hindi letter.
+    show(words(['कुर्ता']))
+    expect(count()).toBe('18 / 250 bytes')
+  })
+
+  it('warns when search terms alone, or both lists together, are over the byte limit', () => {
+    const words = (search_terms: string[], hidden_terms: string[] = []) => listing({}, { keywords: { search_terms, hidden_terms } })
+    const warning = () => screen.queryByTestId('section-keywords-warning')?.textContent
+    show(words(['a'.repeat(120), 'b'.repeat(130)]))
+    expect(warning()).toContain('Amazon allows 250 bytes of search terms and backend keywords together.')
+    cleanup()
+    show(words(['a'.repeat(120)], ['b'.repeat(130)]))
+    expect(warning()).toContain('Amazon allows 250 bytes')
+    cleanup()
+    show(words(['a'.repeat(120)], ['b'.repeat(129)]))
+    expect(warning()).toBeUndefined()
+    cleanup()
+    // Kuinn's own check counts a repeat inside the backend list, so that still warns.
+    show(words([], ['a'.repeat(130), 'A'.repeat(130)]))
+    expect(warning()).toContain('Amazon allows 250 bytes of backend keywords.')
+    cleanup()
+    show(words(['a'.repeat(120), 'b'.repeat(130)]), [], {}, null)
+    expect(warning()).toBeUndefined()
+  })
+
+  it('saves search terms and backend keywords, and counts the bytes of both', async () => {
     show(listing())
     await userEvent.click(screen.getByTestId('section-keywords-edit'))
     const hidden = screen.getByTestId('section-keywords-hidden')

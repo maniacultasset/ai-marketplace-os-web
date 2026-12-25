@@ -6,7 +6,9 @@
  * term with its relevance and where it comes from (no search volumes), the coverage map, a notice
  * when the listing changed after the scan, and "Add to search terms" for the strong and good
  * matches. An apply is a seller edit: one new version that another person approves, or the owner while
- * owner approval is on. Below lg a bar at the bottom carries the count and the button.
+ * owner approval is on. How full the marketplace's search terms are shows where terms are picked, and
+ * picks that do not fit are said before the click. Below lg a bar at the bottom carries the count and
+ * the button.
  * Behind GET /tenants/me `capabilities.keywords_enabled`; a 501 or 404 read hides the screen.
  */
 import { Link } from '@tanstack/react-router'
@@ -14,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
-import { Banner, CardHead, LaCard } from '@/components/la'
+import { Banner, CardHead, Icon, LaCard, ProgressBar } from '@/components/la'
 import { FooterBar } from '@/components/la/footer-bar'
 import { CHIP_TONE } from '@/components/la/status-chip'
 import { EmptyState } from '@/components/states/empty-state'
@@ -41,28 +43,82 @@ import {
   clusterName,
   coverageRows,
   MAX_APPLY_TERMS,
+  mayRefuseEdit,
   NOT_USED,
   PLACEMENT_NAME,
   PLACEMENTS,
   pickableTerms,
   relevanceMeta,
+  searchSpace,
   skipReason,
   sourceLabel,
   termAt,
   type KeywordApplyOut,
   type KeywordSet,
   type KeywordTerm,
+  type ListingStatus,
+  type SearchSpaceView,
+  type SpaceProblem,
 } from './model'
+
+/** The Search terms card on Review, where a seller removes some. */
+const TERMS_CARD = 'section-keywords'
+
+/** A glyph and a word, so a status never rests on its colour alone. */
+function GlyphChip({ glyph, label, tone, ...rest }: { glyph: string; label: string; tone: keyof typeof CHIP_TONE; 'data-relevance'?: string }) {
+  return (
+    <span {...rest} className={cn('inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold whitespace-nowrap', CHIP_TONE[tone])}>
+      <span aria-hidden className="text-[10px] leading-none">
+        {glyph}
+      </span>
+      {label}
+    </span>
+  )
+}
 
 function RelevanceChip({ relevance }: { relevance: string }) {
   const m = relevanceMeta(relevance)
+  return <GlyphChip data-relevance={relevance} glyph={m.glyph} label={m.label} tone={m.tone} />
+}
+
+function ReviewLink({ listingId, at = 'terms' }: { listingId: string; at?: 'terms' | 'page' }) {
   return (
-    <span data-relevance={relevance} className={cn('inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full border px-[9px] text-caption font-semibold whitespace-nowrap', CHIP_TONE[m.tone])}>
-      <span aria-hidden className="text-[10px] leading-none">
-        {m.glyph}
-      </span>
-      {m.label}
-    </span>
+    <Link to="/listings/$listingId/review" params={{ listingId }} hash={at === 'terms' ? TERMS_CARD : undefined} className="hit-area inline-block font-semibold underline underline-offset-2">
+      Open Review
+    </Link>
+  )
+}
+
+/** Why no more terms, or not these ones, fit, and what to do about it. */
+function SpaceProblemNote({ problem, listingId, id, className }: { problem: SpaceProblem; listingId: string; id?: string; className?: string }) {
+  return (
+    <div id={id} className={cn('flex items-start gap-2 text-small text-attention-ink', className)} data-testid="space-problem">
+      <Icon name="alert" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
+      <div className="min-w-0">
+        <p className="font-semibold">{problem.title}</p>
+        <p>{problem.line}</p>
+        <p className="mt-1">
+          <ReviewLink listingId={listingId} />
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** How full the marketplace's search terms are, by the server's own count. */
+function SearchSpaceMeter({ view, mp, picks }: { view: SearchSpaceView; mp: string; picks: number }) {
+  return (
+    <div data-testid="search-space">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="text-small font-semibold text-ink">{mp} search terms</p>
+        <GlyphChip {...view.chip} />
+      </div>
+      <ProgressBar className="mt-2" value={view.limit > 0 ? view.used / view.limit : 1} label={`${mp} search terms used`} />
+      <p className="mt-2 text-small text-ink-2 tabular-nums">
+        {view.used} of {view.limit} bytes used{view.withChosen !== null ? `, ${view.withChosen} with your ${picks === 1 ? 'pick' : 'picks'}` : ''}
+      </p>
+      <p className="text-caption text-ink-3">{mp} limits search terms and backend keywords together. An English letter uses 1 byte, a Hindi letter or sign uses 3.</p>
+    </div>
   )
 }
 
@@ -87,7 +143,7 @@ function TermRow({
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2.5 last:border-b-0" data-testid="keyword-term">
       {selectable ? (
-        <Checkbox id={id} checked={checked} disabled={locked || (!checked && full)} onCheckedChange={onToggle} aria-label={term.term} />
+        <Checkbox id={id} className="after:-inset-[15px]" checked={checked} disabled={locked || (!checked && full)} onCheckedChange={onToggle} aria-label={term.term} />
       ) : (
         <span aria-hidden className="size-[18px] shrink-0" />
       )}
@@ -209,18 +265,23 @@ function ApplyOutcome({ out, listingId, ownApproval }: { out: KeywordApplyOut; l
   )
 }
 
-function ApplyError({ error }: { error: unknown }) {
+function ApplyError({ error, listingId, status }: { error: unknown; listingId: string; status?: ListingStatus }) {
   if (isNotImplemented(error))
     return (
       <Banner tone="neutral" role="status" title="Adding terms is not available yet" data-testid="apply-not-available">
         Nothing was changed.
       </Banner>
     )
-  const calm = applyRefusal(error)
+  const calm = applyRefusal(error, status)
   if (calm)
     return (
       <Banner tone="attention" role="status" title={calm.title} data-testid={calm.testId}>
-        {calm.line}
+        <p>{calm.line}</p>
+        {calm.review ? (
+          <p className="mt-2">
+            <ReviewLink listingId={listingId} at={calm.review} />
+          </p>
+        ) : null}
       </Banner>
     )
   return (
@@ -297,10 +358,13 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
         onError: (e) => {
           // Any conflict means the next try is a new intent; a stale read is read again.
           if (isApiError(e) && (e.status === 409 || e.type === 'IDEMPOTENCY_KEY_REUSED')) intent.reset()
-          if (isApiError(e) && e.type === 'STALE_VERSION') {
+          // No room for them after all: the numbers on the page are old, so both are read again too.
+          if (isApiError(e) && (e.type === 'STALE_VERSION' || applyRefusal(e)?.testId === 'apply-no-room')) {
             void read.refetch()
             void listing.refetch()
           }
+          // The listing moved since the page loaded: what to say depends on where it is now.
+          if (isApiError(e) && e.type === 'INVALID_STATUS_TRANSITION') void listing.refetch()
         },
       },
     )
@@ -334,6 +398,20 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
 
   const detail = listing.data?.data
   const title = detail?.content?.content?.title
+  const mp = detail ? mpName(detail.marketplace) : ''
+  const own = detail?.content?.keywords
+  const space = canApply
+    ? searchSpace({
+        space: read.data?.search_terms_space,
+        mp,
+        chosen: selectable.filter((p) => chosen.includes(p.key)).map((p) => p.term),
+        pickable: selectable.map((p) => p.term),
+        present: [...(own?.search_terms ?? []), ...(own?.hidden_terms ?? [])],
+      })
+    : null
+  const problem = space?.problem ?? null
+  const misfit = problem?.blocks === true
+  const foundNone = read.data?.scanned_without_keywords === true
   const choice = `${chosen.length ? `${chosen.length} of ${MAX_APPLY_TERMS} chosen` : 'Pick terms from the groups.'}${full ? ' That is the most you can add at once.' : ''}`
   const applyLabel = (
     <>
@@ -360,7 +438,8 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
         <div className="flex flex-col gap-4">
           {read.isPending || listing.isPending ? (
             <KeywordsSkeleton />
-          ) : read.error ? (
+          ) : read.error && (!read.data || isNotImplemented(read.error)) ? (
+            // A later read that fails keeps the loaded keywords and the choice; a 501 still hides them.
             isNotImplemented(read.error) ? (
               <LaCard pad="none">
                 <NotAvailableYet title="Keywords are not available yet" description="Your listings keep the search terms they have." />
@@ -370,6 +449,21 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                 <ErrorState error={read.error} title="Couldn’t load the keywords" onRetry={() => void read.refetch()} />
               </LaCard>
             )
+          ) : !set && foundNone ? (
+            <LaCard pad="none" data-testid="keywords-none-found">
+              <EmptyState
+                icon="search"
+                title="No keywords found for this listing"
+                description="Kuinn scanned it and found none. A wrong category can cause this. Check it on the product. Scanning the same text again will normally not help. If the listing changes, scan it again."
+                actions={
+                  <Button variant="secondary" size="sm" className="max-lg:h-11" asChild>
+                    <Link to="/listings/$listingId/health" params={{ listingId }}>
+                      Go to listing health
+                    </Link>
+                  </Button>
+                }
+              />
+            </LaCard>
           ) : !set ? (
             <LaCard pad="none" data-testid="keywords-empty">
               <EmptyState
@@ -389,13 +483,31 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
             <>
               {set.stale ? (
                 <Banner tone="attention" role="status" title="The listing changed after this scan" data-testid="keywords-stale">
-                  These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.
+                  {foundNone
+                    ? 'These keywords were found on an older version. A scan of the new text found no keywords, so scanning it again will normally not help. A wrong category can cause this. Check it on the product. You can still add terms from this set.'
+                    : 'These keywords were found on an older version. Scan the listing again on the Listing health page for a fresh set; you can still add terms from this one.'}
+                </Banner>
+              ) : null}
+              {detail && canApply && versionId && mayRefuseEdit(detail) && !apply.error ? (
+                <Banner tone="attention" role="status" title="New terms may be refused" data-testid="apply-may-be-refused">
+                  <p>Something is holding this listing back. Fix it on Review first, or adding terms may not work.</p>
+                  <p className="mt-2">
+                    <ReviewLink listingId={listingId} at="page" />
+                  </p>
                 </Banner>
               ) : null}
               <div ref={answer} className="flex scroll-mt-4 flex-col gap-4 empty:hidden">
                 {result ? <ApplyOutcome out={result} listingId={listingId} ownApproval={ownApproval} /> : null}
-                {apply.error ? <ApplyError error={apply.error} /> : null}
+                {apply.error ? <ApplyError error={apply.error} listingId={listingId} status={detail?.status} /> : null}
               </div>
+              {/* Below lg the panel sits under the groups, so how full the terms are shows before them. */}
+              {space ? (
+                <LaCard className="lg:hidden" data-testid="space-on-phone">
+                  <SearchSpaceMeter view={space} mp={mp} picks={chosen.length} />
+                  {/* Once a term is chosen the bar at the bottom says it. */}
+                  {problem && !chosen.length ? <SpaceProblemNote problem={problem} listingId={listingId} className="mt-3" /> : null}
+                </LaCard>
+              ) : null}
               <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
                 <div className="flex min-w-0 flex-col gap-4">
                   {set.clusters.length ? (
@@ -436,18 +548,32 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                 </div>
                 <div className="flex min-w-0 flex-col gap-4">
                   <LaCard data-testid="apply-panel">
-                    <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s hidden search terms." />
+                    <CardHead title="Add to search terms" sub="Strong and good matches can be added to the listing’s search terms." />
                     {canApply && !versionId ? (
                       <p className="mt-3 text-small text-ink-2" data-testid="apply-no-draft">
                         The listing has no draft to add terms to yet.
                       </p>
                     ) : canApply ? (
                       <>
+                        {space ? (
+                          <div className="mt-4 max-lg:hidden" data-testid="space-in-panel">
+                            <SearchSpaceMeter view={space} mp={mp} picks={chosen.length} />
+                          </div>
+                        ) : null}
                         {/* Below lg the bar at the bottom takes both over once a term is chosen. */}
                         <p className={cn('mt-3 text-small text-ink-2', chosen.length && 'max-lg:hidden')} aria-live="polite">
                           {choice}
                         </p>
-                        <Button className={cn('mt-3', chosen.length && 'max-lg:hidden')} onClick={submit} disabled={!chosen.length || !versionId || apply.isPending} data-testid="apply-keywords">
+                        <div className="max-lg:hidden" aria-live="polite">
+                          {problem ? <SpaceProblemNote problem={problem} listingId={listingId} id="space-problem" className="mt-3" /> : null}
+                        </div>
+                        <Button
+                          className={cn('mt-3', chosen.length && 'max-lg:hidden')}
+                          onClick={submit}
+                          disabled={!chosen.length || !versionId || misfit || apply.isPending}
+                          aria-describedby={problem ? 'space-problem' : undefined}
+                          data-testid="apply-keywords"
+                        >
                           {applyLabel}
                         </Button>
                         <p className="mt-3 text-caption text-ink-3">{applyNote(ownApproval)}</p>
@@ -468,8 +594,16 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
       </Page>
       {chosen.length ? (
         <div className="contents lg:hidden" data-testid="apply-bar">
-          <FooterBar status={choice}>
-            <Button onClick={submit} disabled={!versionId || apply.isPending}>
+          <FooterBar
+            statusRow={misfit}
+            status={
+              <>
+                <p>{choice}</p>
+                {problem && misfit ? <SpaceProblemNote problem={problem} listingId={listingId} className="mt-1" /> : null}
+              </>
+            }
+          >
+            <Button className="h-11" onClick={submit} disabled={!versionId || misfit || apply.isPending}>
               {applyLabel}
             </Button>
           </FooterBar>

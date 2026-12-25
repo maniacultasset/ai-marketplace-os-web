@@ -65,7 +65,7 @@ export interface SectionLimits {
   bullets: number | null
   bullet: number | null
   description: number | null
-  /** Amazon's backend keywords: every term joined by single spaces, in UTF-8 bytes. */
+  /** Amazon's search terms and backend keywords together (`submittedKeywords`), in UTF-8 bytes. */
   hiddenBytes: number | null
 }
 
@@ -157,7 +157,7 @@ export function sectionRules(section: Exclude<Section, 'attributes'>, req: Listi
     add(fieldRules(req, 'keywords.search_terms'), 'Search terms', 'terms')
     const hidden = fieldRules(req, 'keywords.hidden_terms')
     if (hidden?.max_bytes) {
-      lines.push(`Backend keywords: up to ${fmt(hidden.max_bytes)} bytes in all, counted with one space between terms.`)
+      lines.push(`Search terms and backend keywords: up to ${fmt(hidden.max_bytes)} bytes in all, counted with one space between terms.`)
       lines.push(...(hidden.rules ?? []))
       if (hidden.banned_count) banned.push({ label: 'Not allowed in backend keywords', terms: hidden.banned_terms ?? [], count: hidden.banned_count })
     } else add(hidden, 'Backend keywords', 'terms')
@@ -281,6 +281,25 @@ export function bulletIndex(field: string | null | undefined): number | null {
 }
 
 export const utf8Bytes = (text: string) => new TextEncoder().encode(text).length
+
+/**
+ * The form the server compares two terms by (backend `keyword_key`: NFKC, trimmed, case folded),
+ * so `Linen` and ` linen ` are one term.
+ */
+export const keywordKey = (term: string) => term.normalize('NFKC').trim().toLowerCase()
+
+/**
+ * The one value the marketplace gets for both lists (backend `submitted_keywords`): the search then
+ * the backend terms, trimmed, a repeat sent once in its first spelling, joined by one space.
+ */
+export function submittedKeywords(search: readonly string[], hidden: readonly string[]): string {
+  const sent = new Map<string, string>()
+  for (const term of [...search, ...hidden]) {
+    const key = keywordKey(term)
+    if (key && !sent.has(key)) sent.set(key, term.trim())
+  }
+  return [...sent.values()].join(' ')
+}
 
 /** Terms from a textarea: one per line or comma, trimmed, blanks dropped. */
 export const splitTerms = (text: string) =>

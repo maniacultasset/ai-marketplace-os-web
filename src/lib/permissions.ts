@@ -101,6 +101,7 @@ export const OP_ACTION = {
   'POST /products/{product_id}/archive': 'settings:manage',
   'POST /products/{product_id}/unarchive': 'settings:manage',
   'POST /products/bulk-delete': 'settings:manage',
+  'GET /imports': 'tenant:read',
   'GET /imports/{import_id}': 'tenant:read',
   'GET /imports/{import_id}/rows': 'tenant:read',
   'POST /imports/{import_id}/rows/retry': 'product:import',
