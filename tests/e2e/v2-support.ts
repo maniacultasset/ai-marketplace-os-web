@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
 import type { APIRequestContext, Browser, Page } from '@playwright/test'
+import { SHOTS_DIR } from './env'
 import { apiLogin, expect, loginAs } from './fixtures'
 
 /**
@@ -128,6 +130,19 @@ export const PHONE = { width: 360, height: 800 }
 
 export async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+}
+
+const DESKTOP = { width: 1280, height: 1600 } // tall: the page scrolls inside the frame, and a picture should show it all
+
+/** The step fits a phone; with E2E_SHOTS_DIR it is also photographed at both widths. */
+export async function look(page: Page, name: string) {
+  const before = page.viewportSize()!
+  for (const size of [PHONE, DESKTOP]) {
+    await page.setViewportSize(size)
+    await expect(() => expectNoSidewaysScroll(page)).toPass({ timeout: 5_000 })
+    if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, `${name}-${size.width}.png`), fullPage: true })
+  }
+  await page.setViewportSize(before)
 }
 
 /** Another member looks at `path` on a small phone, in a browser session of their own. */

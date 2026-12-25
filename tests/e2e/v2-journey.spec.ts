@@ -1,9 +1,7 @@
-import path from 'node:path'
 import type { APIRequestContext, Browser, Page } from '@playwright/test'
-import { SHOTS_DIR } from './env'
 import { expect, loginAs, test, USERS } from './fixtures'
 import { addPhotos, body, connectAmazon, disconnectAmazon, fakeControl, keyed, LIVE_SKU_PREFIX, noLiveListingReason, READY_FACTS, readyProduct } from './v2-live'
-import { auth, expectNoAlert, expectNoSidewaysScroll, PHONE, RUN, session, V2, waitForJob, watchApi, type Listing, type PageBody } from './v2-support'
+import { auth, expectNoAlert, look, RUN, session, V2, waitForJob, watchApi, type Listing, type PageBody } from './v2-support'
 import { xlsx, XLSX_MIME } from './xlsx'
 
 /**
@@ -34,7 +32,6 @@ import { xlsx, XLSX_MIME } from './xlsx'
 
 const OPERATOR = USERS.acme.operator
 const REVIEWER = USERS.acme.reviewer
-const DESKTOP = { width: 1280, height: 1600 } // tall: the page scrolls inside the frame, and a picture should show it all
 const FIFTY = 50
 /** What the fake marketplace says to a brand that needs approval first. */
 const BRAND_REFUSAL = 'You need approval to list products of this brand.'
@@ -43,17 +40,6 @@ const BRAND_REFUSAL = 'You need approval to list products of this brand.'
 let pass = ''
 const skuOf = (name: string) => `${LIVE_SKU_PREFIX}${RUN}-${pass}-${name}`
 const titleOf = (name: string) => `Journey ${pass} ${name} Kurta Set`
-
-/** The step fits a phone; with E2E_SHOTS_DIR it is also photographed at both widths. */
-async function look(page: Page, name: string) {
-  const before = page.viewportSize()!
-  for (const size of [PHONE, DESKTOP]) {
-    await page.setViewportSize(size)
-    await expect(() => expectNoSidewaysScroll(page)).toPass({ timeout: 5_000 })
-    if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, `${name}-${size.width}.png`), fullPage: true })
-  }
-  await page.setViewportSize(before)
-}
 
 /** Another member at their own browser, signed in and on `to`. */
 async function memberAt(browser: Browser, email: string, to: string) {
