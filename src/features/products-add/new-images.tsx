@@ -8,7 +8,8 @@
  * The Front image goes straight to the store under a minted product id (`stageImageForNewProduct`)
  * and is attached in the same POST /products. Other images wait in the browser and upload right
  * after the save (`uploadImage`), because the backend can attach only one image before the
- * product exists. Files are never kept in the draft, and the section says so.
+ * product exists. Files are never in the browser's draft: they stay in this tab's memory until the
+ * product is saved (./kept-photos.ts), a reload loses them, and the section says so.
  */
 import { Fragment, useState } from 'react'
 import { useDropzone, type FileRejection } from 'react-dropzone'
@@ -196,7 +197,7 @@ export function NewProductImages({
 
       <p className="flex items-start gap-1.5 text-caption text-ink-3">
         <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
-        {IMAGE_FILES_LINE}, checked against Amazon and Flipkart rules. Photos are not kept in the draft: if you leave before saving, add them again.
+        {IMAGE_FILES_LINE}, checked against Amazon and Flipkart rules. Photos stay while Kuinn is open in this tab. If you reload or close it before saving, add them again.
       </p>
     </div>
   )
