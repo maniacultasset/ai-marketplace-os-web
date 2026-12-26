@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Icon } from '@/components/la/icons'
+import { SupportDetails } from '@/components/la/support-details'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -41,11 +42,7 @@ function ImportReportPage() {
         headerSlot={(actions) => (
           <PageHeader
             title={entry?.filename ?? 'Upload report'}
-            description={
-              <>
-                Reference for support: <span className="font-mono text-small">{importId}</span>
-              </>
-            }
+            description="What happened to each row of the file"
             breadcrumbs={[{ label: 'Uploads', to: '/imports' }, { label: entry?.filename ?? 'Report' }]}
             actions={
               <>
@@ -63,6 +60,7 @@ function ImportReportPage() {
           />
         )}
       />
+      <SupportDetails className="mt-6" rows={[{ label: 'Upload ID', value: importId, copy: 'upload ID' }]} />
     </Page>
   )
 }

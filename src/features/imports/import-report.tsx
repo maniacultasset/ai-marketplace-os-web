@@ -236,16 +236,8 @@ export function ImportReportView({
             }
           />
         ) : (
-          <p
-            className="flex items-start gap-2.5 rounded-lg border border-brand-line bg-brand-bg px-3.5 py-2.5 text-sm"
-            data-testid="report-watch"
-            data-settled={report.settled ? 'true' : 'false'}
-          >
-            <Icon name="info" size={16} className="mt-0.5 shrink-0 text-brand" />
-            <span>
-              Live progress isn't available here: this upload was started from another browser.
-              {report.settled ? ' The counts below have stopped changing.' : ' The counts below refresh every few seconds.'}
-            </span>
+          <p className="text-small text-ink-2" data-testid="report-watch" data-settled={report.settled ? 'true' : 'false'}>
+            {report.settled ? 'The counts below have stopped changing.' : 'The counts below refresh every few seconds.'}
           </p>
         )}
 

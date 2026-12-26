@@ -100,7 +100,10 @@ describe('ProductImagesCard per colour', () => {
     const rows = screen.getAllByTestId('image-row')
     expect(rows).toHaveLength(2)
     for (const r of rows) {
-      expect(within(r).getByTestId('image-file-name').textContent).toBe('Front photo')
+      expect(within(r).getByTestId('image-title').textContent).toBe('Front')
+      // Only this visit's own upload has a file name to show; the view is not said twice.
+      expect(within(r).queryByTestId('image-file-name')).toBeNull()
+      expect(r.textContent).not.toContain('Front photo')
       expect(r.textContent).not.toContain('/images/')
       expect(r.innerHTML).not.toContain(`${T}/${P}`)
     }

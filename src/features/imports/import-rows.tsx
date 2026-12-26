@@ -32,7 +32,7 @@ export type RowsTab = 'all' | 'failed' | 'imported'
 
 const PRODUCT_ROUTE = '/products/$productId'
 
-function ProductCell({ productId }: { productId: string | null | undefined }) {
+function ProductCell({ productId, sku }: { productId: string | null | undefined; sku?: string | null }) {
   const exists = useRouteExists()
   if (!productId) return <span className="text-muted-foreground">—</span>
   const short = `${productId.slice(0, 8)}…`
@@ -47,11 +47,11 @@ function ProductCell({ productId }: { productId: string | null | undefined }) {
     <Link
       to={PRODUCT_ROUTE as never}
       params={{ productId } as never}
-      className="inline-flex items-center gap-0.5 font-mono text-xs text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-      title={productId}
+      className="inline-flex items-center gap-0.5 whitespace-nowrap text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+      aria-label={sku ? `Open product ${sku}` : undefined}
       data-testid="row-product-link"
     >
-      {short}
+      Open product
       <Icon name="chev" size={14} className="-rotate-90" />
     </Link>
   )
@@ -253,7 +253,7 @@ const baseColumns = col.columns([
   col.accessor('product_id', {
     header: 'Product',
     meta: { className: 'w-32' },
-    cell: (c) => <ProductCell productId={c.getValue()} />,
+    cell: (c) => <ProductCell productId={c.getValue()} sku={c.row.original.sku} />,
   }),
   col.display({
     id: 'issues',
