@@ -12,7 +12,7 @@
  */
 import type { JobEnvelope } from '@/api/types'
 import type { Listing } from '@/features/listings/model'
-import { needsYourInfo, waitingLine, waitsForFormat } from '@/lib/listing-chip'
+import { onlyWaitsForFormat } from '@/lib/listing-chip'
 import { WAITING_TO_START } from '@/lib/waiting'
 
 export type StepId = 'understand' | 'write' | 'check' | 'approve' | 'submit' | 'live'
@@ -123,8 +123,8 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
   if (!listing) return upTo('understand', 'todo')
   const reason = listing.status_reason ?? null
   const ms = listing.marketplace_state
-  // Written and checked, and nobody can approve it until the marketplace's format is there.
-  if (waitsForFormat(listing)) return withSub(upTo('approve', needsYourInfo(listing) ? 'needs-you' : 'todo', waitingLine(listing.marketplace)), 'check', checkSub)
+  // Written and checked, and nobody can approve it until the marketplace's format is there: the page's banner says so.
+  if (onlyWaitsForFormat(listing)) return withSub(upTo('approve', 'todo'), 'check', checkSub)
 
   switch (listing.status) {
     case 'created':

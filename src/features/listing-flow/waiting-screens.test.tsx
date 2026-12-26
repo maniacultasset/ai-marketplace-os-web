@@ -65,6 +65,7 @@ function open(path: string, listing: Record<string, unknown> = draft, errors: un
     'GET /rules': () => json(200, page([])),
     'GET /issues': () => json(200, page([])),
     'GET /tasks': () => json(200, page([])),
+    'GET /jobs/j1': () => json(200, { job_id: 'j1', kind: 'listing_generate', status: 'succeeded', stage: null, attempt: 1, max_attempts: 3, listing_id: 'l1', product_id: 'p1', queued_at: AT, started_at: AT, finished_at: AT, error: null }),
   })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [path] }), context: { queryClient } })
   render(
@@ -139,6 +140,14 @@ describe('a draft that waits for the marketplace’s format', () => {
     open('/products')
     await waitFor(() => expect(screen.getAllByTestId('waiting-line').length).toBeGreaterThan(0), wait)
     expect(text()).toContain('Tank tops')
+    expect(text()).not.toMatch(HIDDEN)
+  })
+
+  it('The run page: the line once, and no word of approving', async () => {
+    open('/runs/j1')
+    expect((await screen.findByTestId('run-review', {}, wait)).textContent).toContain('Review the draft')
+    expect(text().split(LINE)).toHaveLength(2)
+    expect(text()).not.toContain('Review and approve')
     expect(text()).not.toMatch(HIDDEN)
   })
 })
