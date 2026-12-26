@@ -319,7 +319,7 @@ export function plural(n: number, word: string): string {
 }
 
 /** "2 warnings", "3 recommended to add", or both, for a gate in the warning state. */
-function warningNote(findings: readonly ErrorItem[]): string {
+export function warningNote(findings: readonly ErrorItem[]): string {
   const recommended = findings.filter(isRecommendation).length
   const other = findings.length - recommended
   const parts = [other ? plural(other, 'warning') : '', recommended ? `${recommended} recommended to add` : '']

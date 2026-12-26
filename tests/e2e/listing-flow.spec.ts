@@ -86,7 +86,9 @@ test.describe('listing flow', () => {
     await waitForJob(page.request, access_token, job_id)
 
     await page.goto(`/listings/${listing_id}/review`)
-    await expect(page.getByText('Approval is always on.')).toBeVisible()
+    // The bar with Approve says it: approving is one step, sending is another.
+    await expect(page.locator('[data-slot="footer-bar"]')).toContainText('Approving does not send it. After that you can send it to Amazon.')
+    await expect(page.getByText('Approval is always on.')).toHaveCount(0)
     await expect(page.getByText('Change in Settings')).toHaveCount(0)
     await expect(page.getByTestId('review-tabs').getByRole('link', { name: /Amazon/ })).toHaveAttribute('aria-current', 'page')
     const gates = page.getByTestId('quality-gates').locator('[data-gate]')

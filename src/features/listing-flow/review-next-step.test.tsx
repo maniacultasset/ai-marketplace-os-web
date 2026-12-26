@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
 import { installFetch, json, jwt } from '@/test/fake-api'
-import { resolution } from '@/test/resolution-fixtures'
+import { attempt, resolution } from '@/test/resolution-fixtures'
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
@@ -51,12 +51,18 @@ function open({
   taskIds = tasks.map((t) => t.id),
   product = {},
   role = 'owner',
+  history = [],
+  versions = [],
+  attempts = [],
 }: {
+  history?: unknown[]
+  versions?: unknown[]
+  attempts?: ReturnType<typeof attempt>[]
   listing?: Record<string, unknown>
   tasks?: ReturnType<typeof question>[]
   taskIds?: string[]
   product?: Record<string, unknown>
-  role?: 'owner' | 'reviewer'
+  role?: 'owner' | 'reviewer' | 'operator'
 }) {
   const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
   const row = {
@@ -88,10 +94,11 @@ function open({
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
     'GET /listings/l1': () => json(200, row, { ETag: 'W/"1"' }),
     'GET /listings': () => json(200, page([row])),
-    'GET /listings/l1/history': () => json(200, page([])),
+    'GET /listings/l1/history': () => json(200, page(history)),
+    'GET /listings/l1/versions': () => json(200, page(versions)),
     'GET /listings/l1/preview': () => json(200, { items: [], report: { errors: [] }, product_type: 'KURTA' }),
     'GET /listings/l1/resolution': () =>
-      json(200, taskIds.length ? resolution({ state: 'needs_you', next_step: { kind: 'answer', task_ids: taskIds, text: 'Answer.' } }) : resolution()),
+      json(200, taskIds.length ? resolution({ state: 'needs_you', next_step: { kind: 'answer', task_ids: taskIds, text: 'Answer.' } }) : resolution({ attempts })),
     'GET /products/p1': () =>
       json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp: null, selling_price: null, created_at: AT, updated_at: AT, ...product }, { ETag: 'W/"1"' }),
     'GET /rules': () => json(200, page([])),
@@ -164,6 +171,84 @@ it('holds Approve and Send back while a section has an unsaved edit', async () =
   expect(screen.getByTestId('send-back').getAttribute('aria-disabled')).toBeNull()
   expect(screen.queryByTestId('approve-off')).toBeNull()
 }, 20_000)
+
+describe('the footer of a version that is already approved', () => {
+  const approved = { status: 'approved', status_reason: null, display_state: undefined, approved_version_id: 'v1', can_approve: false }
+  const noApproval = () => {
+    expect(screen.queryByTestId('approve')).toBeNull()
+    expect(screen.queryByTestId('send-back')).toBeNull()
+    expect(screen.queryByText(/Approving does not send it/)).toBeNull()
+  }
+
+  it.each(['owner', 'operator'] as const)('sends it once, from the footer (%s)', async (role) => {
+    open({ listing: approved, role })
+    const send = await screen.findByTestId('publish', {}, wait)
+    expect(send.textContent).toBe('Send to Amazon')
+    expect(send.closest('[data-slot="footer-bar"]')).toBeTruthy()
+    expect(screen.getByText('Approved for Amazon.')).toBeTruthy()
+    expect(screen.getByText('Only Amazon gets this listing.')).toBeTruthy()
+    noApproval()
+  }, 20_000)
+
+  it('has no footer for a reviewer, who cannot send it', async () => {
+    open({ listing: approved, role: 'reviewer' })
+    await screen.findByText('Approved for Amazon.', {}, wait)
+    expect(screen.getByText('An operator or owner sends it to Amazon.')).toBeTruthy()
+    expect(screen.queryByTestId('publish')).toBeNull()
+    expect(document.querySelector('[data-slot="footer-bar"]')).toBeNull()
+  }, 20_000)
+
+  it('has none once it is sent; the banner leads to its status', async () => {
+    open({ listing: { ...approved, status: 'published', marketplace_state: 'processing' } })
+    expect((await screen.findByRole('link', { name: 'See status' }, wait)).getAttribute('href')).toBe('/listings/l1/live')
+    expect(document.querySelector('[data-slot="footer-bar"]')).toBeNull()
+  }, 20_000)
+
+  it('says so with the one next step when Amazon refused it', async () => {
+    open({ listing: { ...blocked, approved_version_id: 'v1' }, tasks: [question('q1')] })
+    const line = await screen.findByTestId('approved-already', {}, wait)
+    await within(line).findByText('Answer the question')
+    expect(line.textContent).toBe('This version is approved.Answer the question')
+    noApproval()
+  }, 20_000)
+})
+
+it('names Kuinn as the last to change the text when its fix came after an edit by the team', async () => {
+  const event = (id: string, action: string) => ({ id, action, at: AT, actor: null, before: null, after: null })
+  open({
+    listing: { ...ready, current_version_id: 'v3', content: { version: 3, category: 'kurtas', images: [], claims: [], attributes: {}, confidence_score: 0.9, keywords: { search_terms: [], backend_keywords: [] }, content: { title: 'Cotton kurta set', bullets: ['Soft cotton'], description: 'A kurta set.' } } },
+    history: [event('h3', 'listing.fix_requested'), event('h2', 'listing.edited'), event('h1', 'listing.generate_requested')],
+    versions: [
+      { id: 'v3', version: 3, origin: 'regeneration', written_by: 'kuinn' },
+      { id: 'v2', version: 2, origin: 'edit', written_by: 'person' },
+    ],
+  })
+  await screen.findByText('· last changed by Kuinn', {}, wait)
+  expect(screen.getByText('Version 3')).toBeTruthy()
+  expect(screen.getByLabelText('Source: Kuinn · 90%')).toBeTruthy()
+  expect(screen.queryByText(/last edited by your team/)).toBeNull()
+}, 20_000)
+
+describe('nothing is said that the page already says', () => {
+  it('has no standing approval banner, and no card for a clean pre-check with no fix running', async () => {
+    open({ listing: ready, attempts: [attempt({ kind: 'precheck', outcome: 'clean' })] })
+    await vi.waitFor(() => expect(screen.getByTestId('gates-card').textContent).not.toBe(''), wait)
+    await screen.findByTestId('gates-tally', {}, wait)
+    expect(screen.queryByText('Approval is always on.')).toBeNull()
+    expect(screen.queryByText('No fix is running')).toBeNull()
+  }, 20_000)
+
+  it('keeps the card once there is more than the pre-check', async () => {
+    open({ listing: ready, attempts: [attempt({ outcome: 'rejected' }), attempt({ kind: 'precheck', outcome: 'clean' })] })
+    expect(await screen.findByText('No fix is running', {}, wait)).toBeTruthy()
+  }, 20_000)
+
+  it('says Live on Amazon once the listing is live, never that it waits to be confirmed', async () => {
+    open({ listing: { ...ready, status: 'published', marketplace_state: 'live', approved_version_id: 'v1', display_state: undefined } })
+    expect(await screen.findByText('Live on Amazon.', {}, wait)).toBeTruthy()
+    expect(screen.queryByText(/Live is shown only once/)).toBeNull()
+  }, 20_000)
+})
 
 it('keeps the marketplace product type for support, closed, out of the sentence', async () => {
   open({ listing: ready })

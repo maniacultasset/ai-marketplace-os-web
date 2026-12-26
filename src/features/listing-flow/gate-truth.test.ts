@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ValidationSummary } from '@/features/listings/model'
-import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
-import { GATES, previewProblems, rollUpGates, type ErrorItem } from './gates'
+import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
+import { gateCounts, gatesSummary, GATES, previewProblems, rollUpGates, type ErrorItem } from './gates'
 
 const V = '0b1c2d3e-0000-4000-8000-0000000004a1'
 
@@ -139,5 +139,41 @@ describe('checks before sending, in the seller’s words', () => {
     })
     expect(previewProblems([warning], 'Flipkart')).toMatchObject({ count: '1 detail to check', first: { message: 'odd colour' } })
     expect(previewProblems([], 'Amazon')).toBeNull()
+  })
+})
+
+describe('a question and a finding on the same field are said once (display only)', () => {
+  const rec = (key: string) => item({ field: `attributes.${key}`, severity: 'warning', message: `Recommended attribute ${key} is missing`, rule_id: null })
+  const roll = (errors: ErrorItem[], issues: ErrorItem[] = []) => rollUpGates({ listing, validation: validation(errors), rules: [], preview: null, imageCount: 2, issues })
+  const ask = (...paths: string[]) => paths.map((target_path) => ({ target_path }))
+  const line = (gates: ReturnType<typeof roll>, n: number) => gatesSummary(gateCounts(gates), n)
+
+  it('leaves out what the questions ask, and a row with nothing left; the count follows the rows', () => {
+    const gates = roll(
+      [item({ field: 'attributes.fabric_type' }), item({ field: 'attributes.style' }), ...['fit', 'neck', 'season', 'lining', 'length'].map(rec)],
+      [item({ field: 'facts.mrp', error_code: 'REQUIRED_FIELD_MISSING' }), item({ field: 'variants[K-1].facts.selling_price', error_code: 'REQUIRED_FIELD_MISSING' }), item({ field: 'images[0]', error_code: 'IMAGE_NON_COMPLIANT', source: 'vision_model' })],
+    )
+    const shown = withoutAsked(gates, ask('facts.attributes.fabric_type', 'facts.attributes.Style', 'facts.mrp', 'facts.selling_price'))
+    expect(line(shown, 4)).toBe('4 questions · 1 must fix · 5 optional')
+    expect(shown.find((g) => g.id === 'commercial')).toBeUndefined()
+    // The gates themselves are untouched: they still block.
+    expect(gates.filter((g) => g.state === 'blocked').map((g) => g.id)).toEqual(expect.arrayContaining(['attributes', 'commercial', 'media']))
+  })
+
+  it('keeps a finding no question covers, counted again', () => {
+    const gates = roll([item({ field: 'attributes.fabric_type' }), item({ field: 'attributes.color' })])
+    const row = withoutAsked(gates, ask('facts.attributes.fabric_type')).find((g) => g.id === 'attributes')!
+    expect([row.state, row.note, row.findings.map((f) => f.field)]).toEqual(['blocked', '1 blocking issue', ['attributes.color']])
+  })
+
+  it('a question about one variant covers that variant only', () => {
+    const gates = roll([], ['K-1', 'K-2'].map((sku) => item({ field: `variants[${sku}].facts.mrp`, error_code: 'REQUIRED_FIELD_MISSING' })))
+    const left = withoutAsked(gates, ask('variants[K-1].facts.mrp')).flatMap((g) => g.findings.map((f) => f.field))
+    expect(left).toEqual(['variants[K-2].facts.mrp'])
+  })
+
+  it('changes nothing with no question', () => {
+    const gates = roll([item()])
+    expect(withoutAsked(gates, [])).toEqual(gates)
   })
 })

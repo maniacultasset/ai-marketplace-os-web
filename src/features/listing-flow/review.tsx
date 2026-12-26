@@ -1,6 +1,6 @@
 /**
- * 13 Review and approve (/listings/$listingId/review). Approval is always on in v1 (C-1): the
- * banner says so and there is no "Change in Settings". Data and actions:
+ * 13 Review and approve (/listings/$listingId/review). Approval is always on in v1 (C-1):
+ * the footer says approving does not send, and there is no "Change in Settings". Data and actions:
  *   - tabs: the product's listings (GET /listings?product_id=), one per marketplace;
  *   - "How it will read": the current version (GET /listings/{id}) + the adapter preview
  *     (GET /listings/{id}/preview) for what is sent and its mapping problems;
@@ -17,7 +17,7 @@
  *     history) and per item after; an owner alone is offered owner approval (ADR-0031), and a
  *     self-approval says it is recorded (ListingDetail.self_approval);
  *   - Send back with a note: POST /listings/approve `decision: reject` (+ `regenerate`);
- *   - once approved: Publish (POST /listings/publish) opens the publish run.
+ *   - once approved: Publish (POST /listings/publish), in the footer, opens the publish run.
  *   - client feedback 14 and 16: one card per section (sections.tsx: Title, Key features,
  *     Description, Search terms, Attributes), each with its own limit, errors, Save (no AI; the
  *     edit is locked) and "Regenerate this section"; "How it will read" is the full preview,
@@ -52,7 +52,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
 import { useTasksList } from '@/features/inbox/api'
-import { invalidateListingWork, useListingHistory, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
+import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
 import {
   approveItems,
@@ -67,6 +67,7 @@ import {
   type Listing,
   type ListingDetail,
 } from '@/features/listings/model'
+import { versionAuthor } from '@/features/listings/versions'
 import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
 import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
@@ -91,7 +92,7 @@ import { autoFixTrail, FIXED_FOR_YOU_HASH, siblingFixes, versionRef } from './au
 import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
-import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
+import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
@@ -104,7 +105,7 @@ import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
-import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
+import { hasResolution, nothingToTell, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
@@ -153,9 +154,10 @@ export function ReviewScreen({ listingId }: { listingId: string }) {
   return <ReviewBody checks={c} listing={listing} />
 }
 
+const APPROVED_TEXT = 'This version is approved.'
 const NO_EDITS: ReadonlySet<Section> = new Set()
 
-/** Shaped like the screen: product line, approval banner, marketplace tabs, the two columns, the footer. */
+/** Shaped like the screen: product line, marketplace tabs, the two columns, the footer. */
 function ReviewSkeleton() {
   const can = useCan()
   return (
@@ -163,7 +165,6 @@ function ReviewSkeleton() {
       <Page className="flex-1">
         <div aria-busy="true" aria-label="Loading the review">
           <Skeleton className="mb-3 h-4 w-56" />
-          <Skeleton className="mb-4 h-[50px] w-full rounded-banner" />
           <div className="mb-5 flex h-[42px] items-center gap-4 border-b border-line">
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 w-20" />
@@ -186,6 +187,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const qc = useQueryClient()
   const keys = useKeys()
   const history = useListingHistory(listing.id)
+  const versions = useListingVersions(listing.id)
   const fixesQ = useFixTrail(listing.id)
   const fixes = autoFixTrail(fixesQ.data ?? [], versionRef(listing))
   const hash = useLocation({ select: (l) => l.hash })
@@ -385,11 +387,6 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
     }
   }
 
-  const infoBanner = (
-    <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4">
-      <b>Approval is always on.</b> Nothing is sent to a marketplace until a person approves it.
-    </Banner>
-  )
   // A brand where nobody else can approve learns it here, before the click (maker-checker). The
   // server's answer for this listing wins over the team read; an owner can turn on owner approval.
   const notice = approverNoticeFor(listing, approver)
@@ -401,9 +398,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
     </Banner>
   ) : notice && can('listing:approve') ? (
     <ApproverNotice state={notice} className="mb-4" />
-  ) : (
-    infoBanner
-  )
+  ) : null
   // Blocked on a question that is no longer open: the answers are saved, and nothing moves until
   // the listing is generated again (backend tasks.py: resuming is not automatic).
   // Prod demo 9 Nov: a photo question still open kept this hidden after an answer, so nothing on
@@ -458,6 +453,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   }
   // With "Sent to a teammate" there is no Approve button, and the bar already says who approves.
   const offReason = resend.kind === 'teammate' ? null : approveOffReason(approveShown)
+  // An approved version is not approved again: the footer sends it, or says where it stands.
+  const approvedNow = listing.status === 'approved' || (!!listing.approved_version_id && listing.approved_version_id === listing.current_version_id)
   const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
 
   return (
@@ -482,7 +479,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             <MarketplaceTabs siblings={siblings} currentId={listing.id} counts={counts} gatesKnown={checks.gatesReady} />
           </>
         ) : (
-          <ReviewTopSkeleton>{infoBanner}</ReviewTopSkeleton>
+          <ReviewTopSkeleton />
         )}
 
         {busy ? (
@@ -514,13 +511,6 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             tone="success"
             className="mb-4"
             title={`Approved for ${mp}.`}
-            action={
-              actions.publish.show ? (
-                <ActionButton state={actions.publish} size="sm" disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
-                  {publishing ? 'Sending…' : actions.publish.label}
-                </ActionButton>
-              ) : undefined
-            }
           >
             {publishingPaused
               ? AMAZON_PUBLISHING_PAUSED_TEXT
@@ -544,7 +534,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               </Button>
             }
           >
-            {listingChip(listing).label}. Live is shown only once {mp} confirms it.
+            {listingChip(listing).status === 'live' ? `Live on ${mp}.` : `${listingChip(listing).label}. Live is shown only once ${mp} confirms it.`}
           </Banner>
         ) : null}
 
@@ -565,8 +555,12 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 checks={checks}
                 listing={listing}
                 claims={claims}
-                author={history.isPending || history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage)}
-                authorPending={history.isPending}
+                // The version says who wrote it; the history, which names no fix by Kuinn, is the fallback.
+                author={
+                  versionAuthor(versions.rows.find((v) => v.id === listing.current_version_id)) ??
+                  (history.isPending || history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage))
+                }
+                authorPending={history.isPending || versions.isPending}
               />
               <SectionCards
                 listing={listing}
@@ -588,7 +582,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             {/* What Kuinn did, the gates and the photo facts stay in view while the listing scrolls. */}
             <div className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE)}>
               {/* Lands with the gates (same ready flag), so it never pushes the cards below it. */}
-              {rview && checks.gatesReady && !fixesQ.isPending && !tasksPending ? (
+              {rview && !nothingToTell(rview) && checks.gatesReady && !fixesQ.isPending && !tasksPending ? (
                 <ResolutionCard
                   view={rview}
                   marketplace={listing.marketplace}
@@ -656,7 +650,28 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         )}
       </Page>
 
-      {listing.content && !busy && (actions.approve.show || actions.reject.show) ? (
+      {!listing.content || busy || listing.status === 'published' ? null : approvedNow ? (
+        listing.status === 'approved' ? (
+          actions.publish.show ? (
+            <FooterBar statusRow={!actions.publish.enabled} status={actions.publish.enabled ? APPROVED_TEXT : actions.publish.reason}>
+              <ActionButton state={actions.publish} disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
+                {publishing ? 'Sending…' : actions.publish.label}
+              </ActionButton>
+            </FooterBar>
+          ) : null
+        ) : actions.approve.show ? (
+          <FooterBar
+            status={
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="approved-already">
+                <b className="text-ink">{APPROVED_TEXT}</b>
+                {offAction ? nextStep(offAction, true) : null}
+              </div>
+            }
+          >
+            {null}
+          </FooterBar>
+        ) : null
+      ) : actions.approve.show || actions.reject.show ? (
         <FooterBar
           statusRow
           status={
@@ -842,7 +857,7 @@ function ReadsAs({
   checks: ReturnType<typeof useListingChecks>
   listing: ListingDetail
   claims: readonly ErrorItem[]
-  /** contentAuthor(): the version's confidence score is copied into edits, so history decides. */
+  /** versionAuthor(), else contentAuthor(): the version's confidence score is copied into edits, so history decides. */
   author: 'agent' | 'team' | 'unknown'
   /** The history is still being read: the author line is a placeholder, not a guess. */
   authorPending: boolean
@@ -883,6 +898,12 @@ function ReadsAs({
         sub={
           authorPending ? (
             <span aria-hidden className="skeleton inline-block h-4 w-44 rounded-md bg-subtle align-middle" />
+          ) : author === 'agent' && canonical.version > 1 ? (
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span>Version {canonical.version}</span>
+              <span>· last changed by Kuinn</span>
+              {canonical.confidence_score != null ? <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} /> : null}
+            </span>
           ) : author === 'agent' && canonical.confidence_score != null ? (
             <span className="inline-flex items-center gap-1.5">
               Written by Kuinn <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
@@ -1069,8 +1090,10 @@ function GatesCard({
   const onCurrent = !!v && v.listing_version_id === listing.current_version_id
   const stage = onCurrent ? v.stages?.[v.stages.length - 1] : undefined
   const counts = gateCounts(gates)
-  const summary = gatesSummary(counts, questions.length)
-  const needs = needsGates(gates)
+  // What a listed question already asks for is not repeated as a finding; the line counts the same rows.
+  const shown = withoutAsked(gates, questions)
+  const summary = gatesSummary(gateCounts(shown), questions.length)
+  const needs = needsGates(shown)
   const serverBlocking = listing.display_state === 'needs_you' ? (listing.needs_you_count ?? 0) : 0
   // F1: the footer counts the same blockers the rows list (rules run, marketplace check, stored issues).
   const totals = gateTotals(gates)

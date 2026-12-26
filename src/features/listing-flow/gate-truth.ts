@@ -13,7 +13,7 @@
  */
 import type { Task } from '@/features/inbox/model'
 import type { Listing } from '@/features/listings/model'
-import type { ErrorItem, GateResult } from './gates'
+import { identifierMissing, plural, warningNote, type ErrorItem, type GateResult } from './gates'
 import { isRecommendation } from './recommended'
 
 /** The findings a gate row lists: blocking first, then warnings; recommendations are apart. */
@@ -64,4 +64,32 @@ export function blockingQuestions(
 ): BlockingTask[] {
   if (listing.status !== 'blocked' || listing.status_reason !== 'human_task_open' || !tasks) return []
   return tasks.filter((t) => t.product_id === listing.product_id && t.status === 'open' && t.blocking !== false)
+}
+
+/** `facts.attributes.color`, `attributes.color` and `variants[S].facts.color` all name `color`; the SKU apart. */
+function answerKey(path: string): { sku: string | null; name: string } {
+  const variant = /^variants\[(.+?)\]\.(.+)$/.exec(path)
+  const name = (variant ? variant[2]! : path).replace(/^facts\./, '').replace(/^attributes\./, '')
+  return { sku: variant?.[1] ?? null, name: name.toLowerCase() }
+}
+
+/**
+ * The gates as the checks card lists them beside the open questions: a finding that a listed
+ * question already asks for is left out, and so is a row with nothing left. Display only: the gate
+ * states, the full list and what blocks approval read the gates as they are. A missing barcode keeps
+ * its row, which offers the exemption no question does.
+ */
+export function withoutAsked(gates: readonly GateResult[], questions: readonly Pick<Task, 'target_path'>[]): GateResult[] {
+  const asked = questions.flatMap((q) => (q.target_path ? [answerKey(q.target_path)] : []))
+  const covered = (f: ErrorItem) => {
+    const k = answerKey(f.field)
+    return asked.some((q) => q.name === k.name && (q.sku === null || q.sku === k.sku))
+  }
+  return gates.flatMap((g) => {
+    const left = g.findings.filter((f) => !covered(f))
+    if (left.length === g.findings.length || identifierMissing(g)) return [g]
+    if (!left.length) return []
+    const errors = left.filter((f) => f.severity === 'error').length
+    return [errors ? { ...g, findings: left, note: plural(errors, 'blocking issue') } : { ...g, state: 'warning', findings: left, note: warningNote(left) }]
+  })
 }

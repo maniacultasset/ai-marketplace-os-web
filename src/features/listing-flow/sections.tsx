@@ -215,10 +215,11 @@ function RefusalLine({ refusal, className }: { refusal: Refusal; className?: str
  */
 function fieldNotes(findings: readonly ErrorItem[], refusal: Refusal | null) {
   const placed = new Set<string>()
-  const notes = (key: string, testId?: string) => {
+  /** `said`: a finding the field's own text already says; the key still counts as placed. */
+  const notes = (key: string, testId?: string, said?: (f: ErrorItem) => boolean) => {
     placed.add(key)
     // A missing recommended attribute says so on its own folded row: never a second time here.
-    const mine = findings.filter((f) => fieldKey(f.field) === key && !isRecommendation(f))
+    const mine = findings.filter((f) => fieldKey(f.field) === key && !isRecommendation(f) && !said?.(f))
     const refused = refusal && fieldKey(refusal.path) === key ? refusal : null
     if (!mine.length && !refused) return null
     return (
@@ -964,7 +965,8 @@ function AttributesCard(props: Shared) {
           {canEdit ? <FieldError id={fieldHintId(id)}>{err}</FieldError> : null}
           {ruled && allowed ? <p className="mt-0.5 text-caption text-ink-3">Allowed: {allowed}.</p> : null}
           {ruled && req?.max_length && present ? <p className="mt-0.5 text-caption text-ink-3">Up to {fmt(req.max_length)} characters.</p> : null}
-          {notes(`attributes.${k}`, `section-attributes-notes-${k}`)}
+          {/* The row above already says "Not set": the missing finding would say it twice. */}
+          {notes(`attributes.${k}`, `section-attributes-notes-${k}`, (f) => missing(r) && f.error_code === 'MISSING_ATTRIBUTE')}
         </div>
       </div>
     )

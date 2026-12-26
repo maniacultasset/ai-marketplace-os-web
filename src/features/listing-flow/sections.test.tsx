@@ -486,7 +486,10 @@ describe('Section cards', () => {
     expect(screen.getByTestId('section-title-notes').textContent).toContain('banned term')
     expect(screen.getByTestId('section-keywords-hidden-notes').textContent).toContain('over 250 bytes')
     expect(screen.queryByTestId('section-keywords-search-notes')).toBeNull()
-    expect(screen.getByTestId('section-attributes-notes-fabric_type').textContent).toContain('Fabric type is required')
+    // a missing attribute is said once, by its own row, and never falls back to the card's list
+    expect(screen.getByTestId('section-attributes-row-fabric_type').textContent).toContain('Not set.')
+    expect(screen.queryByTestId('section-attributes-notes-fabric_type')).toBeNull()
+    expect(card('attributes').queryByTestId('section-attributes-findings')).toBeNull()
     // only what no field shows is listed on the card
     expect(card('bullets').queryByTestId('section-bullets-findings')).toBeNull()
     expect(card('keywords').getByTestId('section-keywords-findings').textContent).toContain('Keywords look odd.')
