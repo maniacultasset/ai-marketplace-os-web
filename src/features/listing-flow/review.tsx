@@ -85,7 +85,7 @@ import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { AMAZON_PUBLISHING_PAUSED_TEXT } from '@/features/brand/api'
-import { approverNoticeFor, OWN_EDIT_COPY, useApproverState, useOwnerMayApproveOwn } from '@/features/team-account/approver'
+import { approverNoticeFor, useApproverState, useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { ApproverNotice, SelfApprovalNote } from '@/features/team-account/approver-notice'
 import { AutoFixedChip, FixedForYouCard } from './auto-fix'
 import { autoFixTrail, FIXED_FOR_YOU_HASH, siblingFixes, versionRef } from './auto-fix-model'
@@ -95,7 +95,7 @@ import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
-import { answeredAfter } from './review-model'
+import { answeredAfter, textWrittenAt } from './review-model'
 import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
@@ -104,7 +104,7 @@ import { AnswersBanner, RegenerateButton } from './answers-banner'
 import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
-import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
+import { approveThenPublish, editSavedToast, isResend, resendView, savedHeldLine, sectionSavedToast, TEAMMATE_TEXT } from './resend'
 import { hasResolution, nothingToTell, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
@@ -276,6 +276,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // While publishing is paused an edit is saved as a plain new version: nothing is resent.
   const resendEdit = amazon && isResend(resolution) && !publishingPaused
   const ownApproval = useOwnerMayApproveOwn()
+  /** After an edit is saved: why the version the server answered with cannot be approved, if it can't. */
+  const heldAfter = (saved: ListingDetail) =>
+    savedHeldLine({
+      saved,
+      before: listing,
+      ownApproval,
+      approve: listingActions({ listing: saved, validation: saved.validation, can, canApprove: saved.can_approve, approveHint: saved.approve_hint, publishBuilt }).approve,
+    })
   const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
   // "Approve all" approves the other marketplaces' fixes too: read them, and name them in the footer.
   const others = allTargets.filter((l) => l.id !== listing.id)
@@ -432,7 +440,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // generated again (the server closes it then), so it counts as answered here.
   const answered =
     (onQuestion && !!openTasks.data && !openTasks.rows.some((t) => t.product_id === listing.product_id && !priceGiven(t, product))) ||
-    answeredAfter(appliedTasks.rows, listing.product_id, listing.content?.created_at)
+    // An edit by hand uses no answer, so the text counts from the last version that is not one.
+    answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
@@ -600,9 +609,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 regenerateState={actions.regenerate}
                 requirements={requirements}
                 onEditing={onEditing}
-                onSaved={(section) => {
+                onSaved={(section, saved) => {
                   // Item 17: with owner approval on, the owner approves their own edit (as EditDialog says).
-                  const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp })
+                  const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp, held: heldAfter(saved) })
                   toast.success(t.title, { description: t.description })
                 }}
               />
@@ -800,12 +809,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           listing={listing}
           etag={checks.etag}
           resend={resendEdit}
-          onSaved={() => {
+          onSaved={({ data: saved }) => {
             setEdit(false)
-            if (ownApproval)
-              toast.success('Saved as a new version', { description: resendEdit ? OWN_EDIT_COPY.toastResend(mp) : OWN_EDIT_COPY.toast })
-            else if (resendEdit) toast.success(TEAMMATE_TEXT, { description: `Saved as a new version. A teammate approves it and sends it to ${mp} again.` })
-            else toast.success('Saved as a new version', { description: 'The checks ran again. Someone else approves your edit.' })
+            const t = editSavedToast({ ownApproval, resendEdit, mp, held: heldAfter(saved) })
+            toast.success(t.title, { description: t.description })
           }}
         />
       ) : null}

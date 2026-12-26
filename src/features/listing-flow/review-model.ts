@@ -11,6 +11,7 @@
  */
 import type { Schema } from '@/api/types'
 import { approveEligibility, type ActionState, type ApproveItem, type Listing, type RejectReason } from '@/features/listings/model'
+import type { ListingVersion } from '@/features/listings/versions'
 import { priceGiven, priceQuestion, type PriceQuestion } from '@/features/products/price-question'
 import type { ResolutionAction } from './resolution-model'
 import { codePoints, CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
@@ -124,8 +125,8 @@ export function approveBlockers(result: Pick<BatchResult, 'items'>, listingId: s
 const FACT_TASKS: ReadonlySet<string> = new Set(['missing_fact', 'conflicting_facts'])
 
 /**
- * Whether the seller answered a fact question about this product after the current version was
- * written: the text does not use that answer until the listing is generated again (backend
+ * Whether the seller answered a fact question about this product after its text was written
+ * (`textWrittenAt`): the text does not use that answer until the listing is generated again (backend
  * tasks.py: resuming is not automatic), so Review offers Regenerate. A version with no time is
  * never "older" (no false prompt).
  */
@@ -137,6 +138,24 @@ export function answeredAfter(
   const since = versionCreatedAt ? Date.parse(versionCreatedAt) : NaN
   if (Number.isNaN(since)) return false
   return tasks.some((t) => FACT_TASKS.has(t.kind) && t.product_id === productId && !!t.answered_at && Date.parse(t.answered_at) > since)
+}
+
+/**
+ * When the text `answeredAfter` compares with was written: the newest version that is not a hand
+ * edit. An edit uses no answer (its own content carries no time either), so it never moves this.
+ * `versions` are the loaded rows of GET /listings/{id}/versions, newest first. While they do not
+ * name the current version yet, a later time on the listing itself wins: Kuinn just wrote it. With
+ * edits only, the oldest loaded one stands in, so an answer newer than it is unused for sure.
+ */
+export function textWrittenAt(
+  listing: Pick<Listing, 'current_version_id'> & { content?: { created_at?: string | null } | null },
+  versions: readonly Pick<ListingVersion, 'id' | 'origin' | 'created_at'>[],
+): string | null {
+  const own = listing.content?.created_at ?? null
+  const written = (versions.find((v) => v.origin !== 'edit') ?? versions.at(-1))?.created_at
+  if (!written) return own
+  const listed = versions.some((v) => v.id === listing.current_version_id)
+  return !listed && own && Date.parse(own) > Date.parse(written) ? own : written
 }
 
 /**
