@@ -52,6 +52,7 @@ import { DRAFT_HINT, draftLabel, openListingLabel } from '@/features/listing-flo
 import { currentFindings, dedupeFindings, type ErrorItem } from '@/features/listing-flow/gates'
 import { listingDetailQuery, listingPreviewQuery, useListingHistory, useListingVersions } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
+import { StatusReason } from './status-reason'
 import { blockedReason, historyLabel, historyReason, isBusy, statusReasonLabel, validationBlocking } from '@/features/listings/model'
 import { versionRow } from '@/features/listings/versions'
 import { auditActorLabel } from '@/features/marketplaces-settings/model'
@@ -848,7 +849,7 @@ function MarketplaceCard({
             ['Updated', <RelativeTime key="s" iso={l.status_changed_at} />],
             ['Issues', <span key="i" className="whitespace-normal tabular-nums" data-testid={`marketplace-issues-${id}`}>{issuesText}</span>],
             ...(fixed ? ([['Fixed for you', <AutoFixedChip key="f" listingId={l.id} count={fixed} />]] as [string, ReactNode][]) : []),
-            ...(l.status_reason ? ([['Reason', <span key="r" className="whitespace-normal">{statusReasonLabel(l.status_reason)}</span>]] as [string, ReactNode][]) : []),
+            ...(l.status_reason ? ([['Reason', <span key="r" className="whitespace-normal"><StatusReason listing={l} /></span>]] as [string, ReactNode][]) : []),
           ]}
         />
       ) : (
@@ -884,7 +885,7 @@ function MarketplaceCard({
       )}
       {!detailed && (chip.status === 'blocked' || chip.status === 'error') && l.status_reason ? (
         <p className="mt-2 text-small text-ink-2" data-testid={`marketplace-reason-${id}`}>
-          {statusReasonLabel(l.status_reason)}
+          <StatusReason listing={l} />
         </p>
       ) : null}
       {notBuyable && !busy ? (
