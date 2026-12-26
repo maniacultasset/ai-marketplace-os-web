@@ -489,7 +489,14 @@ function GuidedFields({
   const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed)
   /** Saved, and this button has nothing more to send: it opens the product. */
   const onlyOpen = !!saved && !canAsk && !canRetry
+  const openSaved = () => {
+    // A listing that waits for AI to come back keeps its request key. Photos can be added on the product page too.
+    if (!saved!.writes.length) save.letGo()
+    void navigate({ to: '/products/$productId', params: { productId: saved!.product.id } })
+  }
   const many = listOn.length > 1
+  // What a save leaves to do is kept by the tab that has the draft, so another tab saves nothing.
+  const cannotSave = isPending || listOnPending || save.rechecking || !mine
   const sendLabel =
     busy === 'write' && phaseLabel
       ? phaseLabel
@@ -1026,7 +1033,7 @@ function GuidedFields({
                 </Button>
               }
             >
-              What you type here is not kept until you use this tab.
+              What you type here is not kept or saved until you use this tab.
             </Banner>
           ) : null}
           {saved ? (
@@ -1041,7 +1048,7 @@ function GuidedFields({
                 onStartAgain()
               }}
             />
-          ) : lost.length ? (
+          ) : lost.length && mine ? (
             <Banner tone="info" role="status" title="Add your photos again" data-testid="photos-again">
               Photos are not kept when the page closes. You had chosen: {lost.map(refName).join(', ')}.
             </Banner>
@@ -1218,12 +1225,12 @@ function GuidedFields({
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
-          <Button variant="secondary" disabled={isPending || listOnPending} onClick={() => void onVariants()} data-testid="guided-next">
+          <Button variant="secondary" disabled={cannotSave} onClick={() => void onVariants()} data-testid="guided-next">
             {busy === 'save' ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {busy === 'save' ? (phaseLabel ?? 'Saving product…') : saved ? 'Add variants' : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending || listOnPending || save.rechecking} onClick={() => (onlyOpen ? void navigate({ to: '/products/$productId', params: { productId: saved!.product.id } }) : void onSend())} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
+        <Button className="min-w-44" disabled={cannotSave} onClick={() => (onlyOpen ? openSaved() : void onSend())} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
           {busy === 'write' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>

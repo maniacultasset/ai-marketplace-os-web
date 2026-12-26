@@ -179,13 +179,16 @@ describe('the answers are kept while they are typed', () => {
     window.dispatchEvent(new Event('pagehide'))
     const second = open()
     const inSecond = within(second.container)
-    expect((await inSecond.findByTestId('other-tab')).textContent).toContain('What you type here is not kept until you use this tab.')
+    expect((await inSecond.findByTestId('other-tab')).textContent).toContain('What you type here is not kept or saved until you use this tab.')
     // Both tabs are in one document here, so the label finds only the first box.
     const box = second.container.querySelector<HTMLInputElement>('#g-title')!
     await userEvent.type(box, ' and second')
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')!.values.title).toBe('First tab')
+    // It cannot save either: what is left after a save would be kept nowhere.
+    expect((inSecond.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(true)
     await userEvent.click(inSecond.getByRole('button', { name: 'Use this tab' }))
+    await waitFor(() => expect((inSecond.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false))
     await waitFor(() => expect(inSecond.queryByTestId('other-tab')).toBeNull())
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')!.values.title).toBe('First tab and second')
@@ -279,6 +282,24 @@ describe('one product, whatever happens', () => {
     await userEvent.click(send())
     await waitFor(() => expect(sent('/listings/generate')).toHaveLength(1))
     expect(sent('/products')).toHaveLength(1)
+  })
+
+  it('"Open the product" ends it: the next visit starts with an empty form', async () => {
+    upload.send.mockRejectedValueOnce(new ApiError({ status: 500, type: 'INTERNAL' as never, message: 'x' }))
+    keepDraft(JEANS)
+    open('media')
+    await addPhoto('Back')
+    await userEvent.click(send())
+    await waitFor(() => expect(readUnfinished('t1')?.writes).toEqual([]))
+    await waitFor(() => expect(send().disabled).toBe(false))
+    reload()
+    await waitFor(() => expect(send().disabled).toBe(false))
+    expect(send().textContent).toBe('Open the product')
+    await userEvent.click(send())
+    expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })
+    reload()
+    expect(screen.queryByTestId('saved-status')).toBeNull()
+    expect(nameBox().value).toBe('')
   })
 
   it('"Add another product" starts empty', async () => {
@@ -436,6 +457,8 @@ describe('writing is asked for once', () => {
     await userEvent.click(send())
     expect(sent('/listings/generate')).toHaveLength(0)
     expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })
+    // Still to do once AI is back, under the same request key.
+    expect(readUnfinished('t1')?.writes).toEqual([{ marketplace: 'amazon', key: 'k1' }])
   })
 })
 

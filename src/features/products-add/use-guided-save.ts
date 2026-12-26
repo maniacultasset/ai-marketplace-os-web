@@ -14,6 +14,7 @@ import { api, unwrap } from '@/api/client'
 import { isApiError, isNotFound } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { fetchListingsPage, invalidateListingWork } from '@/features/listings/api'
+import { rememberJob } from '@/features/listings/job-memory'
 import { fetchProduct } from '@/features/products/api'
 import { bodyErrorKey } from '@/features/products/intake-model'
 import { SKU_PATTERN } from '@/features/products/schema'
@@ -311,6 +312,8 @@ export function useGuidedSave({
     setPhase({ kind: 'drafts', done: 0, total: send.length })
     const out = await generateMany(send, (done) => setPhase({ kind: 'drafts', done, total: send.length }))
     // "Already has a listing there" is what an earlier try with a lost answer leaves behind: it is not left to do.
+    // The product page finds the run by it: its progress, or why it stopped.
+    for (const o of out) if (o.kind === 'accepted' && o.accepted.listing_id) rememberJob(o.accepted.listing_id, o.accepted.job_id)
     const failed = out.flatMap((o) => (o.kind === 'failed' && !(isApiError(o.error) && o.error.type === 'INVALID_STATUS_TRANSITION') ? [o] : []))
     keep({
       ...savedRef.current!,
