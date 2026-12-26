@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
-import { installFetch, json, jwt } from '@/test/fake-api'
+import { installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import { attempt, resolution } from '@/test/resolution-fixtures'
 
 vi.hoisted(() => {
@@ -54,7 +54,10 @@ function open({
   history = [],
   versions = [],
   attempts = [],
+  routes = () => ({}),
 }: {
+  /** Extra routes. `row` is the listing as the server holds it: a handler changes it to move the listing on. */
+  routes?: (row: Record<string, unknown>) => Record<string, Handler>
   history?: unknown[]
   versions?: unknown[]
   attempts?: ReturnType<typeof attempt>[]
@@ -65,7 +68,7 @@ function open({
   role?: 'owner' | 'reviewer' | 'operator'
 }) {
   const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
-  const row = {
+  const row: Record<string, unknown> = {
     id: 'l1',
     product_id: 'p1',
     marketplace: 'amazon',
@@ -89,7 +92,7 @@ function open({
     ...listing,
   }
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
-  installFetch({
+  const { calls } = installFetch({
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role, memberships, is_platform_admin: false }),
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
     'GET /listings/l1': () => json(200, row, { ETag: 'W/"1"' }),
@@ -104,6 +107,7 @@ function open({
     'GET /rules': () => json(200, page([])),
     'GET /issues': () => json(200, page([])),
     'GET /tasks': (c) => json(200, page(c.query.includes('status=open') ? tasks : [])),
+    ...routes(row),
   })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/listings/l1/review'] }), context: { queryClient } })
   render(
@@ -111,6 +115,7 @@ function open({
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return { calls }
 }
 
 const wait = { timeout: 10_000 }
@@ -184,10 +189,29 @@ describe('the footer of a version that is already approved', () => {
     open({ listing: approved, role })
     const send = await screen.findByTestId('publish', {}, wait)
     expect(send.textContent).toBe('Send to Amazon')
+    // Nothing was approved here just now, so nothing holds it.
+    expect(send.getAttribute('aria-disabled')).toBeNull()
     expect(send.closest('[data-slot="footer-bar"]')).toBeTruthy()
     expect(screen.getByText('Approved for Amazon.')).toBeTruthy()
     expect(screen.getByText('Only Amazon gets this listing.')).toBeTruthy()
     noApproval()
+  }, 20_000)
+
+  it('holds Send while a section has an unsaved edit, and says why in the bar', async () => {
+    const { calls } = open({ listing: approved })
+    const send = () => screen.getByTestId('publish')
+    await vi.waitFor(() => expect(send().getAttribute('aria-disabled')).toBeNull(), wait)
+    const bar = send().closest('[data-slot="footer-bar"]')!
+    fireEvent.click(screen.getByTestId('section-title-edit'))
+    expect(send().getAttribute('aria-disabled')).toBe('true')
+    expect(send().textContent).toBe('Send to Amazon')
+    expect(bar.querySelector('[aria-live="polite"]')!.textContent).toBe('Save or cancel your edit first.')
+    fireEvent.click(send())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(calls.filter((c) => c.path === '/listings/publish')).toHaveLength(0)
+    fireEvent.click(within(screen.getByTestId('section-title')).getByRole('button', { name: 'Cancel' }))
+    expect(send().getAttribute('aria-disabled')).toBeNull()
+    expect(bar.querySelector('[aria-live="polite"]')!.textContent).toBe('This version is approved.')
   }, 20_000)
 
   it('has no footer for a reviewer, who cannot send it', async () => {
@@ -212,6 +236,63 @@ describe('the footer of a version that is already approved', () => {
     noApproval()
   }, 20_000)
 })
+
+describe('a second click after Approve never sends', () => {
+  const item = (over: Record<string, unknown> = {}) => ({ items: [{ listing_id: 'l1', http_status: 200, listing_status: 'approved', job_id: null, error: null, ...over }] })
+  /** The server takes the approval: from now on the listing reads as approved. */
+  const approves = (row: Record<string, unknown>) => () => {
+    Object.assign(row, { status: 'approved', approved_version_id: 'v1', display_state: undefined, can_approve: false })
+    return json(200, item())
+  }
+  const refusedSend = () => json(200, item({ http_status: 409, listing_status: null, error: { error_code: 'LISTING_BUSY', errors: [], request_id: 'req-1' } }))
+  /** Send is held, a click on it does nothing, and about a second later it is on, in the same button. */
+  const heldThenOn = async (sends: () => number) => {
+    const send = await screen.findByTestId('publish', {}, { ...wait, interval: 10 })
+    const shownAt = performance.now()
+    const before = sends()
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+    send.focus()
+    expect(document.activeElement).toBe(send)
+    fireEvent.click(send)
+    await vi.waitFor(() => expect(screen.getByTestId('publish').getAttribute('aria-disabled')).toBeNull(), { ...wait, interval: 10 })
+    expect(performance.now() - shownAt).toBeGreaterThan(800)
+    expect(sends()).toBe(before)
+    expect(screen.getByTestId('publish')).toBe(send)
+    expect(document.activeElement).toBe(send)
+    fireEvent.click(send)
+    await vi.waitFor(() => expect(sends()).toBe(before + 1), wait)
+  }
+
+  it('holds Send for a second once the approval made here shows', async () => {
+    const { calls } = open({ listing: ready, routes: (row) => ({ 'POST /listings/approve': approves(row), 'POST /listings/publish': refusedSend }) })
+    await vi.waitFor(() => expect(screen.getByTestId('approve').getAttribute('aria-disabled')).toBeNull(), wait)
+    fireEvent.click(screen.getByTestId('approve'))
+    await heldThenOn(() => calls.filter((c) => c.path === '/listings/publish').length)
+  }, 30_000)
+
+  it('holds it too when "Approve and send again" approved but could not send', async () => {
+    const { calls } = open({
+      listing: ready,
+      attempts: [attempt({ outcome: 'rejected' })],
+      routes: (row) => ({ 'POST /listings/approve': approves(row), 'POST /listings/publish': refusedSend }),
+    })
+    await vi.waitFor(() => expect(screen.getByTestId('approve-resend').getAttribute('aria-disabled')).toBeNull(), wait)
+    fireEvent.click(screen.getByTestId('approve-resend'))
+    await vi.waitFor(() => expect(calls.filter((c) => c.path === '/listings/publish')).toHaveLength(1), wait)
+    await vi.waitFor(() => expect((screen.getByTestId('publish') as HTMLButtonElement).disabled).toBe(false), { ...wait, interval: 10 })
+    await heldThenOn(() => calls.filter((c) => c.path === '/listings/publish').length)
+  }, 30_000)
+})
+
+it('keeps Send back on an approved version that is up for review again', async () => {
+  open({ listing: { ...ready, approved_version_id: 'v1' } })
+  const back = await screen.findByTestId('send-back', {}, wait)
+  expect(back.getAttribute('aria-disabled')).toBeNull()
+  expect(back.closest('[data-slot="footer-bar"]')!.textContent).toContain('This version is approved.')
+  expect(screen.queryByTestId('approve')).toBeNull()
+  fireEvent.click(back)
+  expect(await screen.findByRole('dialog', { name: 'Send back with a note' }, wait)).toBeTruthy()
+}, 20_000)
 
 it('names Kuinn as the last to change the text when its fix came after an edit by the team', async () => {
   const event = (id: string, action: string) => ({ id, action, at: AT, actor: null, before: null, after: null })
@@ -241,6 +322,11 @@ describe('nothing is said that the page already says', () => {
   it('keeps the card once there is more than the pre-check', async () => {
     open({ listing: ready, attempts: [attempt({ outcome: 'rejected' }), attempt({ kind: 'precheck', outcome: 'clean' })] })
     expect(await screen.findByText('No fix is running', {}, wait)).toBeTruthy()
+  }, 20_000)
+
+  it('keeps the card when the pre-check did not finish', async () => {
+    open({ listing: ready, attempts: [attempt({ kind: 'precheck', outcome: 'failed' })] })
+    expect(await screen.findByText('Check did not finish', {}, wait)).toBeTruthy()
   }, 20_000)
 
   it('says Live on Amazon once the listing is live, never that it waits to be confirmed', async () => {

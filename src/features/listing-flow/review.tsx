@@ -32,7 +32,7 @@
 import { DraftScoreCard } from '@/features/listing-health/draft-score-card'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page } from '@/components/app/page-header'
@@ -155,6 +155,8 @@ export function ReviewScreen({ listingId }: { listingId: string }) {
 }
 
 const APPROVED_TEXT = 'This version is approved.'
+/** Send takes the place of Approve: a second click meant for Approve lands within this time. */
+const SEND_HOLD_MS = 1000
 const NO_EDITS: ReadonlySet<Section> = new Set()
 
 /** Shaped like the screen: product line, marketplace tabs, the two columns, the footer. */
@@ -211,6 +213,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // Approve / publish stay "…ing" until the listing refetch shows the new status, so the buttons
   // never snap back to their resting label for a moment before the page changes.
   const [settling, setSettling] = useState<'approve' | 'publish' | null>(null)
+  /** The version Approve was clicked for on this screen, until Send may be clicked (SEND_HOLD_MS). */
+  const [approvedHere, setApprovedHere] = useState<string | null>(null)
   /** SI9: the blocking items an approve was refused for (422 VALIDATION_FAILED), for the version they belong to. */
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
@@ -303,10 +307,22 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const liveJob = run.job && !run.isTerminal ? run.job : null
   const approving = review.isPending || settling === 'approve'
   const publishing = publish.isPending || settling === 'publish'
+  // Send waits like Approve while a section has an unsaved edit: sending now would leave that text out.
+  const send = held(actions.publish)
+  // Set with the click on Approve, so Send is never on for a moment before the hold starts.
+  const justApproved = !!approvedHere && approvedHere === listing.current_version_id
+  const sendHeld = approving || justApproved
+  const holdRuns = justApproved && !approving && listing.status === 'approved'
+  useEffect(() => {
+    if (!holdRuns) return
+    const timer = setTimeout(() => setApprovedHere(null), SEND_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [holdRuns])
   const refetchListing = () => qc.invalidateQueries({ queryKey: keys.listings.detail(listing.id) })
 
   async function approve(rows: readonly Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'>[]) {
     setSettling('approve')
+    setApprovedHere(listing.current_version_id ?? null)
     try {
       const res = await review.mutateAsync({ items: approveItems(rows), key: approveKey.get() })
       approveKey.reset()
@@ -335,6 +351,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
 
   async function approveAndResend() {
     setSettling('approve')
+    setApprovedHere(listing.current_version_id ?? null)
     try {
       const out = await approveThenPublish(listing, {
         approve: (items) => keyed(approveKey, review.mutateAsync({ items, key: approveKey.get() })),
@@ -456,6 +473,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // An approved version is not approved again: the footer sends it, or says where it stands.
   const approvedNow = listing.status === 'approved' || (!!listing.approved_version_id && listing.approved_version_id === listing.current_version_id)
   const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
+  const sendBackButton = (
+    <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
+      Send back with a note
+    </ActionButton>
+  )
 
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
@@ -653,8 +675,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       {!listing.content || busy || listing.status === 'published' ? null : approvedNow ? (
         listing.status === 'approved' ? (
           actions.publish.show ? (
-            <FooterBar statusRow={!actions.publish.enabled} status={actions.publish.enabled ? APPROVED_TEXT : actions.publish.reason}>
-              <ActionButton state={actions.publish} disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
+            <FooterBar statusRow={!send.enabled} status={send.enabled ? APPROVED_TEXT : send.reason}>
+              <ActionButton
+                state={send}
+                disabled={publishing}
+                aria-disabled={sendHeld || !send.enabled || undefined}
+                onClick={sendHeld ? undefined : () => void doPublish()}
+                data-testid="publish"
+              >
                 {publishing ? 'Sending…' : actions.publish.label}
               </ActionButton>
             </FooterBar>
@@ -668,7 +696,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               </div>
             }
           >
-            {null}
+            {/* Checked again after the approval, it is up for review: the server still takes a send back. */}
+            {actions.reject.enabled ? sendBackButton : null}
           </FooterBar>
         ) : null
       ) : actions.approve.show || actions.reject.show ? (
@@ -713,9 +742,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             </>
           }
         >
-          <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
-            Send back with a note
-          </ActionButton>
+          {sendBackButton}
           {resend.kind === 'teammate' ? null : resend.kind === 'approve_and_resend' ? (
             <ActionButton state={resend.state} disabled={approving} onClick={() => void approveAndResend()} data-testid="approve-resend">
               {approving ? 'Sending…' : 'Approve and send again'}
