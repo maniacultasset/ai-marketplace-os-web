@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { type CategoryLock } from '@/features/products/categories'
 import { pickerChoices, useCatalogCategories } from '@/features/products/catalog-categories'
+import { offersOwnWords, OTHER_CLOTHING, OWN_WORDS_HINT } from '@/features/products/own-words'
 import { CategoryCombobox } from '@/features/products/category-select'
 import { type ProductDetail } from '@/features/products/api'
 import { formatBarcode, styleExemption, type BarcodeHolder } from '@/features/products/barcode'
@@ -250,7 +251,7 @@ export function ProductDetailsCard({
       <div data-testid="product-attributes">
         <dl className={cn('mt-4 text-small', KV_GRID)}>
           <Row k="Category">
-            {productCategoryLabel(product.category)} <SourceBadge source={fieldSource(product, 'category') ?? { kind: 'you' }} />
+            {productCategoryLabel(product.category, product.product_type)} <SourceBadge source={fieldSource(product, 'category') ?? { kind: 'you' }} />
             {categoryAction}
           </Row>
           {isVariant ? null : <Row k="Style number">{product.style_number ? <span className="font-mono">{product.style_number}</span> : <Missing />}</Row>}
@@ -555,12 +556,13 @@ function CategoryField({ session, lock, onRetry }: { session: ProductEditSession
   const { d, patch, touch, errors, submitted } = session
   const open = lock === 'open'
   const catalog = useCatalogCategories()
+  const own = d.category === OTHER_CLOTHING
   return (
     <LaField
       label="Category"
       htmlFor="e-category"
       error={errors.category}
-      hint={LOCK_HINT[lock]}
+      hint={open && own ? `${OWN_WORDS_HINT} ${LOCK_HINT.locked}` : LOCK_HINT[lock]}
       required={open}
       hintAction={
         lock === 'unknown' && onRetry ? (
@@ -578,9 +580,18 @@ function CategoryField({ session, lock, onRetry }: { session: ProductEditSession
         choices={pickerChoices(catalog.data?.items ?? null, false, session.base.category ?? '')}
         disabled={!open}
         onChange={(category) => {
-          patch({ category }, 'category')
+          patch({ category, productType: '' }, 'category')
           touch('category')
         }}
+        words={d.productType}
+        onUseWords={
+          offersOwnWords(catalog.data?.items)
+            ? (productType) => {
+                patch({ category: OTHER_CLOTHING, productType }, 'category')
+                touch('category')
+              }
+            : undefined
+        }
         invalid={!!errors.category}
         describedBy={fieldHintId('e-category')}
         placeholder="Choose"

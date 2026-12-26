@@ -29,6 +29,7 @@
 import type { Schema } from '@/api/types'
 import { ADVISORY_SOURCES } from '@/features/inbox/model'
 import type { Listing, ValidationSummary } from '@/features/listings/model'
+import { waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
 import { isRecommendation } from './recommended'
 
 export type ErrorItem = Schema<'ErrorItem'>
@@ -169,7 +170,7 @@ export function visionChecked(
 }
 
 export interface GateInput {
-  listing: Pick<Listing, 'status' | 'status_reason' | 'marketplace_state' | 'current_version_id'>
+  listing: Pick<Listing, 'status' | 'status_reason' | 'marketplace_state' | 'current_version_id'> & Partial<Pick<Listing, 'publish_state' | 'display_state'>>
   validation: Pick<ValidationSummary, 'listing_version_id' | 'stages'> | null | undefined
   /** Rules that apply to this listing (applicableRules). Null while unknown. */
   rules: readonly Pick<Rule, 'rule_type' | 'field'>[] | null
@@ -262,7 +263,12 @@ export function dedupeFindings<F extends Pick<ErrorItem, 'field' | 'error_code'>
   })
 }
 
+/**
+ * A draft that waits for the marketplace's format has no real product type yet, and the missing
+ * format is not the seller's fix: neither passes nor blocks a gate (`waitsForFormat`).
+ */
 export function rollUpGates({ listing, validation, rules, preview, imageCount, marketplaceName, issues = [] }: GateInput): GateResult[] {
+  const productType = waitsForFormat(listing) ? null : preview?.productType
   const { findings, checked } = currentFindings(validation, listing.current_version_id)
   // The rules check and the marketplace mapping can report the same gap (both say colour is
   // missing): one problem counts once. A stored issue the checks already report is that problem
@@ -270,11 +276,11 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
   // server counts them.
   const checks = dedupeFindings([...findings, ...(preview?.errors ?? [])])
   const reported = new Set(checks.map((f) => `${f.field}|${f.error_code}`))
-  const all = [...checks, ...issues.filter((i) => !reported.has(`${i.field}|${i.error_code}`))]
+  const all = withoutFormatGap(listing, [...checks, ...issues.filter((i) => !reported.has(`${i.field}|${i.error_code}`))])
   const covered = new Set<GateId>()
   if (checked) for (const r of rules ?? []) if (!NOT_EVALUATED_RULE_TYPES.has(r.rule_type)) covered.add(ruleGate(r))
-  if (preview && preview.productType) covered.add('classification')
-  const identityPassed = preview?.productType ? identityNote(preview.identity) : null
+  if (productType) covered.add('classification')
+  const identityPassed = productType ? identityNote(preview?.identity) : null
 
   return GATES.map(({ id, label }) => {
     const mine = all.filter((f) => findingGate(f) === id)

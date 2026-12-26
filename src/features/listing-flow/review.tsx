@@ -75,7 +75,7 @@ import { SavedPhoto } from '@/components/la/saved-photo'
 import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip } from '@/lib/listing-chip'
+import { listingChip, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { withAcronyms } from '@/lib/seller-text'
@@ -408,8 +408,16 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // server's answer for this listing wins over the team read; an owner can turn on owner approval.
   const notice = approverNoticeFor(listing, approver)
   // A role that cannot approve learns why nothing here is for them (operators, admins).
-  const waitingForReviewer = !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
-  const approvalBanner = waitingForReviewer ? (
+  // Nobody can approve it yet: the footer's reason says so, and here it is said to those with no footer.
+  const waiting = waitsForFormat(listing)
+  const waitingForReviewer = !waiting && !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
+  const approvalBanner = waiting ? (
+    can('listing:approve') ? null : (
+      <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4" data-testid="waiting-for-format">
+        {waitingLine(listing.marketplace)}
+      </Banner>
+    )
+  ) : waitingForReviewer ? (
     <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4" data-testid="waiting-for-reviewer">
       <b>Waiting for a reviewer to approve.</b> An owner or reviewer approves it before it goes to {mp}.
     </Banner>
@@ -425,7 +433,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const answered =
     (onQuestion && !!openTasks.data && !openTasks.rows.some((t) => t.product_id === listing.product_id && !priceGiven(t, product))) ||
     answeredAfter(appliedTasks.rows, listing.product_id, listing.content?.created_at)
-  const shownBlockers = blockers && blockers.version === listing.current_version_id ? blockers.items : null
+  const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
   // Client feedback 14: the sections the answered facts feed (the server's dependency map).
@@ -497,7 +505,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             </div>
             {approvalBanner}
             {/* Said once: the approved banner carries the line itself, and a sent listing has nothing to approve. */}
-            {publishingPaused && listing.status !== 'approved' && listing.status !== 'published' ? <PublishingPausedNote /> : null}
+            {publishingPaused && !waiting && listing.status !== 'approved' && listing.status !== 'published' ? <PublishingPausedNote /> : null}
             <MarketplaceTabs siblings={siblings} currentId={listing.id} counts={counts} gatesKnown={checks.gatesReady} />
           </>
         ) : (
@@ -718,7 +726,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 enabled={resend.kind === 'approve_and_resend' ? resend.state.enabled : approveShown.enabled}
                 className="mb-0.5"
               />
-              {publishingPaused ? (
+              {/* No word on what approving does while nobody can approve. */}
+              {waiting ? null : publishingPaused ? (
                 <span data-testid="approve-bar-paused">
                   {resend.kind === 'teammate' ? <b className="text-ink">{TEAMMATE_TEXT}. </b> : null}
                   {AMAZON_PUBLISHING_PAUSED_TEXT}
@@ -905,7 +914,7 @@ function ReadsAs({
   const items = preview.data?.items ?? []
   const children = items.filter((i) => i.item_role === 'child').length
   const parents = items.filter((i) => i.item_role === 'parent').length
-  const problems = previewProblems(preview.data?.report.errors ?? [], mp)
+  const problems = previewProblems(checks.previewErrors, mp)
   const imageCount = canonical.images?.length ?? 0
   // The listing's lead photo, shown from the product read's signed views (refreshed before expiry).
   const product = checks.product.data
@@ -1073,7 +1082,8 @@ function ReadsAs({
             ) : null}
           </span>
         ) : null}
-        {preview.data?.product_type ? (
+        {/* While the format is missing the type is a placeholder: nothing support could use. */}
+        {preview.data?.product_type && !waitsForFormat(listing) ? (
           <SupportDetails
             className="mt-1 text-caption"
             rows={[{ label: `${mp} product type`, value: preview.data.product_type, copy: 'product type', testId: 'preview-product-type' }]}
@@ -1220,7 +1230,7 @@ function GatesCard({
             </p>
           ) : onCurrent ? (
             <p className="mt-2 text-small text-ink">
-              {counts.passed === counts.total ? `All ${counts.total} checks passed.` : 'Nothing blocks approval in the checks that ran.'}
+              {counts.passed === counts.total ? `All ${counts.total} checks passed.` : waitsForFormat(listing) ? 'Nothing to fix in the checks that ran.' : 'Nothing blocks approval in the checks that ran.'}
               {counts.recommended ? (
                 <>
                   {' '}

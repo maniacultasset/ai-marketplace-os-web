@@ -63,7 +63,7 @@ import {
   type PartyOut,
 } from '@/features/products/intake-model'
 import { ATTRIBUTE_KEY_SUGGESTIONS, ATTRIBUTE_TEXT_MAX, SKU_PATTERN, TITLE_MAX } from '@/features/products/schema'
-import { categoryLabel } from '@/features/products/categories'
+import { categoryText, offersOwnWords, OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
 import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/flags'
 import { CategorySelect } from '@/features/products/category-select'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
@@ -247,7 +247,14 @@ export function GuidedForm({
   const suggestOnFromProduct = useCategorySuggestEnabled()
   const suggestOn = suggestOnFromProduct || catalog.data?.suggest_enabled === true
   const lamps = useLampsEnabled()
-  const values = useMemo(() => (suggestOn || !rawValues.kuinnSuggests ? rawValues : { ...rawValues, kuinnSuggests: false }), [rawValues, suggestOn])
+  // The seller's own words replace "My category isn’t here" and its request box, also in a draft kept
+  // from before they were offered: its category is asked for again.
+  const ownWordsOn = offersOwnWords(catalogItems)
+  const values = useMemo(() => {
+    const kuinnSuggests = rawValues.kuinnSuggests && suggestOn
+    const notListed = rawValues.notListed && !ownWordsOn
+    return kuinnSuggests === rawValues.kuinnSuggests && notListed === rawValues.notListed ? rawValues : { ...rawValues, kuinnSuggests, notListed }
+  }, [rawValues, suggestOn, ownWordsOn])
   const [savedAt, setSavedAt] = useState<string | null>(initial?.savedAt ?? null)
   const [section, setSection] = useState<SectionId>(startAt)
   /** Errors from the last save attempt's API response, cleared per field as it is edited. */
@@ -436,6 +443,7 @@ export function GuidedForm({
     lostCreateAt !== null &&
     conflict.title === values.title.trim() &&
     conflict.category === values.category &&
+    (values.category !== OTHER_CLOTHING || conflict.product_type === shortForm(values.productType)) &&
     Date.parse(conflict.created_at) >= lostCreateAt - 5_000
 
   // Client feedback 11 Nov: what each ticked marketplace is sent for the chosen category.
@@ -516,6 +524,8 @@ export function GuidedForm({
     if ('sku' in patch) setConflict(null)
     setValues((v) => {
       const next = { ...v, ...patch }
+      // The words belong to their own row: any other category drops them.
+      if (next.category !== OTHER_CLOTHING) next.productType = ''
       // The category's HSN heading is offered while the seller has not typed their own.
       if ('category' in patch && (!v.hsn.trim() || v.hsnSuggested)) {
         const hsn = suggestHsn(next.category)
@@ -870,6 +880,8 @@ export function GuidedForm({
                 onChange={(category) => set({ category, kuinnSuggests: false, notListed: false })}
                 notListed={values.notListed}
                 onNotListed={() => set({ category: '', kuinnSuggests: false, notListed: true })}
+                words={values.productType}
+                onUseWords={(productType) => set({ category: OTHER_CLOTHING, productType, kuinnSuggests: false, notListed: false })}
                 onBlur={() => touch('category')}
                 lampsEnabled={lamps.enabled}
                 catalog={catalogItems}
@@ -905,14 +917,19 @@ export function GuidedForm({
                   draft={draftBody(values.title, values.ownBrand ? values.brandName : storeName, values.attrs, extraDescription(values.extra))}
                   value={values.category}
                   hidden={hiddenSlugs}
+                  ownWords={ownWordsOn}
                   onPick={(category) => {
                     set({ category, kuinnSuggests: false, notListed: false })
                     touch('category')
                   }}
-                  onNotListed={() => {
-                    set({ category: '', kuinnSuggests: false, notListed: true })
-                    touch('category')
-                  }}
+                  onNotListed={
+                    ownWordsOn
+                      ? undefined
+                      : () => {
+                          set({ category: '', kuinnSuggests: false, notListed: true })
+                          touch('category')
+                        }
+                  }
                 />
               ) : null}
               {suggestOn ? (
@@ -1196,7 +1213,7 @@ export function GuidedForm({
               {values.title.trim() || 'New product'}
             </h1>
             <p className="mt-1 text-body text-pretty text-ink-2 [overflow-wrap:anywhere] md:truncate">
-              {[values.styleNumber.trim(), values.sku.trim(), values.category.trim() ? categoryLabel(values.category) : values.kuinnSuggests ? 'Category from Kuinn' : values.notListed ? 'Category to add' : null].filter(Boolean).join(' · ') ||
+              {[values.styleNumber.trim(), values.sku.trim(), values.category.trim() ? categoryText(values.category, values.productType) : values.kuinnSuggests ? 'Category from Kuinn' : values.notListed ? 'Category to add' : null].filter(Boolean).join(' · ') ||
                 (photosFirst
                   ? 'Add the front photo, then the name and SKU. Kuinn reads what it can from the photo and you confirm.'
                   : 'Fill in what you know. Only the name, SKU and category are needed to save.')}
@@ -1346,7 +1363,7 @@ export function GuidedForm({
             <LaCard pad="sm">
               <p className="text-caption text-ink-2">Category</p>
               <p className="mt-1 truncate text-small font-semibold text-ink" data-testid="guided-category-summary">
-                {values.category.trim() ? categoryLabel(values.category) : values.kuinnSuggests ? 'Kuinn suggests after saving' : values.notListed ? 'Not in the list yet' : 'Not chosen yet'}
+                {values.category.trim() ? categoryText(values.category, values.productType) : values.kuinnSuggests ? 'Kuinn suggests after saving' : values.notListed ? 'Not in the list yet' : 'Not chosen yet'}
               </p>
             </LaCard>
           </div>

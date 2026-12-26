@@ -222,7 +222,8 @@ The V2 specs (`tests/e2e/v2-*.spec.ts`) carry the `@v2` tag, so they run alone w
 `pnpm e2e:v2` (same as `pnpm e2e --grep @v2`). Each one reads the brand's switches from
 `GET /tenants/me` first: while a switch is off it checks the calm "not on" state and the 501;
 while it is on it checks the feature against the same API read the page makes. Two runs, with the
-backend's API and worker restarted between them, cover every test but one:
+backend's API and worker restarted between them, cover every test but two
+(the guided form's own words test needs `NEW_CATEGORIES_ENABLED` on, see below):
 
 | Backend variable (API and worker) | Run 1, all on | Run 2, all off |
 |---|---|---|
@@ -238,8 +239,9 @@ backend's API and worker restarted between them, cover every test but one:
 | `CATEGORY_REQUESTS_ENABLED` | `on` | `off` |
 | Expected | everything runs but the "off" tests and the Amazon import | the "off" tests run, the "on" tests skip |
 
-- Use `on`, not `pilot`: one test reads Bharat Home's switches too. `NEW_CATEGORIES_ENABLED` changes
-  no V2 spec. Keywords, competitors, monitoring, import, fixes and adopt read as off while
+- Use `on`, not `pilot`: one test reads Bharat Home's switches too. Leave `NEW_CATEGORIES_ENABLED` `off`
+  in both runs: on, it replaces the request box, so the two request tests of
+  `v2-category-request.spec.ts` skip and its own words test runs instead. Keywords, competitors, monitoring, import, fixes and adopt read as off while
   `LISTING_HEALTH_ENABLED` is off.
 - Run 1 needs the job worker, the stub AI engine, `E2E_FAKE_MARKETPLACE_URL` (the API and the worker
   pointed at that fake, as `make dev` sets the API) and `E2E_BACKEND_DIR`. Load the evaluation checks

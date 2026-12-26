@@ -95,7 +95,8 @@ import { marketplaceLink } from '@/features/listings/external-link'
 import { recategorizeState } from '@/features/products/recategorize'
 import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel } from '@/lib/listing-chip'
+import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
+import { WaitingLine } from '@/features/listing-flow/waiting-line'
 
 const TAB_LABEL: Record<DetailTab, string> = {
   overview: 'Overview',
@@ -437,7 +438,7 @@ function LoadedDetail({
               )}
               <span data-testid="product-sku">{p.sku}</span>
               <span aria-hidden>·</span>
-              <span data-testid="product-category">{productCategoryLabel(p.category)}</span>
+              <span data-testid="product-category">{productCategoryLabel(p.category, p.product_type)}</span>
               {data.isVariant ? null : data.variantsPending ? (
                 <>
                   <span aria-hidden>·</span>
@@ -583,7 +584,7 @@ function useFirstUnlisted(data: DetailData): MarketplaceInfo | 'pending' | null 
 /** A listing that waits for a person: needs review, blocked, or ready to approve. */
 function needsReview(l: Listing): boolean {
   const s = cellChip(l).status
-  return s === 'needs-you' || s === 'blocked' || l.status === 'validated'
+  return s === 'needs-you' || s === 'blocked' || (l.status === 'validated' && !onlyWaitsForFormat(l))
 }
 
 const SUPPORTED = MARKETPLACES.filter((m) => m.supported)
@@ -838,6 +839,7 @@ function MarketplaceCard({
           <StatusChip status={chip.status}>{chip.label}</StatusChip>
         </span>
       </div>
+      <WaitingLine listings={[l]} className="mt-3 text-small" />
       {detailed ? (
         <KV
           rows={[
@@ -991,7 +993,7 @@ function OverviewTab({ data, session, onEdit }: { data: DetailData; session: Pro
             // SI9: offered only by a backend that has it (its product read carries photo_read), to
             // people who edit products, once the product has listings (before that, Edit changes it).
             onEdit && 'photo_read' in data.product && !data.isVariant && !data.listingsPending && !data.listingsFailed ? (
-              <ChangeCategoryButton productId={data.product.id} current={data.product.category ?? ''} state={recategorizeState(listingsIn(data))} />
+              <ChangeCategoryButton productId={data.product.id} current={data.product.category ?? ''} words={data.product.product_type} state={recategorizeState(listingsIn(data))} />
             ) : null
           }
         />
@@ -1275,17 +1277,22 @@ function ValidationCard({
   const blockers = detail && needsYourInfo(detail) ? (detail.needs_you_count ?? 0) : 0
   // A gap both the rules and the mapping report (colour missing) is one problem, as Review counts it.
   const ruled = new Set(currentFindings(v, listing.current_version_id).findings.map((f) => `${f.field}|${f.error_code}`))
-  const mapping = dedupeFindings((mappingErrors ?? []).filter((e) => e.severity === 'error')).filter(
+  const waiting = waitsForFormat(listing)
+  const mapping = dedupeFindings(withoutFormatGap(listing, mappingErrors ?? []).filter((e) => e.severity === 'error')).filter(
     (e) => !ruled.has(`${e.field}|${e.error_code}`),
   ).length
   const rulesPassed = !!v && v.passed && blocking === 0
-  const clean = rulesPassed && mappingErrors != null && mapping === 0 && issuesState === 'ready' && openIssues === 0 && !HELD.has(listing.status)
+  const sendable = rulesPassed && mappingErrors != null && mapping === 0
+  const clean = sendable && issuesState === 'ready' && openIssues === 0 && !HELD.has(listing.status)
+  // A draft that only waits for the marketplace's format is a draft on every tab: issues that block
+  // nothing are counted below, and never turn it into "Needs you".
+  const onlyWaits = sendable && onlyWaitsForFormat(listing)
   // An unloaded mapping is unknown, not a problem: no green, and no "Needs you" either.
-  const held = rulesPassed && !clean && mappingErrors != null
+  const held = rulesPassed && !clean && !onlyWaits && mappingErrors != null
   // The one number on the card: the listing's headline count when the server gives one.
   const toFix = blockers || blocking + mapping
   // Clean is about approval only: a health score may still ask for a fix, and it blocks nothing.
-  const headline = toFix > 0 ? `${toFix} to fix before approval` : clean ? 'Nothing blocks approval' : null
+  const headline = toFix > 0 ? `${toFix} to fix before approval` : clean && !waiting ? 'Nothing blocks approval' : null
   return (
     <LaCard className={CARD_FRAME} aria-busy={pending || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1299,7 +1306,7 @@ function ValidationCard({
               {needsYourInfoLabel(detail)}
             </StatusChip>
           ) : (
-            <StatusChip status={clean ? 'live' : held ? 'needs-you' : v.passed ? 'draft' : 'error'} data-testid="validation-chip">
+            <StatusChip status={clean && !waiting ? 'live' : clean ? 'draft' : held ? 'needs-you' : v.passed ? 'draft' : 'error'} data-testid="validation-chip">
               {clean ? 'Checks passed' : held ? 'Needs you' : v.passed ? 'Checks passed' : 'Checks failed'}
             </StatusChip>
           )
@@ -1321,6 +1328,7 @@ function ValidationCard({
               {headline}
             </p>
           ) : null}
+          <WaitingLine listings={[listing]} className="mt-3 text-small" />
           {/* The three counts the line rests on. Open by itself when one could not be read, or when only warnings are left to see. */}
           <details className="mt-2 text-small" open={issuesState === 'error' || (toFix === 0 && v.warning_count > 0)} data-testid="validation-counts">
             <summary className="focus-ring w-fit cursor-pointer rounded-sm py-1 font-semibold text-ink-2 hover:text-ink">How this is counted</summary>

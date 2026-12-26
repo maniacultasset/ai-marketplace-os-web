@@ -30,7 +30,7 @@ import {
   type ChipStatus,
   type MarketplaceId,
 } from '@/components/la'
-import { isProvisional, scoreText, type Band } from '@/components/la/health-model'
+import { isProvisional, NOT_SCORED_YET, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -47,6 +47,8 @@ import { Can, OP_ACTION, useCan } from '@/lib/permissions'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useChipContext } from '@/features/listing-flow/publishing'
+import { WaitingLine } from '@/features/listing-flow/waiting-line'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
 import { APPROVED_PAUSED_LABEL, needsYourInfo, STATUS_WORD } from '@/lib/listing-chip'
 import { cn } from '@/lib/utils'
 import { BatchProgress } from '@/features/bulk-draft/batch-progress'
@@ -199,7 +201,12 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   const { listings } = useContext(LoadCtx)
   if (listings === 'error') return <Unknown what="Health score" />
   const shown = rowHealth(row)
-  if (!shown) return <span className="text-caption text-ink-3" data-testid="health-not-scanned">Not scanned</span>
+  if (!shown)
+    return (
+      <span className="text-caption text-ink-3" data-testid="health-not-scanned">
+        {row.product.category === OTHER_CLOTHING ? NOT_SCORED_YET : 'Not scanned'}
+      </span>
+    )
   const { health, marketplace, scanned } = shown
   const score = isGradedHealth(health) ? scoreText(health.score) : null
   const name = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? marketplace
@@ -272,9 +279,10 @@ const columns = col.columns([
           <b className={cn(ONE_LINE, 'max-w-72 text-ink')} title={row.original.product.title}>
             {row.original.product.title}
           </b>
-          <small className={cn(ONE_LINE, 'text-caption text-ink-2')} title={productCategoryLabel(row.original.product.category)}>
-            {productCategoryLabel(row.original.product.category)}
+          <small className={cn(ONE_LINE, 'text-caption text-ink-2')} title={productCategoryLabel(row.original.product.category, row.original.product.product_type)}>
+            {productCategoryLabel(row.original.product.category, row.original.product.product_type)}
           </small>
+          <WaitingLine listings={Object.values(row.original.listings)} className="mt-0.5 max-w-72" />
         </span>
       </span>
     ),
@@ -358,7 +366,7 @@ function ProductCard({
             {row.product.title}
           </Link>
           <p className="truncate text-caption text-ink-2">
-            {row.product.sku} · {productCategoryLabel(row.product.category)}
+            {row.product.sku} · {productCategoryLabel(row.product.category, row.product.product_type)}
             {row.variants.length ? ` · ${row.variants.length} ${row.variants.length === 1 ? 'variant' : 'variants'}` : ''}
           </p>
         </div>
@@ -371,6 +379,7 @@ function ProductCard({
           </span>
         ))}
       </div>
+      <WaitingLine listings={Object.values(row.listings)} className="mt-3" />
       <div className="mt-3 flex items-center justify-between gap-2 text-caption text-ink-2">
         <span className="flex min-w-0 items-center gap-2">
           {/* One listing: its own status is just above, and the overall one would repeat it. */}

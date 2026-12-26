@@ -92,6 +92,43 @@ export function needsYourInfoLabel(l: DisplayFields): string {
   return n > 0 ? `${STATUS_WORD.needsYou} · ${n} to fix` : STATUS_WORD.needsYou
 }
 
+type WaitingFields = Pick<Schema<'ListingOut'>, 'status'> & Partial<Pick<Schema<'ListingOut'>, 'status_reason' | 'publish_state' | 'display_state' | 'needs_you_count'>>
+
+/** `blocked` by a check, not by a person or the marketplace (backend `repositories/home.py`). */
+const CHECK_REASONS: readonly string[] = ['validation_errors', 'corrections_exhausted']
+
+/**
+ * A written draft held back by nothing but the marketplace's format, which Kuinn does not hold for
+ * this type yet: a draft, with nothing for a person to fix or approve (backend `listing_display.waits`).
+ */
+export function onlyWaitsForFormat(l: WaitingFields): boolean {
+  if (l.publish_state !== 'waiting_for_format' || needsYourInfo(l)) return false
+  return l.status === 'validated' || l.status === 'needs_review' || (l.status === 'blocked' && CHECK_REASONS.includes(l.status_reason ?? ''))
+}
+
+/**
+ * The draft waits for the marketplace's format, whatever else is open on it: every screen shows
+ * `waitingLine` beside its chip. False from an older API, which sends no `publish_state`.
+ */
+export function waitsForFormat(l: WaitingFields): boolean {
+  return l.publish_state === 'waiting_for_format' && l.status !== 'published' && (needsYourInfo(l) || onlyWaitsForFormat(l))
+}
+
+/** What every screen says about a draft that waits for the marketplace's format (or for two of them). */
+export const waitingLine = (...marketplaces: string[]) =>
+  `Your draft is ready. Sending to ${marketplaces.map((id) => MARKETPLACES.find((m) => m.id === id)?.name ?? 'the marketplace').join(' and ')} is not open for this type yet.`
+
+/** The same as a short reason, for lists that count skipped listings. */
+export const WAITING_REASON = 'Waiting: sending is not open for this type yet'
+
+/**
+ * The findings without the missing marketplace format while the draft waits for it: the waiting line
+ * says it, and the seller has nothing to fix. Any other listing keeps every finding.
+ */
+export function withoutFormatGap<F extends { error_code: string }>(l: WaitingFields | null | undefined, items: readonly F[]): F[] {
+  return l && waitsForFormat(l) ? items.filter((f) => f.error_code !== 'CATEGORY_NOT_MAPPED') : (items as F[])
+}
+
 /** What every screen says about an approved Amazon listing while Amazon publishing is switched off. */
 export const APPROVED_PAUSED_LABEL = 'Approved · sending paused'
 
@@ -101,7 +138,7 @@ export interface ChipContext {
   amazonPublishingPaused?: boolean
 }
 
-type ChipInput = { status: ListingStatus; marketplace_state: MarketplaceState; marketplace?: string } & DisplayFields
+type ChipInput = { status: ListingStatus; marketplace_state: MarketplaceState; marketplace?: string } & DisplayFields & WaitingFields
 
 /** An approved Amazon listing that cannot be sent while Amazon publishing is off. */
 export const isApprovedPaused = (l: Pick<ChipInput, 'status' | 'marketplace'>, ctx?: ChipContext) =>
@@ -114,6 +151,7 @@ export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
     return BY_MARKETPLACE[state]
   }
   if (needsYourInfo(l)) return { status: 'needs-you', label: needsYourInfoLabel(l) }
+  if (onlyWaitsForFormat(l)) return { status: 'draft', label: STATUS_WORD.draft }
   if (isApprovedPaused(l, ctx)) return { status: 'paused', label: APPROVED_PAUSED_LABEL }
   return BY_STATUS[l.status]
 }

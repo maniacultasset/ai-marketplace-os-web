@@ -73,6 +73,8 @@ const GROUP_WORDS: Record<CategoryGroup, string> = {
 export const looksLikeText = (g: CategoryGroup) => `Your title says ${GROUP_WORDS[g]}. Check the category.`
 
 export const NOT_LISTED_TEXT = 'None of our categories fit this yet. Pick the closest, or leave the category empty for now.'
+/** The same while the seller can type their own words (features/products/own-words.ts), which need no empty category. */
+export const NOT_LISTED_OWN_WORDS_TEXT = 'None of our categories fit this yet. Type your own words in the category box.'
 
 export type AnswerDoubt = { notListed: boolean; looksLike: CategoryGroup | null }
 

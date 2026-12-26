@@ -20,7 +20,8 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, FoldCard, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, ungradedReason } from '@/components/la/health-model'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, NOT_SCORED_YET, notMeasuredText, partsLabel, recommendationText, sellerPlace, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -513,6 +514,8 @@ export function HealthPage({
   if (isNotFound(listing.error)) return <Page><NotFound title="Listing not found" backTo="/products" backLabel="Go to products" /></Page>
 
   const detail = listing.data?.data
+  // Kuinn does not score a product in the seller's own words, so no scan is offered on its empty page.
+  const unscored = detail?.category === OTHER_CLOTHING
   const title = detail?.content?.content?.title
   const scanning = !!activeScan && !activeDone
   // Until the scan in the URL is read, "Not scanned yet" could be wrong.
@@ -589,9 +592,9 @@ export function HealthPage({
               <LaCard pad="none" data-testid="not-scanned">
                 <EmptyState
                   icon="activity"
-                  title="Not scanned yet"
-                  description="A scan gives a health score, checks the marketplace status and rules, and lists what to fix first."
-                  actions={slot === 'empty' ? scanButton : undefined}
+                  title={unscored ? NOT_SCORED_YET : 'Not scanned yet'}
+                  description={unscored ? 'Kuinn does not score this type yet.' : 'A scan gives a health score, checks the marketplace status and rules, and lists what to fix first.'}
+                  actions={slot === 'empty' && !unscored ? scanButton : undefined}
                 />
               </LaCard>
             )

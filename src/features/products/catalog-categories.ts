@@ -10,6 +10,9 @@
  * never offered. `availability` and, per marketplace, `support_level` and `publishable` only
  * inform: they never hide or block a category (lamps read `not_available` and still list; Amazon
  * T-shirts and kurta read `publishable: false` and still publish while the backend's guard is off).
+ *
+ * `other_clothing` (./own-words.ts) is no ordinary category: it is picked only through the seller's own
+ * words, and its marketplace types are placeholders, so nothing here lists it or words them.
  */
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
@@ -17,6 +20,7 @@ import type { Schema } from '@/api/types'
 import { useKeys } from '@/lib/query-keys'
 import { categoryGroup } from './categories'
 import { brandCategoryChoices, type CategoryOption } from './category-options'
+import { OTHER_CLOTHING } from './own-words'
 
 export type CatalogCategory = Schema<'CategoryOut'>
 export type CatalogMapping = Schema<'MarketplaceCategoryOut'>
@@ -56,9 +60,12 @@ export function availabilityNote(item: Pick<CatalogCategory, 'availability'> | n
   return a && a in AVAILABILITY_NOTE ? AVAILABILITY_NOTE[a] : null
 }
 
-/** The slugs the catalog lists but does not offer to this tenant (switched off or switch-gated), pure. */
+/**
+ * The slugs the catalog lists but a suggestion may not offer (pure): switched off or switch-gated for
+ * this tenant, and the row for the seller's own words, which means nothing without them.
+ */
 export function hiddenCategories(items: readonly CatalogCategory[] | null | undefined): ReadonlySet<string> {
-  return new Set((items ?? []).filter((c) => !c.enabled).map((c) => c.category))
+  return new Set((items ?? []).filter((c) => !c.enabled || c.category === OTHER_CLOTHING).map((c) => c.category))
 }
 
 export interface CategorySupport {
@@ -75,7 +82,7 @@ export interface CategorySupport {
  */
 export function supportFor(items: readonly CatalogCategory[] | null | undefined, category: string | null | undefined, marketplace: string): CategorySupport | null {
   const slug = (category ?? '').trim()
-  if (!slug || !items) return null
+  if (!slug || slug === OTHER_CLOTHING || !items) return null
   const item = items.find((c) => c.category === slug)
   const m = item?.marketplaces?.find((x) => x.marketplace === marketplace)
   if (!item || !m || item.availability === undefined || m.support_level === undefined || typeof m.publishable !== 'boolean') return null
@@ -89,12 +96,12 @@ export function supportFor(items: readonly CatalogCategory[] | null | undefined,
 export function catalogChoices(items: readonly CatalogCategory[], current = ''): CategoryOption[] {
   const cur = current.trim()
   const out: CategoryOption[] = items
-    .filter((c) => c.enabled)
+    .filter((c) => c.enabled && c.category !== OTHER_CLOTHING)
     .map((c) => {
       const note = availabilityNote(c)
       return { value: c.category, label: c.label, mapped: true, group: categoryGroup(c.category, c.group), ...(note ? { note } : {}) }
     })
-  if (cur && !out.some((c) => c.value === cur)) {
+  if (cur && cur !== OTHER_CLOTHING && !out.some((c) => c.value === cur)) {
     const known = items.find((c) => c.category === cur)
     out.push({ value: cur, label: known?.label ?? cur, mapped: !!known, group: categoryGroup(cur, known?.group) })
   }
@@ -106,7 +113,7 @@ export function catalogChoices(items: readonly CatalogCategory[], current = ''):
  * count as offered in the built-in list only while their switch is on.
  */
 export function pickerChoices(catalog: readonly CatalogCategory[] | null | undefined, lampsEnabled: boolean, current = ''): CategoryOption[] {
-  return catalog ? catalogChoices(catalog, current) : brandCategoryChoices(lampsEnabled, current)
+  return catalog ? catalogChoices(catalog, current) : brandCategoryChoices(lampsEnabled, current.trim() === OTHER_CLOTHING ? '' : current)
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -124,7 +131,7 @@ export function typeText(m: Pick<CatalogMapping, 'product_type' | 'product_type_
  * (every one the category maps to when none is ticked yet); null when nothing maps (pure).
  */
 export function mappingText(item: CatalogCategory | null | undefined, listOn: readonly Marketplace[] = []): string | null {
-  if (!item) return null
+  if (!item || item.category === OTHER_CLOTHING) return null
   const wanted = listOn.length ? listOn : ORDER
   const parts = ORDER.filter((m) => wanted.includes(m))
     .map((m) => (item.marketplaces ?? []).find((x) => x.marketplace === m))
@@ -135,7 +142,7 @@ export function mappingText(item: CatalogCategory | null | undefined, listOn: re
 
 /** The marketplaces ticked for the product that have no template for the category (pure). */
 export function unmappedOn(item: CatalogCategory | null | undefined, listOn: readonly Marketplace[]): Marketplace[] {
-  if (!item) return []
+  if (!item || item.category === OTHER_CLOTHING) return []
   return ORDER.filter((m) => listOn.includes(m) && !(item.marketplaces ?? []).some((x) => x.marketplace === m))
 }
 

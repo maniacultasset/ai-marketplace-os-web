@@ -10,6 +10,7 @@
  */
 import { useMemo } from 'react'
 import { MARKETPLACES } from '@/components/la/marketplace'
+import { withoutFormatGap } from '@/lib/listing-chip'
 import { useListing, useListingPreview } from '@/features/listings/api'
 import { useProduct } from '@/features/products/api'
 import { useAllRules } from '@/features/rules/use-rules'
@@ -34,7 +35,10 @@ export function useListingChecks(listingId: string) {
   const previewView = preview.data
     ? { errors: preview.data.report.errors ?? [], productType: preview.data.product_type, identity: previewIdentity(preview.data.items) }
     : null
-  const current = currentFindings(listing?.validation, listing?.current_version_id)
+  const latest = currentFindings(listing?.validation, listing?.current_version_id)
+  // While the draft waits for the marketplace's format, the missing format is no finding to fix.
+  const current = { ...latest, findings: withoutFormatGap(listing, latest.findings) }
+  const previewErrors = withoutFormatGap(listing, preview.data?.report.errors ?? [])
   // Images on the current version; null while there is no version to count (unknown, not zero).
   const imageCount = hasVersion && listing.content ? (listing.content.images?.length ?? 0) : null
   const marketplaceName = listing ? MARKETPLACES.find((m) => m.id === listing.marketplace)?.name : undefined
@@ -52,5 +56,5 @@ export function useListingChecks(listingId: string) {
   const rulesSettled = rulesQ.complete || !!rulesQ.error
   const gatesReady = !!listing && rulesSettled && (!hasVersion || (preview.fetchStatus === 'idle' && !issuesQ.isPending))
 
-  return { listingQ, listing, etag: listingQ.data?.etag ?? null, product, siblings, preview, rulesQ, rules, gates, current, gatesReady }
+  return { listingQ, listing, etag: listingQ.data?.etag ?? null, product, siblings, preview, previewErrors, rulesQ, rules, gates, current, gatesReady }
 }

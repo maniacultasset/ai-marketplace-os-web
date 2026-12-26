@@ -6,18 +6,20 @@
  *
  * Hidden, so Review stays exactly as in V1: while Listing Health is off for the brand, and while
  * the scans answer 404 or 501 (the frontend ships before the backend) or fail. With no finished
- * scan yet it is one quiet line, "No health score yet. Open health".
+ * scan yet it is one quiet line, "No health score yet. Open health", or "Not scored yet" for a product in
+ * the seller's own words, which Kuinn does not score.
  */
 import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
-import { isCritical, recommendationText } from '@/components/la/health-model'
+import { isCritical, NOT_SCORED_YET, recommendationText } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
 import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
 import { useHealthScan, useHealthScans, useListingHealthEnabled } from './api'
 import { criticalLine, dataAsOf, isCurrentScan, scanForListing, scannedText } from './model'
 
-export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'approved_version_id' | 'status'> }) {
+export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' | 'current_version_id' | 'approved_version_id' | 'status'> & Partial<Pick<ListingDetail, 'category'>> }) {
   const enabled = useListingHealthEnabled()
   const scans = useHealthScans(listing.id, { limit: 5 })
   const pick = scanForListing(scans.data?.data ?? [], listing)
@@ -26,6 +28,12 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
   // card is extra, and the checks below still decide approval. Nothing shows while it loads,
   // so the checks never jump.
   if (!enabled || scans.error || scan.error || scans.isPending) return null
+  if (!pick && listing.category === OTHER_CLOTHING)
+    return (
+      <p className="text-small text-ink-2" data-testid="draft-not-scored">
+        {NOT_SCORED_YET}
+      </p>
+    )
   if (!pick)
     return (
       // No finished scan (never scanned, or only failed scans): still a way to its health page.

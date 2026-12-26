@@ -56,7 +56,7 @@ import { useSheetPhotos } from '@/features/imports/sheet-photos'
 import { markJobLive, useImportJob } from '@/features/imports/use-import-job'
 import { uploadLimitMessage } from '@/features/imports/upload-limit'
 import { useLampsEnabled } from '@/features/assist/flags'
-import { CategoryCodes } from '@/features/products/category-select'
+import { CategoryCodes, OwnWordsSheetHelp } from '@/features/products/category-select'
 import { useCan } from '@/lib/permissions'
 import { AI_PAUSED_REASON } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
@@ -369,6 +369,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
               <h3 className="mt-4 text-small font-bold text-ink">Category column</h3>
               <p className="mt-1 text-small text-ink-2">Use one of these codes. Rows with any other category fail.</p>
               <CategoryCodes className="mt-2" lampsEnabled={lamps.pending ? null : lamps.enabled} />
+              <OwnWordsSheetHelp className="mt-2" />
             </LaCard>
             <Fold title="How columns are matched" text="by the names in the template" testId="columns-help">
               <ul className="flex list-disc flex-col gap-1.5 pr-4 pl-9 text-small text-ink-2">
