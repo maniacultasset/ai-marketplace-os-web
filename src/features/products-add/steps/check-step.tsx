@@ -124,7 +124,7 @@ export function CheckStep({ c, onOpen }: { c: CheckFacts; onOpen: (row: CheckRow
 
 function RowButton({ label, expanded, onClick, children }: { label: string; expanded?: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" aria-label={label} aria-expanded={expanded} onClick={onClick} className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm text-small font-semibold text-brand sm:min-h-8">
+    <button type="button" aria-label={label} aria-expanded={expanded} onClick={onClick} className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center rounded-sm text-small font-semibold text-brand sm:min-h-8 sm:min-w-0">
       {children}
     </button>
   )

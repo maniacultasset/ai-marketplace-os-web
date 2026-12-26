@@ -44,6 +44,7 @@ type Init = { body?: Record<string, unknown> }
 let requirements: Requirements | 'fail' | null = null
 let maker: object | 'fail' | null = null
 let sku: () => Promise<unknown>
+let catalog: object[] | null = null
 const ok = (data: unknown) => Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200, headers: { ETag: '"1"' } }) })
 const refuse = (status: number) => Promise.resolve({ data: undefined, error: { error: { type: 'INTERNAL', status, message: 'x', details: [] } }, response: new Response(null, { status }) })
 const never = () => new Promise(() => {})
@@ -53,6 +54,7 @@ vi.mock('@/api/client', async (orig) => ({
   api: {
     GET: (path: string) => {
       if (path === '/catalog/requirements' && requirements) return requirements === 'fail' ? refuse(500) : ok(requirements)
+      if (path === '/catalog/categories' && catalog) return ok({ suggest_enabled: false, items: catalog })
       if (path === '/brand-profile' && maker) return maker === 'fail' ? refuse(500) : ok({ default_manufacturer: maker })
       if (path === '/skus/availability') return ok({ sku: 'x', available: true, product_id: null, title: null, is_variant: false, deleted: false })
       if (path === '/products') return ok({ data: [], page: { has_more: false, next_cursor: null } })
@@ -117,7 +119,7 @@ const pick = async (trigger: string, option: string) => {
 }
 const chooseType = async (name = 'T-shirts') => {
   await press('g-category-trigger')
-  await userEvent.click(await screen.findByRole('option', { name }))
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name}`) }))
 }
 const jpg = (name: string) => new File([name], name, { type: 'image/jpeg', lastModified: 1 })
 
@@ -127,6 +129,7 @@ beforeEach(() => {
   s.navigate.mockReset()
   requirements = null
   maker = null
+  catalog = null
   sku = () => ok({ sku: 'TS-0001' })
   post.mockReset().mockImplementation((path, init) => {
     if (path === '/skus/suggestion') return sku()
@@ -343,6 +346,74 @@ describe('Next', () => {
     const h = screen.getByRole('heading', { level: 1 })
     expect(document.activeElement).toBe(h)
     expect(document.getElementById(h.getAttribute('aria-describedby')!)!.textContent).toBe('Step 2 of 7')
+  })
+})
+
+describe('the type', () => {
+  const row = (category: string, label: string, enabled = true) => ({ category, label, enabled, group: 'bottomwear', availability: 'available', marketplaces: [] })
+
+  it('a kept type that is no longer offered is asked again, and the other answers stay', async () => {
+    catalog = [row('jeans', 'Jeans'), row('tshirts', 'T-shirts', false)]
+    keep({ ...KEPT, mrp: '999' })
+    open()
+    await next()
+    await waitFor(() => expect(box('g-category').getAttribute('aria-invalid')).toBe('true'))
+    expect(title()).toBe('What is it?')
+    await chooseType('Jeans')
+    await next()
+    await next()
+    expect(box('g-mrp').value).toBe('999')
+  })
+
+  it('changed later: a suggested tax code follows it; typed tax code, care and SKU stay', async () => {
+    keep({ ...KEPT, attrs: { wash_care: 'Cold wash' } })
+    open()
+    await chooseType('Jeans')
+    window.dispatchEvent(new Event('pagehide'))
+    const kept = () => JSON.parse(localStorage.getItem('la.guided-draft.t1')!).values as GuidedValues
+    expect(kept()).toMatchObject({ hsn: '6203', hsnSuggested: true, sku: 'T-1', attrs: { wash_care: 'Cold wash' } })
+    cleanup()
+    keep({ ...KEPT, hsn: '620342' })
+    open()
+    await chooseType('Jeans')
+    window.dispatchEvent(new Event('pagehide'))
+    expect(kept()).toMatchObject({ hsn: '620342', hsnSuggested: false, sku: 'T-1' })
+  })
+})
+
+describe('the name and the other way', () => {
+  it.each([['a Hindi name', 'नीली सूती जींस'], ['a very long name', 'Relaxed jeans '.repeat(35).trim()]])('%s goes on, and is shown whole at the end', async (_, name) => {
+    keep({ ...KEPT, title: name })
+    open()
+    await next()
+    expect(title()).toBe('What does it look like?')
+    await press('guided-skip-rest')
+    expect(screen.getByTestId('check-rows').textContent).toContain(name)
+  })
+
+  it('going back to the start and picking the other way keeps the answers', async () => {
+    keep(KEPT)
+    open()
+    await next()
+    await userEvent.type(box('g-attr-fit'), 'Slim')
+    window.dispatchEvent(new Event('pagehide'))
+    cleanup()
+    open({ photosFirst: true })
+    expect(title()).toBe('Add your photos')
+    await next()
+    expect(box('g-title').value).toBe('Blue tee')
+    // Fit has a value, so its closed line is open here.
+    expect(box('g-attr-fit').value).toBe('Slim')
+  })
+
+  it('only a photo of the size chart: the last screen says its sizes must be saved', async () => {
+    requirements = req({ photo_views: ['front', 'size_chart'].map((view) => ({ view, label: view, slot: view === 'front' ? 'main' : view, role: null, requirement: 'required', why: '', amazon: 'required', flipkart: 'required' })) } as never)
+    keep(KEPT)
+    open({ step: 'photos' })
+    await userEvent.upload(await screen.findByLabelText('Size chart photo file'), jpg('chart.jpg'))
+    await waitFor(() => expect(within(screen.getByTestId('photo-slot-size_chart')).getByRole('img')).toBeTruthy())
+    await next()
+    expect(screen.getByRole('button', { name: 'Add: Size chart (save the sizes)' })).toBeTruthy()
   })
 })
 

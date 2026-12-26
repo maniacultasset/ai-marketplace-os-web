@@ -131,6 +131,9 @@ function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps &
   )
 }
 
+/** On a phone every field, list, chip and small button of a screen is at least 44px high (radio dots answer through their label). */
+const TAP = 'max-sm:[&_:is(button,input:not([type=radio],[type=checkbox],[type=file]))]:min-h-11! max-sm:[&_[data-size^=icon]]:min-w-11!'
+
 /** Where focus goes once the screen has rendered. */
 type FocusOn = 'title' | 'wrong'
 
@@ -783,7 +786,7 @@ function GuidedFields({
               <fieldset
                 disabled={isPending || (!!saved && step !== 'photos')}
                 aria-busy={isPending || undefined}
-                className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+                className={cn('m-0 flex min-w-0 flex-col gap-4 border-0 p-0', TAP)}
                 data-testid="guided-fields"
                 onKeyDown={(e) => {
                   if (finishesHere(e)) picked()

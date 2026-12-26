@@ -280,7 +280,7 @@ describe('one product, whatever happens', () => {
     const mrp = document.getElementById('g-mrp') as HTMLInputElement
     expect(mrp.value).toBe('999')
     expect(mrp.closest('fieldset')!.disabled).toBe(true)
-    expect(screen.getByTestId('saved-status').textContent).toContain('To change an answer now, open the product.')
+    expect(screen.getByRole('link', { name: 'Open the product to change them' }).getAttribute('href')).toBe('/products/p1')
     // The saved answers never come back as a new draft.
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')).toBeNull()
