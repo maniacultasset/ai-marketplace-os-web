@@ -1,10 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogCategory } from './catalog-categories'
+import { APPAREL_CATEGORIES } from './categories'
 import { UNMAPPED_CATEGORY_HINT } from './category-options'
-import { CategoryCodes, CategorySelect, NOT_LISTED_NOTE } from './category-select'
+import { CategoryCodes, CategorySelect, matchCategory, NOT_LISTED_NOTE, OwnWordsSheetHelp } from './category-select'
+import { isExactCategory, OTHER_CLOTHING, OWN_WORDS_HINT } from './own-words'
+import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
+
+const catalogNow = vi.hoisted(() => ({ items: null as unknown }))
+vi.mock('./catalog-categories', async (orig) => ({
+  ...(await orig<object>()),
+  useCatalogCategories: () => ({ data: catalogNow.items ? { items: catalogNow.items } : undefined }),
+}))
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -169,5 +179,131 @@ describe('CategoryCodes', () => {
     const list = screen.getByTestId('category-codes')
     expect(list.getAttribute('aria-busy')).toBe('true')
     expect(list.querySelectorAll('li')).toHaveLength(2)
+  })
+})
+
+describe('the seller’s own words', () => {
+  function Own({ catalog, start = '', onUse = vi.fn() }: { catalog: CatalogCategory[] | null; start?: string; onUse?: (w: string) => void }) {
+    const [v, setV] = useState({ value: start ? OTHER_CLOTHING : '', words: start })
+    const [notListed, setNotListed] = useState(false)
+    return (
+      <CategorySelect
+        id="c"
+        value={v.value}
+        words={v.words}
+        onChange={(value) => setV({ value, words: '' })}
+        onUseWords={(words) => {
+          setV({ value: OTHER_CLOTHING, words })
+          onUse(words)
+        }}
+        lampsEnabled={false}
+        catalog={catalog}
+        notListed={notListed}
+        onNotListed={() => setNotListed(true)}
+      />
+    )
+  }
+  const openPicker = () => userEvent.click(screen.getByTestId('c-trigger'))
+  const search = () => screen.getByRole('combobox', { name: 'Categories' })
+  const options = () => screen.getAllByRole('option').map((o) => o.textContent)
+
+  it('offers them as the last row, also when another category matches, and shows them once picked', async () => {
+    const onUse = vi.fn()
+    render(<Own catalog={CATALOG_ON} onUse={onUse} />)
+    await openPicker()
+    expect(options()).toEqual(['T-shirts', 'Jeans'])
+    expect(screen.getByTestId('category-own-words-hint').textContent).toBe('Not in the list? Type your own words.')
+    expect(screen.queryByTestId('category-not-listed')).toBeNull()
+    await userEvent.type(search(), 'top')
+    expect(options()).toEqual(['T-shirts', 'Use ‘top’'])
+    await userEvent.clear(search())
+    await userEvent.type(search(), 'tank tops')
+    expect(options()).toEqual(['Use ‘tank tops’'])
+    expect(document.body.textContent).not.toContain('No category matches')
+    // The only row is the picked one, so Enter takes it.
+    await userEvent.keyboard('{Enter}')
+    expect(onUse).toHaveBeenCalledWith('tank tops')
+    expect(screen.getByTestId('c-trigger').textContent).toBe('Tank tops')
+    expect(screen.getByText(OWN_WORDS_HINT)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(NEVER_SHOWN)
+    await openPicker()
+    expect(screen.getByTestId('category-own-words-current').textContent).toBe('Tank tops')
+  })
+
+  it('offers nothing for an exact category name', async () => {
+    render(<Own catalog={CATALOG_ON} />)
+    await openPicker()
+    await userEvent.type(search(), 'T-Shirts')
+    expect(options()).toEqual(['T-shirts'])
+  })
+
+  it.each([
+    ['on', CATALOG_ON, ['T-shirts']],
+    ['off', CATALOG_OFF, ['T-shirts', 'My category isn’t here']],
+  ])('finds a category however its name is spaced or marked, with own words %s', async (_, catalog, rows) => {
+    render(<Own catalog={catalog} />)
+    for (const text of ['T shirts', 't-shirts.', 'T  SHIRTS', 'tshirts!']) {
+      await openPicker()
+      await userEvent.type(search(), text)
+      expect(options(), text).toEqual(rows)
+      expect(document.body.textContent).not.toContain('No category matches')
+      await userEvent.keyboard('{Enter}')
+      expect(screen.getByTestId('c-trigger').textContent, text).toBe('T-shirts')
+    }
+  })
+
+  it('never hides the own words row for a name the list does not show', () => {
+    const spellings = (name: string) => [name, name.toUpperCase(), `${name}!`, ...['', '-', '_', '  ', '.'].map((by) => name.replace(/[-_ ]+/g, by)), name.replace(/^(.)/, '$1 ')]
+    for (const c of APPAREL_CATEGORIES)
+      for (const text of [...spellings(c.label), ...spellings(c.value)]) {
+        expect(isExactCategory(text, APPAREL_CATEGORIES), text).toBe(true)
+        expect(matchCategory(c.value, text, [c.label]), text).toBe(1)
+      }
+  })
+
+  it('does not join separate words into a match', () => {
+    // "Topwear" + "tee" would hold "weartee" if the words were joined.
+    expect(matchCategory('tshirts', 'wear-tee', ['T-shirts', 'Topwear', 'tee'])).toBe(0)
+    expect(matchCategory('tshirts', 'saree', ['T-shirts', 'Topwear', 'tee'])).toBe(0)
+    expect(matchCategory('tshirts', '!!', ['T-shirts'])).toBe(0)
+  })
+
+  it.each([
+    ['the switch is off', CATALOG_OFF],
+    ['the server does not know the row', CATALOG_OLD],
+    ['the list could not be read', null],
+  ])('is exactly as before when %s', async (_, catalog) => {
+    render(<Own catalog={catalog} />)
+    await openPicker()
+    expect(options().at(-1)).toBe('My category isn’t here')
+    expect(options()).not.toContain('Other clothing')
+    await userEvent.type(screen.getByPlaceholderText('Search categories'), 'tank tops')
+    expect(options()).toEqual(['My category isn’t here'])
+    expect(screen.getByText('No category matches.')).toBeTruthy()
+    expect(screen.queryByTestId('category-own-words-hint')).toBeNull()
+  })
+
+  it('keeps showing saved words after the switch goes off', () => {
+    render(<Own catalog={CATALOG_OFF} start="tank_tops" />)
+    expect(screen.getByTestId('c-trigger').textContent).toBe('Tank tops')
+  })
+
+  it('the spreadsheet help names the two columns only while they work', () => {
+    const at = (items: CatalogCategory[] | null) => {
+      const qc = new QueryClient()
+      catalogNow.items = items
+      render(
+        <QueryClientProvider client={qc}>
+          <OwnWordsSheetHelp />
+        </QueryClientProvider>,
+      )
+      const text = screen.queryByTestId('own-words-sheet-help')?.textContent ?? null
+      cleanup()
+      return text
+    }
+    expect(at(CATALOG_ON)).toBe('Not in the list? Put other_clothing in category and your own words in product_type, for example tank tops.')
+    expect(at(CATALOG_OFF)).toBeNull()
+    expect(at(CATALOG_OLD)).toBeNull()
+    expect(at(null)).toBeNull()
   })
 })

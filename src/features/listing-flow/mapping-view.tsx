@@ -15,7 +15,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { recallJob } from '@/features/listings/job-memory'
 import type { ListingDetail } from '@/features/listings/model'
+import { categoryText } from '@/features/products/own-words'
 import { listingChip, needsYourInfo } from '@/lib/listing-chip'
+import { WaitingLine } from './waiting-line'
 import { useChipContext } from './publishing'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -65,7 +67,8 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
   const mp = mpName(listing.marketplace)
   const category = listing.category ?? listing.content?.category ?? null
   const { findings, checked, stage } = checks.current
-  const previewErrors = checks.preview.data?.report.errors ?? []
+  const previewErrors = checks.previewErrors
+  const categoryName = category ? categoryText(category, checks.product.data?.product_type) : categoryLabel(category)
   const all = [...findings, ...previewErrors]
   const payload = checks.preview.data?.items?.find((i) => i.item_role !== 'parent')?.payload ?? checks.preview.data?.items?.[0]?.payload
   const rows = mappingRows({ attributes: listing.content?.attributes, payload, rules: checks.rules ?? [], findings: all, checked })
@@ -95,7 +98,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
     <Page>
       <ScreenHead
         title={checks.product.data ? checks.product.data.title : checks.product.isPending ? null : 'Untitled product'}
-        sub={`What ${mp} receives · Category: ${categoryLabel(category)}`}
+        sub={`What ${mp} receives · Category: ${categoryName}`}
         right={
           // The listing's one headline, with the server's count. This page's own findings are never counted beside it.
           <>
@@ -117,6 +120,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
         }
       />
 
+      <WaitingLine listings={[listing]} className="mb-3 text-small" />
       {busy ? (
         <Banner
           tone="neutral"
@@ -151,7 +155,7 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
       >
         Rules used:{' '}
         <b>
-          {mp} · {categoryLabel(category)}
+          {mp} · {categoryName}
         </b>
         {stage ? ` · checked ${clock(stage.created_at)}` : ' · this version has not been checked yet'}
         {rulesLine ? (

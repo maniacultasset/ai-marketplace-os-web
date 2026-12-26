@@ -70,7 +70,7 @@ const listing = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-function renderPage(filter: 'validated' | 'blocked' | 'approved' | 'all' = 'all') {
+function renderPage(filter: 'validated' | 'needs_review' | 'blocked' | 'approved' | 'all' = 'all') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
@@ -320,5 +320,51 @@ describe('BulkReviewPage', () => {
       expect(screen.getByText('Sending to Amazon is paused for now. Approving keeps listings ready.')).toBeTruthy()
       expect(within(table()).queryAllByTestId('publish-note-amazon')).toEqual([])
     })
+  })
+})
+
+describe('drafts that wait for the marketplace’s format', () => {
+  const LINE = 'Your draft is ready. Sending to Amazon is not open for this type yet.'
+  it('says it under the chip, and Approve leaves them out', async () => {
+    s.rows = [listing('a', { category: 'other_clothing', display_state: 'draft', needs_you_count: 0, publish_state: 'waiting_for_format' })]
+    renderPage()
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findByText('Not scored yet')
+    expect(within(t).getByTestId('waiting-line').textContent).toBe(LINE)
+    expect(t.textContent).toContain('Draft')
+    await userEvent.click(within(t).getAllByRole('checkbox').at(-1)!)
+    const approve = screen.getAllByRole('button', { name: /approve/i })[0] as HTMLButtonElement
+    expect(approve.disabled || approve.getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(document.body.textContent).not.toMatch(/not_confirmed|not available|other_clothing/i)
+  })
+
+  it('lists them under All only, never under Has warnings or Blocked', async () => {
+    const wait = { display_state: 'draft', needs_you_count: 0, publish_state: 'waiting_for_format' }
+    s.rows = [listing('a', { ...wait, status: 'needs_review' }), listing('b', { status: 'needs_review' })]
+    renderPage('needs_review')
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findByText('Has warnings')
+    expect(within(t).getAllByRole('row')).toHaveLength(2) // the header and the one with warnings
+    expect(within(t).queryByTestId('waiting-line')).toBeNull()
+    cleanup()
+    s.rows = [listing('a', { ...wait, status: 'blocked', status_reason: 'validation_errors' })]
+    renderPage('blocked')
+    expect((await screen.findAllByText('Drafts that wait for a marketplace to open are under All.')).length).toBeGreaterThan(0)
+    cleanup()
+    renderPage('all')
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findByTestId('waiting-line')
+  })
+
+  it('a real gap keeps Needs you, with the line beside it; an older server shows no line', async () => {
+    s.rows = [listing('a', { status: 'blocked', status_reason: 'validation_errors', display_state: 'needs_you', needs_you_count: 1, publish_state: 'waiting_for_format' })]
+    renderPage()
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findAllByTestId('waiting-line')
+    expect(t.textContent).toContain('Needs you · 1 to fix')
+    cleanup()
+    s.rows = [listing('a')]
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findByText('Not scanned')
+    expect(screen.queryByTestId('waiting-line')).toBeNull()
   })
 })

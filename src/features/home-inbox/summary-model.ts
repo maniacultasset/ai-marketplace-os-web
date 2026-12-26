@@ -15,6 +15,7 @@ import type { Schema } from '@/api/types'
 import type { TileTone } from '@/components/la/icons'
 import type { ListingFilter } from '@/features/products-add/catalog-model'
 import type { ProductsSearch } from '@/features/products-add/products-search'
+import { onlyWaitsForFormat, waitingLine } from '@/lib/listing-chip'
 import type { MarketplaceTotals } from './model'
 import { plural } from './model'
 import { withoutApiText } from '@/lib/seller-text'
@@ -129,6 +130,22 @@ export function needsYouTile(s: HomeSummary): SummaryTile & { inbox: boolean; li
     inbox,
     listings: (inbox ? products[0] : products[1]) ?? null,
   }
+}
+
+/** How many drafts wait for each marketplace's format. */
+export type WaitingDrafts = Partial<Record<Marketplace, number>>
+
+export function waitingDrafts(rows: readonly Schema<'ListingOut'>[]): WaitingDrafts {
+  const out: WaitingDrafts = {}
+  for (const l of rows) if (onlyWaitsForFormat(l)) out[l.marketplace] = (out[l.marketplace] ?? 0) + 1
+  return out
+}
+
+/** The marketplace card's line about them, or null when none waits. No count: one page may not hold them all. */
+export function waitingDraftsLine(m: Marketplace, waiting: WaitingDrafts | null | undefined): string | null {
+  const count = waiting?.[m] ?? 0
+  if (!count) return null
+  return count === 1 ? waitingLine(m) : waitingLine(m).replace('Your draft is ready.', 'Your drafts are ready.').replace('this type', 'these types')
 }
 
 /* ---------------------------------------------------------------------------------------------- */

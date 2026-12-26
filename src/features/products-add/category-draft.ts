@@ -14,7 +14,7 @@ import type { Schema } from '@/api/types'
 import { answerDoubt, isForcedPick } from '@/features/assist/category-model'
 import type { CategoryGroup } from '@/features/products/categories'
 
-export { looksLikeText, NOT_LISTED_TEXT } from '@/features/assist/category-model'
+export { looksLikeText, NOT_LISTED_OWN_WORDS_TEXT, NOT_LISTED_TEXT } from '@/features/assist/category-model'
 
 export type DraftSuggestion = Schema<'CategoryDraftSuggestionOut'>
 export type DraftCandidate = Schema<'CategoryDraftCandidateOut'>

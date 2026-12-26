@@ -23,7 +23,7 @@ import { newIdempotencyKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import { BandChip, Banner, BulkBar, LaCard, ProgressBar, ProvisionalTag, Segmented, StatusChip } from '@/components/la'
-import { isProvisional, scoreText, type Band } from '@/components/la/health-model'
+import { isProvisional, NOT_SCORED_YET, scoreText, type Band } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
@@ -47,14 +47,16 @@ import { useAmazonPublishing, useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { PublishNote } from '@/features/listing-flow/publish-note-line'
 import { publishGate, useChipContext } from '@/features/listing-flow/publishing'
+import { WaitingLine } from '@/features/listing-flow/waiting-line'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { fetchListingsPage, usePublishListings, useReviewListings } from '@/features/listings/api'
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
 import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
-import { listingChip } from '@/lib/listing-chip'
+import { listingChip, onlyWaitsForFormat, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { useFixSelected, useFixSelectedShown } from './fix-api'
@@ -94,11 +96,17 @@ const columns = col.columns([
     cell: (c) => (
       <>
         {mpName(c.getValue())}
-        <PublishNote category={c.row.original.category} marketplace={c.getValue()} />
+        {waitsForFormat(c.row.original) ? null : <PublishNote category={c.row.original.category} marketplace={c.getValue()} />}
       </>
     ),
   }),
-  col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
+  col.display({ id: 'status', header: 'Status', cell: ({ row }) => (
+      <>
+        <RowChip row={row.original} />
+        <WaitingLine listings={[row.original]} className="mt-1 max-w-56" />
+      </>
+    ),
+  }),
   col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-56' } }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
@@ -134,11 +142,11 @@ function RowChip({ row }: { row: ReviewRow }) {
 /**
  * The listing's newest health scan, as the Products list shows it: the score beside its band,
  * Rough score on low confidence, what the score rests on in one small line, no number under an
- * ungraded band, "Not scanned" without a scan.
+ * ungraded band, "Not scanned" without a scan ("Not scored yet" for a type Kuinn does not score).
  */
-function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
+function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health' | 'category'> }) {
   const h = row.latest_health
-  if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
+  if (!h) return <span className="text-caption text-ink-3">{row.category === OTHER_CLOTHING ? NOT_SCORED_YET : 'Not scanned'}</span>
   const basis = healthBasis(h)
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="health-cell">
@@ -159,7 +167,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
         <p className="text-small text-ink-2">
           {mpName(row.marketplace)} · {clock(row.updated_at)}
         </p>
-        <PublishNote category={row.category} marketplace={row.marketplace} />
+        {waitsForFormat(row) ? null : <PublishNote category={row.category} marketplace={row.marketplace} />}
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2" data-testid="card-health">
           <span className="shrink-0">Health score</span>
           <RowHealth row={row} />
@@ -173,6 +181,7 @@ function RowCard({ row, selected, toggle, canSelect }: { row: ReviewRow; selecte
             Health<span className="sr-only"> of {rowName(row)}</span>
           </Link>
         </div>
+        <WaitingLine listings={[row]} className="mt-2" />
       </div>
     </LaCard>
   )
@@ -306,7 +315,11 @@ export function BulkReviewPage({
   }, [reread, refetchList])
 
   const byId = useMemo(() => new Map((products.data?.rows ?? []).map((p) => [p.id, p])), [products.data])
-  const rows: ReviewRow[] = useMemo(() => list.rows.map((l) => ({ ...l, product: byId.get(l.product_id) })), [list.rows, byId])
+  // A draft that only waits for a marketplace's format reads "Draft": it is no "Has warnings" or
+  // "Blocked" row, whatever status the server filtered by. All still lists it.
+  const listed = useMemo(() => (filter === 'all' ? list.rows : list.rows.filter((l) => !onlyWaitsForFormat(l))), [list.rows, filter])
+  const waitingLeftOut = list.rows.length > listed.length
+  const rows: ReviewRow[] = useMemo(() => listed.map((l) => ({ ...l, product: byId.get(l.product_id) })), [listed, byId])
   const names = useMemo(() => new Map(rows.map((r) => [r.id, rowName(r)])), [rows])
   const selected = rows.filter((r) => selection[r.id])
 
@@ -484,7 +497,7 @@ export function BulkReviewPage({
           renderCard={(row, s) => <RowCard row={row} {...s} />}
           cardBreakpoint="xl"
           toolbar={toolbar}
-          empty={<EmptyState icon="check" title="Nothing here" description="No listing matches this filter. Try another status or marketplace." />}
+          empty={<EmptyState icon="check" title="Nothing here" description={waitingLeftOut ? 'Drafts that wait for a marketplace to open are under All.' : 'No listing matches this filter. Try another status or marketplace.'} />}
           bulkBar={(sel, clear) => (
             <BulkBar count={sel.length} onClear={clear}>
               {mayApprove ? (

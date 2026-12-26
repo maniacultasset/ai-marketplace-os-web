@@ -16,13 +16,14 @@ import { AI_PAUSED_TEXT, isAiPausedError, markAiPaused } from '@/features/ai-cre
 import { confidenceWord, formatConfidence, isForcedPick } from '@/features/assist/category-model'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
-import { DRAFT_POLL_MS, DRAFT_WAIT_MS, draftView, looksLikeText, NOT_LISTED_TEXT, type DraftIn, type DraftSuggestion } from './category-draft'
+import { DRAFT_POLL_MS, DRAFT_WAIT_MS, draftView, looksLikeText, NOT_LISTED_OWN_WORDS_TEXT, NOT_LISTED_TEXT, type DraftIn, type DraftSuggestion } from './category-draft'
 
 export function CategorySuggest({
   draft,
   value,
   onPick,
   onNotListed,
+  ownWords = false,
   hidden,
   disabled,
   className,
@@ -34,6 +35,8 @@ export function CategorySuggest({
   onPick: (slug: string) => void
   /** "My category isn’t here", offered when Kuinn finds no category that fits. */
   onNotListed?: () => void
+  /** The category box takes the seller's own words: that is the way on when no category fits. */
+  ownWords?: boolean
   /** Categories the catalog lists but does not offer (`enabled: false`): never shown as a chip. */
   hidden?: ReadonlySet<string>
   disabled?: boolean
@@ -97,7 +100,7 @@ export function CategorySuggest({
   // Kuinn doubts its own pick: no category fits, or the seller's words point to another group.
   const answered = view.kind === 'chips' || view.kind === 'none' ? view : null
   const doubt = !!answered && (answered.notListed || answered.looksLike !== null)
-  const doubtText = answered?.notListed ? NOT_LISTED_TEXT : answered?.looksLike ? looksLikeText(answered.looksLike) : null
+  const doubtText = answered?.notListed ? (ownWords ? NOT_LISTED_OWN_WORDS_TEXT : NOT_LISTED_TEXT) : answered?.looksLike ? looksLikeText(answered.looksLike) : null
   return (
     <div className={cn('flex flex-col gap-2.5', className)} data-testid="category-suggest" data-view={view.kind}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

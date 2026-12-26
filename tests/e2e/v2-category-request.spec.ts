@@ -1,32 +1,89 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, loginAs, test, USERS } from './fixtures'
 import { auth, expectNoAlert, RUN, session, V2, watchApi } from './v2-support'
 
 /**
- * V2 Week 3: "My category isn’t here" on the guided add form, and the seller's own words sent
- * with POST /catalog/category-requests. Live backend, no mocks. The product is never saved.
+ * A category that is not in the list, on the guided add form. Live backend, no mocks.
  *
- * Switch: capabilities.category_requests_enabled. Off: the note shows and no input, and nothing
- * is sent. On: the words are sent once and the reply says what was saved. The on test writes
- * one category request row (words carry the run id).
+ * Three states of the server, read before each test:
+ *  - own words (GET /catalog/categories lists `other_clothing` with `enabled: true`): "Use ‘tank
+ *    tops’" saves the seller's words with the product, and the request box is gone;
+ *  - requests only (capabilities.category_requests_enabled): "My category isn’t here" opens a box
+ *    that sends the words to Kuinn;
+ *  - neither: "My category isn’t here" shows a note, and nothing is sent.
+ * An older backend does not list the row, so the own words test skips there.
  *
+ * Writes: one product (own words) or one category request row, both carrying the run id.
  * Tenant: Acme Apparel (operator, who may add products).
  */
 
 const OPERATOR = USERS.acme.operator
 
-async function pickNotListed(page: Page) {
+/** The backend offers the seller's own words to this brand. */
+async function ownWordsOn(request: APIRequestContext, token: string): Promise<boolean> {
+  const res = await request.get('/api/v1/catalog/categories', { headers: auth(token) })
+  expect(res.ok(), await res.text()).toBe(true)
+  const { items } = (await res.json()) as { items: { category: string; enabled: boolean }[] }
+  return items.some((c) => c.category === 'other_clothing' && c.enabled)
+}
+
+async function openCategories(page: Page) {
   await page.getByRole('button', { name: /^Category/ }).click()
   await page.getByTestId('g-category-trigger').click()
+}
+
+async function pickNotListed(page: Page) {
+  await openCategories(page)
   await page.getByTestId('category-not-listed').click()
   await expect(page.getByTestId('g-category-not-listed-note')).toBeVisible()
 }
 
 test.describe('V2 category request', V2, () => {
+  test('own words: typed words become the category and are saved with the product', async ({ page }) => {
+    const { token } = await session(page.request, OPERATOR)
+    test.skip(!(await ownWordsOn(page.request, token)), 'this backend does not offer own words to this brand')
+    const sku = `OWN-${RUN}`.slice(0, 40)
+
+    await loginAs(page, OPERATOR, '/add/guided')
+    await page.getByRole('textbox', { name: 'SKU' }).fill(sku)
+    await page.getByRole('textbox', { name: 'Product name' }).fill(`Ribbed tank top ${RUN}`)
+    await openCategories(page)
+    await expect(page.getByTestId('category-not-listed')).toHaveCount(0)
+    const search = page.getByRole('combobox', { name: 'Categories' })
+
+    // A listed category written another way is that category, never a dead end.
+    await search.fill('T shirts')
+    await expect(page.getByRole('option')).toHaveText(['T-shirts'])
+
+    // One letter is no category: the field says how to write it.
+    await search.fill('t')
+    await page.getByTestId('category-own-words').click()
+    await expect(page.getByText('Use at least 2 letters or numbers, for example tank tops.')).toBeVisible()
+
+    await page.getByTestId('g-category-trigger').click()
+    await search.fill('tank tops')
+    await expect(page.getByTestId('category-own-words')).toHaveText('Use ‘tank tops’')
+    await page.getByTestId('category-own-words').click()
+    await expect(page.getByTestId('g-category-trigger')).toHaveText('Tank tops')
+    await expect(page.getByTestId('g-category-request')).toHaveCount(0)
+
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST')
+    await page.getByTestId('guided-send').click()
+    const res = await saved
+    expect(res.status(), await res.text()).toBe(201)
+    const product = (await res.json()) as { id: string; category: string; product_type: string }
+    expect(product).toMatchObject({ category: 'other_clothing', product_type: 'tank_tops' })
+
+    await page.goto(`/products/${product.id}`)
+    await expect(page.getByTestId('product-category')).toHaveText('Tank tops')
+    await expect(page.locator('body')).not.toContainText(/not confirmed|not available|other_clothing/i)
+  })
+
   test('off: "My category isn’t here" shows the note, no input, and sends nothing', async ({ page }) => {
     const { token, caps } = await session(page.request, OPERATOR)
     test.skip(caps.category_requests_enabled === true, 'category_requests_enabled is on for this brand')
+    test.skip(await ownWordsOn(page.request, token), 'own words replace the request box for this brand')
     const hits = watchApi(page, /^\/catalog\/category-requests/)
 
     await loginAs(page, OPERATOR, '/add/guided')
@@ -44,8 +101,9 @@ test.describe('V2 category request', V2, () => {
   })
 
   test('on: the seller’s words are sent once and the reply names what was saved', async ({ page }) => {
-    const { caps } = await session(page.request, OPERATOR)
+    const { token, caps } = await session(page.request, OPERATOR)
     test.skip(caps.category_requests_enabled !== true, 'category_requests_enabled is off for this brand')
+    test.skip(await ownWordsOn(page.request, token), 'own words replace the request box for this brand')
     const words = `Nehru jackets e2e ${RUN}`
 
     await loginAs(page, OPERATOR, '/add/guided')

@@ -21,7 +21,7 @@ import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/f
 export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
-import { needsYourInfoLabel } from '@/lib/listing-chip'
+import { needsYourInfoLabel, onlyWaitsForFormat } from '@/lib/listing-chip'
 import { withAcronyms } from '@/lib/seller-text'
 
 type Listing = Schema<'ListingOut'>
@@ -64,17 +64,19 @@ export function plural(n: number, one: string, many = `${one}s`) {
  *              server's display state is needs_you: open blocking issues come first)
  *   publish    approved: a person must press publish (listing:publish)
  *   problem    blocked, failed, or rejected by the marketplace (shown through Inbox issues)
- *   idle       created (not generated yet), inactive or removed
+ *   idle       created (not generated yet), inactive or removed, or a draft that only waits for
+ *              the marketplace's format
  */
 export type ListingBucket = 'live' | 'partly' | 'working' | 'approve' | 'publish' | 'problem' | 'idle'
 
-export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state'>>): ListingBucket {
+export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state' | 'publish_state' | 'status_reason'>>): ListingBucket {
   const ms = l.marketplace_state
   if (ms === 'live') return 'live'
   if (ms === 'partially_live') return 'partly'
   if (ms === 'rejected') return 'problem'
   // Open blocking issues: nothing to approve yet. The issues themselves are counted (Inbox).
   if (l.display_state === 'needs_you' && l.status !== 'published') return 'problem'
+  if (onlyWaitsForFormat(l)) return 'idle'
   switch (l.status) {
     case 'generating':
     case 'publishing':
@@ -137,7 +139,7 @@ export interface ListingsSnapshot {
 
 const emptyTotals = (): MarketplaceTotals => ({ listings: 0, live: 0, partly: 0, working: 0, problem: 0 })
 
-export function summarizeListings(listings: readonly (Pick<Listing, 'status' | 'marketplace_state' | 'marketplace' | 'product_id'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'status_reason'>>)[], complete: boolean): ListingsSnapshot {
+export function summarizeListings(listings: readonly (Pick<Listing, 'status' | 'marketplace_state' | 'marketplace' | 'product_id'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'status_reason' | 'publish_state'>>)[], complete: boolean): ListingsSnapshot {
   const s: ListingsSnapshot = {
     total: listings.length,
     complete,

@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductDetail } from '@/features/products/api'
+import { CATALOG_OFF, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -164,5 +165,60 @@ describe('CategorySuggestionCard (SI14)', () => {
     cleanup()
     setup(product({ suggestions: { category: { not_listed: false, status: 'unavailable' } } }))
     expect(screen.queryByTestId('category-ask')).toBeNull()
+  })
+})
+
+describe('the seller’s own words on the suggestion card', () => {
+  const answer = (items: unknown) => get.mockImplementation((path: string) => (path === '/catalog/categories' ? Promise.resolve({ data: { items }, error: undefined, response: new Response(null, { status: 200 }) }) : new Promise(() => {})))
+  const type = async (text: string) => {
+    await userEvent.click(screen.getByRole('combobox', { name: /category/i }))
+    await userEvent.type(screen.getByRole('combobox', { name: 'Categories' }), text)
+  }
+
+  it('saves them, and stops on words that can’t be saved', async () => {
+    answer(CATALOG_ON)
+    setup(product({ suggestions: suggested }))
+    await screen.findByText('Or pick another category, or type your own.')
+    await type('t')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    expect(document.body.textContent).toContain('Use at least 2 letters or numbers, for example tank tops.')
+    expect((screen.getByTestId('category-choose') as HTMLButtonElement).disabled).toBe(true)
+    await type('tank tops')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    expect(screen.getByTestId('category-choose').textContent).toBe('Save Tank tops')
+    await userEvent.click(screen.getByTestId('category-choose'))
+    expect(mutate.mock.calls[0]![0]).toEqual({ body: { category: 'other_clothing', product_type: 'tank_tops' }, etag: '"e1"' })
+    expect(document.body.textContent).not.toMatch(NEVER_SHOWN)
+  })
+
+  it('offers nothing new while the switch is off', async () => {
+    answer(CATALOG_OFF)
+    setup(product({ suggestions: suggested }))
+    await waitFor(() => expect(get).toHaveBeenCalled())
+    await type('tank tops')
+    expect(screen.queryByTestId('category-own-words')).toBeNull()
+    expect(screen.getByText('Or pick another category.')).toBeTruthy()
+  })
+
+  it.each([
+    ['on', CATALOG_ON, 'None of our categories fit this yet. Type your own words in the category box.'],
+    ['off', CATALOG_OFF, 'None of our categories fit this yet. Pick the closest, or leave the category empty for now.'],
+  ])('says what to do when no category fits (%s)', async (_, items, words) => {
+    answer(items)
+    setup(product({ suggestions: { category: { ...suggested.category, not_listed: true } } }))
+    await waitFor(() => expect(screen.getByTestId('category-suggestion-doubt').textContent).toBe(words))
+  })
+
+  it('keeps long words inside the card: the button wraps them and the field may shrink', async () => {
+    answer(CATALOG_ON)
+    setup(product({ suggestions: suggested }))
+    await screen.findByText('Or pick another category, or type your own.')
+    await type('Womens ribbed cotton racerback tank tops with built in bra')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    const save = screen.getByTestId('category-choose')
+    expect(save.textContent).toBe('Save Womens ribbed cotton racerback tank tops with built in bra')
+    expect(save.className).toContain('whitespace-normal')
+    expect(save.className).not.toMatch(/(^|\s)(whitespace-nowrap|h-9|max-sm:h-11)(\s|$)/)
+    expect(screen.getByTestId('category-suggestion-field').className).toContain('min-w-0')
   })
 })

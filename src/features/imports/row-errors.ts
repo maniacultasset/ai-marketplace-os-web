@@ -29,6 +29,15 @@ function words(text: string): string {
     .replace(/\b(mrp|sku|hsn|gtin|ean|upc|urls?|id)\b/gi, (w) => ACRONYM[w.toLowerCase()] ?? w)
 }
 
+/** Where the server starts to say what to type in the cell (services/imports/row_model.py `category_hint`). */
+const TO_TYPE = / (?:Did you mean |Write other_clothing )/
+
+/** The sentence in words, but what to type stays a code: the sheet accepts nothing else. */
+function rowWords(message: string): string {
+  const at = message.search(TO_TYPE)
+  return at < 0 ? words(message) : words(message.slice(0, at)) + message.slice(at)
+}
+
 const KNOWN: { test: (e: RowError) => boolean; text: string }[] = [
   { test: (e) => e.error_code === 'PRICE_ABOVE_MRP', text: 'Selling price is above the MRP.' },
   { test: (e) => /^country_of_origin\b/.test(e.message), text: 'Country of origin: use a two-letter code like IN.' },
@@ -61,7 +70,7 @@ const NO_PHOTO_LINK = 'No photo link in the file. Add photos on the product’s 
  */
 export function plainRowError(e: RowError, opts: { sheetPhotos?: boolean } = {}): string {
   if (opts.sheetPhotos && /^no image URL/.test(e.message)) return NO_PHOTO_LINK
-  return KNOWN.find((k) => k.test(e))?.text ?? sentenceCase(words(e.message))
+  return KNOWN.find((k) => k.test(e))?.text ?? sentenceCase(rowWords(e.message))
 }
 
 /** What a saved photo became, from its live `view`. */

@@ -59,7 +59,7 @@ import { formatDuration } from '@/features/imports/format'
 import { useProduct } from '@/features/products/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, STATUS_WORD } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, onlyWaitsForFormat, STATUS_WORD, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
@@ -202,7 +202,7 @@ function RunBody({
   const p = product.data
   const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
-  const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review')
+  const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review' || onlyWaitsForFormat(listing))
   const next = needsSeller && resolution.data ? resolutionAction(resolution.data) : null
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
   // Only a step with a link of its own leads: an answer is an operator's, the barcode needs the product.
@@ -254,7 +254,7 @@ function RunBody({
             ) : ready ? (
               <Button asChild variant={step ? 'secondary' : 'primary'} data-testid="run-review">
                 <Link to="/listings/$listingId/review" params={{ listingId }}>
-                  Review and approve
+                  {waitsForFormat(listing) ? 'Review the draft' : 'Review and approve'}
                 </Link>
               </Button>
             ) : jobFailed ? (
@@ -286,9 +286,9 @@ function RunBody({
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
         ) : null}
-        {ready ? (
+        {ready || (!active && waitsForFormat(listing)) ? (
           <Banner tone="info" icon="eye" role="status" className="animate-page-in">
-            Nothing is sent until a person approves it.
+            {waitsForFormat(listing) ? waitingLine(listing.marketplace) : 'Nothing is sent until a person approves it.'}
           </Banner>
         ) : null}
       </div>
@@ -545,7 +545,7 @@ function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   if (run && (job.status === 'queued' || job.status === 'running')) return `${JOB_KIND_LABEL[job.kind] ?? 'Working'} · attempt ${job.attempt}`
   if (l.status === 'published') return `Sent · ${at}`
   // The chip beside it says how much there is to fix.
-  if (needsYourInfo(l)) return at
+  if (needsYourInfo(l) || onlyWaitsForFormat(l)) return at
   return `${STATUS_META[l.status].label} · ${at}`
 }
 

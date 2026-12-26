@@ -11,7 +11,7 @@
  */
 import type { ErrorCode, Schema } from '@/api/types'
 import { MARKETPLACES } from '@/components/la/marketplace'
-import { STATUS_WORD } from '@/lib/listing-chip'
+import { STATUS_WORD, WAITING_REASON, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import type { Action } from '@/lib/permissions'
 
 export type Listing = Schema<'ListingOut'>
@@ -221,7 +221,7 @@ export interface ListingActionInput {
     Listing,
     'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'
   > &
-    Partial<Pick<Listing, 'marketplace'>>
+    Partial<Pick<Listing, 'marketplace' | 'publish_state' | 'display_state'>>
   /** Latest validation of the listing (ListingDetail.validation). */
   validation?: Pick<ValidationSummary, 'passed' | 'listing_version_id'> | null
   can: (action: Action) => boolean
@@ -291,6 +291,7 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
   else if (busy) approve = off(busy)
   else if (!hasVersion) approve = off('There is no content to approve yet.')
   else if (status === 'approved' || (approved && approved === current)) approve = off('This version is already approved.')
+  else if (waitsForFormat(listing)) approve = off(waitingLine(listing.marketplace ?? ''))
   else if (!REVIEWABLE.has(status))
     approve = off(
       status === 'blocked'
@@ -369,7 +370,7 @@ export interface Eligibility<T> {
   skipped: { listing: T; reason: string }[]
 }
 
-type BulkRow = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'>
+type BulkRow = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'> & Partial<Pick<Listing, 'publish_state' | 'display_state'>>
 
 /** review.py: every item needs its current version; a multi-item approve accepts only `validated`. */
 export function approveEligibility<T extends BulkRow>(rows: readonly T[]): Eligibility<T> {
@@ -379,6 +380,7 @@ export function approveEligibility<T extends BulkRow>(rows: readonly T[]): Eligi
     if (!r.current_version_id || r.status === 'created') out.skipped.push({ listing: r, reason: 'No content yet' })
     else if (r.approved_version_id && r.approved_version_id === r.current_version_id)
       out.skipped.push({ listing: r, reason: 'Already approved' })
+    else if (waitsForFormat(r)) out.skipped.push({ listing: r, reason: WAITING_REASON })
     else if (!REVIEWABLE.has(r.status)) out.skipped.push({ listing: r, reason: STATUS_META[r.status].label })
     else if (multi && r.status !== 'validated')
       out.skipped.push({ listing: r, reason: 'With warnings: approve it on its own' })
