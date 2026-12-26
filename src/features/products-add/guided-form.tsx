@@ -22,7 +22,6 @@ import { format } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
-import { newIdempotencyKey } from '@/api/idempotency'
 import {
   Banner,
   CONCEPT_ICON,
@@ -45,8 +44,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { SuggestInput } from '@/components/ui/suggest-input'
 import { Switch } from '@/components/ui/switch'
-import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
-import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
+import type { ImageRole, ImageSlot } from '@/features/analytics-images/images/report'
 import { fetchProduct, useBrandManufacturer } from '@/features/products/api'
 import { BarcodeField } from '@/features/products/barcode-field'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
@@ -124,7 +122,7 @@ import { takenMessage, type SkuAvailability } from './sku-check'
 import { NewProductImages } from './new-images'
 import { filledViews } from './new-images-model'
 import { neededForApproval, newProductGaps } from '@/features/analytics-images/images/photo-views'
-import { newPendingImage, placePending, type PendingImage } from './new-images-model'
+import { useGuidedPhotos } from './use-guided-photos'
 import { CountryField, HsnField, PackageFields } from '@/features/products/seller-field-inputs'
 import { packageEmpty, packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
 import { ONLY_YOU } from '@/features/products/field-sources'
@@ -281,114 +279,19 @@ export function GuidedForm({
 
   /* ----------------------------------------------------------------------------- Images */
 
-  const [images, setImagesState] = useState<PendingImage[]>([])
-  const imagesRef = useRef<PendingImage[]>([])
-  const setImages = (fn: (list: PendingImage[]) => PendingImage[]) => {
-    imagesRef.current = fn(imagesRef.current)
-    setImagesState(imagesRef.current)
-  }
-  const patchImage = (localId: string, next: Partial<PendingImage>) =>
-    setImages((list) => list.map((i) => (i.localId === localId ? { ...i, ...next } : i)))
-  /** Staging uploads in flight, awaited before the product is saved. */
-  const staging = useRef(new Map<string, Promise<void>>())
+  const photos = useGuidedPhotos()
+  const { images } = photos
   /** When a create in this session got no answer (status 0). Null: every create was answered. */
   const [lostCreateAt, setLostCreateAt] = useState<number | null>(null)
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
   // disabled fieldset does nothing).
   const pendingFocus = useRef(false)
-  useEffect(() => {
-    const ref = imagesRef
-    return () => ref.current.forEach((i) => URL.revokeObjectURL(i.previewUrl))
-  }, [])
-
-  const stage = (img: PendingImage) => {
-    patchImage(img.localId, { stage: { kind: 'staging' } })
-    const run = stageImageForNewProduct(img.file, img.slot)
-      .then(({ productId, storageKey }) => patchImage(img.localId, { stage: { kind: 'staged', productId, storageKey } }))
-      .catch((error: unknown) => {
-        // No signed upload here (for example no CORS on the bucket): it uploads after the save instead.
-        patchImage(img.localId, { stage: error instanceof StageUnavailable ? { kind: 'queued' } : { kind: 'failed', error } })
-      })
-      .finally(() => staging.current.delete(img.localId))
-    staging.current.set(img.localId, run)
-  }
-
   const addImages = (files: File[], slot: ImageSlot, role: ImageRole | null = null) => {
-    const added = files.map((f) => newPendingImage(f, slot, role))
-    setImages((list) => {
-      // Front, Back, Close-up and Size chart hold one photo each: a new one replaces the old.
-      const { next, dropped } = placePending(list, added)
-      for (const gone of dropped) URL.revokeObjectURL(gone.previewUrl)
-      return next
-    })
-    setServerErrors((e) => {
-      const next = { ...e }
-      delete next.images
-      return next
-    })
-    const queued = added.filter((a) => a.stage.kind === 'queued')
-    // Decode each file before it is staged or uploaded: a file that is not a photo never reads
-    // "Ready". The check sits in `staging`, so a save waits for it like for a staged photo.
-    const toUpload: PendingImage[] = []
-    const checks = queued.map((a) => {
-      const run = checkImageReadable(a.file).then(async (problem) => {
-        if (problem) {
-          patchImage(a.localId, { stage: { kind: 'invalid', message: problem } })
-          return
-        }
-        if (created) toUpload.push(a)
-        else if (a.slot === 'main') {
-          stage(a)
-          await staging.current.get(a.localId)
-        }
-      })
-      staging.current.set(a.localId, run)
-      void run.finally(() => {
-        if (staging.current.get(a.localId) === run) staging.current.delete(a.localId)
-      })
-      return run
-    })
-    // Already saved (for example "Continue with it"): photos go straight to the product.
-    if (created)
-      void Promise.all(checks).then(() => {
-        if (toUpload.length) void uploadAfterSave(created.id, toUpload).finally(() => setPhase(null))
-      })
-  }
-  const removeImage = (localId: string) =>
-    setImages((list) => {
-      const gone = list.find((i) => i.localId === localId)
-      if (gone) URL.revokeObjectURL(gone.previewUrl)
-      return list.filter((i) => i.localId !== localId)
-    })
-  const retryImage = (localId: string) => {
-    const img = imagesRef.current.find((i) => i.localId === localId)
-    if (!img) return
-    if (created) void uploadAfterSave(created.id, [img])
-    else if (img.slot === 'main') stage(img)
-    else patchImage(localId, { stage: { kind: 'queued' } })
+    void photos.add(files, slot, role)
+    clearServer('images')
   }
 
-  /** Upload the photos that wait for the product, one by one. Returns how many failed. */
-  const uploadAfterSave = async (productId: string, list: readonly PendingImage[]): Promise<number> => {
-    let failed = 0
-    let done = 0
-    for (const img of list) {
-      setPhase({ kind: 'images', done, total: list.length })
-      patchImage(img.localId, { stage: { kind: 'uploading' } })
-      try {
-        await uploadImage({ file: img.file, productId, slot: img.slot, role: img.role, multipartKey: img.multipartKey })
-        patchImage(img.localId, { stage: { kind: 'done' } })
-      } catch (error) {
-        failed++
-        patchImage(img.localId, { stage: { kind: 'failed', error }, ...(isApiError(error) && error.type === 'IDEMPOTENCY_KEY_REUSED' ? { multipartKey: newIdempotencyKey() } : {}) })
-      }
-      done++
-    }
-    if (list.length) void qc.invalidateQueries({ queryKey: keys.products.detail(productId) })
-    return failed
-  }
-
-  const hasMain = images.some((i) => i.slot === 'main' && i.stage.kind !== 'invalid')
+  const hasMain = images.some((i) => i.slot === 'main')
   const listable = useMemo(() => (catalogItems ? catalogItems.filter((c) => c.enabled).map((c) => c.category) : null), [catalogItems])
   // The seller's own words replace "My category isn’t here" and its request box.
   const ownWordsOn = offersOwnWords(catalogItems)
@@ -396,7 +299,7 @@ export function GuidedForm({
   const ctx: GuidedContext = {
     brandManufacturer: brand.data ? brandParty !== null : null,
     hasMain,
-    imageCount: images.filter((i) => i.stage.kind !== 'invalid').length,
+    imageCount: images.length,
     listable,
     amazon: listOn.includes('amazon'),
   }
@@ -556,13 +459,7 @@ export function GuidedForm({
     return first
   }
 
-  /** After the product exists: photos that were not attached by the create go up now. */
-  const afterCreate = async (p: Product): Promise<number> => {
-    const list = imagesRef.current
-    for (const i of list) if (i.stage.kind === 'staged' && i.stage.productId === p.id) patchImage(i.localId, { stage: { kind: 'done' } })
-    const rest = imagesRef.current.filter((i) => i.stage.kind === 'queued' || i.stage.kind === 'staged' || i.stage.kind === 'failed')
-    return uploadAfterSave(p.id, rest)
-  }
+  const photoPhase = (done: number, total: number) => setPhase({ kind: 'images', done, total })
 
   /** Validate and create the product once; later actions reuse it. */
   const ensureCreated = async (): Promise<Product | null> => {
@@ -590,13 +487,9 @@ export function GuidedForm({
       setFocusTick((n) => n + 1)
       return null
     }
-    // The main photo may still be going to the store: wait for it, then attach it to the create.
-    await Promise.allSettled([...staging.current.values()])
-    const stagedMain = imagesRef.current.find((i) => i.slot === 'main' && i.stage.kind === 'staged')
-    const uploads =
-      stagedMain && stagedMain.stage.kind === 'staged'
-        ? { id: stagedMain.stage.productId, images: [{ storage_key: stagedMain.stage.storageKey, slot: stagedMain.slot }] }
-        : undefined
+    // The main photo may still be going to the store: wait for it (not for ever), then attach it to the create.
+    await photos.ready()
+    const uploads = photos.staged()
     const attempt = async (withUploads: boolean): Promise<Product> => create.mutateAsync(toProductCreate(values, withUploads ? uploads : undefined))
     const startedAt = Date.now()
     try {
@@ -608,13 +501,13 @@ export function GuidedForm({
         // product without it, and upload it the usual way right after.
         const imageRefused = uploads && isApiError(err) && (err.status === 404 || (err.status === 422 && err.details.some((d) => bodyErrorKey(d.loc) === 'images')))
         if (!imageRefused) throw err
-        if (stagedMain) patchImage(stagedMain.localId, { stage: { kind: 'queued' } })
+        photos.unstage()
         p = await attempt(false)
       }
       setCreated(p)
       writeDraft(draftKey, null)
       setSavedAt(null)
-      const failed = await afterCreate(p)
+      const failed = await photos.join(p.id, { onProgress: photoPhase })
       if (failed)
         toast.error(`Saved, but ${failed === 1 ? 'one photo' : `${failed} photos`} did not upload`, {
           description: 'Retry them here, or add them on the product’s Photos tab.',
@@ -666,7 +559,7 @@ export function GuidedForm({
     } else if (listOn.length && can('listing:generate') && !aiPaused) {
       // The agent reads photos once their check has prepared them: wait for that (briefly), so
       // the first draft already has the photos.
-      if (imagesRef.current.some((i) => i.stage.kind === 'done')) {
+      if (photos.current().some((i) => i.stage.kind === 'done')) {
         setPhase({ kind: 'checking' })
         await waitForImageChecks(p.id)
       }
@@ -1020,8 +913,10 @@ export function GuidedForm({
           <NewProductImages
             images={images}
             onAdd={addImages}
-            onRemove={removeImage}
-            onRetry={retryImage}
+            onRemove={photos.remove}
+            onRetry={photos.retry}
+            leftOut={photos.leftOut}
+            checking={photos.reading}
             error={errors.images}
             locked={isPending}
             views={photoViews}
@@ -1246,9 +1141,7 @@ export function GuidedForm({
                         // Photos the first attempt may not have attached go up to it now. Never the
                         // Front when the product has one: Continue fills gaps, it does not replace.
                         const hasFront = p.image_details ? p.image_details.some((d) => d.slot === 'main') : true
-                        const rest = imagesRef.current.filter((i) => i.stage.kind !== 'invalid' && i.stage.kind !== 'done' && !(hasFront && i.slot === 'main'))
-                        if (rest.length)
-                          void uploadAfterSave(p.id, rest).finally(() => setPhase(null))
+                        void photos.join(p.id, { keepFront: hasFront, onProgress: photoPhase }).finally(() => setPhase(null))
                       }}
                     >
                       Continue with it

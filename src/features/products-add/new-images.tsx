@@ -9,10 +9,11 @@
  * and is attached in the same POST /products. Other images wait in the browser and upload right
  * after the save (`uploadImage`), because the backend can attach only one image before the
  * product exists. Files are never kept in the draft, and the section says so.
+ *
+ * A file that is not added never takes a tile: a line under the tiles names it and says why.
  */
 import { Fragment, useState } from 'react'
 import { useDropzone, type FileRejection } from 'react-dropzone'
-import { describeError } from '@/api/errors'
 import { Banner, Icon, Segmented } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -26,6 +27,7 @@ import {
   SLOT_LABEL,
   type ImageRole,
   type ImageSlot,
+  type PhotoSlotDef,
 } from '@/features/analytics-images/images/report'
 import { FAILED_BELOW, PhotoChecklistNote, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, REFUSED_BELOW, type TileState } from '@/features/analytics-images/images/photo-slots'
 import {
@@ -42,7 +44,7 @@ import {
 } from '@/features/analytics-images/images/photo-views'
 import { neededForText } from '@/features/products/needs'
 import type { Schema } from '@/api/types'
-import { filledViews, type PendingImage, type PendingStage } from './new-images-model'
+import { filledViews, holdsOne, leftOutLines, photoErrorText, photoRulesText, samePlace, type LeftOutFile, type PendingImage, type PendingStage } from './new-images-model'
 import { cn } from '@/lib/utils'
 
 type Marketplace = Schema<'Marketplace'>
@@ -55,6 +57,8 @@ export function NewProductImages({
   onAdd,
   onRemove,
   onRetry,
+  leftOut = [],
+  checking = false,
   error,
   locked,
   views,
@@ -65,6 +69,10 @@ export function NewProductImages({
   onAdd: (files: File[], slot: ImageSlot, role?: ImageRole | null) => void
   onRemove: (localId: string) => void
   onRetry: (localId: string) => void
+  /** Files that were chosen and not added, with why. */
+  leftOut?: readonly LeftOutFile[]
+  /** Chosen files are being read, before they show in their place. */
+  checking?: boolean
   error?: string
   /** Saving: no changes until it is done. */
   locked?: boolean
@@ -96,6 +104,8 @@ export function NewProductImages({
 
   /** The photo in a tile: the last one chosen for it. */
   const inTile = (id: string) => [...images].reverse().find((i) => photoSlotOf(i.slot, i.role) === id)
+  const leftFor = (def: PhotoSlotDef) => leftOut.filter((f) => samePlace(f, def))
+  const leftExtras = leftOut.filter((f) => !holdsOne(f))
 
   return (
     <div className="flex flex-col gap-5">
@@ -114,7 +124,7 @@ export function NewProductImages({
               <PhotoTile
               def={def}
               large={def.id === 'front'}
-              state={img ? tileState(img) : typedChart ? { filled: false, satisfied: true, status: 'Chart entered', tone: 'ok' } : { filled: false }}
+              state={img ? tileState(img) : leftFor(def).length ? { filled: false, status: REFUSED_BELOW, tone: 'bad' } : typedChart ? { filled: false, satisfied: true, status: 'Chart entered', tone: 'ok' } : { filled: false }}
               onFiles={(files) => onAdd(files, def.slot, def.role)}
               onRemove={img && img.stage.kind !== 'uploading' ? () => onRemove(img.localId) : undefined}
               disabled={locked}
@@ -126,18 +136,30 @@ export function NewProductImages({
         })}
       </PhotoSlotGrid>
       {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} requiredWord="Needed before approval" /> : null}
+      <p role="status" className="sr-only">
+        {checking ? 'Reading the photo' : ''}
+      </p>
       {tiles.map((def) => {
         const img = inTile(def.id)
-        return img && (img.stage.kind === 'failed' || img.stage.kind === 'invalid') ? (
-          <div key={def.id} className="-mt-2 flex flex-wrap items-center gap-2 text-caption text-danger" role="alert">
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {def.label}: {stageText(img.stage).text}
-            </span>
-            {img.stage.kind === 'failed' ? (
-              <Button type="button" variant="ghost" size="xs" onClick={() => onRetry(img.localId)} disabled={locked}>
-                <Icon name="refresh" size={12} />
-                Retry
-              </Button>
+        const failed = img?.stage.kind === 'failed' ? img.stage : null
+        const left = leftOutLines(leftFor(def))
+        return failed || left.length ? (
+          <div key={def.id} className="-mt-2 flex flex-col gap-1 text-caption text-danger" role="alert" data-testid={`photo-problem-${def.id}`}>
+            {left.map((line) => (
+              <p key={line} className="[overflow-wrap:anywhere]">
+                {def.label}: {line}
+              </p>
+            ))}
+            {failed ? (
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {def.label}: {photoErrorText(failed.error)}
+                </span>
+                <Button type="button" variant="ghost" size="xs" onClick={() => onRetry(img!.localId)} disabled={locked}>
+                  <Icon name="refresh" size={12} />
+                  Try again
+                </Button>
+              </p>
             ) : null}
           </div>
         ) : null
@@ -183,6 +205,15 @@ export function NewProductImages({
               </p>
               <p className="text-caption text-ink-3">{IMAGE_FILES_LINE}</p>
             </div>
+            {leftExtras.length ? (
+              <div role="alert" className="flex flex-col gap-1 text-caption text-danger" data-testid="photo-problem-more">
+                {leftOutLines(leftExtras).map((line) => (
+                  <p key={line} className="[overflow-wrap:anywhere]">
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ) : null}
             {extras.length ? (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="More photos chosen" data-testid="new-images">
                 {extras.map((img) => (
@@ -196,7 +227,7 @@ export function NewProductImages({
 
       <p className="flex items-start gap-1.5 text-caption text-ink-3">
         <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
-        {IMAGE_FILES_LINE}, checked against Amazon and Flipkart rules. Photos are not kept in the draft: if you leave before saving, add them again.
+        <span data-testid="photo-rules">{photoRulesText(sellOn ?? [])} Photos are not kept in the draft: if you leave before saving, add them again.</span>
       </p>
     </div>
   )
@@ -204,14 +235,11 @@ export function NewProductImages({
 
 function tileState(img: PendingImage): TileState {
   const st = stageText(img.stage)
-  const status = img.stage.kind === 'invalid' ? REFUSED_BELOW : img.stage.kind === 'failed' ? FAILED_BELOW : st.text
-  return { filled: img.stage.kind !== 'invalid', previewUrl: img.stage.kind === 'invalid' ? undefined : img.previewUrl, status, tone: st.tone }
+  return { filled: true, previewUrl: img.previewUrl, status: img.stage.kind === 'failed' ? FAILED_BELOW : st.text, tone: st.tone }
 }
 
 function stageText(s: PendingStage): { text: string; tone: 'muted' | 'ok' | 'busy' | 'bad' } {
   switch (s.kind) {
-    case 'invalid':
-      return { text: s.message, tone: 'bad' }
     case 'staging':
       return { text: 'Uploading…', tone: 'busy' }
     case 'staged':
@@ -223,7 +251,7 @@ function stageText(s: PendingStage): { text: string; tone: 'muted' | 'ok' | 'bus
     case 'done':
       return { text: 'Uploaded', tone: 'ok' }
     case 'failed':
-      return { text: describeError(s.error), tone: 'bad' }
+      return { text: photoErrorText(s.error), tone: 'bad' }
   }
 }
 
@@ -233,19 +261,13 @@ function PendingTile({ img, locked, onRemove, onRetry }: { img: PendingImage; lo
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-raised-sm" data-stage={img.stage.kind} data-slot={img.slot}>
       <div className="relative aspect-square bg-sunken">
-        {img.stage.kind === 'invalid' ? (
-          <span className="absolute inset-0 flex items-center justify-center text-ink-3">
-            <Icon name="image" size={24} />
-          </span>
-        ) : (
-          <img
-            src={img.previewUrl}
-            alt=""
-            onLoad={() => setLoaded(true)}
-            onError={() => setLoaded(true)}
-            className={cn('size-full object-cover transition-opacity duration-200 motion-reduce:transition-none', loaded ? 'opacity-100' : 'opacity-0')}
-          />
-        )}
+        <img
+          src={img.previewUrl}
+          alt=""
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
+          className={cn('size-full object-cover transition-opacity duration-200 motion-reduce:transition-none', loaded ? 'opacity-100' : 'opacity-0')}
+        />
         <span className="absolute top-2 left-2 rounded-full bg-surface/95 px-2 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">
           {imageLabel(img.slot, img.role)}
         </span>
@@ -278,7 +300,7 @@ function PendingTile({ img, locked, onRemove, onRetry }: { img: PendingImage; lo
         {img.stage.kind === 'failed' ? (
           <Button type="button" variant="ghost" size="xs" className="-ml-2 self-start" onClick={onRetry} disabled={locked}>
             <Icon name="refresh" size={12} />
-            Retry
+            Try again
           </Button>
         ) : null}
       </div>

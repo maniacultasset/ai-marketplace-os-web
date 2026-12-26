@@ -93,6 +93,7 @@ export function PhotoTile({
   action?: ReactNode
   def: PhotoSlotDef
   state: TileState
+  /** Every file that was dropped or chosen, a refused type too. The tile holds one: the caller says which were left out. */
   onFiles: (files: File[]) => void
   onRemove?: () => void
   disabled?: boolean
@@ -114,7 +115,7 @@ export function PhotoTile({
   const dz = useDropzone({
     onDrop: (files: File[], rejected: FileRejection[]) => {
       const all = [...files, ...rejected.map((r) => r.file)]
-      if (all.length) onFiles(all.slice(0, 1))
+      if (all.length) onFiles(all)
     },
     multiple: false,
     accept: Object.fromEntries(IMAGE_CONTENT_TYPES.map((t) => [t, []])),
