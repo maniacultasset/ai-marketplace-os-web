@@ -159,6 +159,14 @@ describe('BrandVoiceCard', () => {
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 
+  it('lets the footer buttons take a second line on a narrow phone', () => {
+    render(<BrandVoiceCard canEdit />)
+    fireEvent.click(screen.getByTestId('voice-start'))
+    const summary = within(dialog()).getByTestId('voice-to-summary')
+    expect(summary.closest('[data-slot=dialog-footer]')!.classList.contains('flex-wrap')).toBe(true)
+    expect(summary.parentElement!.classList.contains('flex-wrap')).toBe(true)
+  })
+
   it('skipping every question saves nothing and closes', async () => {
     render(<BrandVoiceCard canEdit />)
     fireEvent.click(screen.getByTestId('voice-start'))

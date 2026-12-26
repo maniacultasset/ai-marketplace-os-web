@@ -165,7 +165,8 @@ function Steps({
         ) : null}
       </div>
 
-      <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+      {/* The buttons do not fit one line on a phone: the right group then takes its own. */}
+      <DialogFooter className="flex-row flex-wrap items-center justify-between sm:justify-between">
         <div>
           {index > 0 ? (
             <Button type="button" variant="ghost" onClick={() => go(index - 1)} disabled={saving}>
@@ -177,7 +178,7 @@ function Steps({
             </Button>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
           {summary ? (
             <Button
               type="button"
