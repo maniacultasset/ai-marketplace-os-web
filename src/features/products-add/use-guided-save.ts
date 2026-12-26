@@ -1,12 +1,14 @@
 /**
- * Saving a product from the add form, and everything that follows: the product once, then its photos, then,
- * only when the person pressed the button that writes, one POST /listings/generate per marketplace.
+ * Saving a product from the add form, and everything that follows: the product once, then its photos, then its
+ * sizes (./add-sizes.ts), then, only when the person pressed the button that writes, one POST /listings/generate
+ * per marketplace. The listing waits until every size is added or left out: once it is asked for, the server takes
+ * no more sizes.
  *
  * The product is made once. The moment the server answers, what is left is written down
  * (./guided-draft.ts `UnfinishedSave`), so a reload, a lost answer or a failed photo never leads to a second
  * product, and a listing asked for again goes out under the same request key. Nothing here runs by itself:
  * writing costs money, so it starts from `saveAndWrite` only. On opening, a save left unfinished is only read
- * again, to drop what was done elsewhere since.
+ * again, to drop what was done elsewhere since, and sizes that were being added are followed to their end.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -22,24 +24,29 @@ import { useKeys } from '@/lib/query-keys'
 import { useAllProducts } from './catalog'
 import type { Marketplace, Product } from './catalog-model'
 import { generateMany, planGenerate, type ItemOutcome } from './generate'
-import { changedSince, madeBy, newAttempt, writeUnfinished, type SavedProduct, type UnfinishedSave, type WriteLeft } from './guided-draft'
+import { newSizesLeft, notSent, readSizesResult, sendSizesFile, sizesFile, sizesOpen, waitForSizes } from './add-sizes'
+import { changedSince, madeBy, newAttempt, writeUnfinished, type SavedProduct, type SizesLeft, type UnfinishedSave, type WriteLeft } from './guided-draft'
 import { errorOrder, mapCreateErrors, toProductCreate, validateGuided, type GuidedErrors, type GuidedValues, type ProductCreateBody } from './guided-model'
 import { holdsOne, photoRef, samePlace, type PhotoRef } from './new-images-model'
 import { takenMessage, type SkuAvailability } from './sku-check'
+import { fetchTakenSkus } from './sku-batch'
+import { sizeRows, sizesOf, takenLine, takenSizes } from './sizes-model'
 import type { DraftKeeper } from './use-guided-draft'
 import type { GuidedPhotos } from './use-guided-photos'
 
 /** What saving is doing right now. */
-export type SavePhase = { kind: 'saving' } | { kind: 'images'; done: number; total: number } | { kind: 'checking' } | { kind: 'drafts'; done: number; total: number }
+export type SavePhase = { kind: 'saving' } | { kind: 'images'; done: number; total: number } | { kind: 'sizes'; count: number } | { kind: 'checking' } | { kind: 'drafts'; done: number; total: number }
 
 export const phaseText = (p: SavePhase) =>
   p.kind === 'saving'
     ? 'Saving product…'
     : p.kind === 'images'
       ? `Uploading photos ${p.done + 1}/${p.total}…`
-      : p.kind === 'checking'
-        ? 'Checking photos…'
-        : `Starting listings ${p.done}/${p.total}…`
+      : p.kind === 'sizes'
+        ? `Adding ${p.count} ${p.count === 1 ? 'size' : 'sizes'}…`
+        : p.kind === 'checking'
+          ? 'Checking photos…'
+          : `Starting listings ${p.done}/${p.total}…`
 
 /** The product that already has the SKU. `mine`: a try of this form made it, and its answer was lost. */
 export interface SkuConflict {
@@ -51,7 +58,7 @@ export interface SkuConflict {
 
 export interface SaveOutcome {
   product: SavedProduct
-  /** Photos or listings are still to do: the page stays, with Try again. */
+  /** Photos or listings are still to do: the page stays, with Try again. Sizes are told in `saved.sizes`. */
   unfinished: boolean
   /** Listings asked for in this press, with each answer. */
   written: ItemOutcome[]
@@ -73,6 +80,21 @@ async function checkSku(sku: string): Promise<{ kind: 'free' | 'unknown' } | { k
     return found.available ? { kind: 'free' } : { kind: 'taken', by: found }
   } catch {
     return { kind: 'unknown' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** The first size whose SKU another product has, as a line; null when all are free, or the check is slow or failed. */
+async function checkSizeSkus(sku: string, sizes: readonly string[]): Promise<string | null> {
+  if (!sizes.length) return null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), SKU_CHECK_WAIT_MS)))
+  try {
+    const taken = await Promise.race([fetchTakenSkus(sizeRows(sku, sizes).map((r) => r.sku)), late])
+    return taken && takenLine(takenSizes(sku, sizes, taken))
+  } catch {
+    return null
   } finally {
     clearTimeout(timer)
   }
@@ -149,6 +171,14 @@ export function useGuidedSave({
   /** Why a listing did not start, from this visit. */
   const [writeErrors, setWriteErrors] = useState<Partial<Record<Marketplace, string>>>({})
   const [rechecking, setRechecking] = useState(restored !== null)
+  /** The form is gone: it follows no job any more, and asks for no listing after one. */
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
 
   const keep = (next: UnfinishedSave) => {
     savedRef.current = next
@@ -169,32 +199,98 @@ export function useGuidedSave({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `lostKey` stands for `lost`; `keep` only stores.
   }, [photos.images, lostKey, rechecking])
 
+  /** The sizes of the note, and never a change to one the person closed. */
+  const keepSizes = (sizes: SizesLeft | null) => keep({ ...savedRef.current!, sizes })
+
+  /** The note, without what was done since it was kept. Throws when the product cannot be read. */
+  const reread = async (s: UnfinishedSave): Promise<UnfinishedSave & { has: Product['image_details'] }> => {
+    const open = sizesOpen(s.sizes)
+    const [product, listings, all] = await Promise.allSettled([
+      fetchProduct(s.product.id),
+      s.writes.length || open ? fetchListingsPage({ productId: s.product.id }, undefined) : Promise.resolve(null),
+      open ? products.refetch() : Promise.resolve(null),
+    ])
+    if (product.status === 'rejected') throw product.reason
+    const p = product.value
+    const started = (listings.status === 'fulfilled' ? (listings.value?.data ?? []) : []).filter((l) => l.status !== 'created')
+    let sizes = s.sizes
+    if (sizesOpen(sizes)) {
+      const added = new Set((all.status === 'fulfilled' ? (all.value?.data?.rows ?? []) : []).filter((x) => x.parent_product_id === p.id).map((x) => x.sku))
+      const left = sizeRows(p.sku, sizes.left).flatMap((r) => (added.has(r.sku) ? [] : [r.size]))
+      // Colours were added on the other page: its sizes are made there, one per colour.
+      if (!left.length || p.variation_theme === 'color' || p.variation_theme === 'size_color') sizes = null
+      else sizes = { ...sizes, left, closed: started.length > 0 }
+    }
+    return { ...s, product: asSaved(p), sizes, writes: s.writes.filter((w) => !started.some((l) => l.marketplace === w.marketplace)), has: p.image_details }
+  }
+
+  /** Follow the job that adds the sizes, and note what it left. */
+  const followSizes = async () => {
+    const s = savedRef.current!
+    if (!sizesOpen(s.sizes) || !s.sizes.job) return
+    setPhase({ kind: 'sizes', count: s.sizes.left.length })
+    const end = await waitForSizes(s.sizes.job.jobId, () => gone.current)
+    if (gone.current || end === 'running') return
+    try {
+      keepSizes(end === 'unknown' ? { ...s.sizes, job: null, file: null } : await readSizesResult(s.product, s.sizes))
+    } catch {
+      // The job ended, but its rows could not be read: the next press reads them.
+    }
+    void qc.invalidateQueries({ queryKey: keys.products.all() })
+  }
+
+  /** Add the sizes that are left. `again`: not the first try, so what the server has now is read first. */
+  const addSizes = async (again: boolean) => {
+    if (!sizesOpen(savedRef.current!.sizes)) return
+    setPhase({ kind: 'sizes', count: savedRef.current!.sizes!.left.length })
+    if (again && !savedRef.current!.sizes!.job) {
+      try {
+        const { has: _, ...next } = await reread(savedRef.current!)
+        keep(next)
+      } catch (err) {
+        return keepSizes(notSent(savedRef.current!.sizes!, err))
+      }
+    }
+    const { product, values: answers, sizes } = savedRef.current!
+    // A size takes its product's type: with none, the sizes wait.
+    if (!sizesOpen(sizes) || !product.category || gone.current) return
+    if (!sizes.job) {
+      const file = sizesFile(product, sizes, answers)
+      const sending = { ...sizes, file, why: {}, reason: null }
+      keepSizes(sending)
+      try {
+        keepSizes({ ...sending, job: await sendSizesFile(product.sku, file) })
+      } catch (err) {
+        return keepSizes(notSent(sending, err))
+      }
+    }
+    await followSizes()
+  }
+
   // Opened with an unfinished save: read what was done since, on the product page or by a request whose answer was lost.
   useEffect(() => {
     if (!restored) return
     let off = false
     photos.belongTo(restored.product.id)
     void (async () => {
-      const [product, listings] = await Promise.allSettled([
-        fetchProduct(restored.product.id),
-        restored.writes.length ? fetchListingsPage({ productId: restored.product.id }, undefined) : Promise.resolve(null),
-      ])
+      const now = await reread(restored).catch((err: unknown) => (isNotFound(err) ? null : { ...restored, has: [] }))
       if (off) return
-      if (product.status === 'rejected' && isNotFound(product.reason)) {
+      if (!now) {
         if (mine) writeUnfinished(tenantId, null)
         return onFinishedElsewhere()
       }
-      const has = product.status === 'fulfilled' ? (product.value.image_details ?? []) : []
-      const started = listings.status === 'fulfilled' ? (listings.value?.data ?? []) : []
-      const next: UnfinishedSave = {
-        ...restored,
-        photos: restored.photos.filter((p) => !(holdsOne(p) && has.some((d) => samePlace(p, { slot: d.slot, role: d.role ?? null })))),
-        writes: restored.writes.filter((w) => !started.some((l) => l.marketplace === w.marketplace && l.status !== 'created')),
-      }
+      const { has, ...rest } = now
+      const next: UnfinishedSave = { ...rest, photos: restored.photos.filter((p) => !(holdsOne(p) && (has ?? []).some((d) => samePlace(p, { slot: d.slot, role: d.role ?? null })))) }
       keep(next)
       onLost(next.photos)
-      if (!next.photos.length && !next.writes.length) return onFinishedElsewhere()
+      if (!next.photos.length && !next.writes.length && !next.sizes) return onFinishedElsewhere()
       setRechecking(false)
+      // Sizes that were being added when the page went away: only looked at, so nothing is sent or paid.
+      if (sizesOpen(next.sizes) && next.sizes.job)
+        void run('save', async () => {
+          await followSizes()
+          return null
+        })
     })()
     return () => {
       off = true
@@ -256,6 +352,12 @@ export function useGuidedSave({
       onErrors({ sku: takenMessage(sku, check.by) })
       return null
     }
+    const sizes = sizesOf(values)
+    const sizeTaken = await checkSizeSkus(sku, sizes)
+    if (sizeTaken) {
+      onErrors({ 'sizes.sku': sizeTaken })
+      return null
+    }
     // The main photo may still be going to the store: wait for it (not for ever), then attach it to the create.
     await photos.ready()
     const uploads = photos.staged()
@@ -275,7 +377,7 @@ export function useGuidedSave({
       }
       // First what is left, then the draft goes: a crash between the two never loses the product.
       const writes = write && p.category ? newWrites() : []
-      keep({ product: asSaved(p), values, photos: photosLeft(), asked: writes.length > 0, writes })
+      keep({ product: asSaved(p), values, photos: photosLeft(), asked: writes.length > 0, writes, sizes: newSizesLeft(sizes) })
       draft.forget()
       setConflict(null)
       await photos.join(p.id, { onProgress: photoPhase })
@@ -356,8 +458,13 @@ export function useGuidedSave({
     /** The restored save is being read again: what is left is not known yet. */
     rechecking,
 
-    /** Save the product and its photos. Writes nothing, so nothing is paid. */
-    save: () => run('save', async () => ((await ensureSaved(false)) ? outcome([]) : null)),
+    /** Save the product, its photos and its sizes. Writes nothing, so nothing is paid. `sizes` false: they wait for the other page. */
+    save: ({ sizes = true }: { sizes?: boolean } = {}) =>
+      run('save', async () => {
+        if (!(await ensureSaved(false))) return null
+        if (sizes) await addSizes(false)
+        return outcome([])
+      }),
 
     /** Save if needed, send what did not go up, then ask for the listings that are still to write. */
     saveAndWrite: () =>
@@ -368,9 +475,25 @@ export function useGuidedSave({
         if (was) {
           // Pressed again after the save: the photos that failed go first, so the listing can use them.
           await photos.join(s.product.id, { onProgress: photoPhase })
-          const writes = !was.asked && was.product.category ? newWrites() : []
+          // Saved without asking for a listing: with sizes left, this press is for them only.
+          const writes = !was.asked && was.product.category && !sizesOpen(was.sizes) ? newWrites() : []
           if (writes.length) keep({ ...savedRef.current!, asked: true, writes })
         }
+        setWriteErrors({})
+        const waiting = sizesOpen(savedRef.current!.sizes)
+        await addSizes(!!was)
+        // Never a listing while a size may still come: the server would refuse the size after it.
+        if (sizesOpen(savedRef.current!.sizes) || (waiting && gone.current)) return outcome([])
+        if (waiting && was && !was.asked) return outcome([])
+        return outcome(await write())
+      }),
+
+    /** The person goes on without the sizes that were not added. First that is noted, then the listing is asked for. */
+    writeAnyway: () =>
+      run('write', async () => {
+        const s = savedRef.current!
+        if (!sizesOpen(s.sizes) || s.sizes.job) return null
+        keep({ ...s, sizes: { ...s.sizes, closed: true }, ...(s.asked ? {} : { asked: true, writes: newWrites() }) })
         setWriteErrors({})
         return outcome(await write())
       }),
@@ -381,9 +504,10 @@ export function useGuidedSave({
         const hasFront = p.image_details ? p.image_details.some((d) => d.slot === 'main') : true
         setConflict(null)
         setFormError(null)
-        keep({ product: asSaved(p), values, photos: photosLeft(), asked: false, writes: [] })
+        keep({ product: asSaved(p), values, photos: photosLeft(), asked: false, writes: [], sizes: newSizesLeft(sizesOf(values)) })
         draft.forget()
         await photos.join(p.id, { keepFront: hasFront, onProgress: photoPhase })
+        await addSizes(false)
         return outcome([])
       }),
 

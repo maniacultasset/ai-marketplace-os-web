@@ -11,6 +11,7 @@ export function SavedStatus({
   checking,
   said,
   onPhotos,
+  onWriteAnyway,
 }: {
   product: Pick<SavedProduct, 'id' | 'sku' | 'title'>
   /** Said instead of "is saved", once Kuinn is writing. */
@@ -22,6 +23,8 @@ export function SavedStatus({
   said?: string | null
   /** Opens the photos, when some must be added again. */
   onPhotos?: () => void
+  /** Asks for the listing without the sizes that were not added. */
+  onWriteAnyway?: () => void
 }) {
   return (
     <Banner tone={left.length && !checking ? 'attention' : 'success'} role="status" title={title ?? `${product.title || product.sku} is saved`} data-testid="saved-status">
@@ -36,6 +39,11 @@ export function SavedStatus({
       {onPhotos ? (
         <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={onPhotos}>
           Go to photos
+        </Button>
+      ) : null}
+      {onWriteAnyway ? (
+        <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11" onClick={onWriteAnyway} data-testid="write-anyway">
+          Write anyway
         </Button>
       ) : null}
     </Banner>

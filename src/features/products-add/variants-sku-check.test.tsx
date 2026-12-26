@@ -35,6 +35,8 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { VariantsPage } = await import('./variants-page')
+const { readUnfinished, writeUnfinished } = await import('./guided-draft')
+const { emptyGuided } = await import('./guided-model')
 
 const ok = (body: unknown, status = 200) => Promise.resolve({ data: body, error: undefined, response: new Response(JSON.stringify(body), { status }) })
 const held = (sku: string, product_id: string, title: string) => ({ sku, available: false, product_id, title, is_variant: true, deleted: false })
@@ -98,6 +100,41 @@ describe('Variants grid duplicate SKU check (client feedback 11 Nov, item 3)', (
     open()
     await userEvent.click(screen.getByTestId('variants-save'))
     await waitFor(() => expect(bulk()).toHaveLength(1))
+  })
+})
+
+describe('Sizes ticked on the add form (F09)', () => {
+  const keep = (id: string) =>
+    writeUnfinished('t1', {
+      product: { id, sku: 'KS-1', title: 'Kurta set', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:00:00Z', parent_product_id: null },
+      values: { ...emptyGuided(), title: 'Kurta set', sku: 'KS-1', sizes: { picked: ['M', '3XL'], barcodes: { M: '4006381333931' }, again: [] } },
+      photos: [],
+      asked: false,
+      writes: [],
+      sizes: { left: ['M', '3XL'], file: null, job: null, why: {}, reason: null, closed: false },
+    })
+  beforeEach(() => {
+    localStorage.clear()
+    post.mockImplementation((path: string) => (path === '/skus/availability-check' ? ok({ checked: 2, taken: [] }) : ok({ import_id: 'i1', job_id: 'j1', status: 'queued' }, 202)))
+  })
+
+  it('are filled in with their barcodes, and are done once this page has saved them', async () => {
+    keep('style-1')
+    open()
+    await userEvent.click(screen.getByTestId('variants-save'))
+    await waitFor(() => expect(bulk()).toHaveLength(1))
+    const file = await ((bulk()[0]![1] as { body: FormData }).body.get('file') as File).text()
+    expect(file.trimEnd().split('\r\n').slice(2)).toEqual(['KS-1-M,KS-1,Kurta set,ethnic_wear_kurta_sets,,M,,,,gtin,4006381333931,', 'KS-1-3XL,KS-1,Kurta set,ethnic_wear_kurta_sets,,3XL,,,,,,'])
+    await waitFor(() => expect(readUnfinished('t1')).toBeNull())
+  })
+
+  it('of another product stay with that product', async () => {
+    keep('style-2')
+    open()
+    await userEvent.click(screen.getByTestId('variants-save'))
+    await waitFor(() => expect(bulk()).toHaveLength(1))
+    expect(await ((bulk()[0]![1] as { body: FormData }).body.get('file') as File).text()).toContain('KS-1-XL')
+    expect(readUnfinished('t1')?.sizes?.left).toEqual(['M', '3XL'])
   })
 })
 

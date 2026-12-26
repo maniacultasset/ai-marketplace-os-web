@@ -94,6 +94,14 @@ describe('what is still needed', () => {
     ])
     expect(out.send.at(-1)?.group).toBe('maker')
   })
+  it('names the sizes, how many of them have a barcode, and the ones the needed size chart lacks (F12)', () => {
+    const v: GuidedValues = { ...full, sizes: { picked: ['M', 'L', 'XL', 'XXL'], barcodes: { M: '4006381333931' }, again: [] } }
+    const out = rows(v)
+    expect(out.find((r) => r.label === 'Sizes')).toMatchObject({ value: 'M, L, XL, XXL', step: 'sizes' })
+    expect(out.find((r) => r.label === 'Barcode')?.value).toBe('1 of 4 sizes')
+    expect(neededRows([], [], facts(v), ['XL', 'XXL']).approve).toEqual([{ label: 'Size chart for XL and XXL', value: '', step: 'sizes', group: 'size-chart' }])
+  })
+
   it('a front photo and a size chart are named even when the photo list is not read', () => {
     expect(neededRows(missing, [], facts(emptyGuided())).approve.map((r) => r.label)).toEqual(['Front photo', 'Size chart'])
   })

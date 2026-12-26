@@ -3,10 +3,9 @@
  * link or a refused value opens, and when a screen may move on by itself. The answers, their checks
  * and what is sent stay in ./guided-model.ts; a screen only says where a question is asked.
  */
-import { normalizeBarcode } from '@/features/products/barcode'
 import { compositionValue, hasSizeRows } from '@/features/products/intake-model'
 import { packageHasSize, packageHasWeight } from '@/features/products/seller-fields'
-import { isOwnField, manufacturerGiven, type AttrField, type GuidedErrors, type GuidedValues } from './guided-model'
+import { barcodeGiven, isOwnField, manufacturerGiven, type AttrField, type GuidedErrors, type GuidedValues } from './guided-model'
 
 export type StepId = 'photos' | 'what' | 'look' | 'price' | 'label' | 'sizes' | 'pack' | 'check'
 
@@ -94,7 +93,7 @@ export function layoutOf(step: StepId, f: StepFacts): StepLayout {
     case 'label':
       return { plain: LABEL_KEYS, groups: [] }
     case 'sizes':
-      return { plain: ['barcode'], groups: [{ id: 'size-chart', keys: ['size_chart'] }] }
+      return { plain: f.home ? ['barcode'] : ['sizes', 'barcode'], groups: [{ id: 'size-chart', keys: ['size_chart'] }] }
     case 'pack':
       return {
         plain: ['package', 'package.weight', 'country_of_origin', ...(f.taxCode ? ['hsn_code'] : [])],
@@ -109,7 +108,7 @@ export function layoutOf(step: StepId, f: StepFacts): StepLayout {
 function questionOf(key: string): string {
   if (key === 'attr.fiber_composition' || key.startsWith('composition')) return 'composition'
   if (key === 'package.weight') return key
-  return /^(package|item|extra|size_chart|manufacturer)(?=\.|$)/.exec(key)?.[0] ?? key
+  return /^(package|item|extra|sizes|size_chart|manufacturer)(?=\.|$)/.exec(key)?.[0] ?? key
 }
 
 /** The screen that asks for this error key's answer. */
@@ -162,7 +161,10 @@ function answered(q: string, { values: v, filled, brandManufacturer }: AnswerFac
     case 'selling_price':
       return !!v.sellingPrice.trim()
     case 'barcode':
-      return v.barcode.none || v.barcode.exempt || normalizeBarcode(v.barcode.value) !== ''
+      return v.barcode.none || barcodeGiven(v)
+    // None ticked is an answer too: one size.
+    case 'sizes':
+      return true
     case 'size_chart':
       return hasSizeRows(v.sizeChart)
     case 'package':

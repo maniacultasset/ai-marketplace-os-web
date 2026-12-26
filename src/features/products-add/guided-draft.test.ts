@@ -37,7 +37,7 @@ describe('the draft', () => {
   })
 
   it('is read by the older form too, with newer facts beside the old values', () => {
-    const newer = { ...FULL, sizes: ['30', '32'] } as GuidedValues
+    const newer = { ...FULL, sizes: { picked: ['30', '32'], barcodes: { '30': '4006381333931' }, again: [] } }
     writeDraft('t1', { values: newer, photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [newAttempt(FULL, { id: null, wasFree: true })] })
     // The reader that shipped before this file, word for word.
     const older = () => {
@@ -47,7 +47,7 @@ describe('the draft', () => {
       if (!d.values || typeof d.values.sku !== 'string' || !d.savedAt) return null
       return { values: reviveGuided(d.values), savedAt: d.savedAt }
     }
-    expect(older()!.values).toMatchObject(FULL)
+    expect(older()!.values).toMatchObject(newer)
     // It writes the draft back with the values it was given: the newer fact is still inside.
     localStorage.setItem('la.guided-draft.t1', JSON.stringify(older()))
     expect(readDraft('t1')!.values).toEqual(newer)
@@ -90,6 +90,7 @@ describe('the unfinished save', () => {
     photos: [],
     asked: true,
     writes: [{ marketplace: 'amazon', key: 'k1' }],
+    sizes: null,
   }
   it('keeps the product, the answers and the request key, apart from the draft', () => {
     writeUnfinished('t1', save)

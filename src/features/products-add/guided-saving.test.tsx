@@ -456,6 +456,7 @@ describe('writing is asked for once', () => {
     photos: [],
     asked: true,
     writes: [{ marketplace: 'amazon', key: 'k1' }],
+    sizes: null,
   }
 
   it('a request that went through without its answer is not left to do', async () => {

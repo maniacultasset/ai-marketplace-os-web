@@ -23,18 +23,18 @@ import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { ImageRole, ImageSlot } from '@/features/analytics-images/images/report'
-import { newProductGaps, tilesFor } from '@/features/analytics-images/images/photo-views'
+import { newProductGaps, requirementFor, tilesFor } from '@/features/analytics-images/images/photo-views'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/flags'
 import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
 import { connectFirstText } from '@/features/marketplaces/meta'
 import { useBrandManufacturer } from '@/features/products/api'
-import { normalizeBarcode } from '@/features/products/barcode'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { categoryLabel } from '@/features/products/categories'
 import { hasSizeRows } from '@/features/products/intake-model'
 import { attrNeededBy, marketplaceNames, missingNeeds, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
 import { categoryText, offersOwnWords, OTHER_CLOTHING } from '@/features/products/own-words'
+import { sizeProfileFor } from '@/features/products/size-profile'
 import { packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
 import { styleFilled } from '@/features/products/style'
 import { tenantName, useMe, useSession } from '@/lib/auth'
@@ -45,7 +45,11 @@ import { focusFirstInvalid } from '@/lib/validation'
 import type { Marketplace } from './catalog-model'
 import { answerRows, neededRows, type CheckRow } from './check-rows'
 import { readDraft, readUnfinished } from './guided-draft'
+import { sizesOpen } from './add-sizes'
+import { addSize, afterTypeChange, chartLacks, sizesOf } from './sizes-model'
+import { sizeProblem } from './variants-model'
 import {
+  barcodeGiven,
   emptyGuided,
   errorOrder,
   foldedForHome,
@@ -267,7 +271,7 @@ function GuidedFields({
   const requirements = useRequirements(requirementsCategory(values.category, values.kuinnSuggests || values.notListed))
   const filled: Filled = {
     brand_name: !values.ownBrand || !!values.brandName.trim(),
-    identifier: values.barcode.exempt || normalizeBarcode(values.barcode.value) !== '',
+    identifier: barcodeGiven(values),
     gender: !!values.gender,
     fabric_type: !!(values.attrs.fabric_type ?? '').trim(),
     color: !!(values.attrs.color ?? '').trim(),
@@ -289,6 +293,8 @@ function GuidedFields({
   const missing = stillNeeded(values, ctx, needs, listOn)
   const photoViews = requirements.data?.photo_views
   const gaps = newProductGaps(photoViews, filledViews(images), { hasChart: hasSizeRows(values.sizeChart), sellOn: listOn })
+
+  const chartNeeded = !!photoViews?.some((v) => v.view === 'size_chart' && requirementFor(v, listOn) === 'required')
 
   /* ---------------------------------------------------------------------------- Screens */
 
@@ -356,7 +362,8 @@ function GuidedFields({
       return next
     })
   const FIELD_KEY: Partial<Record<keyof GuidedValues, string[]>> = {
-    sku: ['sku'],
+    sku: ['sku', 'sizes.sku'],
+    sizes: ['sizes'],
     title: ['title'],
     category: ['category'],
     kuinnSuggests: ['category'],
@@ -381,6 +388,8 @@ function GuidedFields({
       const next = { ...v, ...patch }
       // The words belong to their own row: any other category drops them.
       if (next.category !== OTHER_CLOTHING) next.productType = ''
+      // Another type has other sizes: the ones it lacks are asked again.
+      if (next.category !== v.category) next.sizes = afterTypeChange(next.sizes, sizeProfileFor(v.category), sizeProfileFor(next.category))
       // The category's HSN heading is offered while the seller has not typed their own.
       if ('category' in patch && (!v.hsn.trim() || v.hsnSuggested)) {
         const hsn = suggestHsn(next.category)
@@ -422,12 +431,13 @@ function GuidedFields({
   const onVariants = async () => {
     const before = save.isSaved()
     if (!before) setSubmitCount((n) => n + 1)
-    const out = await save.save()
+    // The ticked sizes are not sent: they are filled in on the page that opens.
+    const out = await save.save({ sizes: false })
     if (!out) return
     // Photos that did not go up are said here once; the next press moves on without them.
     if (out.unfinished && !before) return
-    save.letGo()
-    toast.success('Product saved', { description: `${out.product.sku} is in your catalog. Add its variants next.` })
+    if (!sizesOf(values).length) save.letGo()
+    toast.success('Product saved', { description: `${out.product.sku} is in your catalog. Add its sizes and colours next.` })
     const on = serializeListOn(listOn)
     void navigate({ to: '/add/variants', search: { product: out.product.id, ...(on ? { on } : {}) } })
   }
@@ -462,6 +472,16 @@ function GuidedFields({
     focusOn('title')
   }
 
+  /** Asks for the listing without the sizes that were not added. */
+  const onWriteAnyway = async () => {
+    const out = await save.writeAnyway()
+    if (!out) return
+    const ok = out.written.filter((o) => o.kind === 'accepted').length
+    setWrote((n) => n + ok)
+    setOutcome(ok ? 'Nothing is sent until you approve.' : noWriting)
+    focusOn('title')
+  }
+
   const isPending = busy !== null
   const phaseLabel = save.phase ? phaseText(save.phase) : null
   // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
@@ -471,18 +491,23 @@ function GuidedFields({
     ? leftToDo({
         images,
         lost,
+        sizes: saved.sizes,
+        typed: !!saved.product.category,
         writes: saved.writes,
         writeErrors: save.writeErrors,
         cannotWrite: mayWrite ? undefined : (noWriting ?? undefined),
       })
     : []
   /** Saved, and its listing was never asked for: the button says that it writes, because writing is paid. */
-  const canAsk = !!saved && !saved.asked && willWrite
+  const sizesLeft = !!saved && sizesOpen(saved.sizes)
+  const canAsk = !!saved && !saved.asked && willWrite && !sizesLeft
   const photosFailed = images.some((i) => i.stage.kind === 'failed')
-  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed)
+  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed || (sizesLeft && !!saved.product.category))
+  /** Not while the sizes may still be added: the listing would close the door on them. */
+  const canWriteAnyway = sizesLeft && !saved.sizes!.job && !!saved.product.category && mayWrite && (saved.writes.length > 0 || (!saved.asked && willWrite))
   const openSaved = () => {
-    // A listing that waits for AI to come back keeps its request key. Photos can be added on the product page too.
-    if (!saved!.writes.length) save.letGo()
+    // A listing that waits for AI to come back keeps its request key, and sizes that are not added stay known. Photos can be added on the product page too.
+    if (!saved!.writes.length && !sizesLeft) save.letGo()
     void navigate({ to: '/products/$productId', params: { productId: saved!.product.id } })
   }
   const startNew = () => {
@@ -497,6 +522,8 @@ function GuidedFields({
 
   const [unsentWords, setUnsentWords] = useState(false)
   const [askedWords, setAskedWords] = useState(false)
+  /** The size in the "Other size" box, not added yet. */
+  const [otherSize, setOtherSize] = useState('')
   const stepNow = useRef(step)
   useEffect(() => {
     stepNow.current = step
@@ -514,6 +541,14 @@ function GuidedFields({
     move.stop()
     if (!saved) {
       if (Object.keys(wrong).some((k) => stepOf(k, facts) === step && !(k === 'sku' && skuComes))) return stay()
+      if (step === 'sizes' && otherSize.trim() && !home) {
+        if (sizeProblem(otherSize)) return stay()
+        // Typed and not added: it is taken along, and checked with the others.
+        const sizes = addSize(values.sizes, otherSize, sizeProfileFor(values.category, requirements.data))
+        set({ sizes })
+        setOtherSize('')
+        if (Object.keys(validateGuided({ ...values, sizes }, listable)).some((k) => stepOf(k, facts) === step)) return stay()
+      }
       if (step === 'what' && unsentWords && !askedWords) return setAskedWords(true)
       if (step === 'what' && !values.sku.trim()) {
         const made = await maker.make()
@@ -650,14 +685,14 @@ function GuidedFields({
     look: () => <LookStep f={f} />,
     price: () => <PriceStep f={f} />,
     label: () => <LabelStep f={f} />,
-    sizes: () => <SizesStep f={f} onMoreSizes={() => void onVariants()} cannotSave={cannotSave} />,
+    sizes: () => <SizesStep f={f} other={{ text: otherSize, onText: setOtherSize }} onMoreSizes={() => void onVariants()} cannotSave={cannotSave} />,
     pack: () => <PackStep f={f} maker={{ state: brand.isPending ? 'pending' : brand.error ? 'error' : 'ready', party: brandParty, retry: () => void brand.refetch() }} />,
     check: () => (
       <CheckStep
         onOpen={open}
         c={{
           rows: answerRows(values, { facts, photos: images.length, brandMaker: brandParty?.legal_name ?? null, typeLabel }),
-          needed: neededRows(missing, gaps, facts),
+          needed: neededRows(missing, gaps, facts, chartNeeded ? chartLacks(values) : []),
           sendTo: marketplaceNames(listOn) || 'a marketplace',
           needsState: requirements.isError ? 'error' : requirements.isLoading ? 'pending' : 'ready',
           onRetryNeeds: () => void requirements.refetch(),
@@ -779,6 +814,7 @@ function GuidedFields({
                   left={left}
                   checking={save.rechecking}
                   said={wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.` : outcome}
+                  onWriteAnyway={canWriteAnyway && step === 'check' && !isPending ? () => void onWriteAnyway() : undefined}
                   onPhotos={(lost.length || photosFailed) && step !== 'photos' ? () => onStep('photos', { replace: false }) : undefined}
                 />
               ) : null}

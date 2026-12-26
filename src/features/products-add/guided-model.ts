@@ -61,6 +61,7 @@ import { categoryGroup, levelsName, showsForCategory, type RequirementLevels } f
 import { STYLE_CATEGORIES, STYLE_HINT } from '@/features/products/style'
 import { attributeLabel } from '@/features/listing-flow/sections-model'
 import { CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
+import { barcodeOf, emptySizes, reviveSizes, sizesOf, sizesProblems, type SizesDraft } from './sizes-model'
 import { audienceServerMessage, brandNameProblem, GENDERS, type Gender } from '@/features/products/audience'
 import {
   countryProblem,
@@ -239,6 +240,8 @@ export interface GuidedValues {
   composition: FibreRow[]
   extra: ExtraAttr[]
   sizeChart: SizeChartDraft
+  /** The sizes sold, ticked. An older form keeps them and sends one size. */
+  sizes: SizesDraft
   mrp: string
   sellingPrice: string
   /** This product has its own manufacturer (else the brand default applies). */
@@ -275,6 +278,7 @@ export const emptyGuided = (): GuidedValues => ({
   composition: [],
   extra: [],
   sizeChart: emptySizeChart(),
+  sizes: emptySizes(),
   mrp: '',
   sellingPrice: '',
   ownManufacturer: false,
@@ -310,13 +314,15 @@ export function reviveGuided(raw: Partial<GuidedValues> & { attrs?: Record<strin
     attrs[key] = x.value
     return false
   })
+  const sizeChart = raw.sizeChart?.rows ? { ...base.sizeChart, ...raw.sizeChart } : base.sizeChart
   return {
     ...base,
     ...raw,
     attrs,
     composition,
     extra,
-    sizeChart: raw.sizeChart?.rows ? { ...base.sizeChart, ...raw.sizeChart } : base.sizeChart,
+    sizeChart,
+    sizes: reviveSizes(raw.sizes, sizeChart),
     manufacturer: { ...base.manufacturer, ...(raw.manufacturer ?? {}) },
     ownManufacturer: raw.ownManufacturer === true,
     barcode: reviveBarcode(raw.barcode),
@@ -349,6 +355,8 @@ export function isEmptyGuided(v: GuidedValues): boolean {
     !v.composition.some((r) => r.fibre || r.percent) &&
     v.extra.length === 0 &&
     sizeChartCount(v.sizeChart) === 0 &&
+    v.sizes.picked.length === 0 &&
+    v.sizes.again.length === 0 &&
     !v.ownManufacturer &&
     !normalizeBarcode(v.barcode.value) &&
     !v.barcode.exempt &&
@@ -394,6 +402,7 @@ const SELLING_ABOVE_MRP = 'Keep the selling price at or below the MRP.'
  * Client checks mirroring ProductCreate. Keys: sku, title, category, style_number, mrp,
  * selling_price, attr.<key>, composition.rows.<i>.fibre|percent, attr.fiber_composition (the
  * composition as a whole), size_chart[.rows.<i>.<field>], manufacturer.<field>, extra.<i>.key|value.
+ * The sizes: ./sizes-model.ts.
  */
 export function validateGuided(v: GuidedValues, listable?: readonly string[] | null): GuidedErrors {
   const e: GuidedErrors = {}
@@ -431,7 +440,9 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
   if (price) e.selling_price = price
   else if (!mrp && priceAboveMrp(v.sellingPrice, v.mrp)) e.selling_price = SELLING_ABOVE_MRP
   if (v.ownManufacturer) for (const [k, msg] of Object.entries(partyProblems(v.manufacturer))) e[`manufacturer.${k}`] = msg
-  const barcode = v.barcode.exempt || v.barcode.none ? null : barcodeProblem(v.barcode.type, v.barcode.value)
+  Object.assign(e, sizesProblems(v))
+  // With sizes, a barcode typed before them waits for its size (`sizes.barcode`).
+  const barcode = v.barcode.exempt || v.barcode.none || sizesOf(v).length ? null : barcodeProblem(v.barcode.type, v.barcode.value)
   if (barcode) e[BARCODE_KEY] = barcode
   const hsn = hsnProblem(v.hsn)
   if (hsn) e.hsn_code = hsn
@@ -464,7 +475,7 @@ export function sectionOfError(key: string): SectionId {
   if (key === 'sku' || key === 'title' || key === 'style_number' || key === 'brand_name' || key === BARCODE_KEY) return 'identity'
   if (key === 'category' || key === 'gender') return 'category'
   if (key === 'mrp' || key === 'selling_price') return 'price'
-  if (key.startsWith('size_chart')) return 'size'
+  if (key.startsWith('size_chart') || /^sizes(\.|$)/.test(key)) return 'size'
   if (key === 'images') return 'media'
   if (key === 'hsn_code' || key === 'country_of_origin' || /^(package|item)(\.|$)/.test(key)) return 'shipping'
   if (key.startsWith('manufacturer')) return 'care'
@@ -499,6 +510,7 @@ const WITHIN: readonly string[] = [
   'attr.waist_style',
   'attr.pattern',
   'extra',
+  'sizes',
   'size_chart',
   'images',
   'mrp',
@@ -575,7 +587,8 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
   const chart = toSizeChart(v.sizeChart)
   if (chart) body.size_chart = chart
   if (v.ownManufacturer) body.manufacturer = toPartyIn(v.manufacturer)
-  Object.assign(body, barcodeCreateFields(v.barcode))
+  // A product with sizes has no barcode of its own: each size has one.
+  Object.assign(body, barcodeCreateFields(v.barcode, sizesOf(v).length ? 'style' : 'item'))
   if (v.hsn.trim()) body.hsn_code = v.hsn.trim()
   if (v.country.trim()) body.country_of_origin = normalizeCountry(v.country)
   const pkg = toPackageIn(v.pkg)
@@ -598,6 +611,12 @@ export type SectionState = { kind: 'done' } | { kind: 'missing'; count: number }
  */
 export const manufacturerGiven = (v: Pick<GuidedValues, 'ownManufacturer' | 'manufacturer'>, brandManufacturer: boolean | null) =>
   v.ownManufacturer ? partyComplete(v.manufacturer) : brandManufacturer !== false
+
+/** What Amazon takes: a barcode (with sizes, one on each), or its word that none is needed. */
+export const barcodeGiven = (v: GuidedValues): boolean => {
+  const sizes = sizesOf(v)
+  return v.barcode.exempt || (sizes.length ? sizes.every((z) => barcodeOf(v, z)) : normalizeBarcode(v.barcode.value) !== '')
+}
 
 /** A thing a listing needs and the form does not have yet. */
 export type NeededKey = NeedFieldId | 'front_photo'
@@ -667,7 +686,7 @@ export function stillNeeded(v: GuidedValues, ctx: GuidedContext, needs: readonly
     const had = out.get(key)?.by ?? []
     out.set(key, { key, label, section, by: sellOn.filter((m) => had.includes(m) || by.includes(m)) })
   }
-  if (sellOn.includes('amazon') && !v.barcode.exempt && !normalizeBarcode(v.barcode.value)) add('identifier', 'Barcode', 'identity', ['amazon'])
+  if (sellOn.includes('amazon') && !barcodeGiven(v)) add('identifier', 'Barcode', 'identity', ['amazon'])
   for (const m of missingCriticalBy(v, ctx)) add(m.key, m.label, m.section, m.amazonOnly ? ['amazon'] : sellOn)
   for (const n of needs) add(n.field.id, n.field.label, NEED_SECTION[n.field.id], n.by)
   const at = (s: SectionId) => SECTIONS.findIndex((x) => x.id === s)

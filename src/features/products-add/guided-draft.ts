@@ -4,7 +4,7 @@
  * - The draft (`la.guided-draft.<brand>`): the answers of a product that is not saved yet. Its key and
  *   `{ values, savedAt }` never change, so a draft from an older or newer form always opens. Newer facts sit
  *   beside `values`, where an older form does not look.
- * - The unfinished save (`la.guided-saved.<brand>`): the product exists, but photos or its listing do not yet.
+ * - The unfinished save (`la.guided-saved.<brand>`): the product exists, but photos, sizes or its listing do not yet.
  *   It is written the moment the server answers, before anything else is sent, so a reload never makes a
  *   second product. It keeps the request key of each listing asked for, so asking again is not paid twice.
  *
@@ -52,6 +52,21 @@ export interface WriteLeft {
   key: string
 }
 
+/** Sizes that were ticked and that the product does not have yet. */
+export interface SizesLeft {
+  left: string[]
+  /** The file that went out, word for word: sent again under its own key it is answered with the same job. */
+  file: { text: string; key: string } | null
+  /** The job that adds them. */
+  job: { importId: string; jobId: string } | null
+  /** Why a size was refused. */
+  why: Record<string, string>
+  /** Why none was added. */
+  reason: string | null
+  /** The listing was asked for without them: they are never sent after it. */
+  closed: boolean
+}
+
 export interface UnfinishedSave {
   product: SavedProduct
   /** The answers as they were saved, shown but locked. */
@@ -61,6 +76,8 @@ export interface UnfinishedSave {
   /** The person pressed the button that writes. */
   asked: boolean
   writes: WriteLeft[]
+  /** Null: none was ticked, or all are added. */
+  sizes: SizesLeft | null
 }
 
 function read(key: string): Record<string, unknown> | null {
@@ -110,17 +127,24 @@ export function writeDraft(tenantId: string | null, draft: Omit<GuidedDraft, 'sa
   return write(key, { ...draft, savedAt }) ? savedAt : null
 }
 
+function sizesLeft(raw: unknown): SizesLeft | null {
+  const s = raw as Partial<SizesLeft> | null | undefined
+  const left = list<unknown>(s?.left).filter((z): z is string => typeof z === 'string')
+  if (!s || !left.length) return null
+  return { left, file: s.file ?? null, job: s.job ?? null, why: s.why ?? {}, reason: s.reason ?? null, closed: s.closed === true }
+}
+
 export function readUnfinished(tenantId: string | null): UnfinishedSave | null {
   const d = read(unfinishedKey(tenantId))
   const values = answers(d?.values)
   const product = d?.product as SavedProduct | undefined
   if (!d || !values || typeof product?.id !== 'string') return null
-  return { product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes) }
+  return { product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes), sizes: sizesLeft(d.sizes) }
 }
 
 /** Keep what is left to do for a saved product. Nothing left: nothing is kept. */
 export function writeUnfinished(tenantId: string | null, save: UnfinishedSave | null): void {
-  write(unfinishedKey(tenantId), save && (save.photos.length || save.writes.length) ? save : null)
+  write(unfinishedKey(tenantId), save && (save.photos.length || save.writes.length || save.sizes?.left.length) ? save : null)
 }
 
 export function newAttempt(values: GuidedValues, { id, wasFree }: { id: string | null; wasFree: boolean }): SaveAttempt {
@@ -155,3 +179,9 @@ export function madeBy(product: Pick<Product, 'id' | 'sku' | 'title' | 'category
 
 /** The answers changed after that try was sent, so the saved product does not have the changes. */
 export const changedSince = (attempt: SaveAttempt, values: GuidedValues) => attempt.sent !== JSON.stringify(toProductCreate(values))
+
+/** The page for sizes and colours has saved this product's sizes itself: they are not left to do here. */
+export function dropSizesLeft(tenantId: string | null, productId: string): void {
+  const save = readUnfinished(tenantId)
+  if (save?.product.id === productId) writeUnfinished(tenantId, { ...save, sizes: null })
+}

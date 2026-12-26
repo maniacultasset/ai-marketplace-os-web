@@ -5,6 +5,7 @@ import { GENDER_LABEL } from '@/features/products/audience'
 import { compositionValue, formatMoney, normalizeMoney, partyPlace } from '@/features/products/intake-model'
 import { attributeKeyOf } from '@/features/products/schema'
 import { countryName, type PackageDraft } from '@/features/products/seller-fields'
+import { barcodeOf, sizesOf } from './sizes-model'
 import { detailLabel, type GuidedValues, type NeededKey, type StillNeeded } from './guided-model'
 import { layoutOf, stepOf, stepsFor, type GroupId, type StepFacts, type StepId } from './guided-steps'
 
@@ -20,6 +21,11 @@ const some = (...parts: (string | null | undefined | false)[]) => parts.map((p) 
 const box = (p: PackageDraft) => (p.length.trim() || p.breadth.trim() || p.height.trim() ? `${[p.length, p.breadth, p.height].map((d) => d.trim() || '?').join(' x ')} cm` : '')
 const grams = (p: PackageDraft) => (p.weight.trim() ? `${p.weight.trim()} g` : '')
 const money = (raw: string) => (raw.trim() ? (formatMoney(normalizeMoney(raw)) ?? raw.trim()) : '')
+
+const withBarcode = (v: GuidedValues, sizes: readonly string[]) => {
+  const n = sizes.filter((z) => barcodeOf(v, z)).length
+  return n > 0 && `${n} of ${sizes.length} ${sizes.length === 1 ? 'size' : 'sizes'}`
+}
 
 export function answerRows(
   v: GuidedValues,
@@ -44,10 +50,11 @@ export function answerRows(
   add('Price', 'mrp', some(price && mrp ? `${price} (MRP ${mrp})` : price || (mrp && `MRP ${mrp}`)))
   const fibres = compositionValue(v.composition) || some(...v.composition.map((r) => some(r.percent && `${r.percent}%`, r.fibre).join(' '))).join(', ')
   add('Label', 'attr.fabric_type', some(attr('fabric_type'), fibres, attr('wash_care'), attr('iron_care')))
-  if (!facts.home) rows.push({ label: 'Sizes', value: 'One size', step: 'sizes' })
+  const sold = sizesOf(v)
+  if (!facts.home) rows.push({ label: 'Sizes', value: sold.join(', ') || 'One size', step: 'sizes' })
   const sizes = some(...v.sizeChart.rows.map((r) => r.size))
   add('Size chart', 'size_chart', sizes.length ? [`${sizes.length} ${sizes.length === 1 ? 'size' : 'sizes'}: ${sizeList(sizes)}`] : [])
-  add('Barcode', 'barcode', some(v.barcode.exempt ? 'Amazon said I do not need one' : v.barcode.none ? 'No barcode' : v.barcode.value))
+  add('Barcode', 'barcode', some(v.barcode.exempt ? 'Amazon said I do not need one' : v.barcode.none ? 'No barcode' : sold.length ? withBarcode(v, sold) : v.barcode.value))
   add('Packing', 'package', some(box(v.pkg), grams(v.pkg)))
   add('Made in', 'country_of_origin', some(v.country && countryName(v.country.trim().toUpperCase())))
   add('Maker', 'manufacturer', v.ownManufacturer ? some(v.manufacturer.legal_name, v.manufacturer.address_line1, partyPlace(v.manufacturer)) : some(brandMaker))
@@ -85,9 +92,9 @@ const KEY: Partial<Record<NeededKey, string>> = {
 
 /**
  * What is still needed, in two groups: the needed photos and the size chart hold back the approval, the
- * rest is needed before the listing is sent.
+ * rest is needed before the listing is sent. `lacks`: ticked sizes that the needed size chart has no row for.
  */
-export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewGap[], facts: StepFacts): { approve: CheckRow[]; send: CheckRow[] } {
+export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewGap[], facts: StepFacts, lacks: readonly string[] = []): { approve: CheckRow[]; send: CheckRow[] } {
   const row = (label: string, key: string): CheckRow => {
     const step = stepOf(key, facts)
     const group = layoutOf(step, facts).groups.find((g) => g.keys.includes(key))?.id
@@ -102,6 +109,7 @@ export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewG
     if (m.key === 'front_photo' && !has('front')) approve.unshift(row('Front photo', 'images'))
     if (m.key === 'size_chart' && !has('size_chart')) approve.push(row('Size chart', 'size_chart'))
   }
+  if (lacks.length) approve.push(row(`Size chart for ${sizeList(lacks)}`, 'size_chart'))
   const send = missing.filter((m) => m.key !== 'front_photo' && m.key !== 'size_chart').map((m) => row(LABEL[m.key] ?? m.label, KEY[m.key] ?? m.key))
   const at = (r: CheckRow) => stepsFor(facts).indexOf(r.step)
   return { approve, send: [...send].sort((a, b) => at(a) - at(b)) }
