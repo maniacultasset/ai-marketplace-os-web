@@ -423,6 +423,29 @@ describe('nothing is lost, doubled or paid twice', () => {
     expect(uploads).toHaveLength(1)
   })
 
+  it('the session ended between the product and its sizes: back after signing in, no one is told to sign in again', async () => {
+    post.mockImplementation((path, init) => (path === '/products/bulk' ? refuse(401, 'UNAUTHENTICATED') : answer(path, init)))
+    jeansSaved()
+    await userEvent.click(send())
+    await waitFor(() => expect(readUnfinished('t1')?.sizes?.reason).toBeTruthy())
+    reload()
+    await waitFor(() => expect(said()).toContain('4 sizes are not added yet: 30, 32, 34 and 36. Your session ended.'))
+    expect(said()).not.toMatch(/sign in/i)
+    expect(sent('/listings/generate')).toHaveLength(0)
+  })
+
+  it('after the save the ticks and barcodes are locked, on their own screen too (B15)', async () => {
+    refused = { '36': 'That size is not possible.' }
+    jeansSaved()
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('36'))
+    reload('sizes')
+    const tap = await screen.findByRole('button', { name: '30' })
+    expect(tap.closest('fieldset')!.disabled).toBe(true)
+    await userEvent.click(tap)
+    expect(pressed()).toEqual(['30', '32', '34', '36'])
+  })
+
   it('a job that does not end lets the person go; the listing waits, and nothing is sent twice (F08)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

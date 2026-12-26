@@ -45,7 +45,8 @@ export function notSent(sizes: SizesLeft, err: unknown): SizesLeft {
   return {
     ...sizes,
     file: again ? sizes.file : null,
-    reason: lost ? 'The connection dropped.' : busy ? 'Kuinn is busy with other uploads. Try again in a minute.' : describeError(err),
+    // The note is read after signing in again, so it does not ask for that.
+    reason: lost ? 'The connection dropped.' : busy ? 'Kuinn is busy with other uploads. Try again in a minute.' : isApiError(err) && err.status === 401 ? 'Your session ended.' : describeError(err),
   }
 }
 
