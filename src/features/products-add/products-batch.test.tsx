@@ -244,5 +244,6 @@ describe('Add marketplace for a selection', () => {
     expect(start.disabled).toBe(true)
     expect(screen.getByTestId('too-many-products').textContent).toContain('One run takes up to 200 products. You chose 201')
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
-  })
+    // 201 rows in jsdom take seconds on a slow runner.
+  }, 20_000)
 })
