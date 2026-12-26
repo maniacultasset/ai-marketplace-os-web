@@ -1,11 +1,11 @@
 /**
  * Guided form (hi-fi p09): one product at a time, section by section.
  *
- * Real calls: GET /brand-profile (the default manufacturer), POST /images/upload-url (the main
- * photo goes to the store before the product exists), POST /products with every V1 input, then
- * the other photos (./new-images.tsx) and, on "Send to agent now", POST /listings/generate per
- * chosen marketplace (./generate.ts). The unsent draft is kept in this browser only (localStorage,
- * per brand) so a reload does not lose typing; photos are not kept, and the form says so.
+ * The screen only: what it keeps and sends lives beside it. ./use-guided-draft.ts keeps the unsent
+ * answers in this browser, per brand; ./use-draft-tab.ts lets one tab write them; ./use-guided-photos.ts
+ * holds the photos, which are not kept; ./use-guided-save.ts makes the product once, sends its photos and,
+ * on the button that writes, asks for the listings. Once the product exists its answers are locked, and
+ * ./saved-status.tsx says what is left.
  *
  * The side panel ("Before you save") says what a listing will also need, never as a warning, then
  * the marketplaces chosen and the category. What no marketplace needs waits in one closed line per
@@ -16,11 +16,9 @@
  * "Suggest" button (./category-suggest.tsx). The SKU is checked while it is typed and once more
  * before the save, and Kuinn can make one (./sku-field.tsx).
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import {
   Banner,
@@ -45,12 +43,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { SuggestInput } from '@/components/ui/suggest-input'
 import { Switch } from '@/components/ui/switch'
 import type { ImageRole, ImageSlot } from '@/features/analytics-images/images/report'
-import { fetchProduct, useBrandManufacturer } from '@/features/products/api'
+import { useBrandManufacturer } from '@/features/products/api'
 import { BarcodeField } from '@/features/products/barcode-field'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import {
-  bodyErrorKey,
   COLOURS,
   discountPercent,
   FABRIC_TYPES,
@@ -60,25 +57,23 @@ import {
   type PartyField,
   type PartyOut,
 } from '@/features/products/intake-model'
-import { ATTRIBUTE_KEY_SUGGESTIONS, ATTRIBUTE_TEXT_MAX, SKU_PATTERN, TITLE_MAX } from '@/features/products/schema'
-import { categoryText, offersOwnWords, OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
+import { ATTRIBUTE_KEY_SUGGESTIONS, ATTRIBUTE_TEXT_MAX, TITLE_MAX } from '@/features/products/schema'
+import { categoryText, offersOwnWords, OTHER_CLOTHING } from '@/features/products/own-words'
 import { useCategorySuggestEnabled, useLampsEnabled } from '@/features/assist/flags'
 import { CategorySelect } from '@/features/products/category-select'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { publishNotes, usePublishOpen } from '@/features/listing-flow/publish-note'
-import { invalidateListingWork } from '@/features/listings/api'
 import { tenantName, useMe, useSession } from '@/lib/auth'
 import { AudienceSelect, BrandField } from '@/features/products/audience-fields'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
-import { useKeys } from '@/lib/query-keys'
 import { toast } from '@/lib/toast'
 import { focusFirstInvalid } from '@/lib/validation'
 import { scrollRow } from '@/lib/scroll-row'
 import { cn } from '@/lib/utils'
-import { useAllProducts } from './catalog'
-import type { Marketplace, Product } from './catalog-model'
-import { acceptedSummary, generateMany, planGenerate } from './generate'
+import type { Marketplace } from './catalog-model'
+import { acceptedSummary } from './generate'
+import { readDraft, readUnfinished } from './guided-draft'
 import {
   ATTR_FIELDS,
   detailLabel,
@@ -89,13 +84,9 @@ import {
   isOwnField,
   emptyGuided,
   errorOrder,
-  isEmptyGuided,
   manufacturerGiven,
-  reviveGuided,
   type AttrField,
   type GuidedContext,
-  type ProductCreateBody,
-  mapCreateErrors,
   moreDetailsText,
   NEEDED_TO_SAVE,
   SECTIONS,
@@ -104,7 +95,6 @@ import {
   needsCard,
   sectionStates,
   stillNeeded,
-  toProductCreate,
   validateGuided,
   type GuidedErrors,
   type GuidedValues,
@@ -118,9 +108,14 @@ import { CategorySuggest } from './category-suggest'
 import { CategoryRequestInput } from '@/features/category-requests/category-request-input'
 import { draftBody, extraDescription } from './category-draft'
 import { SkuField } from './sku-field'
-import { takenMessage, type SkuAvailability } from './sku-check'
 import { NewProductImages } from './new-images'
-import { filledViews } from './new-images-model'
+import { filledViews, photoRef, refName, stillLost, type PhotoRef } from './new-images-model'
+import { PhotosLeaveGuard } from './photos-leave-guard'
+import { leftToDo } from './left-to-do'
+import { SavedStatus } from './saved-status'
+import { useDraftTab } from './use-draft-tab'
+import { useGuidedDraft } from './use-guided-draft'
+import { phaseText, useGuidedSave } from './use-guided-save'
 import { neededForApproval, newProductGaps } from '@/features/analytics-images/images/photo-views'
 import { useGuidedPhotos } from './use-guided-photos'
 import { CountryField, HsnField, PackageFields } from '@/features/products/seller-field-inputs'
@@ -132,34 +127,6 @@ import { normalizeBarcode } from '@/features/products/barcode'
 import { IdGuide } from './id-guide'
 import { OptionalGroup } from './optional-group'
 import { STYLE_NUMBER_HINT } from './identifiers'
-
-const DRAFT_PREFIX = 'la.guided-draft.'
-
-function readDraft(key: string): { values: GuidedValues; savedAt: string } | null {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return null
-    const d = JSON.parse(raw) as { values?: GuidedValues; savedAt?: string }
-    if (!d.values || typeof d.values.sku !== 'string' || !d.savedAt) return null
-    return { values: reviveGuided(d.values), savedAt: d.savedAt }
-  } catch {
-    return null
-  }
-}
-
-function writeDraft(key: string, values: GuidedValues | null): string | null {
-  try {
-    if (!values) {
-      localStorage.removeItem(key)
-      return null
-    }
-    const savedAt = new Date().toISOString()
-    localStorage.setItem(key, JSON.stringify({ values, savedAt }))
-    return savedAt
-  } catch {
-    return null
-  }
-}
 
 function SectionMark({ state }: { state: SectionState }) {
   if (state.kind === 'error')
@@ -192,51 +159,67 @@ function SectionMark({ state }: { state: SectionState }) {
   )
 }
 
-/** How long the save waits for the last SKU check before it goes ahead (the create still refuses a taken SKU). */
-const SKU_CHECK_WAIT_MS = 2500
-
-/** The check of `sku` when it is taken in this brand; null when it is free, or the check is slow or failed. */
-async function skuTaken(sku: string): Promise<SkuAvailability | null> {
-  if (!SKU_PATTERN.test(sku)) return null
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), SKU_CHECK_WAIT_MS)
-  })
-  try {
-    const found = await Promise.race([unwrap(api.GET('/skus/availability', { params: { query: { sku } } })), late])
-    return found && !found.available ? found : null
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 /** The same nine sections with Photos in front: Next never comes back to it, and Back from it leaves the form. */
 const PHOTOS_FIRST = [...SECTIONS.filter((s) => s.id === 'media'), ...SECTIONS.filter((s) => s.id !== 'media')]
 
-export function GuidedForm({
-  listOn,
-  listOnPending = false,
-  photosFirst = false,
-  startAt = photosFirst ? 'media' : 'identity',
-}: {
+interface GuidedFormProps {
   listOn: Marketplace[]
   /** The default marketplaces are still being read: saving waits, so a product never misses its draft. */
   listOnPending?: boolean
   /** "Photos and basics": the photos come first, then the name and SKU, then the rest as usual. */
   photosFirst?: boolean
   startAt?: SectionId
+}
+
+/** Each brand has its own form: a brand switch never carries one brand's answers into another's draft. */
+export function GuidedForm(props: GuidedFormProps) {
+  const { tenantId } = useSession()
+  return <BrandGuidedForm key={tenantId} tenantId={tenantId} {...props} />
+}
+
+function BrandGuidedForm({ tenantId, ...props }: GuidedFormProps & { tenantId: string | null }) {
+  const { tab, take } = useDraftTab(tenantId)
+  /** Raised to open the form again from what the browser keeps: another product, or the draft of the tab before. */
+  const [round, setRound] = useState(0)
+  const again = () => setRound((n) => n + 1)
+  if (tab === 'checking') return <div className="min-h-[calc(100svh-56px)]" aria-busy="true" />
+  return (
+    <GuidedFields
+      key={round}
+      {...props}
+      tenantId={tenantId}
+      mine={tab === 'mine'}
+      onUseHere={(typed) => void take().then(() => (typed ? undefined : again()))}
+      onStartAgain={again}
+    />
+  )
+}
+
+function GuidedFields({
+  tenantId,
+  mine,
+  onUseHere,
+  onStartAgain,
+  listOn,
+  listOnPending = false,
+  photosFirst = false,
+  startAt = photosFirst ? 'media' : 'identity',
+}: GuidedFormProps & {
+  tenantId: string | null
+  /** This tab keeps the draft; another tab has it open otherwise. */
+  mine: boolean
+  /** Keep the draft in this tab from now on. `typed`: something was changed here, and stays. */
+  onUseHere: (typed: boolean) => void
+  onStartAgain: () => void
 }) {
   const navigate = useNavigate()
-  const keys = useKeys()
-  const qc = useQueryClient()
   const can = useCan()
   const aiPaused = useAiPaused()
-  const { tenantId } = useSession()
-  const draftKey = `${DRAFT_PREFIX}${tenantId ?? 'none'}`
-  const [initial] = useState(() => readDraft(draftKey))
-  const [rawValues, setValues] = useState<GuidedValues>(() => initial?.values ?? emptyGuided())
+  // Another tab that keeps the draft also finishes its save: here only the draft is shown.
+  const [restored] = useState(() => (mine ? readUnfinished(tenantId) : null))
+  const [initial] = useState(() => (restored ? null : readDraft(tenantId)))
+  const [firstValues] = useState(() => restored?.values ?? initial?.values ?? emptyGuided())
+  const [rawValues, setValues] = useState<GuidedValues>(firstValues)
   // The categories and the classifier switch from the backend (client feedback 11 Nov); the
   // product-detail read stays as the fallback for the switch (SI14).
   const catalog = useCatalogCategories()
@@ -246,7 +229,6 @@ export function GuidedForm({
   const suggestOn = suggestOnFromProduct || catalog.data?.suggest_enabled === true
   const lamps = useLampsEnabled()
   const values = useMemo(() => (suggestOn || !rawValues.kuinnSuggests ? rawValues : { ...rawValues, kuinnSuggests: false }), [rawValues, suggestOn])
-  const [savedAt, setSavedAt] = useState<string | null>(initial?.savedAt ?? null)
   const [section, setSection] = useState<SectionId>(startAt)
   /** Errors from the last save attempt's API response, cleared per field as it is edited. */
   const [serverErrors, setServerErrors] = useState<GuidedErrors>({})
@@ -257,19 +239,6 @@ export function GuidedForm({
   /** Bumped to move focus to the first invalid field once its section has rendered. */
   const [focusTick, setFocusTick] = useState(0)
   const bodyRef = useRef<HTMLElement>(null)
-  const [formError, setFormError] = useState<unknown>(null)
-  const [created, setCreated] = useState<Product | null>(null)
-  const [busy, setBusy] = useState<'next' | 'send' | null>(null)
-  /** What saving is doing right now: the product, its photos, their checks, then each draft. */
-  const [phase, setPhase] = useState<SavePhase | null>(null)
-  /**
-   * The existing product behind a 409 SKU_CONFLICT. POST /products has no Idempotency-Key, so a
-   * retry after a lost response (status 0) answers 409 for the product the first attempt created
-   * (backend services/products.py). Linking to it keeps the person from making a second SKU.
-   */
-  const [conflict, setConflict] = useState<Product | null>(null)
-
-  const products = useAllProducts()
   const storeName = tenantName(useMe().data)
 
   // The brand's default manufacturer: every product inherits it unless it sets its own.
@@ -281,8 +250,9 @@ export function GuidedForm({
 
   const photos = useGuidedPhotos()
   const { images } = photos
-  /** When a create in this session got no answer (status 0). Null: every create was answered. */
-  const [lostCreateAt, setLostCreateAt] = useState<number | null>(null)
+  /** Photos chosen before a reload: the files are gone, so they are asked for again by name. */
+  const [remembered, setRemembered] = useState<PhotoRef[]>(restored?.photos ?? initial?.photos ?? [])
+  const lost = stillLost(remembered, images)
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
   // disabled fieldset does nothing).
   const pendingFocus = useRef(false)
@@ -304,14 +274,28 @@ export function GuidedForm({
     amazon: listOn.includes('amazon'),
   }
 
-  /* ------------------------------------------------------------------------------ Draft */
+  /* --------------------------------------------------------------------- Draft and save */
 
-  // Autosave the unsent draft (debounced) in this browser.
-  useEffect(() => {
-    if (created) return
-    const t = setTimeout(() => setSavedAt(writeDraft(draftKey, isEmptyGuided(values) ? null : values)), 600)
-    return () => clearTimeout(t)
-  }, [values, draftKey, created])
+  // A save from an earlier visit has no draft: its answers are saved, and another product's draft stays as it is.
+  // The answers as typed: `values` leaves "Let Kuinn suggest" out while its switch is still being read.
+  const draft = useGuidedDraft({ tenantId, initial, values: rawValues, photos: [...lost, ...images.map(photoRef)], mine: mine && !restored })
+  const mayWrite = can('listing:generate') && !aiPaused
+  const save = useGuidedSave({
+    tenantId,
+    values,
+    listable,
+    listOn,
+    mayWrite,
+    photos,
+    lost,
+    draft,
+    restored,
+    mine,
+    onErrors: showErrors,
+    onLost: setRemembered,
+    onFinishedElsewhere: onStartAgain,
+  })
+  const { saved, conflict, formError, busy } = save
 
   // Client errors are re-checked on every change; one shows once its field was left or a save was
   // tried (react-hook-form's onTouched + reValidateMode onChange). Server errors win until edited.
@@ -332,17 +316,6 @@ export function GuidedForm({
     pendingFocus.current = false
     focusFirstInvalid(bodyRef.current)
   }, [focusTick, busy])
-
-  // "Continue with it" only for this session's own product: a create here got no answer, and the
-  // product with this SKU has the same name and category and was made since that try. Any other
-  // product with the SKU is someone else's and gets "use a different SKU".
-  const canContinue =
-    !!conflict &&
-    lostCreateAt !== null &&
-    conflict.title === values.title.trim() &&
-    conflict.category === values.category &&
-    (values.category !== OTHER_CLOTHING || conflict.product_type === shortForm(values.productType)) &&
-    Date.parse(conflict.created_at) >= lostCreateAt - 5_000
 
   // Client feedback 11 Nov: what each ticked marketplace is sent for the chosen category.
   const catalogItem = values.category.trim() ? catalogItems?.find((c) => c.category === values.category.trim()) : undefined
@@ -419,7 +392,7 @@ export function GuidedForm({
     pkg: ['package'],
   }
   const set = (patch: Partial<GuidedValues>) => {
-    if ('sku' in patch) setConflict(null)
+    if ('sku' in patch) save.clearConflict()
     setValues((v) => {
       const next = { ...v, ...patch }
       // The words belong to their own row: any other category drops them.
@@ -439,156 +412,55 @@ export function GuidedForm({
     clearServer(`attr.${key}`)
   }
 
-  const create = useMutation({
-    meta: { toast: false },
-    mutationFn: (body: ProductCreateBody) => unwrap(api.POST('/products', { body })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.products.list() }),
-    onError: (err) => {
-      if (isApiError(err) && err.status === 0) void qc.invalidateQueries({ queryKey: keys.products.list() })
-    },
-  })
-
-  const showErrors = (fields: GuidedErrors) => {
-    setServerErrors(fields)
-    const first = errorOrder(Object.keys(fields))[0]
-    if (first) {
-      setSection(sectionOfError(first))
-      pendingFocus.current = true
-      setFocusTick((n) => n + 1)
-    }
-    return first
+  /** Show these errors with the form's own, and go to the first one. */
+  function showErrors(fields: GuidedErrors) {
+    setServerErrors((e) => ({ ...e, ...fields }))
+    const first = errorOrder(Object.keys({ ...validateGuided(values, listable), ...fields }))[0]
+    if (!first) return
+    setSection(sectionOfError(first))
+    pendingFocus.current = true
+    setFocusTick((n) => n + 1)
   }
 
-  const photoPhase = (done: number, total: number) => setPhase({ kind: 'images', done, total })
+  /** A line about listings that did start, while something else keeps the page open. */
+  const [writing, setWriting] = useState<string | null>(null)
 
-  /** Validate and create the product once; later actions reuse it. */
-  const ensureCreated = async (): Promise<Product | null> => {
-    if (created) return created
-    setFormError(null)
-    setSubmitCount((n) => n + 1)
-    const first = errorOrder(Object.keys(validateGuided(values, listable)))[0]
-    if (first) {
-      setSection(sectionOfError(first))
-      pendingFocus.current = true
-      setFocusTick((n) => n + 1)
-      return null
-    }
-    setPhase({ kind: 'saving' })
-    // Client feedback 11 Nov: a SKU already in the brand is caught here, before the create
-    // answers 409. A slow or failed check never blocks the save (the create still refuses it).
-    // After a create that got no answer the check is skipped: the product holding the SKU may be
-    // that create's, and only the create's 409 path offers "Continue with it".
-    const taken = lostCreateAt === null ? await skuTaken(values.sku.trim()) : null
-    if (taken) {
-      setPhase(null)
-      setServerErrors((e) => ({ ...e, sku: takenMessage(values.sku.trim(), taken) }))
-      setSection(sectionOfError('sku'))
-      pendingFocus.current = true
-      setFocusTick((n) => n + 1)
-      return null
-    }
-    // The main photo may still be going to the store: wait for it (not for ever), then attach it to the create.
-    await photos.ready()
-    const uploads = photos.staged()
-    const attempt = async (withUploads: boolean): Promise<Product> => create.mutateAsync(toProductCreate(values, withUploads ? uploads : undefined))
-    const startedAt = Date.now()
-    try {
-      let p: Product
-      try {
-        p = await attempt(true)
-      } catch (err) {
-        // The staged photo could not be attached (expired or missing in the store): save the
-        // product without it, and upload it the usual way right after.
-        const imageRefused = uploads && isApiError(err) && (err.status === 404 || (err.status === 422 && err.details.some((d) => bodyErrorKey(d.loc) === 'images')))
-        if (!imageRefused) throw err
-        photos.unstage()
-        p = await attempt(false)
-      }
-      setCreated(p)
-      writeDraft(draftKey, null)
-      setSavedAt(null)
-      const failed = await photos.join(p.id, { onProgress: photoPhase })
-      if (failed)
-        toast.error(`Saved, but ${failed === 1 ? 'one photo' : `${failed} photos`} did not upload`, {
-          description: 'Retry them here, or add them on the product’s Photos tab.',
-        })
-      return p
-    } catch (err) {
-      if (isApiError(err) && (err.status === 422 || err.status === 409)) {
-        if (err.type === 'SKU_CONFLICT') {
-          const sku = values.sku.trim()
-          const fresh = await products.refetch()
-          setConflict(fresh.data?.rows.find((p) => p.sku === sku) ?? null)
-        }
-        const { fields, unmapped } = mapCreateErrors(err, values)
-        const firstKey = showErrors(fields)
-        if (unmapped || !firstKey) setFormError(err)
-      } else {
-        // No answer (connection dropped): the create may have gone through. Only then can a later
-        // SKU conflict be this session's own product.
-        if (isApiError(err) && err.status === 0) setLostCreateAt((t) => t ?? startedAt)
-        setFormError(err)
-      }
-      return null
-    } finally {
-      setPhase(null)
-    }
-  }
-
-  const onNext = async () => {
-    setBusy('next')
-    const p = await ensureCreated()
-    setBusy(null)
-    if (!p) return
-    toast.success('Product saved', { description: `${p.sku} is in your catalog. Add its variants next.` })
+  const onVariants = async () => {
+    const before = save.isSaved()
+    if (!before) setSubmitCount((n) => n + 1)
+    const out = await save.save()
+    if (!out) return
+    // Photos that did not go up are said here once; the next press moves on without them.
+    if (out.unfinished && !before) return
+    save.letGo()
+    toast.success('Product saved', { description: `${out.product.sku} is in your catalog. Add its variants next.` })
     const on = serializeListOn(listOn)
-    void navigate({ to: '/add/variants', search: { product: p.id, ...(on ? { on } : {}) } })
+    void navigate({ to: '/add/variants', search: { product: out.product.id, ...(on ? { on } : {}) } })
   }
 
   const onSend = async () => {
-    setBusy('send')
-    const p = await ensureCreated()
-    if (!p) {
-      setBusy(null)
-      setPhase(null)
-      return
-    }
-    if (!p.category) {
-      // SI14: no category yet, so no draft can start. Kuinn's suggestion waits on the product page.
-      toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then ask for the listing.' })
-    } else if (listOn.length && can('listing:generate') && !aiPaused) {
-      // The agent reads photos once their check has prepared them: wait for that (briefly), so
-      // the first draft already has the photos.
-      if (photos.current().some((i) => i.stage.kind === 'done')) {
-        setPhase({ kind: 'checking' })
-        await waitForImageChecks(p.id)
-      }
-      const plan = planGenerate([p], listOn, () => ({}))
-      const total = plan.send.length
-      setPhase({ kind: 'drafts', done: 0, total })
-      const out = await generateMany(plan.send, (done) => setPhase({ kind: 'drafts', done, total }))
-      const ok = out.filter((o) => o.kind === 'accepted')
-      invalidateListingWork(qc, keys, ok.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
-      const failed = out.filter((o) => o.kind === 'failed')
-      if (failed.length) {
-        toast.error(`Saved, but ${failed.length === 1 ? 'one listing' : `${failed.length} listings`} did not start`, {
-          description: failed.map((f) => (f.kind === 'failed' ? f.message : '')).join(' '),
-        })
-      } else {
-        const slots = acceptedSummary(out)
-        toast.success(ok.length === 1 ? 'Kuinn is writing the listing' : 'Kuinn is writing the listings', {
-          description: slots ? `${p.sku}: ${slots}` : `${p.sku}, for ${marketplaceNames(listOn)}. Nothing is sent until you approve.`,
-        })
-      }
-    } else {
+    if (!save.isSaved()) setSubmitCount((n) => n + 1)
+    const out = await save.saveAndWrite()
+    if (!out) return
+    const { product: p, written } = out
+    const ok = written.filter((o) => o.kind === 'accepted').length
+    const slots = acceptedSummary(written)
+    const started = ok === 1 ? 'Kuinn is writing the listing' : 'Kuinn is writing the listings'
+    if (out.unfinished) return setWriting(ok ? `${started}. Nothing is sent until you approve.` : null)
+    if (ok) toast.success(started, { description: slots ? `${p.sku}: ${slots}` : `${p.sku}, for ${marketplaceNames(listOn)}. Nothing is sent until you approve.` })
+    else
       toast.success('Product saved', {
-        description: listOn.length && aiPaused
-          ? 'AI is paused, so no listing was started. Start it from the product once AI is back.'
-          : listOn.length ? 'Your role can’t ask for a listing. An owner or operator can.' : 'No marketplace was chosen, so no listing was started.',
+        // SI14: no category yet, so no draft can start. Kuinn's suggestion waits on the product page.
+        description: !p.category
+          ? 'Kuinn is suggesting a category. Choose it on the product page, then ask for the listing.'
+          : listOn.length && aiPaused
+            ? 'AI is paused, so no listing was started. Start it from the product once AI is back.'
+            : !listOn.length
+              ? 'No marketplace was chosen, so no listing was started.'
+              : can('listing:generate')
+                ? 'Open it to see its listing.'
+                : 'Your role can’t ask for a listing. An owner or operator can.',
       })
-    }
-    setBusy(null)
-    setPhase(null)
     void navigate({ to: '/products/$productId', params: { productId: p.id } })
   }
 
@@ -597,12 +469,39 @@ export function GuidedForm({
   const idx = order.findIndex((s) => s.id === section)
   const isPending = busy !== null
   const nextSection = order[idx + 1]
-  const phaseLabel = phase ? PHASE_LABEL(phase) : null
+  const phaseLabel = save.phase ? phaseText(save.phase) : null
   // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
   // may ask for it, and the category is not left for later.
-  const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && can('listing:generate')
-  const showSendNote = willWrite && !listOnPending && !isPending
-  const sendLabel = busy === 'send' && phaseLabel ? phaseLabel : !willWrite ? 'Save product' : listOn.length > 1 ? 'Save and write listings' : 'Save and write listing'
+  const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && mayWrite
+  const showSendNote = willWrite && !listOnPending && !isPending && !saved
+  const left = saved
+    ? leftToDo({
+        images,
+        lost,
+        writes: saved.writes,
+        writeErrors: save.writeErrors,
+        cannotWrite: mayWrite ? undefined : aiPaused ? 'AI is paused. Ask for the listing once it is back.' : 'Your role can’t ask for a listing. An owner or operator can.',
+      })
+    : []
+  /** Saved, and its listing was never asked for: the button says that it writes, because writing is paid. */
+  const canAsk = !!saved && !saved.asked && willWrite
+  const photosFailed = images.some((i) => i.stage.kind === 'failed')
+  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed)
+  /** Saved, and this button has nothing more to send: it opens the product. */
+  const onlyOpen = !!saved && !canAsk && !canRetry
+  const many = listOn.length > 1
+  const sendLabel =
+    busy === 'write' && phaseLabel
+      ? phaseLabel
+      : canAsk
+        ? `Write ${many ? 'listings' : 'listing'}`
+        : canRetry
+          ? 'Try again'
+          : onlyOpen
+            ? 'Open the product'
+            : !willWrite
+              ? 'Save product'
+              : `Save and write ${many ? 'listings' : 'listing'}`
 
   // Phones: the section list scrolls sideways; keep the current one in view. 'nearest' never moves the page.
   // Desktop: the form pane scrolls on its own; a new section starts at its top.
@@ -611,6 +510,12 @@ export function GuidedForm({
     if (firstSection.current) firstSection.current = false
     else bodyRef.current?.scrollTo?.({ top: 0 })
   }, [section])
+  // What is left to do, or the product a lost answer made, is said at the top of the form.
+  const saidAtTop = !!saved && !isPending && left.length > 0
+  const foundMine = conflict?.mine === true
+  useEffect(() => {
+    if (saidAtTop || foundMine) bodyRef.current?.scrollTo?.({ top: 0 })
+  }, [saidAtTop, foundMine])
 
   const attrField = (f: AttrField) =>
     f.pick ? (
@@ -742,6 +647,7 @@ export function GuidedForm({
               submitCount={submitCount}
               category={values.category}
               brandName={values.ownBrand ? values.brandName : storeName}
+              ours={conflict?.mine === true || !!saved}
             />
             <BarcodeField
               id="g-barcode"
@@ -1108,40 +1014,57 @@ export function GuidedForm({
                   : 'Fill in what you know. Only the name, SKU and category are needed to save.')}
             </p>
           </div>
-          {created ? (
-            <Banner tone="success" role="status" title="Saved">
-              {created.sku} is in your catalog.{' '}
-              <Link to="/products/$productId" params={{ productId: created.id }} className="font-semibold underline">
-                Open it
-              </Link>
+          {!mine ? (
+            <Banner
+              tone="attention"
+              role="status"
+              title="This product is open in another tab"
+              data-testid="other-tab"
+              action={
+                <Button type="button" variant="secondary" size="sm" onClick={() => onUseHere(rawValues !== firstValues || images.length > 0)}>
+                  Use this tab
+                </Button>
+              }
+            >
+              What you type here is not kept until you use this tab.
             </Banner>
           ) : null}
-          {conflict && !created ? (
+          {saved ? (
+            <SavedStatus
+              product={saved.product}
+              left={left}
+              checking={save.rechecking}
+              writing={writing}
+              onPhotos={(lost.length || photosFailed) && section !== 'media' ? () => setSection('media') : undefined}
+              onStartNew={() => {
+                save.letGo()
+                onStartAgain()
+              }}
+            />
+          ) : lost.length ? (
+            <Banner tone="info" role="status" title="Add your photos again" data-testid="photos-again">
+              Photos are not kept when the page closes. You had chosen: {lost.map(refName).join(', ')}.
+            </Banner>
+          ) : null}
+          {conflict && !saved ? (
             <div data-testid="sku-conflict">
-              <Banner tone="attention" role="status" title={`${conflict.sku} is already in your catalog`}>
-                {canContinue
-                  ? 'If you saved it a moment ago and the connection dropped, it did go through. '
+              <Banner tone={conflict.mine ? 'success' : 'attention'} role="status" title={conflict.mine ? `${conflict.product.title} is already saved` : `${conflict.product.sku} is already in your catalog`}>
+                {conflict.mine
+                  ? `The connection dropped, but the save went through.${conflict.changed ? ' What you changed after that is not in it: change it on the product page.' : ''} `
                   : 'Use a different SKU for a new product, or open the existing one. '}
-                <Link to="/products/$productId" params={{ productId: conflict.id }} className="font-semibold underline">
-                  Open {conflict.sku}
+                <Link to="/products/$productId" params={{ productId: conflict.product.id }} className="font-semibold underline">
+                  Open {conflict.product.sku}
                 </Link>
-                {canContinue ? (
+                {conflict.mine ? (
                   <>
                     {' · '}
                     <button
                       type="button"
                       className="focus-ring rounded font-semibold underline"
+                      disabled={isPending}
                       onClick={() => {
-                        const p = conflict
-                        setCreated(p)
-                        setConflict(null)
                         setServerErrors({})
-                        writeDraft(draftKey, null)
-                        setSavedAt(null)
-                        // Photos the first attempt may not have attached go up to it now. Never the
-                        // Front when the product has one: Continue fills gaps, it does not replace.
-                        const hasFront = p.image_details ? p.image_details.some((d) => d.slot === 'main') : true
-                        void photos.join(p.id, { keepFront: hasFront, onProgress: photoPhase }).finally(() => setPhase(null))
+                        void save.continueWith(conflict.product)
                       }}
                     >
                       Continue with it
@@ -1168,8 +1091,8 @@ export function GuidedForm({
               </p>
               <h2 className="mt-0.5 text-h3 text-ink">{sectionLabel}</h2>
             </div>
-            {/* Locked while saving: an edit made now would be lost (the draft is cleared on save). */}
-            <fieldset disabled={isPending} aria-busy={isPending || undefined} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-testid="guided-fields">
+            {/* Locked while saving, and once saved: an edit made then would never be sent. Photos can still be added. */}
+            <fieldset disabled={isPending || (!!saved && section !== 'media')} aria-busy={isPending || undefined} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-testid="guided-fields">
               {body}
             </fieldset>
           </div>
@@ -1263,12 +1186,12 @@ export function GuidedForm({
           <>
             {busy && phaseLabel
               ? phaseLabel
-              : created
-                ? `Saved ${format(new Date(created.created_at), 'HH:mm')}`
+              : saved
+                ? `Saved ${format(new Date(saved.product.created_at), 'HH:mm')}`
                 : listOnPending
                   ? 'Loading marketplaces…'
-                  : savedAt
-                    ? `Draft kept in this browser ${format(new Date(savedAt), 'HH:mm')}`
+                  : draft.savedAt
+                    ? `Draft kept in this browser ${format(new Date(draft.savedAt), 'HH:mm')}`
                     : 'Nothing is saved yet.'}
             {showSendNote ? (
               <span id="guided-send-note" className="mt-0.5 block text-caption text-pretty text-ink-3" data-testid="guided-send-note">
@@ -1295,48 +1218,19 @@ export function GuidedForm({
             <Icon name="arrow" size={16} />
           </Button>
         ) : (
-          <Button variant="secondary" disabled={isPending || listOnPending} onClick={() => void onNext()} data-testid="guided-next">
-            {busy === 'next' ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-            {busy === 'next' ? (phaseLabel ?? 'Saving product…') : 'Save and add variants'}
+          <Button variant="secondary" disabled={isPending || listOnPending} onClick={() => void onVariants()} data-testid="guided-next">
+            {busy === 'save' ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            {busy === 'save' ? (phaseLabel ?? 'Saving product…') : saved ? 'Add variants' : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
-          {busy === 'send' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
+        <Button className="min-w-44" disabled={isPending || listOnPending || save.rechecking} onClick={() => (onlyOpen ? void navigate({ to: '/products/$productId', params: { productId: saved!.product.id } }) : void onSend())} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
+          {busy === 'write' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>
       </FooterBar>
+      <PhotosLeaveGuard atRisk={() => !save.isSaved() && photos.current().length > 0} />
     </SplitLayout>
   )
-}
-
-type SavePhase =
-  | { kind: 'saving' }
-  | { kind: 'images'; done: number; total: number }
-  | { kind: 'checking' }
-  | { kind: 'drafts'; done: number; total: number }
-
-const PHASE_LABEL = (p: SavePhase) =>
-  p.kind === 'saving'
-    ? 'Saving product…'
-    : p.kind === 'images'
-      ? `Uploading photos ${p.done + 1}/${p.total}…`
-      : p.kind === 'checking'
-        ? 'Checking photos…'
-        : `Starting listings ${p.done}/${p.total}…`
-
-/** Poll the product until no image check is pending (at most ~20 s), so drafts see the photos. */
-async function waitForImageChecks(productId: string, timeoutMs = 20_000): Promise<void> {
-  const until = Date.now() + timeoutMs
-  while (Date.now() < until) {
-    try {
-      const p = await fetchProduct(productId)
-      const details = p.image_details ?? []
-      if (details.length && !details.some((d) => d.compliance_status === 'pending')) return
-    } catch {
-      return
-    }
-    await new Promise((r) => setTimeout(r, 1500))
-  }
 }
 
 function priceHint(v: GuidedValues): string {

@@ -10,6 +10,7 @@ import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedVa
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
+  useBlocker: () => ({ status: 'idle' }),
 }))
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),

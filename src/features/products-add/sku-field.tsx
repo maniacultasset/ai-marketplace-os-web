@@ -31,6 +31,7 @@ export function SkuField({
   category,
   brandName,
   required = true,
+  ours = false,
   className,
 }: {
   id: string
@@ -45,6 +46,8 @@ export function SkuField({
   brandName?: string
   /** The mark beside the label; a string replaces "Required". */
   required?: boolean | string
+  /** The product that has this SKU is the one on this form: it is not taken. */
+  ours?: boolean
   className?: string
 }) {
   const keys = useKeys()
@@ -64,11 +67,11 @@ export function SkuField({
   const check = useQuery({
     queryKey: [...keys.all(), 'skus', 'availability', sku] as const,
     queryFn: () => unwrap(api.GET('/skus/availability', { params: { query: { sku } } })),
-    enabled: sku !== '' && skuState(sku, sku, null).kind !== 'invalid',
+    enabled: !ours && sku !== '' && skuState(sku, sku, null).kind !== 'invalid',
     staleTime: 15_000,
     retry: false,
   })
-  const state = skuState(value, settled, check.isError ? null : check.data)
+  const state = ours ? ({ kind: 'idle' } as const) : skuState(value, settled, check.isError ? null : check.data)
 
   const make = async () => {
     setMakeError(null)

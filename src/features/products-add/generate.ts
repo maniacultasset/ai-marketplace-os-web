@@ -51,7 +51,8 @@ export function planGenerate(
   products: readonly Pick<Product, 'id' | 'sku' | 'title' | 'parent_product_id'>[],
   marketplaces: readonly Marketplace[],
   listingsOf: (productId: string) => Partial<Record<Marketplace, Pick<Listing, 'status'>>>,
-  newKey: () => string = newIdempotencyKey,
+  /** The key of one product on one marketplace. A caller that kept the key of an unanswered try gives it back here. */
+  newKey: (productId: string, marketplace: Marketplace) => string = newIdempotencyKey,
   onServer = false,
 ): GeneratePlan {
   const plan: GeneratePlan = { send: [], skipped: [] }
@@ -67,7 +68,7 @@ export function planGenerate(
         plan.skipped.push({ product, marketplace: m, reason: 'already-listed' })
         continue
       }
-      plan.send.push({ product, marketplace: m, key: newKey() })
+      plan.send.push({ product, marketplace: m, key: newKey(p.id, m) })
     }
   }
   return plan
