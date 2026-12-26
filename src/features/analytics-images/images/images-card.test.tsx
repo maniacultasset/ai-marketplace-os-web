@@ -710,5 +710,15 @@ describe('ProductImagesCard rows on a phone', () => {
     const reason = alert.lastElementChild!
     expect(reason.textContent).not.toContain('·')
     expect(alert.className + reason.className).not.toContain('truncate')
+    // The small tile points to that line instead of cutting the same words.
+    expect(within(screen.getByTestId('photo-slot-front')).getByRole('alert').textContent).toBe('Not uploaded, see below')
+  })
+
+  it('says why a photo was refused in full on its row, and the tile points to it', async () => {
+    setup({ ...product, colourways: [] })
+    await userEvent.upload(screen.getByLabelText('Front photo file'), new File(['x'], 'front.webp', { type: 'image/webp' }), { applyAccept: false })
+    const alert = await within(await screen.findByTestId('image-upload')).findByRole('alert')
+    expect(alert.lastElementChild!.textContent).toBe('WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.')
+    expect(within(screen.getByTestId('photo-slot-front')).getByRole('alert').textContent).toBe('Not added, see below')
   })
 })

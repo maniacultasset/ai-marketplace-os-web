@@ -51,7 +51,7 @@ import {
   type PhotoSlotDef,
   type UploadStage,
 } from './report'
-import { PhotoChecklistNote, PhotoQaChips, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, type TileState } from './photo-slots'
+import { FAILED_BELOW, PhotoChecklistNote, PhotoQaChips, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, REFUSED_BELOW, type TileState } from './photo-slots'
 import {
   extraViews,
   fromChecklist,
@@ -300,9 +300,9 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
     const mine = uploads.find((u) => photoSlotOf(u.slot, u.role) === def.id && u.colourwayId === cw)
     if (mine) {
       const st = mine.stage
-      if (st.kind === 'invalid') return { filled: false, status: st.message, tone: 'bad' }
+      if (st.kind === 'invalid') return { filled: false, status: REFUSED_BELOW, tone: 'bad' }
       if (st.kind === 'uploading') return { filled: true, previewUrl: mine.previewUrl, status: 'Uploading…', tone: 'busy' }
-      if (st.kind === 'failed') return { filled: false, status: describeError(st.error), tone: 'bad' }
+      if (st.kind === 'failed') return { filled: false, status: FAILED_BELOW, tone: 'bad' }
       // Accepted: once the product read has this image's verdict, the tile says it (no reload).
       const known = st.kind === 'accepted' ? details.find((d) => d.image_id === st.imageId) : undefined
       const imageId = known?.image_id

@@ -27,7 +27,7 @@ import {
   type ImageRole,
   type ImageSlot,
 } from '@/features/analytics-images/images/report'
-import { PhotoChecklistNote, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, type TileState } from '@/features/analytics-images/images/photo-slots'
+import { FAILED_BELOW, PhotoChecklistNote, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, REFUSED_BELOW, type TileState } from '@/features/analytics-images/images/photo-slots'
 import {
   extraViews,
   fromChecklist,
@@ -128,13 +128,17 @@ export function NewProductImages({
       {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} requiredWord="Needed before approval" /> : null}
       {tiles.map((def) => {
         const img = inTile(def.id)
-        return img?.stage.kind === 'failed' ? (
+        return img && (img.stage.kind === 'failed' || img.stage.kind === 'invalid') ? (
           <div key={def.id} className="-mt-2 flex flex-wrap items-center gap-2 text-caption text-danger" role="alert">
-            {def.label}: {describeError(img.stage.error)}
-            <Button type="button" variant="ghost" size="xs" onClick={() => onRetry(img.localId)} disabled={locked}>
-              <Icon name="refresh" size={12} />
-              Retry
-            </Button>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {def.label}: {stageText(img.stage).text}
+            </span>
+            {img.stage.kind === 'failed' ? (
+              <Button type="button" variant="ghost" size="xs" onClick={() => onRetry(img.localId)} disabled={locked}>
+                <Icon name="refresh" size={12} />
+                Retry
+              </Button>
+            ) : null}
           </div>
         ) : null
       })}
@@ -200,7 +204,8 @@ export function NewProductImages({
 
 function tileState(img: PendingImage): TileState {
   const st = stageText(img.stage)
-  return { filled: img.stage.kind !== 'invalid', previewUrl: img.stage.kind === 'invalid' ? undefined : img.previewUrl, status: st.text, tone: st.tone }
+  const status = img.stage.kind === 'invalid' ? REFUSED_BELOW : img.stage.kind === 'failed' ? FAILED_BELOW : st.text
+  return { filled: img.stage.kind !== 'invalid', previewUrl: img.stage.kind === 'invalid' ? undefined : img.previewUrl, status, tone: st.tone }
 }
 
 function stageText(s: PendingStage): { text: string; tone: 'muted' | 'ok' | 'busy' | 'bad' } {
@@ -268,7 +273,7 @@ function PendingTile({ img, locked, onRemove, onRetry }: { img: PendingImage; lo
           role={st.tone === 'bad' ? 'alert' : 'status'}
         >
           {st.tone === 'busy' ? <Spinner className="size-3" aria-hidden /> : st.tone === 'ok' ? <Icon name="check" size={12} /> : null}
-          <span className="line-clamp-2">{st.text}</span>
+          <span className={st.tone === 'bad' ? 'min-w-0 [overflow-wrap:anywhere]' : 'line-clamp-2'}>{st.text}</span>
         </p>
         {img.stage.kind === 'failed' ? (
           <Button type="button" variant="ghost" size="xs" className="-ml-2 self-start" onClick={onRetry} disabled={locked}>

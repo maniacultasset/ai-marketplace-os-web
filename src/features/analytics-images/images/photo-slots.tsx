@@ -234,13 +234,18 @@ export function PhotoTile({
         aria-live={tone === 'bad' ? undefined : 'polite'}
       >
         {tone === 'busy' ? <Spinner className="size-3 shrink-0" aria-hidden /> : null}
-        <span className="line-clamp-2">{state.status}</span>
+        {/* A reason is never cut: the seller needs all of it to try again. */}
+        <span className={tone === 'bad' ? 'min-w-0 [overflow-wrap:anywhere]' : 'line-clamp-2'}>{state.status}</span>
       </p>
       ) : null}
       <PhotoQaChips warnings={state.warnings} className="mt-1" />
     </div>
   )
 }
+
+/** A small tile's short line for a file that did not go in; the full reason sits under the tiles, at full width. */
+export const REFUSED_BELOW = 'Not added, see below'
+export const FAILED_BELOW = 'Not uploaded, see below'
 
 /**
  * Feedback 7: what the category needs at a glance, with the why behind each view one click away.
