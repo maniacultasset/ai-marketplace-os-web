@@ -476,14 +476,18 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
         </>
       ) : null}
       {last ? (
-        <div className="mt-3">
+        <div className="mt-3 max-w-full">
           {last.state.kind === 'accepted' ? (
             <ReportChip imageId={last.state.imageId} label="Size chart" />
           ) : last.state.kind === 'invalid' ? (
-            <StatusChip status="error">{last.state.message}</StatusChip>
+            <StatusChip status="error" className="h-auto min-h-[22px] rounded-xl py-0.5 whitespace-normal [overflow-wrap:anywhere]">
+              {last.state.message}
+            </StatusChip>
           ) : last.state.kind === 'failed' ? (
-            <span className="inline-flex items-center gap-2">
-              <StatusChip status="error">{describeError(last.state.error)}</StatusChip>
+            <span className="inline-flex max-w-full items-center gap-2">
+              <StatusChip status="error" className="h-auto min-h-[22px] min-w-0 shrink rounded-xl py-0.5 whitespace-normal [overflow-wrap:anywhere]">
+                {describeError(last.state.error)}
+              </StatusChip>
               <Button variant="ghost" size="xs" onClick={() => retry(last)}>
                 Retry
               </Button>

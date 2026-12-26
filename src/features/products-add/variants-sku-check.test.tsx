@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,13 +15,17 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1', userId: 'u1' }) }))
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/hooks/use-capabilities', async (orig) => ({ ...(await orig<object>()), useCapability: () => false }))
+let photosOn = false
+vi.mock('@/hooks/use-capabilities', async (orig) => ({ ...(await orig<object>()), useCapability: () => photosOn }))
 
 const chart = (...sizes: string[]) => ({ unit: 'cm', basis: 'garment', rows: sizes.map((size) => ({ size, chest: 40 })) })
 const STYLE: Record<string, unknown> = { id: 'style-1', sku: 'KS-1', title: 'Kurta set', category: 'ethnic_wear_kurta_sets', parent_product_id: null, colourways: [], size_chart: chart('S', 'M', 'L', 'XL') }
 vi.mock('@/features/products/api', async (orig) => ({ ...(await orig<object>()), useProduct: () => ({ data: STYLE, isPending: false, error: null }) }))
 vi.mock('./catalog', async (orig) => ({ ...(await orig<object>()), useAllProducts: () => ({ data: { rows: [STYLE] } }) }))
 vi.mock('./list-on', async (orig) => ({ ...(await orig<object>()), useConnectedMarketplaces: () => ({ connected: [], error: null }) }))
+
+const uploadImage = vi.fn()
+vi.mock('@/features/analytics-images/images/upload', async (orig) => ({ ...(await orig<object>()), uploadImage: (...a: unknown[]) => uploadImage(...a) }))
 
 const get = vi.fn()
 const post = vi.fn()
@@ -94,6 +98,48 @@ describe('Variants grid duplicate SKU check (client feedback 11 Nov, item 3)', (
     open()
     await userEvent.click(screen.getByTestId('variants-save'))
     await waitFor(() => expect(bulk()).toHaveLength(1))
+  })
+})
+
+describe('Size chart photo: why it was not taken', () => {
+  beforeEach(() => {
+    photosOn = true
+  })
+  afterEach(() => {
+    photosOn = false
+  })
+  const add = (type: string) => {
+    URL.createObjectURL ??= () => 'blob:x'
+    URL.revokeObjectURL ??= () => {}
+    post.mockImplementation(() => ok({ checked: 4, taken: [] }))
+    open()
+    const card = screen.getByRole('heading', { name: 'Size chart' }).parentElement!
+    fireEvent.change(card.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'chart', { type })] } })
+    return card
+  }
+  /** The chip is one line by default, which a long reason would push out of the card. */
+  const wraps = (chip: Element) => {
+    expect(chip.classList.contains('whitespace-normal')).toBe(true)
+    expect(chip.classList.contains('h-auto')).toBe(true)
+    expect(chip.classList.contains('whitespace-nowrap')).toBe(false)
+  }
+
+  it('wraps the reason a photo is refused', () => {
+    const card = add('image/webp')
+    const chip = card.querySelector('[data-status=error]')!
+    expect(chip.textContent).toContain('WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.')
+    wraps(chip)
+  })
+
+  it('wraps the reason an upload failed, and leaves room for Retry', async () => {
+    uploadImage.mockRejectedValue(new Error('down'))
+    const card = add('image/jpeg')
+    await waitFor(() => expect(card.querySelector('[data-status=error]')).toBeTruthy())
+    const chip = card.querySelector('[data-status=error]')!
+    wraps(chip)
+    expect(chip.classList.contains('shrink')).toBe(true)
+    expect(chip.parentElement!.classList.contains('max-w-full')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 })
 
