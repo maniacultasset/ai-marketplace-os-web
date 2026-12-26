@@ -176,6 +176,27 @@ describe('AlertsPage', () => {
     expect(within(detail).getByTestId('acknowledge')).toBeTruthy()
   })
 
+  it('says each thing once: the state in the steps, one Found time, no Field for the whole listing', async () => {
+    setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1', { field_path: 'listing', last_seen_at: '2026-12-10T08:00:00Z' })) }, { search: { alert: 'a1' } })
+    const detail = await screen.findByTestId('alert-detail')
+    expect(detail.querySelector('[data-lifecycle]')).toBeNull()
+    expect([...detail.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['SKU', 'Found'])
+    expect(detail.textContent).toContain('Mark as seen tells your team you have looked. The alert closes by itself once it is fixed.')
+  })
+
+  it('with no SKU, names the product of the listing it opens', async () => {
+    setup(
+      {
+        'GET /monitoring/alerts/a1': () => json(200, alert('a1', { seller_sku: null })),
+        'GET /listings/l1': () => json(200, { id: 'l1', product_id: 'p1', marketplace: 'amazon', status: 'published' }, { ETag: 'W/"1"' }),
+        'GET /products/p1': () => json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', attributes: {} }, { ETag: 'W/"1"' }),
+      },
+      { search: { alert: 'a1' } },
+    )
+    expect(await screen.findByText('Cotton kurta')).toBeTruthy()
+    expect([...screen.getByTestId('alert-detail').querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Field', 'Product', 'First found', 'Last found'])
+  })
+
   it('a resolved alert offers no Mark as seen', async () => {
     setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1', { lifecycle: 'resolved', status: 'resolved', resolved_at: '2026-12-10T10:00:00Z' })) }, { search: { alert: 'a1' } })
     const detail = await screen.findByTestId('alert-detail')

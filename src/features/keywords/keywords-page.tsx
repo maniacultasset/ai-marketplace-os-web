@@ -209,7 +209,7 @@ function CoverageMap({ set }: { set: KeywordSet }) {
                     </td>
                   ) : (
                     r.cells.map((c) => (
-                      <td key={c.placement} className={cn('px-2 py-2', c.covered ? 'text-success' : 'text-ink-3')}>
+                      <td key={c.placement} className={cn('px-2 py-2 whitespace-nowrap', c.covered ? 'text-success' : 'text-ink-3')}>
                         <span aria-hidden>{c.covered ? '● ' : '– '}</span>
                         {c.covered ? 'Covered' : 'Not covered'}
                       </td>
