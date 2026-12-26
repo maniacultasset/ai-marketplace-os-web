@@ -89,23 +89,31 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
     .filter(Boolean)
     .join(' ')
   const tableLoading = !checks.rules && checks.rulesQ.isPending
+  const productId = listing.product_id ?? null
 
   return (
     <Page>
       <ScreenHead
-        title={checks.product.data ? `${checks.product.data.title} on ${mp}` : checks.product.isPending ? null : `Product on ${mp}`}
+        title={checks.product.data ? checks.product.data.title : checks.product.isPending ? null : 'Untitled product'}
         sub={`What ${mp} receives · Category: ${categoryLabel(category)}`}
         right={
           // The listing's one headline, with the server's count. This page's own findings are never counted beside it.
-          needs.length && !needsYourInfo(listing) ? (
-            <StatusChip status="needs-you" data-testid="mapping-chip">
-              Needs you
-            </StatusChip>
-          ) : (
-            <StatusChip status={chip.status} data-testid="mapping-chip">
-              {chip.label}
-            </StatusChip>
-          )
+          <>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
+                Back to review
+              </Link>
+            </Button>
+            {needs.length && !needsYourInfo(listing) ? (
+              <StatusChip status="needs-you" data-testid="mapping-chip">
+                Needs you
+              </StatusChip>
+            ) : (
+              <StatusChip status={chip.status} data-testid="mapping-chip">
+                {chip.label}
+              </StatusChip>
+            )}
+          </>
         }
       />
 
@@ -160,13 +168,23 @@ function MappingBody({ checks, listing }: { checks: ReturnType<typeof useListing
       >
         <div className="flex min-w-0 flex-col gap-4">
           {/* Said once, above the table: the rows themselves only say "Not matched". */}
-          {!tableLoading && rows.some((r) => !r.marketplaceField) ? (
+          {!tableLoading && rows.some(unmatched) ? (
             <p className="text-small text-ink-2" data-testid="not-matched-note">
               Kuinn could not match the rows marked “Not matched” to a field name on {mp}.
             </p>
           ) : null}
+          {!tableLoading && rows.some((r) => !r.yourValue && !r.marketplaceField) ? (
+            <p className="text-small text-ink-2" data-testid="not-sent-note">
+              Add these on the product if you know them.{' '}
+              {productId ? (
+                <Link to="/products/$productId" params={{ productId }} className="focus-ring rounded-sm font-semibold text-brand hover:underline">
+                  Open the product
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
           <MappingTable rows={rows} mp={mp} loading={tableLoading} />
-          {others.length ? <OtherFindings items={others} productId={listing.product_id ?? null} /> : null}
+          {others.length ? <OtherFindings items={others} productId={productId} /> : null}
         </div>
         <div className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE)}>
           <LaCard data-testid="gates-card">
@@ -226,20 +244,26 @@ function RuleTag({ row }: { row: MappingRow }) {
   )
 }
 
-function StateCell({ row }: { row: MappingRow }) {
-  return <StatusChip status={GATE_CHIP[row.state]} iconOnly label={`${attrLabel(row.key)}: ${STATE_WORD[row.state]}`} />
+/** A value Kuinn could not place in a marketplace field. */
+const unmatched = (r: Pick<MappingRow, 'yourValue' | 'marketplaceField'>) => !!r.yourValue && !r.marketplaceField
+
+export function StateCell({ row }: { row: MappingRow }) {
+  // Not matched to a field: nobody checked it there, so it never reads as passed.
+  const state = unmatched(row) && row.state === 'passed' ? 'unchecked' : row.state
+  return <StatusChip status={GATE_CHIP[state]} iconOnly label={`${attrLabel(row.key)}: ${STATE_WORD[state]}`} />
 }
 
-function FieldCell({ row }: { row: MappingRow }) {
-  const f = row.findings[0]
+export function FieldCell({ row }: { row: MappingRow }) {
+  // What to do about a missing value is said once, above the table; a blocking problem keeps its own words.
+  const f = row.yourValue || row.state === 'blocked' ? row.findings[0] : undefined
   return (
     <span className="min-w-0">
       {row.marketplaceField ? (
-        <span className="break-words text-ink">
-          {row.marketplaceField.name}: {row.marketplaceField.value || <span className="text-ink-3">empty</span>}
+        <span className="break-words text-ink" title={row.marketplaceField.name}>
+          {attrLabel(row.key)}: {row.marketplaceField.value || <span className="text-ink-3">empty</span>}
         </span>
       ) : (
-        <span className="text-ink-3">Not matched</span>
+        <span className="text-ink-3">{row.yourValue ? 'Not matched' : 'Not sent, no value yet'}</span>
       )}
       {f ? <small className="block text-caption text-ink-3">{findingText(f).suggestion ?? findingText(f).message}</small> : null}
     </span>

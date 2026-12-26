@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { listingActions, type ListingStatus } from '@/features/listings/model'
-import { runWord } from './agent-run'
+import { jobWord, runWord } from './agent-run'
 import { publishGate } from './publishing'
 
 describe('publishGate (tenant capabilities)', () => {
@@ -38,5 +38,20 @@ describe('runWord', () => {
     expect(runWord({ status: 'publishing' }, { kind: 'listing_publish' })).toBe('Sending')
     // The page of a finished writing run, while its listing is being sent.
     expect(runWord({ status: 'publishing' }, { kind: 'listing_generate' })).toBe('Sending')
+  })
+})
+
+describe('jobWord', () => {
+  it('says what an ended run did, and what one at work is doing', () => {
+    const w = (kind: string, status: string) => jobWord({ kind, status } as never)
+    expect(w('listing_publish', 'running')).toBe('Sending')
+    expect(w('listing_publish', 'succeeded')).toBe('Sent')
+    expect(w('listing_publish', 'failed')).toBe('Sending failed')
+    expect(w('listing_generate', 'running')).toBe('Writing')
+    expect(w('listing_generate', 'succeeded')).toBe('Written')
+    expect(w('listing_generate', 'dead_letter')).toBe('Writing failed')
+    expect(w('listing_generate', 'cancelled')).toBe('Writing cancelled')
+    expect(w('listing_publish', 'partial')).toBe('Sending finished with problems')
+    expect(w('listing_status_sync', 'succeeded')).toBe('Marketplace status check')
   })
 })

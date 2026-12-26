@@ -27,7 +27,7 @@ export interface RunStep {
 /** Each step reads as a task until it is done, then in the past tense (never "Wrote…" while writing). */
 export const STEP_LABEL: Record<StepId, { todo: string; done: string }> = {
   understand: { todo: 'Understand the product', done: 'Understood the product' },
-  write: { todo: 'Write titles and bullets', done: 'Wrote titles and bullets' },
+  write: { todo: 'Write title and key features', done: 'Wrote title and key features' },
   check: { todo: 'Check before sending', done: 'Checked' },
   approve: { todo: 'Your approval', done: 'Approved' },
   submit: { todo: 'Send to the marketplace', done: 'Sent' },

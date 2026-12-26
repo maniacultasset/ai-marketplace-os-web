@@ -307,9 +307,9 @@ const allColumns = col.columns([
         <p className="line-clamp-1 font-semibold whitespace-normal [overflow-wrap:anywhere] text-ink" title={row.original.title || undefined}>
           {row.original.title || 'No title in this read'}
         </p>
-        <p className="line-clamp-2 font-mono text-caption whitespace-normal [overflow-wrap:anywhere] text-ink-3">
-          SKU {row.original.seller_sku}
-          {row.original.asin ? ` · ASIN ${row.original.asin}` : ''}
+        <p className="font-mono text-caption whitespace-normal [overflow-wrap:anywhere] text-ink-3">
+          <span className="line-clamp-2">SKU {row.original.seller_sku}</span>
+          {row.original.asin ? <span className="block">ASIN {row.original.asin}</span> : null}
         </p>
       </div>
     ),
@@ -574,7 +574,7 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
                     <span className="text-small text-ink-2">{inKuinn(s) ? 'In Kuinn' : 'Not in Kuinn'} · checked {clock(s.fetched_at)}</span>
                   </div>
                   {rowParts.health(s)}
-                  {rowParts.action(s)}
+                  <div className="self-start empty:hidden">{rowParts.action(s)}</div>
                 </LaCard>
               )}
               empty={

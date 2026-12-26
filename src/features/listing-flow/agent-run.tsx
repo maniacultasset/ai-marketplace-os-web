@@ -59,15 +59,17 @@ import { formatDuration } from '@/features/imports/format'
 import { useProduct } from '@/features/products/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, needsYourInfoLabel, STATUS_WORD } from '@/lib/listing-chip'
-import { useCan } from '@/lib/permissions'
+import { listingChip, needsYourInfo, STATUS_WORD } from '@/lib/listing-chip'
+import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
-import { useProductListings } from './api'
+import { useListingResolution, useProductListings } from './api'
 import { clock, DRAFT_HINT, mpName } from './format'
 import { ListOnButton } from './list-on'
 import { liveProof } from './proof'
 import { useChipContext, usePublishGate } from './publishing'
+import { resolutionAction } from './resolution-model'
+import { ResolutionActionLink } from './resolution-timeline'
 import { runIsActive, runSteps } from './run-steps'
 import { ActionButton, CardSkeleton, HeadSkeleton, ScreenHead, stepTone, Timeline, TimelineItem, type DotTone } from './ui'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
@@ -178,6 +180,9 @@ function RunBody({
   const steps = runSteps(runInput)
   const active = runIsActive(runInput)
   const jobActive = job.status === 'queued' || job.status === 'running'
+  // The listing waits for the seller: the same next step as Review and Live leads the header.
+  const needsSeller = !!listing && !active && listing.marketplace === 'amazon' && needsYourInfo(listing)
+  const resolution = useListingResolution(listingId, { enabled: needsSeller })
 
   if (listingQ.isPending)
     return (
@@ -198,10 +203,14 @@ function RunBody({
   const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
   const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review')
+  const next = needsSeller && resolution.data ? resolutionAction(resolution.data) : null
+  const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
+  // Only a step with a link of its own leads: an answer is an operator's, the barcode needs the product.
+  const step = !next || next.kind === 'none' || (next.kind === 'answer' && !can('product:import')) || (next.kind === 'edit_identifier' && !canEditProduct) ? null : next
   const sub = [
     p?.sku,
     mpName(listing.marketplace),
-    JOB_KIND_LABEL[job.kind] ?? sentence(job.kind),
+    jobWord(job),
     `started ${clock(job.started_at ?? job.queued_at)}`,
     job.attempt > 1 ? `attempt ${job.attempt} of ${job.max_attempts}` : null,
   ]
@@ -237,14 +246,19 @@ function RunBody({
                 {cancel.isPending ? 'Cancelling…' : 'Cancel'}
               </Button>
             ) : null}
-            {ready ? (
-              <Button asChild data-testid="run-review">
+            {step ? (
+              <ResolutionActionLink action={step} listingId={listingId} marketplace={listing.marketplace} productId={canEditProduct ? listing.product_id : null} lead />
+            ) : null}
+            {needsSeller && resolution.isPending ? (
+              <Skeleton className="h-9 w-40 rounded-control" />
+            ) : ready ? (
+              <Button asChild variant={step ? 'secondary' : 'primary'} data-testid="run-review">
                 <Link to="/listings/$listingId/review" params={{ listingId }}>
                   Review and approve
                 </Link>
               </Button>
             ) : jobFailed ? (
-              <FailedJobAction job={job} listing={listing} size="md" variant="primary" />
+              <FailedJobAction job={job} listing={listing} size="md" variant={step ? 'secondary' : 'primary'} />
             ) : null}
           </>
         }
@@ -515,12 +529,23 @@ export const runWord = (l: Pick<Listing, 'status'>, job: Pick<JobEnvelope, 'kind
       ? STATUS_WORD.writing
       : 'Working'
 
+/** The run by name: what it does while it works, what it did once it ended. */
+export function jobWord(job: Pick<JobEnvelope, 'kind' | 'status'>): string {
+  const name = JOB_KIND_LABEL[job.kind] ?? sentence(job.kind)
+  if (job.kind !== 'listing_generate' && job.kind !== 'listing_publish') return name
+  if (job.status === 'succeeded') return job.kind === 'listing_publish' ? 'Sent' : 'Written'
+  if (job.status === 'failed' || job.status === 'dead_letter') return `${name} failed`
+  if (job.status === 'cancelled') return `${name} cancelled`
+  return job.status === 'partial' ? `${name} finished with problems` : name
+}
+
 function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   const at = clock(l.status_changed_at)
   if (run && job.status === 'queued' && job.waiting_for_slot) return 'Waiting for a free slot'
   if (run && (job.status === 'queued' || job.status === 'running')) return `${JOB_KIND_LABEL[job.kind] ?? 'Working'} · attempt ${job.attempt}`
   if (l.status === 'published') return `Sent · ${at}`
-  if (needsYourInfo(l)) return `${needsYourInfoLabel(l)} · ${at}`
+  // The chip beside it says how much there is to fix.
+  if (needsYourInfo(l)) return at
   return `${STATUS_META[l.status].label} · ${at}`
 }
 
