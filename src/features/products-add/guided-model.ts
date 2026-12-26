@@ -42,6 +42,7 @@ import {
 } from '@/features/products/schema'
 import { categoryGroup as pickerGroup, categoryLabel } from '@/features/products/categories'
 import { isMappedCategory } from '@/features/products/category-options'
+import { OTHER_CLOTHING, ownWordsProblem, shortForm } from '@/features/products/own-words'
 import {
   BARCODE_KEY,
   barcodeCreateFields,
@@ -221,6 +222,8 @@ export interface GuidedValues {
   sku: string
   title: string
   category: string
+  /** The seller's own words while `category` is `other_clothing` (features/products/own-words.ts); else ''. */
+  productType: string
   /**
    * SI14: the seller skipped the category and lets Kuinn suggest one after the save. Honoured only
    * while the backend's switch is on (the form clears it otherwise); the category is then left out.
@@ -264,6 +267,7 @@ export const emptyGuided = (): GuidedValues => ({
   sku: '',
   title: '',
   category: '',
+  productType: '',
   kuinnSuggests: false,
   notListed: false,
   styleNumber: '',
@@ -320,6 +324,7 @@ export function reviveGuided(raw: Partial<GuidedValues> & { attrs?: Record<strin
     ownBrand: raw.ownBrand === true,
     kuinnSuggests: raw.kuinnSuggests === true,
     notListed: raw.notListed === true,
+    productType: typeof raw.productType === 'string' ? raw.productType : '',
     brandName: typeof raw.brandName === 'string' ? raw.brandName : '',
     hsn: typeof raw.hsn === 'string' ? raw.hsn : '',
     hsnSuggested: raw.hsnSuggested === true,
@@ -397,7 +402,11 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
   // A dropdown of mapped categories: any other value (an old draft) would save but never list.
   if (!v.category.trim()) {
     if (!v.kuinnSuggests && !v.notListed) e.category = 'Choose a category.'
-  } else if (!(listable ? listable.includes(v.category.trim()) : isMappedCategory(v.category))) e.category = 'Choose a category from the list. Kuinn can’t list this one.'
+  } else if (!(listable ? listable.includes(v.category.trim()) : v.category.trim() === OTHER_CLOTHING || isMappedCategory(v.category))) e.category = 'Choose a category from the list. Kuinn can’t list this one.'
+  else if (v.category.trim() === OTHER_CLOTHING) {
+    const words = ownWordsProblem(v.productType)
+    if (words) e.category = words
+  }
   const style = v.styleNumber.trim()
   if (style) {
     if (hasStrayControlChars(style)) e.style_number = CONTROL_MSG
@@ -553,6 +562,8 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
   const body: ProductCreateBody = { sku: v.sku.trim(), title: v.title.trim(), attributes }
   // Left out only when the seller lets Kuinn suggest it (SI14): the backend classifies it then.
   if (v.category.trim() || !(v.kuinnSuggests || v.notListed)) body.category = v.category.trim()
+  // Only with the row that takes them: an older backend never sees the field.
+  if (body.category === OTHER_CLOTHING) body.product_type = shortForm(v.productType)
   const style = v.styleNumber.trim()
   if (style) body.style_number = style
   if (v.gender) body.gender = v.gender
@@ -771,6 +782,8 @@ export function mapCreateErrors(
       continue
     }
     let msg = d.msg
+    // The seller's own words are the category field's value.
+    if (key === 'product_type') key = 'category'
     if (key.startsWith('size_chart.rows.')) {
       const [, , i, field] = key.split('.')
       const draftIndex = sizeRows[Number(i)]

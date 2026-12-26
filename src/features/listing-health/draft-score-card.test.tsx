@@ -39,12 +39,12 @@ const summary = (id: string, version: string) => ({
 })
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 5, next_cursor: null } })
 
-function setup(routes: Record<string, Handler | Handler[]>, on = true, status: ListingStatus = 'validated', approved: string | null = null) {
+function setup(routes: Record<string, Handler | Handler[]>, on = true, status: ListingStatus = 'validated', approved: string | null = null, category?: string) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({ 'GET /tenants/me': () => json(200, tenant(on), { ETag: 'W/"1"' }), ...routes })
   render(
     <QueryClientProvider client={queryClient}>
-      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2', approved_version_id: approved, status }} />
+      <DraftScoreCard listing={{ id: 'l1', current_version_id: 'v2', approved_version_id: approved, status, category }} />
     </QueryClientProvider>,
   )
   return api
@@ -204,5 +204,19 @@ describe('DraftScoreCard', () => {
     expect(calls.some((c) => c.path.startsWith('/listing-health'))).toBe(false)
     expect(screen.queryByTestId('draft-score-card')).toBeNull()
     expect(screen.queryByTestId('draft-not-scanned')).toBeNull()
+  })
+})
+
+describe('a product in the seller’s own words', () => {
+  it('reads Not scored yet, with no way to a scan; any other type keeps its line', async () => {
+    const none = { 'GET /listing-health/scans': () => json(200, page([])) }
+    setup(none, true, 'validated', null, 'other_clothing')
+    expect((await screen.findByTestId('draft-not-scored')).textContent).toBe('Not scored yet')
+    expect(screen.queryByTestId('open-health')).toBeNull()
+    cleanup()
+    queryClient.clear()
+    setup(none, true, 'validated', null, 'jeans')
+    expect((await screen.findByTestId('open-health')).textContent).toBeTruthy()
+    expect(screen.queryByTestId('draft-not-scored')).toBeNull()
   })
 })

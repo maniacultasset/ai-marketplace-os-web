@@ -18,9 +18,21 @@ import { toast } from '@/lib/toast'
 import { mappingText, pickerChoices, useCatalogCategories } from './catalog-categories'
 import { categoryLabel } from './categories'
 import { CategoryCombobox } from './category-select'
+import { categoryText } from './own-words'
 import { recategorizeRefusal, useRecategorize, type RecategorizeState } from './recategorize'
 
-export function ChangeCategoryButton({ productId, current, state }: { productId: string; current: string; state: RecategorizeState }) {
+export function ChangeCategoryButton({
+  productId,
+  current,
+  words,
+  state,
+}: {
+  productId: string
+  current: string
+  /** The seller's own words, when the product uses them. */
+  words?: string | null
+  state: RecategorizeState
+}) {
   const [open, setOpen] = useState(false)
   if (state.kind === 'none') return null
   if (state.kind === 'refused')
@@ -34,12 +46,12 @@ export function ChangeCategoryButton({ productId, current, state }: { productId:
       <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)} data-testid="change-category">
         Change
       </Button>
-      {open ? <ChangeCategoryDialog productId={productId} current={current} onClose={() => setOpen(false)} /> : null}
+      {open ? <ChangeCategoryDialog productId={productId} current={current} words={words} onClose={() => setOpen(false)} /> : null}
     </>
   )
 }
 
-function ChangeCategoryDialog({ productId, current, onClose }: { productId: string; current: string; onClose: () => void }) {
+function ChangeCategoryDialog({ productId, current, words, onClose }: { productId: string; current: string; words?: string | null; onClose: () => void }) {
   const catalog = useCatalogCategories()
   // The backend's list once read (client feedback 17 Nov: bottomwear), else the built-in one.
   const choices = pickerChoices(catalog.data?.items ?? null, false).filter((c) => c.value !== current && c.mapped)
@@ -69,7 +81,7 @@ function ChangeCategoryDialog({ productId, current, onClose }: { productId: stri
         <AlertDialogHeader>
           <AlertDialogTitle>Change the category?</AlertDialogTitle>
           <AlertDialogDescription>
-            It is {categoryLabel(current)} now. Its drafts that were not sent to a marketplace move to the new category and
+            It is {categoryText(current, words)} now. Its drafts that were not sent to a marketplace move to the new category and
             need to be written again. Nothing is sent.
           </AlertDialogDescription>
         </AlertDialogHeader>

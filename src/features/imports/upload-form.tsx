@@ -19,7 +19,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { useLampsEnabled } from '@/features/assist/flags'
-import { CategoryCodes } from '@/features/products/category-select'
+import { CategoryCodes, OwnWordsSheetHelp } from '@/features/products/category-select'
 import {
   COLUMN_ALIASES,
   columnGroups,
@@ -313,6 +313,7 @@ export function UploadForm() {
               Put the code in the <code className={INLINE_CODE}>category</code> column. Rows with any other category are not imported. The
               report shows which ones.
             </p>
+            <OwnWordsSheetHelp className="text-[0.8125rem] leading-relaxed" />
           </section>
 
           <section className="space-y-2 border-t px-5 py-5">

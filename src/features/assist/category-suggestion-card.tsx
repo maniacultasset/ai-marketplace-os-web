@@ -1,7 +1,8 @@
 /**
  * SI14 category suggestion on a product with no category (product page, Inbox `category_review`).
  * Kuinn's candidates show with their confidence and a short reason; the seller confirms one or picks
- * another, and only that choice is saved (PATCH /products/{id} {category}). Hidden while the
+ * another, or types their own words where the backend offers that (features/products/own-words.ts), and
+ * only that choice is saved (PATCH /products/{id} {category, product_type?}). Hidden while the
  * backend's switch is off (`category_suggest_enabled: false`). See ./category-model.ts.
  */
 import { useQueryClient } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { AI_PAUSED_TEXT, isAiPausedError, markAiPaused } from '@/features/ai-credit/model'
 import { categoryLabel } from '@/features/products/categories'
+import { categoryText, offersOwnWords, OTHER_CLOTHING, ownWordsProblem, shortForm } from '@/features/products/own-words'
 import { CategoryMappingLine } from '@/features/products/category-mapping'
 import { CategorySelect } from '@/features/products/category-select'
 import { useCatalogCategories } from '@/features/products/catalog-categories'
@@ -38,6 +40,12 @@ function useNow(stepMs: number) {
   return now
 }
 
+/** The backend's sentence about the seller's own words (a 422 at `product_type`), or null. */
+function wordsRefusal(err: unknown): string | null {
+  if (!isApiError(err) || err.status !== 422) return null
+  return err.details.find((d) => d.loc[0] === 'body' && d.loc[1] === 'product_type')?.msg ?? null
+}
+
 export function CategorySuggestionCard({ product, className }: { product: ProductDetail; className?: string }) {
   const now = useNow(5000)
   const view = suggestView(product, now)
@@ -59,6 +67,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
   const [askError, setAskError] = useState<string | null>(null)
   const [pickedRaw, setPicked] = useState<string>('')
   const [other, setOther] = useState('')
+  const [words, setWords] = useState('')
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const candidates: CategoryCandidate[] = view.kind === 'candidates' ? view.candidates : []
@@ -108,18 +117,20 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
 
   const save = (slug: string) => {
     setSaveError(null)
+    const own = slug === OTHER_CLOTHING
+    if (own && wordsError) return
     update.mutate(
-      { body: { category: slug }, etag: product.etag },
+      { body: { category: slug, ...(own ? { product_type: shortForm(words) } : {}) }, etag: product.etag },
       {
         onSuccess: () => {
-          toast.success('Category saved', { description: `${product.sku} is now in ${categoryLabel(slug)}.` })
+          toast.success('Category saved', { description: `${product.sku} is now in ${categoryText(slug, words)}.` })
           void qc.invalidateQueries({ queryKey: keys.tasks.all() })
         },
         onError: (err) => {
           if (isStaleVersion(err)) {
             void qc.invalidateQueries({ queryKey: productQuery(keys, product.id).queryKey })
             setSaveError('Someone changed this product a moment ago. Check the category and choose again.')
-          } else setSaveError(describeError(err))
+          } else setSaveError(wordsRefusal(err) ?? describeError(err))
         },
       },
     )
@@ -127,6 +138,8 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
 
   const busy = update.isPending
   const choiceSlug = other || picked
+  const choiceText = categoryText(choiceSlug, words)
+  const wordsError = other === OTHER_CLOTHING ? ownWordsProblem(words) : null
   const choiceIsCandidate = isCandidate(choiceSlug, candidates)
 
   return (
@@ -209,11 +222,17 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
               id={`suggest-other-${product.id}`}
               value={other}
               onChange={(slug) => setOther(slug)}
+              words={words}
+              onUseWords={(w) => {
+                setWords(w)
+                setOther(OTHER_CLOTHING)
+              }}
+              error={wordsError ?? undefined}
               lampsEnabled={lamps.enabled}
               catalog={catalogItems}
               required={false}
               disabled={busy}
-              hint={view.kind === 'candidates' ? 'Or pick another category.' : 'Pick the closest match. It decides which details the marketplace asks for.'}
+              hint={view.kind === 'candidates' ? (offersOwnWords(catalogItems) ? 'Or pick another category, or type your own.' : 'Or pick another category.') : 'Pick the closest match. It decides which details the marketplace asks for.'}
             />
             {other ? <CategoryMappingLine category={other} catalog={catalogItems} data-testid="category-other-mapping" /> : null}
           </div>
@@ -234,9 +253,9 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
       {canChoose ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {choiceSlug ? (
-            <Button onClick={() => save(choiceSlug)} disabled={busy} className="max-sm:h-11 max-sm:w-full" data-testid="category-choose">
+            <Button onClick={() => save(choiceSlug)} disabled={busy || !!wordsError} className="max-sm:h-11 max-sm:w-full" data-testid="category-choose">
               {busy ? <Spinner data-icon="inline-start" /> : null}
-              {choiceIsCandidate ? `Use ${categoryLabel(choiceSlug)}` : `Save ${categoryLabel(choiceSlug)}`}
+              {choiceIsCandidate ? `Use ${choiceText}` : `Save ${choiceText}`}
             </Button>
           ) : null}
           {canAsk && ((view.kind === 'ask' && !asking) || (view.kind === 'none' && view.failed)) ? (

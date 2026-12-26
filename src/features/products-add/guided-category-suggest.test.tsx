@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -236,5 +237,41 @@ describe('W3C-42: the category\'s publish label in the guided form', () => {
     expect((await screen.findByTestId('g-category-publish')).textContent).toBe('Draft and score only on Amazon for now')
     await pick('Jeans')
     expect(screen.queryByTestId('g-category-publish')).toBeNull()
+  })
+})
+
+describe('the seller’s own words in the add form', () => {
+  const withCatalog = (items: unknown) => get.mockImplementation((path: string) => (path === '/catalog/categories' ? ok({ items }) : new Promise(() => {})))
+  const search = () => screen.getByRole('combobox', { name: 'Categories' })
+
+  it('takes them as the category, and replaces the request box', async () => {
+    requestsOn = true
+    withCatalog(CATALOG_ON)
+    setup()
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await screen.findByTestId('category-own-words-hint')
+    expect(screen.queryByTestId('category-not-listed')).toBeNull()
+    await userEvent.type(search(), 'tank tops')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    expect(screen.getByTestId('g-category-trigger').textContent).toBe('Tank tops')
+    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Tank tops')
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(NEVER_SHOWN)
+    // Another category drops the words.
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.click(screen.getByRole('option', { name: 'Jeans' }))
+    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Jeans')
+  })
+
+  it.each([['off', CATALOG_OFF], ['older server', CATALOG_OLD]])('keeps "My category isn’t here" and its request box (%s)', async (_, items) => {
+    requestsOn = true
+    withCatalog(items)
+    setup()
+    await waitFor(() => expect(get.mock.calls.some(([p]) => p === '/catalog/categories')).toBe(true))
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.type(search(), 'tank tops')
+    expect(screen.queryByTestId('category-own-words')).toBeNull()
+    await userEvent.click(screen.getByTestId('category-not-listed'))
+    expect(await screen.findByLabelText(/Tell us your category/)).toBeTruthy()
   })
 })

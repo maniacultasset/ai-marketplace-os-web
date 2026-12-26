@@ -102,7 +102,7 @@ export function validateEdit(d: EditDraft): Partial<Record<keyof EditDraft, stri
 
 export const editToContent = (d: EditDraft) => ({ title: d.title.trim(), bullets: splitBullets(d.bullets), description: d.description.trim() })
 
-type Row = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id' | 'marketplace'>
+type Row = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id' | 'marketplace'> & Partial<Pick<Listing, 'publish_state' | 'display_state'>>
 
 /** "Approve all N": every listing of the product a batch approve would accept. Shown only for 2+. */
 export function approveAllTargets<T extends Row>(siblings: readonly T[]): T[] {

@@ -59,7 +59,7 @@ import { formatDuration } from '@/features/imports/format'
 import { useProduct } from '@/features/products/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, STATUS_WORD } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, onlyWaitsForFormat, STATUS_WORD, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { toast, toastError } from '@/lib/toast'
@@ -254,7 +254,7 @@ function RunBody({
             ) : ready ? (
               <Button asChild variant={step ? 'secondary' : 'primary'} data-testid="run-review">
                 <Link to="/listings/$listingId/review" params={{ listingId }}>
-                  Review and approve
+                  {waitsForFormat(listing) ? 'Review the draft' : 'Review and approve'}
                 </Link>
               </Button>
             ) : jobFailed ? (
@@ -288,7 +288,7 @@ function RunBody({
         ) : null}
         {ready ? (
           <Banner tone="info" icon="eye" role="status" className="animate-page-in">
-            Nothing is sent until a person approves it.
+            {waitsForFormat(listing) ? waitingLine(listing.marketplace) : 'Nothing is sent until a person approves it.'}
           </Banner>
         ) : null}
       </div>
@@ -545,7 +545,7 @@ function laneSub(l: Listing, run: boolean, job: JobEnvelope): string {
   if (run && (job.status === 'queued' || job.status === 'running')) return `${JOB_KIND_LABEL[job.kind] ?? 'Working'} · attempt ${job.attempt}`
   if (l.status === 'published') return `Sent · ${at}`
   // The chip beside it says how much there is to fix.
-  if (needsYourInfo(l)) return at
+  if (needsYourInfo(l) || onlyWaitsForFormat(l)) return at
   return `${STATUS_META[l.status].label} · ${at}`
 }
 

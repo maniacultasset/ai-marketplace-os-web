@@ -12,6 +12,7 @@
  */
 import type { JobEnvelope } from '@/api/types'
 import type { Listing } from '@/features/listings/model'
+import { needsYourInfo, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { WAITING_TO_START } from '@/lib/waiting'
 
 export type StepId = 'understand' | 'write' | 'check' | 'approve' | 'submit' | 'live'
@@ -72,7 +73,7 @@ export const STAGE_SUB: Record<Stage, string> = {
 
 export interface RunInput {
   job: (Pick<JobEnvelope, 'kind' | 'status' | 'stage'> & { waiting_for_slot?: boolean }) | null | undefined
-  listing: Pick<Listing, 'status' | 'status_reason' | 'marketplace_state' | 'marketplace'> | null | undefined
+  listing: (Pick<Listing, 'status' | 'status_reason' | 'marketplace_state' | 'marketplace'> & Partial<Pick<Listing, 'publish_state' | 'display_state'>>) | null | undefined
   validation?: { blocking: number; warnings: number } | null
   /**
    * proof.ts said Live: marketplace state, listing ID and confirmation time all held. Without it a
@@ -122,6 +123,8 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
   if (!listing) return upTo('understand', 'todo')
   const reason = listing.status_reason ?? null
   const ms = listing.marketplace_state
+  // Written and checked, and nobody can approve it until the marketplace's format is there.
+  if (waitsForFormat(listing)) return withSub(upTo('approve', needsYourInfo(listing) ? 'needs-you' : 'todo', waitingLine(listing.marketplace)), 'check', checkSub)
 
   switch (listing.status) {
     case 'created':

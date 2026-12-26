@@ -322,3 +322,32 @@ describe('BulkReviewPage', () => {
     })
   })
 })
+
+describe('drafts that wait for the marketplace’s format', () => {
+  const LINE = 'Your draft is ready. Sending to Amazon is not open for this type yet.'
+  it('says it under the chip, and Approve leaves them out', async () => {
+    s.rows = [listing('a', { category: 'other_clothing', display_state: 'draft', needs_you_count: 0, publish_state: 'waiting_for_format' })]
+    renderPage()
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findByText('Not scored yet')
+    expect(within(t).getByTestId('waiting-line').textContent).toBe(LINE)
+    expect(t.textContent).toContain('Draft')
+    await userEvent.click(within(t).getAllByRole('checkbox').at(-1)!)
+    const approve = screen.getAllByRole('button', { name: /approve/i })[0] as HTMLButtonElement
+    expect(approve.disabled || approve.getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(document.body.textContent).not.toMatch(/not_confirmed|not available|other_clothing/i)
+  })
+
+  it('a real gap keeps Needs you, with the line beside it; an older server shows no line', async () => {
+    s.rows = [listing('a', { status: 'blocked', status_reason: 'validation_errors', display_state: 'needs_you', needs_you_count: 1, publish_state: 'waiting_for_format' })]
+    renderPage()
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findAllByTestId('waiting-line')
+    expect(t.textContent).toContain('Needs you · 1 to fix')
+    cleanup()
+    s.rows = [listing('a')]
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findByText('Not scanned')
+    expect(screen.queryByTestId('waiting-line')).toBeNull()
+  })
+})

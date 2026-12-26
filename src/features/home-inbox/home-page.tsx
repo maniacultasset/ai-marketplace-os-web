@@ -30,7 +30,7 @@ import { MonitoringHomeTile } from '@/features/monitoring/home-tile'
 import { useMe } from '@/lib/auth'
 import { useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useHomeSummary } from './api'
+import { useHomeSummary, useWaitingDrafts } from './api'
 import { BrandScopeSelect, BrandsOverview } from './brands-overview'
 import { showBrandScope, type BrandScope } from './brands-model'
 import { FirstRun } from './first-run'
@@ -43,11 +43,14 @@ import {
   marketCard,
   needsYouTile,
   progressTile,
+  waitingDraftsLine,
+
   waitingEmpty,
   waitingRow,
   type HomeSummary,
   type SummaryTile,
   type Target,
+  type WaitingDrafts,
 } from './summary-model'
 
 /** A summary link target as router Link props (the targets are this app's own routes). */
@@ -65,6 +68,7 @@ export function HomePage({ scope, onScope }: { scope?: BrandScope; onScope?: (s:
   const setScope = onScope ?? setLocal
   const all = current === 'all' && showBrandScope(me)
   const summary = useHomeSummary()
+  const waiting = useWaitingDrafts(all ? 0 : (summary.data?.listings.draft ?? 0))
   const picker = <BrandScopeSelect scope={all ? 'all' : undefined} onScope={setScope} />
 
   if (all) {
@@ -91,7 +95,7 @@ export function HomePage({ scope, onScope }: { scope?: BrandScope; onScope?: (s:
           </LaCard>
         </>
       ) : (
-        <DashboardBody brand={brand} name={me?.display_name ?? null} summary={summary.data} updatedAt={summary.dataUpdatedAt} picker={picker} />
+        <DashboardBody brand={brand} name={me?.display_name ?? null} summary={summary.data} updatedAt={summary.dataUpdatedAt} waiting={waiting} picker={picker} />
       )}
     </Page>
   )
@@ -102,12 +106,15 @@ export function DashboardBody({
   name,
   summary,
   updatedAt,
+  waiting,
   picker,
 }: {
   brand: string
   name: string | null
   summary: HomeSummary
   updatedAt: number
+  /** Drafts that wait for a marketplace's format. */
+  waiting?: WaitingDrafts | null
   /** The brand selector (2+ brands only). */
   picker?: ReactNode
 }) {
@@ -208,7 +215,7 @@ export function DashboardBody({
           <MonitoringHomeTile />
         </div>
         <div className={WIDE_BLOCK}>
-          <MarketplaceRow summary={summary} />
+          <MarketplaceRow summary={summary} waiting={waiting} />
         </div>
       </div>
     </>
@@ -285,7 +292,7 @@ const LINK_QUIET = 'inline-flex min-h-10 items-center gap-1 font-semibold text-b
 const LINK_COUNT =
   'inline-flex min-h-10 items-center tabular-nums text-ink-2 underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink-3 pointer-fine:min-h-0'
 
-function MarketplaceRow({ summary }: { summary: HomeSummary }) {
+function MarketplaceRow({ summary, waiting }: { summary: HomeSummary; waiting?: WaitingDrafts | null }) {
   // Connecting is an owner or admin's job: other roles get the reason, not a dead-end link.
   const canConnect = useCan()('marketplace:connect')
   const connected = summary.marketplaces.filter((m) => m.account !== 'not_connected').map((m) => m.marketplace)
@@ -296,12 +303,13 @@ function MarketplaceRow({ summary }: { summary: HomeSummary }) {
         const view = marketCard(summary, m, soon)
         const next = view.action || view.problem || soon ? null : view.next
         const line = view.action || view.problem || view.sub || next
+        const drafts = waitingDraftsLine(m, waiting)
         return (
           // Solid once anything is live, counted or to do on it; dashed only while it is empty.
           <LaCard
             key={m}
             pad="sm"
-            emphasis={view.chip.status === 'not-listed' && !view.action && !next && !view.stats.length && !view.paused ? 'dashed' : 'default'}
+            emphasis={view.chip.status === 'not-listed' && !view.action && !next && !view.stats.length && !view.paused && !drafts ? 'dashed' : 'default'}
             data-testid={`home-mp-${m}`}
           >
             {/* Half a phone cannot hold the name and Connected on one line: it wraps, never past the card. */}
@@ -379,6 +387,11 @@ function MarketplaceRow({ summary }: { summary: HomeSummary }) {
                     ) : null}
                   </>
                 )}
+              </p>
+            ) : null}
+            {drafts ? (
+              <p className="mt-2 text-caption text-pretty text-ink-2" data-testid="mp-waiting">
+                {drafts}
               </p>
             ) : null}
             {view.paused ? (

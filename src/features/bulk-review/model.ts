@@ -27,7 +27,7 @@ export const REVIEW_FILTERS: readonly { value: ReviewFilter; label: string }[] =
   { value: 'all', label: 'All' },
 ]
 
-type Row = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id' | 'marketplace'>
+type Row = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id' | 'marketplace'> & Partial<Pick<Listing, 'publish_state' | 'display_state'>>
 
 /**
  * Publish eligibility with the deployment's switch: a listing whose marketplace cannot be sent to

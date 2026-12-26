@@ -11,8 +11,8 @@
 import type { Schema, V1Paths } from '@/api/types'
 import type { ChipStatus } from '@/components/la/status-chip'
 import { confidenceWord, isUngraded, percentText, toNumber } from '@/components/la/health-model'
-import { categoryLabel } from '@/features/products/categories'
-import { isApprovedPaused, listingChip, needsYourInfo, STATUS_WORD, type ChipContext, type ChipView } from '@/lib/listing-chip'
+import { categoryText } from '@/features/products/own-words'
+import { isApprovedPaused, listingChip, needsYourInfo, onlyWaitsForFormat, STATUS_WORD, type ChipContext, type ChipView } from '@/lib/listing-chip'
 import { draftOpen } from '@/features/marketplaces/meta'
 
 export type Product = Schema<'ProductOut'>
@@ -93,7 +93,7 @@ export function overallStatus(listings: readonly Listing[], ctx?: ChipContext): 
   const live = chips.filter((c) => c === 'live' || c === 'partly-live').length
   if (live > 0) return live === chips.length && chips.every((c) => c === 'live') ? 'live' : 'partly-live'
   if (chips.some((c) => c === 'needs-you' || c === 'blocked')) return 'needs-you'
-  if (listings.some((l) => l.status === 'validated')) return 'ready'
+  if (listings.some((l) => l.status === 'validated' && !onlyWaitsForFormat(l))) return 'ready'
   if (chips.includes('ready')) return 'ready-to-list'
   if (chips.includes('working')) return 'working'
   if (chips.includes('paused')) return 'paused'
@@ -120,13 +120,15 @@ export function overallChip(listings: readonly Listing[], ctx?: ChipContext): Ch
  */
 export type ListingBucket = 'live' | 'partly_live' | 'problem' | 'in_progress' | 'ready_to_approve' | 'ready_to_publish' | 'inactive' | 'draft'
 
-export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count'>>): ListingBucket {
+export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'publish_state' | 'status_reason'>>): ListingBucket {
   const state = l.marketplace_state
   if (state === 'live') return 'live'
   if (state === 'partially_live') return 'partly_live'
   if (state === 'rejected') return 'problem'
   // validated / needs_review / blocked with an open blocking issue on the current version
   if (needsYourInfo(l)) return 'problem'
+  // held back by nothing but the marketplace's format: written, with nothing to approve
+  if (onlyWaitsForFormat(l)) return 'draft'
   if (l.status === 'generating' || l.status === 'publishing') return 'in_progress'
   if (l.status === 'validated' || l.status === 'needs_review') return 'ready_to_approve'
   if (l.status === 'approved') return 'ready_to_publish'
@@ -326,10 +328,11 @@ export const NO_CATEGORY_LABEL = 'No category yet'
 
 /**
  * A product's category in the words the editor uses ("ethnic_wear_kurta_sets" → "Kurta sets",
- * "tshirts" → "T-shirts"); null (no category yet) reads as such.
+ * "tshirts" → "T-shirts"); null (no category yet) reads as such. `words`: the product's
+ * `product_type`, shown in place of "Other clothing".
  */
-export function productCategoryLabel(slug: string | null | undefined): string {
-  return slug == null ? NO_CATEGORY_LABEL : categoryLabel(slug)
+export function productCategoryLabel(slug: string | null | undefined, words?: string | null): string {
+  return slug == null ? NO_CATEGORY_LABEL : categoryText(slug, words)
 }
 
 /** "fabric_type" → "Fabric type"; null reads as "No category yet". */
