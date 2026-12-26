@@ -82,6 +82,7 @@ describe('guided form photos (SI12)', () => {
     setup([img({ slot: 'secondary', role: 'back', stage: { kind: 'invalid', message: REASON } })])
     const tile = screen.getByTestId('photo-slot-back')
     expect(within(tile).getByRole('alert').textContent).toBe('Not added, see below')
+    expect(within(tile).getByText('Not added, see below').className).not.toContain('line-clamp')
     const line = screen.getByText(REASON, { exact: false })
     expect(line.closest('[role=alert]')!.textContent).toBe(`Back: ${REASON}`)
     expect(tile.contains(line)).toBe(false)
