@@ -178,7 +178,14 @@ function GuidedFields({
   const suggestOnFromProduct = useCategorySuggestEnabled()
   const suggestOn = suggestOnFromProduct || catalog.data?.suggest_enabled === true
   const lamps = useLampsEnabled()
-  const values = useMemo(() => (suggestOn || !rawValues.kuinnSuggests ? rawValues : { ...rawValues, kuinnSuggests: false }), [rawValues, suggestOn])
+  // The seller's own words replace "My category isn’t here" and its request box, also in a draft kept
+  // from before they were offered: its category is asked for again.
+  const ownWordsOn = offersOwnWords(catalogItems)
+  const values = useMemo(() => {
+    const kuinnSuggests = rawValues.kuinnSuggests && suggestOn
+    const notListed = rawValues.notListed && !ownWordsOn
+    return kuinnSuggests === rawValues.kuinnSuggests && notListed === rawValues.notListed ? rawValues : { ...rawValues, kuinnSuggests, notListed }
+  }, [rawValues, suggestOn, ownWordsOn])
   /** Errors from the last save attempt's API response, cleared per field as it is edited. */
   const [serverErrors, setServerErrors] = useState<GuidedErrors>({})
   /** Fields the person has left (blurred): their client errors show from then on. */
@@ -216,8 +223,6 @@ function GuidedFields({
 
   const hasMain = images.some((i) => i.slot === 'main')
   const listable = useMemo(() => (catalogItems ? catalogItems.filter((c) => c.enabled).map((c) => c.category) : null), [catalogItems])
-  // The seller's own words replace "My category isn’t here" and its request box.
-  const ownWordsOn = offersOwnWords(catalogItems)
   const hiddenSlugs = useMemo(() => hiddenCategories(catalogItems), [catalogItems])
   const ctx: GuidedContext = {
     brandManufacturer: brand.data ? brandParty !== null : null,
@@ -349,7 +354,7 @@ function GuidedFields({
     // focus (calm first visit: the autofocused name would turn red as soon as the page blurs).
     const emptyRequired = (k === 'title' || k === 'sku' || k === 'category') && !values[k].trim()
     if (k === 'sku' && skuComes) continue
-    if (submitCount > 0 || tried.has(stepOf(k, facts)) || (touched.has(k) && !emptyRequired)) errors[k] = k === 'category' && emptyRequired ? 'Pick a type, or tap I am not sure.' : msg
+    if (submitCount > 0 || tried.has(stepOf(k, facts)) || (touched.has(k) && !emptyRequired)) errors[k] = k === 'category' && emptyRequired ? (suggestOn || !ownWordsOn ? 'Pick a type, or tap I am not sure.' : 'Pick a type, or write your own words.') : msg
   }
   Object.assign(errors, serverErrors)
   const skuShown = skuOpen || !!errors.sku

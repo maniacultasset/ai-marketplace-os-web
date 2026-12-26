@@ -128,8 +128,13 @@ describe('the missing format is nobody’s fix', () => {
   it('the run ends on the draft, not on an approval', () => {
     const job = { kind: 'listing_generate', status: 'succeeded' } as never
     const step = runSteps({ job, listing: waiting, validation: { blocking: 0, warnings: 0 } }).find((x) => x.id === 'approve')!
-    expect(step.state).toBe('todo')
-    expect(step.sub).toBe(waitingLine('amazon'))
+    // The page's banner says why; the step does not repeat it.
+    expect(step).toMatchObject({ state: 'todo', sub: undefined })
+    // A real gap keeps the steps of today, so the seller still reads what stopped it.
+    const stopped = { ...gap, status: 'blocked', status_reason: 'human_task_open' } as Listing
+    const { publish_state: _, ...before } = stopped
+    const input = { job, validation: { blocking: 1, warnings: 0 } }
+    expect(runSteps({ ...input, listing: stopped })).toEqual(runSteps({ ...input, listing: before }))
     const today = runSteps({ job, listing: older, validation: { blocking: 0, warnings: 0 } }).find((x) => x.id === 'approve')!
     expect(today.sub).toBe('Read the warnings, then approve')
   })

@@ -56,7 +56,7 @@ import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
 import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
-import { listingChip, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, onlyWaitsForFormat, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { useFixSelected, useFixSelectedShown } from './fix-api'
@@ -315,7 +315,11 @@ export function BulkReviewPage({
   }, [reread, refetchList])
 
   const byId = useMemo(() => new Map((products.data?.rows ?? []).map((p) => [p.id, p])), [products.data])
-  const rows: ReviewRow[] = useMemo(() => list.rows.map((l) => ({ ...l, product: byId.get(l.product_id) })), [list.rows, byId])
+  // A draft that only waits for a marketplace's format reads "Draft": it is no "Has warnings" or
+  // "Blocked" row, whatever status the server filtered by. All still lists it.
+  const listed = useMemo(() => (filter === 'all' ? list.rows : list.rows.filter((l) => !onlyWaitsForFormat(l))), [list.rows, filter])
+  const waitingLeftOut = list.rows.length > listed.length
+  const rows: ReviewRow[] = useMemo(() => listed.map((l) => ({ ...l, product: byId.get(l.product_id) })), [listed, byId])
   const names = useMemo(() => new Map(rows.map((r) => [r.id, rowName(r)])), [rows])
   const selected = rows.filter((r) => selection[r.id])
 
@@ -493,7 +497,7 @@ export function BulkReviewPage({
           renderCard={(row, s) => <RowCard row={row} {...s} />}
           cardBreakpoint="xl"
           toolbar={toolbar}
-          empty={<EmptyState icon="check" title="Nothing here" description="No listing matches this filter. Try another status or marketplace." />}
+          empty={<EmptyState icon="check" title="Nothing here" description={waitingLeftOut ? 'Drafts that wait for a marketplace to open are under All.' : 'No listing matches this filter. Try another status or marketplace.'} />}
           bulkBar={(sel, clear) => (
             <BulkBar count={sel.length} onClear={clear}>
               {mayApprove ? (

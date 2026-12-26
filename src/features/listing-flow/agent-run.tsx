@@ -202,7 +202,7 @@ function RunBody({
   const p = product.data
   const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
-  const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review')
+  const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review' || onlyWaitsForFormat(listing))
   const next = needsSeller && resolution.data ? resolutionAction(resolution.data) : null
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
   // Only a step with a link of its own leads: an answer is an operator's, the barcode needs the product.
@@ -286,7 +286,7 @@ function RunBody({
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
         ) : null}
-        {ready ? (
+        {ready || (!active && waitsForFormat(listing)) ? (
           <Banner tone="info" icon="eye" role="status" className="animate-page-in">
             {waitsForFormat(listing) ? waitingLine(listing.marketplace) : 'Nothing is sent until a person approves it.'}
           </Banner>

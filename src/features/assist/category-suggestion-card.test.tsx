@@ -199,4 +199,26 @@ describe('the seller’s own words on the suggestion card', () => {
     expect(screen.queryByTestId('category-own-words')).toBeNull()
     expect(screen.getByText('Or pick another category.')).toBeTruthy()
   })
+
+  it.each([
+    ['on', CATALOG_ON, 'None of our categories fit this yet. Type your own words in the category box.'],
+    ['off', CATALOG_OFF, 'None of our categories fit this yet. Pick the closest, or leave the category empty for now.'],
+  ])('says what to do when no category fits (%s)', async (_, items, words) => {
+    answer(items)
+    setup(product({ suggestions: { category: { ...suggested.category, not_listed: true } } }))
+    await waitFor(() => expect(screen.getByTestId('category-suggestion-doubt').textContent).toBe(words))
+  })
+
+  it('keeps long words inside the card: the button wraps them and the field may shrink', async () => {
+    answer(CATALOG_ON)
+    setup(product({ suggestions: suggested }))
+    await screen.findByText('Or pick another category, or type your own.')
+    await type('Womens ribbed cotton racerback tank tops with built in bra')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    const save = screen.getByTestId('category-choose')
+    expect(save.textContent).toBe('Save Womens ribbed cotton racerback tank tops with built in bra')
+    expect(save.className).toContain('whitespace-normal')
+    expect(save.className).not.toMatch(/(^|\s)(whitespace-nowrap|h-9|max-sm:h-11)(\s|$)/)
+    expect(screen.getByTestId('category-suggestion-field').className).toContain('min-w-0')
+  })
 })

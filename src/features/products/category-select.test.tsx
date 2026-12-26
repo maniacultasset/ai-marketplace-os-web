@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogCategory } from './catalog-categories'
+import { APPAREL_CATEGORIES } from './categories'
 import { UNMAPPED_CATEGORY_HINT } from './category-options'
-import { CategoryCodes, CategorySelect, NOT_LISTED_NOTE, OwnWordsSheetHelp } from './category-select'
-import { OTHER_CLOTHING, OWN_WORDS_HINT } from './own-words'
+import { CategoryCodes, CategorySelect, matchCategory, NOT_LISTED_NOTE, OwnWordsSheetHelp } from './category-select'
+import { isExactCategory, OTHER_CLOTHING, OWN_WORDS_HINT } from './own-words'
 import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
 
 const catalogNow = vi.hoisted(() => ({ items: null as unknown }))
@@ -234,6 +235,37 @@ describe('the seller’s own words', () => {
     await openPicker()
     await userEvent.type(search(), 'T-Shirts')
     expect(options()).toEqual(['T-shirts'])
+  })
+
+  it.each([
+    ['on', CATALOG_ON, ['T-shirts']],
+    ['off', CATALOG_OFF, ['T-shirts', 'My category isn’t here']],
+  ])('finds a category however its name is spaced or marked, with own words %s', async (_, catalog, rows) => {
+    render(<Own catalog={catalog} />)
+    for (const text of ['T shirts', 't-shirts.', 'T  SHIRTS', 'tshirts!']) {
+      await openPicker()
+      await userEvent.type(search(), text)
+      expect(options(), text).toEqual(rows)
+      expect(document.body.textContent).not.toContain('No category matches')
+      await userEvent.keyboard('{Enter}')
+      expect(screen.getByTestId('c-trigger').textContent, text).toBe('T-shirts')
+    }
+  })
+
+  it('never hides the own words row for a name the list does not show', () => {
+    const spellings = (name: string) => [name, name.toUpperCase(), `${name}!`, ...['', '-', '_', '  ', '.'].map((by) => name.replace(/[-_ ]+/g, by)), name.replace(/^(.)/, '$1 ')]
+    for (const c of APPAREL_CATEGORIES)
+      for (const text of [...spellings(c.label), ...spellings(c.value)]) {
+        expect(isExactCategory(text, APPAREL_CATEGORIES), text).toBe(true)
+        expect(matchCategory(c.value, text, [c.label]), text).toBe(1)
+      }
+  })
+
+  it('does not join separate words into a match', () => {
+    // "Topwear" + "tee" would hold "weartee" if the words were joined.
+    expect(matchCategory('tshirts', 'wear-tee', ['T-shirts', 'Topwear', 'tee'])).toBe(0)
+    expect(matchCategory('tshirts', 'saree', ['T-shirts', 'Topwear', 'tee'])).toBe(0)
+    expect(matchCategory('tshirts', '!!', ['T-shirts'])).toBe(0)
   })
 
   it.each([

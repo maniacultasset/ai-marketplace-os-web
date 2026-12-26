@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { CATEGORY_KEYWORDS } from './categories'
 import { brandCategoryChoices, groupedChoices, isMappedCategory, UNMAPPED_CATEGORY_HINT, type CategoryOption } from './category-options'
 import { pickerChoices, useCatalogCategories, type CatalogCategory } from './catalog-categories'
-import { categoryText, isExactCategory, offersOwnWords, OTHER_CLOTHING, OWN_WORDS_HINT, ownWordsText } from './own-words'
+import { categoryText, isExactCategory, offersOwnWords, OTHER_CLOTHING, OWN_WORDS_HINT, ownWordsText, squash } from './own-words'
 
 export const NOT_LISTED_LABEL = 'My category isn’t here'
 // No field holds the seller's own category yet (ProductCreate has none), so the note promises only what is true.
@@ -28,14 +28,20 @@ export const NOT_LISTED_NOTE = 'You can still save it now without a category, an
 const NOT_LISTED_VALUE = '__not_listed__'
 const OWN_WORDS_VALUE = '__own_words__'
 
-/** The searchable control alone (no label), for the add form, the editor and "Change category". */
-/** Whole-text match: "saree" finds nothing (cmdk's default fuzzy match found T-shirts). */
+/**
+ * Whole-text match: "saree" finds nothing (cmdk's default fuzzy match found T-shirts). A name also
+ * matches without its spaces and marks: "t shirts" and "track-pants" find T-shirts and Track pants.
+ */
 export function matchCategory(value: string, search: string, keywords?: string[]): number {
   const q = search.trim().toLowerCase()
   if (!q) return 1
-  return [value, ...(keywords ?? [])].join(' ').toLowerCase().replace(/_/g, ' ').includes(q) ? 1 : 0
+  const names = [value, ...(keywords ?? [])]
+  if (names.join(' ').toLowerCase().replace(/_/g, ' ').includes(q)) return 1
+  const bare = squash(q)
+  return bare && names.some((n) => squash(n).includes(bare)) ? 1 : 0
 }
 
+/** The searchable control alone (no label), for the add form, the editor and "Change category". */
 export function CategoryCombobox({
   id,
   value,

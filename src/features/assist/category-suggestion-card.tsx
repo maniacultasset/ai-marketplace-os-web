@@ -26,7 +26,7 @@ import { useKeys } from '@/lib/query-keys'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useLampsEnabled } from './flags'
-import { AUTO_WAIT_MS, confidenceWord, formatConfidence, isCandidate, isForcedPick, suggestView, type CategoryCandidate } from './category-model'
+import { AUTO_WAIT_MS, confidenceWord, formatConfidence, isCandidate, isForcedPick, NOT_LISTED_OWN_WORDS_TEXT, suggestView, type CategoryCandidate } from './category-model'
 
 const POLL_MS = 3000
 
@@ -59,6 +59,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
   const lamps = useLampsEnabled()
   const catalog = useCatalogCategories()
   const catalogItems = catalog.data?.items ?? null
+  const ownWordsOn = canChoose && offersOwnWords(catalogItems)
   /** The suggestion's `at` when the seller asked (undefined: not asking). A new `at` means it landed. */
   const [askedFrom, setAskedFrom] = useState<string | null | undefined>(undefined)
   const currentAt = product.suggestions?.category?.at ?? null
@@ -71,7 +72,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const candidates: CategoryCandidate[] = view.kind === 'candidates' ? view.candidates : []
-  const doubt = view.kind === 'candidates' ? view.doubt : null
+  const doubt = view.kind !== 'candidates' ? null : view.notListed && ownWordsOn ? NOT_LISTED_OWN_WORDS_TEXT : view.doubt
   const forced = (slug: string) => view.kind === 'candidates' && isForcedPick(slug, view)
   // A forced pick is never preselected: the seller chooses it on purpose (client feedback 17 Nov).
   const picked = pickedRaw || (doubt ? '' : candidates[0]?.category) || ''
@@ -217,7 +218,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
 
       {canChoose && (view.kind === 'candidates' || view.kind === 'none' || (view.kind === 'ask' && !asking)) ? (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5" data-testid="category-suggestion-field">
             <CategorySelect
               id={`suggest-other-${product.id}`}
               value={other}
@@ -232,7 +233,7 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
               catalog={catalogItems}
               required={false}
               disabled={busy}
-              hint={view.kind === 'candidates' ? (offersOwnWords(catalogItems) ? 'Or pick another category, or type your own.' : 'Or pick another category.') : 'Pick the closest match. It decides which details the marketplace asks for.'}
+              hint={view.kind === 'candidates' ? (ownWordsOn ? 'Or pick another category, or type your own.' : 'Or pick another category.') : 'Pick the closest match. It decides which details the marketplace asks for.'}
             />
             {other ? <CategoryMappingLine category={other} catalog={catalogItems} data-testid="category-other-mapping" /> : null}
           </div>
@@ -253,9 +254,15 @@ export function CategorySuggestionCard({ product, className }: { product: Produc
       {canChoose ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {choiceSlug ? (
-            <Button onClick={() => save(choiceSlug)} disabled={busy || !!wordsError} className="max-sm:h-11 max-sm:w-full" data-testid="category-choose">
+            // The seller's own words can be long: the label wraps and the button grows with it.
+            <Button
+              onClick={() => save(choiceSlug)}
+              disabled={busy || !!wordsError}
+              className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal max-sm:w-full max-sm:py-[11px]"
+              data-testid="category-choose"
+            >
               {busy ? <Spinner data-icon="inline-start" /> : null}
-              {choiceIsCandidate ? `Use ${choiceText}` : `Save ${choiceText}`}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{choiceIsCandidate ? `Use ${choiceText}` : `Save ${choiceText}`}</span>
             </Button>
           ) : null}
           {canAsk && ((view.kind === 'ask' && !asking) || (view.kind === 'none' && view.failed)) ? (

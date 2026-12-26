@@ -61,9 +61,13 @@ export function offersOwnWords(items: readonly { category: string; enabled: bool
   return !!items?.some((c) => c.category === OTHER_CLOTHING && c.enabled)
 }
 
-const squash = (s: string) => read(s).replace(/[^\p{L}\p{N}]/gu, '')
+/** A name without its spaces, marks and capitals: "T-shirts" and "t shirts" are both `tshirts` (pure). */
+export const squash = (s: string) => read(s).replace(/[^\p{L}\p{N}]/gu, '')
 
-/** The typed words are the name of a category in the list ("t shirts" is T-shirts), pure. */
+/**
+ * The typed words are the name of a category in the list ("t shirts" is T-shirts), pure. The picker's
+ * search compares names the same way (`matchCategory`), so that category's row is always there to pick.
+ */
 export function isExactCategory(typed: string, choices: readonly CategoryChoice[]): boolean {
   const q = squash(typed)
   return q !== '' && choices.some((c) => squash(c.label) === q || squash(c.value) === q)

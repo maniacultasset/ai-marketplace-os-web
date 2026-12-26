@@ -125,18 +125,21 @@ export function WhatStep({
         {/* Help with the type goes once there is one. */}
         {v.category.trim() ? null : (
           <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-            <button
-              type="button"
-              aria-pressed={notSure}
-              onClick={toggleUnsure}
-              className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-small font-semibold text-brand sm:min-h-8"
-              data-testid="g-not-sure"
-            >
-              {notSure ? <Icon name="check" size={14} aria-hidden /> : null}
-              I am not sure
-            </button>
+            {/* With own words and no suggestion there is no way to save without a type: the words are the way on. */}
+            {type.suggestOn || !type.ownWordsOn ? (
+              <button
+                type="button"
+                aria-pressed={notSure}
+                onClick={toggleUnsure}
+                className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-small font-semibold text-brand sm:min-h-8"
+                data-testid="g-not-sure"
+              >
+                {notSure ? <Icon name="check" size={14} aria-hidden /> : null}
+                I am not sure
+              </button>
+            ) : null}
             {type.suggestOn && !notSure && v.title.trim() ? (
-              <CategorySuggest draft={draftBody(v.title, brandName, v.attrs, extraDescription(v.extra))} value={v.category} hidden={type.hidden} onPick={choose} onNotListed={type.ownWordsOn ? undefined : notListed} />
+              <CategorySuggest draft={draftBody(v.title, brandName, v.attrs, extraDescription(v.extra))} value={v.category} hidden={type.hidden} onPick={choose} ownWords={type.ownWordsOn} onNotListed={type.ownWordsOn ? undefined : notListed} />
             ) : null}
           </div>
         )}
