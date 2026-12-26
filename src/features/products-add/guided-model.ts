@@ -525,8 +525,13 @@ export function errorOrder(keys: readonly string[]): string[] {
 export type ProductCreateBody = Schema<'ProductCreate'>
 export type ImageUploadIn = Schema<'ImageUploadIn'>
 
-/** A suggestion for an extra detail, as the seller reads it: "sleeve_type" → "Sleeve type". `attributeKeyOf` turns it back. */
-export const detailLabel = (key: string): string => (key === 'gsm' ? 'GSM' : attributeLabel(key))
+/**
+ * A suggestion for an extra detail, as the seller reads it: "sleeve_type" → "Sleeve type", and "colour"
+ * as the form's own field spells it. `attributeKeyOf` turns it back.
+ */
+export const detailLabel = (key: string): string => (key === 'gsm' ? 'GSM' : attributeLabel(key.replace(/(^|_)color(?=_|$)/g, '$1colour')))
+
+const UNKNOWN_DETAIL = 'Kuinn does not know this detail. Choose one from the list or remove it.'
 
 /**
  * The exact POST /products body: blank fields are left out, never sent empty. `uploads` are the
@@ -783,6 +788,7 @@ export function mapCreateErrors(
           continue
         }
         key = `extra.${i}.key`
+        if (err.type === 'UNKNOWN_FACT_KEY') msg = UNKNOWN_DETAIL
       }
     }
     if (key.startsWith('manufacturer') && !v.ownManufacturer) {

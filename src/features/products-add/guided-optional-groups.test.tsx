@@ -205,6 +205,39 @@ describe('Guided form: a home product (lamps)', () => {
   })
 })
 
+describe('Guided form: a detail Kuinn does not know', () => {
+  const REFUSED = 'Kuinn does not know this detail. Choose one from the list or remove it.'
+
+  async function refused() {
+    skuFree = true
+    post.mockImplementationOnce(() => {
+      const error = { type: 'UNKNOWN_FACT_KEY', status: 422, message: 'x', correlation_id: 'r', details: [{ loc: ['body', 'attributes', 'handmade'], msg: 'x' }], error_report: null }
+      return Promise.resolve({ error: { error }, response: new Response(null, { status: 422 }) })
+    })
+    setup('fabric', { title: 'Kurta', sku: 'L-1', category: 'tshirts', extra: [{ key: 'Handmade', value: 'Yes' }, { key: 'Occasion', value: 'Casual' }] })
+    await userEvent.click(screen.getByTestId('guided-send'))
+    await waitFor(() => expect(box('g-extra-0-key')!.getAttribute('aria-invalid')).toBe('true'))
+    expect(document.getElementById('g-extra-0-key-hint')!.textContent).toContain(REFUSED)
+  }
+
+  it('says what to do, until the detail is changed', async () => {
+    await refused()
+    await userEvent.type(box('g-extra-0-key')!, ' work')
+    expect(box('g-extra-0-key')!.getAttribute('aria-invalid')).toBeNull()
+    // The old words fade out; they are no longer an error to anyone.
+    expect(document.getElementById('g-extra-0-key-hint')!.querySelector('[role=alert]')).toBeNull()
+  })
+
+  it('never moves to the next detail when its row is removed', async () => {
+    await refused()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove detail 1' }))
+    expect(box('g-extra-0-key')!.value).toBe('Occasion')
+    expect(box('g-extra-0-key')!.getAttribute('aria-invalid')).toBeNull()
+    // The old words fade out; they are no longer an error to anyone.
+    expect(document.getElementById('g-extra-0-key-hint')!.querySelector('[role=alert]')).toBeNull()
+  })
+})
+
 describe('moreDetailsText', () => {
   const top = ['fit', 'neckline', 'sleeve_length', 'pattern']
   it('claims only what is true for the category and the chosen marketplaces', () => {

@@ -50,13 +50,24 @@ describe('guided form', () => {
     expect(detailLabel('gsm')).toBe('GSM')
   })
 
+  it('spells colour as the form does, and stores it under the key the backend knows', () => {
+    expect(detailLabel('secondary_color')).toBe('Secondary colour')
+    for (const key of ['Secondary colour', 'secondary color', 'SECONDARY-COLOUR', 'secondary_colour']) {
+      expect(toProductCreate({ ...filled(), extra: [{ key, value: 'Black' }] }).attributes).toEqual({ secondary_color: 'Black' })
+    }
+    // The form has its own Colour field, in either spelling.
+    for (const key of ['Colour', 'color']) expect(validateGuided({ ...filled(), extra: [{ key, value: 'Black' }] })['extra.0.key']).toMatch(/already on the form/)
+    // Only the whole word.
+    expect(attributeKeyOf('Colourfast')).toBe('colourfast')
+  })
+
   it('takes a detail in plain words or as its key, and stores the same key', () => {
     for (const key of ['Print type', 'print_type', ' print-type ']) {
       const v = { ...filled(), extra: [{ key, value: 'Block' }] }
       expect(validateGuided(v)).toEqual({})
       expect(toProductCreate(v).attributes).toEqual({ print_type: 'Block' })
       const refused = mapCreateErrors({ status: 422, type: 'UNKNOWN_FACT_KEY', details: [{ loc: ['body', 'attributes', 'print_type'], msg: 'x' }] }, v)
-      expect(refused.fields['extra.0.key']).toBe('Unknown attribute.')
+      expect(refused.fields['extra.0.key']).toBe('Kuinn does not know this detail. Choose one from the list or remove it.')
     }
     expect(validateGuided({ ...filled(), extra: [{ key: '3 pieces!', value: 'x' }] })['extra.0.key']).toBe('Start with a letter and use letters and numbers only, for example occasion.')
   })
@@ -202,7 +213,7 @@ describe('guided form', () => {
     const v = { ...filled(), extra: [{ key: 'not_a_fact', value: 'x' }] }
     expect(mapCreateErrors({ status: 409, type: 'SKU_CONFLICT', details: [] }, v).fields.sku).toMatch(/already exists/)
     const unknown = mapCreateErrors({ status: 422, type: 'UNKNOWN_FACT_KEY', details: [{ loc: ['body', 'attributes', 'not_a_fact'], msg: 'x' }] }, v)
-    expect(unknown).toEqual({ fields: { 'extra.0.key': 'Unknown attribute.' }, unmapped: false })
+    expect(unknown).toEqual({ fields: { 'extra.0.key': 'Kuinn does not know this detail. Choose one from the list or remove it.' }, unmapped: false })
     expect(mapCreateErrors({ status: 422, type: 'VALIDATION_FAILED', details: [{ loc: ['query'], msg: 'x' }] }, v).unmapped).toBe(true)
   })
 

@@ -978,7 +978,7 @@ export function GuidedForm({
                 </div>
               </OptionalGroup>
             ) : null}
-            <ExtraAttributes values={values} setValues={setValues} errors={errors} touch={touch} submitCount={submitCount} />
+            <ExtraAttributes values={values} setValues={setValues} clearServer={clearServer} errors={errors} touch={touch} submitCount={submitCount} />
             {starsFolded ? null : <CriticalNote />}
           </div>
         )
@@ -1557,18 +1557,28 @@ function ManufacturerChoice({
 function ExtraAttributes({
   values,
   setValues,
+  clearServer,
   errors,
   touch,
   submitCount,
 }: {
   values: GuidedValues
   setValues: (fn: (v: GuidedValues) => GuidedValues) => void
+  /** What the server said about a row goes when the row is changed or removed. */
+  clearServer: (...prefixes: string[]) => void
   errors: GuidedErrors
   touch: (key: string) => void
   submitCount: number
 }) {
-  const update = (i: number, patch: Partial<{ key: string; value: string }>) =>
+  const update = (i: number, patch: Partial<{ key: string; value: string }>) => {
     setValues((v) => ({ ...v, extra: v.extra.map((x, j) => (j === i ? { ...x, ...patch } : x)) }))
+    clearServer(`extra.${i}`)
+  }
+  const remove = (i: number) => {
+    setValues((v) => ({ ...v, extra: v.extra.filter((_, j) => j !== i) }))
+    // The rows after it move up one place, so a message kept by place would sit on the wrong row.
+    clearServer(...values.extra.flatMap((_, j) => (j >= i ? [`extra.${j}`] : [])))
+  }
   const formKeys = new Set<string>([...formAttrFields(values.category, values.attrs).map((f) => f.key), 'fiber_composition', 'size_measurements'])
   const options = ATTRIBUTE_KEY_SUGGESTIONS.filter((k) => !formKeys.has(k) && k !== 'material').map(detailLabel)
   return (
@@ -1608,7 +1618,7 @@ function ExtraAttributes({
             variant="ghost"
             size="icon"
             aria-label={`Remove detail ${i + 1}`}
-            onClick={() => setValues((v) => ({ ...v, extra: v.extra.filter((_, j) => j !== i) }))}
+            onClick={() => remove(i)}
           >
             <Icon name="x" size={16} />
           </Button>
