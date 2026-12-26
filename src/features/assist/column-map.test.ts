@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLUMN_GROUPS } from '@/features/imports/csv-template'
+import { COLUMN_ALIASES, COLUMN_GROUPS } from '@/features/imports/csv-template'
 import { columnFieldLabel, confirmBody, duplicatePositions, FIELD_CHOICES, fieldChoices, headerText, mappableHeaders, needsAnswer, unanswered, usedColumns, type ColumnMap } from './column-map'
 
 const map: Pick<ColumnMap, 'mappings'> = {
@@ -29,6 +29,8 @@ describe('our fields in words', () => {
       'No barcode, Amazon exemption',
       'New backend field',
     ])
+    // The other names the backend accepts read as the column they fill.
+    for (const { alias, column } of COLUMN_ALIASES) expect(columnFieldLabel(alias)).toContain(columnFieldLabel(column))
   })
 })
 

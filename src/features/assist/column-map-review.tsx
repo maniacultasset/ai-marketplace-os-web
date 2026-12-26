@@ -39,6 +39,8 @@ function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: Colu
   const sheetPhotos = useSheetPhotos()
   const choices = [...fieldChoices({ sheetPhotos })]
   for (const k of [entry.key, answers[entry.position]]) if (k && !choices.includes(k)) choices.push(k)
+  // Two names of one column read the same, so the list keeps the one in use.
+  const shown = choices.filter((k) => k === current || columnFieldLabel(k) !== columnFieldLabel(current))
   return (
     <Select value={current} onValueChange={(v) => onAnswer(v === SKIP ? null : v)}>
       <SelectTrigger
@@ -51,7 +53,7 @@ function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: Colu
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={SKIP}>Don’t use this column</SelectItem>
-        {choices.map((k) => (
+        {shown.map((k) => (
           <SelectItem key={k} value={k} title={k}>
             {columnFieldLabel(k)}
           </SelectItem>

@@ -55,7 +55,7 @@ const FIELD_LABEL: Record<string, string> = {
   normalized_color: 'Standard colour',
   size_name: 'Size',
   normalized_size: 'Standard size',
-  fiber_composition: 'Fibre composition',
+  fiber_composition: 'Fabric composition',
   mrp: 'MRP',
   consumer_care_email: 'Customer care email',
   consumer_care_phone: 'Customer care phone',
@@ -72,6 +72,12 @@ const FIELD_LABEL: Record<string, string> = {
   marketplace_sku: 'Marketplace SKU',
   marketplace_listing_id: 'Marketplace listing ID',
   live_url: 'Live link',
+  // The backend may answer with another accepted name of a column: it reads as the column it fills.
+  parent_sku: 'Style SKU',
+  mrp_inr: 'MRP',
+  price_inr: 'Selling price',
+  weight_grams: 'Package weight in grams',
+  package_weight_g: 'Package weight in grams',
 }
 
 /** A field with no label of its own still reads as words: "sleeve_length" → "Sleeve length". */
