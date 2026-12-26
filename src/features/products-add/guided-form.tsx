@@ -5,7 +5,9 @@
  * photo goes to the store before the product exists), POST /products with every V1 input, then
  * the other photos (./new-images.tsx) and, on "Send to agent now", POST /listings/generate per
  * chosen marketplace (./generate.ts). The unsent draft is kept in this browser only (localStorage,
- * per brand) so a reload does not lose typing; photos are not kept, and the form says so.
+ * per brand) so a reload does not lose typing. Photos are files: ./kept-photos.ts keeps them in this
+ * tab's memory, so leaving the form and coming back loses nothing. A reload loses them: the browser asks
+ * first, and the draft remembers their names so the form can say which to add again.
  *
  * The side panel ("Before you save") says what a listing will also need, never as a warning, then
  * the marketplaces chosen and the category. What no marketplace needs waits in one closed line per
@@ -19,7 +21,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
@@ -124,7 +126,9 @@ import { takenMessage, type SkuAvailability } from './sku-check'
 import { NewProductImages } from './new-images'
 import { filledViews } from './new-images-model'
 import { neededForApproval, newProductGaps } from '@/features/analytics-images/images/photo-views'
-import { newPendingImage, placePending, type PendingImage } from './new-images-model'
+import { newPendingImage, placePending, refName, type PendingImage, type PhotoRef } from './new-images-model'
+import { keptRefs, useKeptPhotos } from './kept-photos'
+import { BrandManufacturerDialog } from './brand-manufacturer-dialog'
 import { CountryField, HsnField, PackageFields } from '@/features/products/seller-field-inputs'
 import { packageEmpty, packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
 import { ONLY_YOU } from '@/features/products/field-sources'
@@ -137,29 +141,36 @@ import { STYLE_NUMBER_HINT } from './identifiers'
 
 const DRAFT_PREFIX = 'la.guided-draft.'
 
-function readDraft(key: string): { values: GuidedValues; savedAt: string } | null {
+interface GuidedDraft {
+  values: GuidedValues
+  savedAt: string
+  /** Which draft this is, so photos chosen for it never join another one. */
+  id: string
+  /** Photos that were chosen; the files are gone after a reload. */
+  photos: PhotoRef[]
+}
+
+function readDraft(key: string): GuidedDraft | null {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return null
-    const d = JSON.parse(raw) as { values?: GuidedValues; savedAt?: string }
+    const d = JSON.parse(raw) as Partial<GuidedDraft>
     if (!d.values || typeof d.values.sku !== 'string' || !d.savedAt) return null
-    return { values: reviveGuided(d.values), savedAt: d.savedAt }
+    // A draft from before it had an id goes by the time it was kept.
+    return { values: reviveGuided(d.values), savedAt: d.savedAt, id: d.id ?? d.savedAt, photos: Array.isArray(d.photos) ? d.photos : [] }
   } catch {
     return null
   }
 }
 
-function writeDraft(key: string, values: GuidedValues | null): string | null {
+/** False when the browser keeps nothing (blocked or full storage). */
+function writeDraft(key: string, draft: GuidedDraft | null): boolean {
   try {
-    if (!values) {
-      localStorage.removeItem(key)
-      return null
-    }
-    const savedAt = new Date().toISOString()
-    localStorage.setItem(key, JSON.stringify({ values, savedAt }))
-    return savedAt
+    if (draft) localStorage.setItem(key, JSON.stringify(draft))
+    else localStorage.removeItem(key)
+    return true
   } catch {
-    return null
+    return false
   }
 }
 
@@ -217,25 +228,29 @@ async function skuTaken(sku: string): Promise<SkuAvailability | null> {
 /** The same nine sections with Photos in front: Next never comes back to it, and Back from it leaves the form. */
 const PHOTOS_FIRST = [...SECTIONS.filter((s) => s.id === 'media'), ...SECTIONS.filter((s) => s.id !== 'media')]
 
-export function GuidedForm({
-  listOn,
-  listOnPending = false,
-  photosFirst = false,
-  startAt = photosFirst ? 'media' : 'identity',
-}: {
+interface GuidedFormProps {
   listOn: Marketplace[]
   /** The default marketplaces are still being read: saving waits, so a product never misses its draft. */
   listOnPending?: boolean
   /** "Photos and basics": the photos come first, then the name and SKU, then the rest as usual. */
   photosFirst?: boolean
   startAt?: SectionId
-}) {
+}
+
+/** Each brand has its own form: a brand switch never carries one brand's answers or photos into another's draft. */
+export function GuidedForm(props: GuidedFormProps) {
+  const { tenantId } = useSession()
+  // Signed out: the page is on its way to sign-in, and a form without a brand would only ask in vain.
+  return tenantId ? <BrandGuidedForm key={tenantId} {...props} /> : null
+}
+
+function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, startAt = photosFirst ? 'media' : 'identity' }: GuidedFormProps) {
   const navigate = useNavigate()
   const keys = useKeys()
   const qc = useQueryClient()
   const can = useCan()
   const aiPaused = useAiPaused()
-  const { tenantId } = useSession()
+  const { tenantId, userId } = useSession()
   const draftKey = `${DRAFT_PREFIX}${tenantId ?? 'none'}`
   const [initial] = useState(() => readDraft(draftKey))
   const [rawValues, setValues] = useState<GuidedValues>(() => initial?.values ?? emptyGuided())
@@ -281,25 +296,16 @@ export function GuidedForm({
 
   /* ----------------------------------------------------------------------------- Images */
 
-  const [images, setImagesState] = useState<PendingImage[]>([])
-  const imagesRef = useRef<PendingImage[]>([])
-  const setImages = (fn: (list: PendingImage[]) => PendingImage[]) => {
-    imagesRef.current = fn(imagesRef.current)
-    setImagesState(imagesRef.current)
-  }
-  const patchImage = (localId: string, next: Partial<PendingImage>) =>
-    setImages((list) => list.map((i) => (i.localId === localId ? { ...i, ...next } : i)))
+  // They outlive this form (./kept-photos.ts), so leaving the page keeps them.
+  const { photos, images, lost } = useKeptPhotos({ tenantId, userId, draft: initial })
+  const patchImage = photos.patch
   /** Staging uploads in flight, awaited before the product is saved. */
-  const staging = useRef(new Map<string, Promise<void>>())
+  const { staging } = photos
   /** When a create in this session got no answer (status 0). Null: every create was answered. */
   const [lostCreateAt, setLostCreateAt] = useState<number | null>(null)
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
   // disabled fieldset does nothing).
   const pendingFocus = useRef(false)
-  useEffect(() => {
-    const ref = imagesRef
-    return () => ref.current.forEach((i) => URL.revokeObjectURL(i.previewUrl))
-  }, [])
 
   const stage = (img: PendingImage) => {
     patchImage(img.localId, { stage: { kind: 'staging' } })
@@ -309,24 +315,22 @@ export function GuidedForm({
         // No signed upload here (for example no CORS on the bucket): it uploads after the save instead.
         patchImage(img.localId, { stage: error instanceof StageUnavailable ? { kind: 'queued' } : { kind: 'failed', error } })
       })
-      .finally(() => staging.current.delete(img.localId))
-    staging.current.set(img.localId, run)
+      .finally(() => staging.delete(img.localId))
+    staging.set(img.localId, run)
   }
 
   const addImages = (files: File[], slot: ImageSlot, role: ImageRole | null = null) => {
     const added = files.map((f) => newPendingImage(f, slot, role))
-    setImages((list) => {
-      // Front, Back, Close-up and Size chart hold one photo each: a new one replaces the old.
-      const { next, dropped } = placePending(list, added)
-      for (const gone of dropped) URL.revokeObjectURL(gone.previewUrl)
-      return next
-    })
+    // Front, Back, Close-up and Size chart hold one photo each: a new one replaces the old.
+    photos.update((list) => placePending(list, added).next)
+    const placed = added.filter((a) => photos.read().images.includes(a))
+    for (const over of added) if (!placed.includes(over)) URL.revokeObjectURL(over.previewUrl)
     setServerErrors((e) => {
       const next = { ...e }
       delete next.images
       return next
     })
-    const queued = added.filter((a) => a.stage.kind === 'queued')
+    const queued = placed.filter((a) => a.stage.kind === 'queued')
     // Decode each file before it is staged or uploaded: a file that is not a photo never reads
     // "Ready". The check sits in `staging`, so a save waits for it like for a staged photo.
     const toUpload: PendingImage[] = []
@@ -337,14 +341,15 @@ export function GuidedForm({
           return
         }
         if (created) toUpload.push(a)
-        else if (a.slot === 'main') {
+        // The form closed meanwhile: it waits, and goes up after the save like the others.
+        else if (a.slot === 'main' && photos.isShown()) {
           stage(a)
-          await staging.current.get(a.localId)
+          await staging.get(a.localId)
         }
       })
-      staging.current.set(a.localId, run)
+      staging.set(a.localId, run)
       void run.finally(() => {
-        if (staging.current.get(a.localId) === run) staging.current.delete(a.localId)
+        if (staging.get(a.localId) === run) staging.delete(a.localId)
       })
       return run
     })
@@ -354,14 +359,9 @@ export function GuidedForm({
         if (toUpload.length) void uploadAfterSave(created.id, toUpload).finally(() => setPhase(null))
       })
   }
-  const removeImage = (localId: string) =>
-    setImages((list) => {
-      const gone = list.find((i) => i.localId === localId)
-      if (gone) URL.revokeObjectURL(gone.previewUrl)
-      return list.filter((i) => i.localId !== localId)
-    })
+  const removeImage = (localId: string) => photos.update((list) => list.filter((i) => i.localId !== localId))
   const retryImage = (localId: string) => {
-    const img = imagesRef.current.find((i) => i.localId === localId)
+    const img = photos.read().images.find((i) => i.localId === localId)
     if (!img) return
     if (created) void uploadAfterSave(created.id, [img])
     else if (img.slot === 'main') stage(img)
@@ -369,7 +369,8 @@ export function GuidedForm({
   }
 
   /** Upload the photos that wait for the product, one by one. Returns how many failed. */
-  const uploadAfterSave = async (productId: string, list: readonly PendingImage[]): Promise<number> => {
+  const uploadAfterSave = (productId: string, list: readonly PendingImage[]) => photos.during(uploadAll(productId, list))
+  const uploadAll = async (productId: string, list: readonly PendingImage[]): Promise<number> => {
     let failed = 0
     let done = 0
     for (const img of list) {
@@ -401,12 +402,36 @@ export function GuidedForm({
 
   /* ------------------------------------------------------------------------------ Draft */
 
-  // Autosave the unsent draft (debounced) in this browser.
+  // Autosave the unsent draft in this browser: a moment after the last change, and at once when the form or
+  // the page goes away. The answers as typed: `values` leaves "Let Kuinn suggest" out while its switch is read.
+  const draftNow = useRef(rawValues)
+  const draftKept = useRef(JSON.stringify([initial?.values ?? emptyGuided(), initial?.photos ?? []]))
+  const keepDraft = useCallback(() => {
+    if (photos.isSaved()) return
+    const typed = draftNow.current
+    const refs = [...photos.read().lost, ...keptRefs(photos.read().images)]
+    const text = JSON.stringify([typed, refs])
+    if (text === draftKept.current) return
+    draftKept.current = text
+    const at = new Date().toISOString()
+    const draft = isEmptyGuided(typed) && !refs.length ? null : { values: typed, savedAt: at, id: photos.draftId, photos: refs }
+    const stored = writeDraft(draftKey, draft)
+    if (stored) photos.noteDraft(!!draft)
+    // The line in the footer speaks of the answers; photos have their own line.
+    setSavedAt(stored && !isEmptyGuided(typed) ? at : null)
+  }, [photos, draftKey])
   useEffect(() => {
-    if (created) return
-    const t = setTimeout(() => setSavedAt(writeDraft(draftKey, isEmptyGuided(values) ? null : values)), 600)
+    draftNow.current = rawValues
+    const t = setTimeout(keepDraft, 600)
     return () => clearTimeout(t)
-  }, [values, draftKey, created])
+  }, [rawValues, images, lost, keepDraft])
+  useEffect(() => {
+    window.addEventListener('pagehide', keepDraft)
+    return () => {
+      window.removeEventListener('pagehide', keepDraft)
+      keepDraft()
+    }
+  }, [keepDraft])
 
   // Client errors are re-checked on every change; one shows once its field was left or a save was
   // tried (react-hook-form's onTouched + reValidateMode onChange). Server errors win until edited.
@@ -553,9 +578,9 @@ export function GuidedForm({
 
   /** After the product exists: photos that were not attached by the create go up now. */
   const afterCreate = async (p: Product): Promise<number> => {
-    const list = imagesRef.current
+    const list = photos.read().images
     for (const i of list) if (i.stage.kind === 'staged' && i.stage.productId === p.id) patchImage(i.localId, { stage: { kind: 'done' } })
-    const rest = imagesRef.current.filter((i) => i.stage.kind === 'queued' || i.stage.kind === 'staged' || i.stage.kind === 'failed')
+    const rest = photos.read().images.filter((i) => i.stage.kind === 'queued' || i.stage.kind === 'staged' || i.stage.kind === 'failed')
     return uploadAfterSave(p.id, rest)
   }
 
@@ -586,8 +611,8 @@ export function GuidedForm({
       return null
     }
     // The main photo may still be going to the store: wait for it, then attach it to the create.
-    await Promise.allSettled([...staging.current.values()])
-    const stagedMain = imagesRef.current.find((i) => i.slot === 'main' && i.stage.kind === 'staged')
+    await Promise.allSettled([...staging.values()])
+    const stagedMain = photos.read().images.find((i) => i.slot === 'main' && i.stage.kind === 'staged')
     const uploads =
       stagedMain && stagedMain.stage.kind === 'staged'
         ? { id: stagedMain.stage.productId, images: [{ storage_key: stagedMain.stage.storageKey, slot: stagedMain.slot }] }
@@ -607,6 +632,7 @@ export function GuidedForm({
         p = await attempt(false)
       }
       setCreated(p)
+      photos.saved()
       writeDraft(draftKey, null)
       setSavedAt(null)
       const failed = await afterCreate(p)
@@ -661,7 +687,7 @@ export function GuidedForm({
     } else if (listOn.length && can('listing:generate') && !aiPaused) {
       // The agent reads photos once their check has prepared them: wait for that (briefly), so
       // the first draft already has the photos.
-      if (imagesRef.current.some((i) => i.stage.kind === 'done')) {
+      if (photos.read().images.some((i) => i.stage.kind === 'done')) {
         setPhase({ kind: 'checking' })
         await waitForImageChecks(p.id)
       }
@@ -1210,6 +1236,28 @@ export function GuidedForm({
               </Link>
             </Banner>
           ) : null}
+          {lost.length && !created ? (
+            <Banner
+              tone="attention"
+              role="status"
+              title="Add your photos again"
+              data-testid="photos-again"
+              action={
+                <>
+                  {section === 'media' ? null : (
+                    <Button variant="secondary" size="sm" onClick={() => setSection('media')}>
+                      Go to photos
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={photos.forgetLost}>
+                    I don’t need them
+                  </Button>
+                </>
+              }
+            >
+              Photos are lost when the page reloads or closes, or when you sign out.{isEmptyGuided(values) ? '' : ' Your answers are still here.'} You had chosen: {lost.map(refName).join(', ')}.
+            </Banner>
+          ) : null}
           {conflict && !created ? (
             <div data-testid="sku-conflict">
               <Banner tone="attention" role="status" title={`${conflict.sku} is already in your catalog`}>
@@ -1228,6 +1276,7 @@ export function GuidedForm({
                       onClick={() => {
                         const p = conflict
                         setCreated(p)
+                        photos.saved()
                         setConflict(null)
                         setServerErrors({})
                         writeDraft(draftKey, null)
@@ -1235,7 +1284,7 @@ export function GuidedForm({
                         // Photos the first attempt may not have attached go up to it now. Never the
                         // Front when the product has one: Continue fills gaps, it does not replace.
                         const hasFront = p.image_details ? p.image_details.some((d) => d.slot === 'main') : true
-                        const rest = imagesRef.current.filter((i) => i.stage.kind !== 'invalid' && i.stage.kind !== 'done' && !(hasFront && i.slot === 'main'))
+                        const rest = photos.read().images.filter((i) => i.stage.kind !== 'invalid' && i.stage.kind !== 'done' && !(hasFront && i.slot === 'main'))
                         if (rest.length)
                           void uploadAfterSave(p.id, rest).finally(() => setPhase(null))
                       }}
@@ -1396,7 +1445,7 @@ export function GuidedForm({
             {busy === 'next' ? (phaseLabel ?? 'Saving product…') : 'Save and add variants'}
           </Button>
         )}
-        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void onSend()} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
+        <Button className="min-w-44" disabled={isPending || listOnPending} onClick={() => void photos.during(onSend())} aria-describedby={showSendNote ? 'guided-send-note' : undefined} data-testid="guided-send">
           {busy === 'send' ? <Spinner data-icon="inline-start" aria-hidden /> : listOn.length ? <Icon name="spark" size={16} /> : null}
           {sendLabel}
         </Button>
@@ -1452,7 +1501,8 @@ function CriticalNote() {
 
 /**
  * Who made it: the brand's default manufacturer (set once in Brand profile), or this product's
- * own when it differs. With no brand default, the seller can set one there or enter it here.
+ * own when it differs. With no brand default, the seller sets one here for the brand, in a dialog over the
+ * form, or enters it for this product.
  */
 function ManufacturerChoice({
   brandParty,
@@ -1481,10 +1531,19 @@ function ManufacturerChoice({
   onBlur: (k: PartyField) => void
   submitCount: number
 }) {
+  const [settingBrand, setSettingBrand] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const setForBrandRef = useRef<HTMLButtonElement>(null)
   return (
     <section aria-labelledby="g-mfr" className="flex flex-col gap-3">
+      {/* Outside the card that opens it: that card goes away as soon as the brand has a manufacturer. */}
+      <BrandManufacturerDialog
+        open={settingBrand}
+        onClose={() => setSettingBrand(false)}
+        onReturnFocus={() => (setForBrandRef.current ?? headingRef.current)?.focus({ preventScroll: true })}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="g-mfr" className="flex items-center gap-1.5 text-h3 text-ink">
+        <h3 ref={headingRef} tabIndex={-1} id="g-mfr" className="flex items-center gap-1.5 text-h3 text-ink outline-none">
           Manufacturer
           <IconGlyph icon={CONCEPT_ICON.critical} size={14} className="text-attention" />
           <span className="sr-only">({ONLY_YOU})</span>
@@ -1526,10 +1585,8 @@ function ManufacturerChoice({
           </p>
           <div className="flex shrink-0 flex-wrap gap-2">
             {canManageBrand ? (
-              <Button variant="secondary" size="sm" asChild>
-                <Link to="/brand" hash="manufacturer">
-                  Set for the brand
-                </Link>
+              <Button ref={setForBrandRef} variant="secondary" size="sm" onClick={() => setSettingBrand(true)}>
+                Set for the brand
               </Button>
             ) : null}
             <Button size="sm" variant="secondary" onClick={() => onOwn(true)}>

@@ -1,6 +1,6 @@
-/** Images picked for a product that is not saved yet (see ./new-images.tsx). */
+/** Images picked for a product that is not saved yet (see ./new-images.tsx and ./kept-photos.ts). */
 import { newIdempotencyKey } from '@/api/idempotency'
-import { photoSlotOf, validateImageFile, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
+import { imageLabel, photoSlotOf, validateImageFile, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 
 export type PendingStage =
   | { kind: 'invalid'; message: string }
@@ -24,6 +24,12 @@ export interface PendingImage {
   /** Idempotency-Key for the after-save upload; reused when it is retried. */
   multipartKey: string
   stage: PendingStage
+}
+
+/** Where a photo goes: a tile (Front, Back, Close-up, Size chart), or one kind of "More photos". */
+export interface PhotoPlace {
+  slot: ImageSlot
+  role: ImageRole | null
 }
 
 export function newPendingImage(file: File, slot: ImageSlot, role: ImageRole | null = null): PendingImage {
@@ -64,3 +70,20 @@ export function pendingView(img: Pick<PendingImage, 'slot' | 'role'>): string | 
 export function filledViews(images: readonly PendingImage[]): Set<string> {
   return new Set(images.flatMap((i) => (i.stage.kind === 'invalid' ? [] : [pendingView(i)])).filter((v): v is string => !!v))
 }
+
+/** Front, Back, Close-up and Size chart hold one photo each. */
+export const holdsOne = (p: PhotoPlace) => photoSlotOf(p.slot, p.role) !== null
+export const samePlace = (a: PhotoPlace, b: PhotoPlace) => a.slot === b.slot && a.role === b.role
+
+/** A photo by its place and file name: what is remembered of it when the file itself is gone. */
+export interface PhotoRef extends PhotoPlace {
+  name: string
+}
+
+export const photoRef = (img: Pick<PendingImage, 'slot' | 'role' | 'file'>): PhotoRef => ({ slot: img.slot, role: img.role, name: img.file.name })
+/** What a photo is called in a sentence: its tile, or the file's own name under "More photos". */
+export const refName = (r: PhotoRef) => (holdsOne(r) ? imageLabel(r.slot, r.role) : r.name)
+
+/** The remembered photos nobody has added again yet: a tile by its place, another photo by its file name. */
+export const stillLost = (lost: readonly PhotoRef[], images: readonly PendingImage[]): PhotoRef[] =>
+  lost.filter((l) => !images.some((i) => i.stage.kind !== 'invalid' && samePlace(i, l) && (holdsOne(l) || i.file.name === l.name)))

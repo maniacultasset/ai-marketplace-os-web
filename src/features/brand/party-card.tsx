@@ -6,12 +6,13 @@
  * 409 STALE_VERSION: the latest is loaded, the person's draft is kept, and they save again.
  * The save tells `onSaved` the PATCH reply's `affected_listings` (the backend's verdicts).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
 import { isApiError } from '@/api/errors'
 import { Banner, CardHead, LaCard, SourceBadge } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
+import { DialogFooter } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import type { AffectedListing, BrandRole } from '@/features/inbox-groups/model'
@@ -22,6 +23,7 @@ import {
   fromPartyOut,
   partyPlace,
   partyProblems,
+  samePartyDraft,
   toPartyIn,
   type PartyDraft,
   type PartyField,
@@ -67,11 +69,15 @@ const PARTY_COPY: Record<BrandRole, RoleCopy> = {
   },
 }
 
+/** What closing the edit form would lose: nothing, typed text, or a save on its way. */
+export type PartyEdit = 'clean' | 'typed' | 'saving'
+
 export function BrandPartyCard({
   role,
   canEdit,
   onEditingChange,
   onSaved,
+  inDialog,
 }: {
   role: BrandRole
   canEdit: boolean
@@ -82,13 +88,21 @@ export function BrandPartyCard({
    * `affected_listings` (absent when the backend sends none).
    */
   onSaved?: (set: boolean, affected?: AffectedListing[]) => void
+  /**
+   * The fields alone, open at once, for a dialog that has its own title. The dialog closes itself on
+   * `onCancel` and `onSaved`, and `onEdit` tells it what closing would lose. Removing stays on the Brand page.
+   */
+  inDialog?: { onCancel: () => void; onEdit: (edit: PartyEdit) => void }
 }) {
   const copy = PARTY_COPY[role]
   const bodyKey = `default_${role}` as const
   const lower = copy.title.toLocaleLowerCase('en')
   const q = useBrandManufacturer()
   const save = useSaveBrandManufacturer()
-  const [draft, setDraft] = useState<PartyDraft | null>(null)
+  const party = q.data?.data[bodyKey] ?? null
+  /** What the edit started from. */
+  const [base, setBase] = useState<PartyDraft>(() => fromPartyOut(party))
+  const [draft, setDraft] = useState<PartyDraft | null>(inDialog ? base : null)
   const [touched, setTouched] = useState<ReadonlySet<PartyField>>(() => new Set())
   const [submitted, setSubmitted] = useState(0)
   const [serverErrors, setServerErrors] = useState<Partial<Record<PartyField, string>>>({})
@@ -97,16 +111,20 @@ export function BrandPartyCard({
   const [error, setError] = useState<unknown>(null)
   const [formEl, setFormEl] = useState<HTMLElement | null>(null)
   /** The ETag the edit started from: a background refetch must never swap it (silent overwrite). */
-  const [etag, setEtag] = useState<string | null>(null)
+  const [etag, setEtag] = useState<string | null>(inDialog ? (q.data?.etag ?? null) : null)
 
-  const party = q.data?.data[bodyKey] ?? null
   const editing = draft !== null
   const client = draft ? partyProblems(draft) : {}
   const errors: Partial<Record<PartyField, string>> = { ...serverErrors }
   for (const [k, v] of Object.entries(client) as [PartyField, string][]) if (submitted > 0 || touched.has(k)) errors[k] ??= v
 
+  const onEdit = inDialog?.onEdit
+  const edit: PartyEdit = save.isPending ? 'saving' : draft && !samePartyDraft(draft, base) ? 'typed' : 'clean'
+  useEffect(() => onEdit?.(edit), [edit, onEdit])
+
   const start = () => {
     setEtag(q.data?.etag ?? null)
+    setBase(fromPartyOut(party))
     setDraft(fromPartyOut(party))
     setTouched(new Set())
     setSubmitted(0)
@@ -130,7 +148,7 @@ export function BrandPartyCard({
         description: value ? 'Every product uses it unless it sets its own.' : copy.removed,
       })
       setConfirmRemove(false)
-      stop()
+      if (!inDialog) stop()
       onSaved?.(!!value, out.data.affected_listings ?? undefined)
     } catch (err) {
       if (isStaleVersion(err)) {
@@ -173,6 +191,79 @@ export function BrandPartyCard({
     void submit(toPartyIn(draft))
   }
 
+  const buttons = (
+    <>
+      <Button variant="ghost" onClick={inDialog?.onCancel ?? stop} disabled={save.isPending}>
+        Cancel
+      </Button>
+      <Button onClick={onSave} disabled={save.isPending} data-testid={`${role}-save`}>
+        {save.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+        {save.isPending ? 'Saving…' : `Save ${lower}`}
+      </Button>
+    </>
+  )
+  const fields = draft ? (
+    <section ref={setFormEl} aria-label={`Edit ${lower}`} className="flex flex-col gap-4">
+      {stale ? (
+        <Banner tone="attention" role="status" title="Someone changed this while you were editing">
+          The latest is now {party ? <b>{party.legal_name}</b> : 'empty'}. Your changes are kept below. Save again to use them.
+        </Banner>
+      ) : null}
+      <PartyFields
+        id={copy.id}
+        value={draft}
+        onChange={(v) => {
+          setDraft(v)
+          setServerErrors({})
+        }}
+        errors={errors}
+        onBlur={(k) => setTouched((t) => new Set(t).add(k))}
+        submitCount={submitted}
+        disabled={save.isPending}
+      />
+      {error ? (
+        <Banner tone="danger" role="alert" title={`Couldn’t save the ${lower}`}>
+          {isApiError(error) ? error.message : 'Something went wrong. Try again.'}
+          {isApiError(error) ? <ReferenceId id={error.correlationId} className="mt-1" /> : null}
+        </Banner>
+      ) : null}
+      {inDialog ? (
+        <DialogFooter>{buttons}</DialogFooter>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {party && !confirmRemove ? (
+              <Button variant="ghost" size="sm" className="-ml-3 text-danger" onClick={() => setConfirmRemove(true)} disabled={save.isPending}>
+                Remove
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex gap-2">{buttons}</div>
+        </div>
+      )}
+      {confirmRemove ? (
+        <Banner
+          tone="attention"
+          role="alert"
+          title={`Remove the brand ${lower}?`}
+          action={
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(false)} disabled={save.isPending}>
+                Keep it
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => void submit(null)} disabled={save.isPending}>
+                Remove
+              </Button>
+            </div>
+          }
+        >
+          {copy.removeNote}
+        </Banner>
+      ) : null}
+    </section>
+  ) : null
+  if (inDialog) return fields
+
   return (
     <LaCard id={role} data-testid={`brand-${role}-card`} className="scroll-mt-24 md:scroll-mt-4">
       <CardHead
@@ -198,68 +289,7 @@ export function BrandPartyCard({
             Couldn’t load the {lower}.
           </Banner>
         ) : editing ? (
-          <section ref={setFormEl} aria-label={`Edit ${lower}`} className="flex flex-col gap-4">
-            {stale ? (
-              <Banner tone="attention" role="status" title="Someone changed this while you were editing">
-                The latest is now {party ? <b>{party.legal_name}</b> : 'empty'}. Your changes are kept below. Save again to use them.
-              </Banner>
-            ) : null}
-            <PartyFields
-              id={copy.id}
-              value={draft}
-              onChange={(v) => {
-                setDraft(v)
-                setServerErrors({})
-              }}
-              errors={errors}
-              onBlur={(k) => setTouched((t) => new Set(t).add(k))}
-              submitCount={submitted}
-              disabled={save.isPending}
-            />
-            {error ? (
-              <Banner tone="danger" role="alert" title={`Couldn’t save the ${lower}`}>
-                {isApiError(error) ? error.message : 'Something went wrong. Try again.'}
-                {isApiError(error) ? <ReferenceId id={error.correlationId} className="mt-1" /> : null}
-              </Banner>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                {party && !confirmRemove ? (
-                  <Button variant="ghost" size="sm" className="-ml-3 text-danger" onClick={() => setConfirmRemove(true)} disabled={save.isPending}>
-                    Remove
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={stop} disabled={save.isPending}>
-                  Cancel
-                </Button>
-                <Button onClick={onSave} disabled={save.isPending} data-testid={`${role}-save`}>
-                  {save.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-                  {save.isPending ? 'Saving…' : `Save ${lower}`}
-                </Button>
-              </div>
-            </div>
-            {confirmRemove ? (
-              <Banner
-                tone="attention"
-                role="alert"
-                title={`Remove the brand ${lower}?`}
-                action={
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(false)} disabled={save.isPending}>
-                      Keep it
-                    </Button>
-                    <Button variant="danger" size="sm" onClick={() => void submit(null)} disabled={save.isPending}>
-                      Remove
-                    </Button>
-                  </div>
-                }
-              >
-                {copy.removeNote}
-              </Banner>
-            ) : null}
-          </section>
+          fields
         ) : party ? (
           <div className="flex flex-col gap-1 text-small">
             <p className="font-semibold text-ink">{party.legal_name}</p>
