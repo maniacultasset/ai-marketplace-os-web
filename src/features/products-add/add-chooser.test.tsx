@@ -77,7 +77,7 @@ describe('AddChooser', () => {
     expect(chip.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByTestId('list-on-roadmap-myntra')).toBeNull()
     expect(screen.getByTestId('list-on-closed-flipkart')).toBeTruthy()
-    expect(screen.getByText(/Myntra, AJIO, Meesho and Nykaa are on the roadmap\./)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Myntra|on the roadmap\./)
     fireEvent.click(chip)
     for (const id of ['myntra', 'ajio', 'meesho', 'nykaa']) expect(screen.getByTestId(`list-on-roadmap-${id}`).textContent).toContain('On the roadmap')
   })

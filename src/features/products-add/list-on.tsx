@@ -60,12 +60,6 @@ export function useConnectedMarketplaces(): { connected: Marketplace[] | null; e
   return { connected: ADAPTER_MARKETPLACES.filter((m) => q.data.live[m]?.status === 'active'), error: null }
 }
 
-/** "Myntra, AJIO, Meesho and Nykaa": every marketplace the picker shows as on the roadmap. */
-const ROADMAP_NAMES = MARKETPLACES.filter((m) => !m.supported)
-  .map((m) => m.short)
-  .join(', ')
-  .replace(/, ([^,]+)$/, ' and $1')
-
 export function ListOnPicker({
   value,
   onChange,
@@ -165,7 +159,7 @@ export function ListOnPicker({
         ))}
       </div>
       <p className="mt-2 text-caption text-ink-3">
-        Kuinn writes a listing for each marketplace you tick. {ROADMAP_NAMES} are on the roadmap.
+        Kuinn writes a listing for each marketplace you tick.
       </p>
     </fieldset>
   )

@@ -840,6 +840,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
                     return (
                       <tr key={r.key} className="border-t border-line align-top">
                         <td className="px-4 py-2">
+                          <span className="mb-1 block text-caption font-semibold text-ink md:hidden">{[r.colour, r.size].filter(Boolean).join(' · ')}</span>
                           <Input
                             id={`sku-${r.sku}`}
                             name={`sku-${r.sku}`}

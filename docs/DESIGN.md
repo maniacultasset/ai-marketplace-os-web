@@ -421,7 +421,8 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   waitlist API does not exist, so the waitlist cannot capture interest yet. Home (p06) names them on one line, "On the
   roadmap", that links to Marketplaces. On Marketplaces, set-up step 3 and
   `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
-  rows. It opens by itself when one of them is the selected row.
+  rows. It opens by itself when one of them is the selected row. A product shows that line on its Marketplaces tab
+  only, and every "List on" picker shows the same fold as one chip.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the
   only mode with a one-line explanation), "Change in Settings" on p13, Kuinn's confidence when the API returns none,
   and "Live" without `marketplace_state: live`.

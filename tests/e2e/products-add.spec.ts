@@ -226,8 +226,9 @@ test.describe('products table (p07)', () => {
   test('marketplaces outside the API are shown as not supported, never as listed', async ({ page }) => {
     await loginAs(page, USERS.acme.reviewer, '/products')
     const table = page.getByRole('table', { name: 'Products' })
-    // One caption names them; the table has no column for them, so nothing can read as listed.
-    await expect(page.getByText(/Myntra, AJIO, Meesho, Nykaa Fashion: not available yet/)).toBeVisible()
+    // The table has no column for them, so nothing can read as listed, and no line under the filters names them.
+    await expect(table.getByRole('columnheader', { name: /Amazon/ })).toBeVisible()
+    await expect(page.getByText(/not available yet/)).toHaveCount(0)
     await expect(table.getByRole('columnheader', { name: /Myntra/ })).toHaveCount(0)
     await expect(table.getByRole('img', { name: /Myntra: Live/ })).toHaveCount(0)
   })
@@ -334,6 +335,11 @@ test.describe('product detail (p17)', () => {
     await loginAs(page, USERS.acme.reviewer, `/products/${style!.id}`)
     await expect(page.getByTestId('product-sku')).toHaveText(style!.sku)
     for (const l of listings) await expect(page.getByTestId(`marketplace-card-${l.marketplace}`)).toBeVisible()
+    // The four with no adapter wait in one closed line, on the Marketplaces tab only.
+    const fold = page.getByRole('button', { name: /^4 more on the roadmap/ })
+    await expect(fold).toHaveCount(0)
+    await page.getByTestId('tab-marketplaces').click()
+    await fold.click()
     const waitlist = page.getByRole('button', { name: 'Join waitlist' })
     await expect(waitlist).toHaveCount(4)
     await expect(waitlist.first()).toHaveAttribute('aria-disabled', 'true')

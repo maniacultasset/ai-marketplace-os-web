@@ -108,7 +108,13 @@ describe('ListOnPicker: ticked before it is connected', () => {
 
   it('names the roadmap marketplaces as the chips do, never "coming soon"', () => {
     picker(['amazon'], ['amazon'])
-    expect(screen.getByText('Kuinn writes a listing for each marketplace you tick. Myntra, AJIO, Meesho and Nykaa are on the roadmap.')).toBeTruthy()
+    for (const [id, name] of [['myntra', 'Myntra'], ['ajio', 'AJIO'], ['meesho', 'Meesho'], ['nykaa', 'Nykaa']] as const) {
+      const chip = screen.getByTestId(`list-on-roadmap-${id}`).textContent
+      expect(chip).toMatch(new RegExp(`${name}.*On the roadmap`))
+      expect(chip).not.toMatch(/coming soon/i)
+    }
+    // The chips name them, so the line under them does not.
+    expect(screen.getByText('Kuinn writes a listing for each marketplace you tick.')).toBeTruthy()
   })
 })
 

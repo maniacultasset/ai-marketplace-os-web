@@ -221,7 +221,7 @@ export function AddMarketplaceDialog({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <ListOnPicker value={draftable} onChange={choose} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} notes={publishNotes} />
+            <ListOnPicker foldRoadmap value={draftable} onChange={choose} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} notes={publishNotes} />
             <div className="rounded-banner border border-line bg-subtle px-4 py-3 text-small text-ink-2" aria-live="polite">
               {draftable.length === 0 ? (
                 'Choose at least one marketplace.'
