@@ -3,6 +3,7 @@
  * closed, so the policy itself is the first thing on a phone, and opens on a 44px tap.
  */
 import { useState, useSyncExternalStore } from 'react'
+import { Icon } from '@/components/la/icons'
 
 const WIDE = '(min-width: 1024px)'
 
@@ -36,6 +37,7 @@ export function LegalContents({ sections, number }: { sections: readonly { id: s
       >
         <summary className="flex min-h-11 cursor-pointer items-center text-small font-bold text-ink lg:pointer-events-none lg:min-h-0 lg:list-none">
           On this page
+          <Icon name="chev" size={14} className="ml-1 shrink-0 text-ink-3 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150 lg:hidden" />
         </summary>
         <ol className="mt-1 mb-3 flex flex-col text-small lg:mt-3 lg:mb-0 lg:gap-1">
           {sections.map((s, i) => (

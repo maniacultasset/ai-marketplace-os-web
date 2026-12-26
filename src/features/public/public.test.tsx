@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MARKETPLACES } from '@/components/la/marketplace'
 import { HowItWorksDemo } from './how-it-works-demo'
 import { Benefits } from './benefits'
+import { LegalContents } from './legal-contents'
 import { MarketplaceRail } from './marketplace-rail'
 import { advance, checksAt, DRAFT, FINAL, FIX_BEATS, FIX_HEAD, FIX_TAIL, FIXED_TITLE, fixedText, LAST_BEAT, LIMIT, NARRATION, RAIL, SCENES, START } from './how-it-works-script'
 import { DESCRIBES_YOU, HERO_EXAMPLE, heroFindings, heroTitleLength, BENEFITS, MARKET_STATUS, signupChip, STAGE_CHIP, stageOf } from './model'
@@ -270,6 +271,17 @@ describe('how it works demo', () => {
     fireEvent.click(screen.getByTestId('demo-step-fix'))
     expect(screen.getByTestId('demo-narration').textContent).toBe(NARRATION.fix)
     expect(screen.getByTestId('demo-stage').querySelector('.caret-blink')).toBeNull()
+  })
+})
+
+describe('legal pages: On this page', () => {
+  it('has an arrow on the folded line, only below the width where the list is always open', () => {
+    render(<LegalContents sections={[{ id: 'a', title: 'A' }]} number={() => null} />)
+    const summary = document.querySelector('summary')!
+    expect(summary.textContent).toBe('On this page')
+    const arrow = summary.querySelector('svg')!
+    expect(arrow.classList.contains('lg:hidden')).toBe(true)
+    expect(arrow.classList.contains('group-open:rotate-180')).toBe(true)
   })
 })
 
