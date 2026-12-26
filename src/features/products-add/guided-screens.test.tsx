@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
+import { forgetPage } from '@/test/forget-page'
 import type { Marketplace } from './catalog-model'
 import { emptyGuided, toProductCreate, type GuidedValues } from './guided-model'
 import { MOVE_ON_MS } from './use-move-on'
@@ -154,7 +155,10 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  forgetPage()
+})
 
 const FULL: GuidedValues = {
   ...emptyGuided(),

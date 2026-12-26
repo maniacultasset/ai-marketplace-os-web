@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { readUnfinished, writeDraft } from './guided-draft'
 import { emptySizeRow } from '@/features/products/intake-model'
+import { forgetPage } from '@/test/forget-page'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -166,10 +167,13 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  forgetPage()
+})
 
 const JEANS: Partial<GuidedValues> = { title: 'Blue jeans', sku: 'KS-1', category: 'jeans' }
-const keepDraft = (values: Partial<GuidedValues>) => writeDraft('t1', { values: { ...emptyGuided(), ...values }, photos: [], attempts: [] })
+const keepDraft = (values: Partial<GuidedValues>) => writeDraft('t1', { values: { ...emptyGuided(), ...values }, photos: [], attempts: [], id: 'd1' })
 const ticked = (...picked: string[]) => ({ picked, barcodes: {}, again: [] })
 const open = (step?: StepId, listOn: ('amazon' | 'flipkart')[] = ['amazon']) =>
   render(
@@ -183,6 +187,7 @@ const open = (step?: StepId, listOn: ('amazon' | 'flipkart')[] = ['amazon']) =>
 const reload = (step?: StepId) => {
   window.dispatchEvent(new Event('pagehide'))
   cleanup()
+  forgetPage()
   return open(step)
 }
 const press = (id: string) => userEvent.click(screen.getByTestId(id))

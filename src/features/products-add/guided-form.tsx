@@ -4,9 +4,11 @@
  * This file keeps the answers and moves between the screens; what is asked lives in ./steps, and which
  * question sits on which screen in ./guided-steps.ts. What is kept and sent lives beside it:
  * ./use-guided-draft.ts keeps the unsent answers in this browser, per brand; ./use-draft-tab.ts lets one
- * tab write them; ./use-guided-photos.ts holds the photos, which are not kept; ./use-guided-save.ts makes
- * the product once, sends its photos and, on the button that writes, asks for the listings. Once the
- * product exists its answers are locked, and ./saved-status.tsx says what is left.
+ * tab write them; ./use-guided-photos.ts holds the photos, which ./kept-photos.ts keeps in this tab's memory,
+ * so leaving the form and coming back loses nothing (a reload loses them: the browser asks first, and the
+ * form then names the ones to add again); ./use-guided-save.ts makes the product once, sends its photos and,
+ * on the button that writes, asks for the listings. Once the product exists its answers are locked, and
+ * ./saved-status.tsx says what is left.
  *
  * Moving on: Next always works. A screen also moves on by itself, after a short pause that any key or tap
  * stops (./use-move-on.ts), when the person finishes its last open question by choosing or with Enter or
@@ -39,7 +41,7 @@ import { sizeProfileFor } from '@/features/products/size-profile'
 import { packageHasSize, packageHasWeight, suggestHsn } from '@/features/products/seller-fields'
 import { styleFilled } from '@/features/products/style'
 import { tenantName, useMe, useSession } from '@/lib/auth'
-import { useCan } from '@/lib/permissions'
+import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { focusFirstInvalid } from '@/lib/validation'
@@ -55,6 +57,7 @@ import {
   errorOrder,
   foldedForHome,
   formAttrFields,
+  isEmptyGuided,
   isHomeCategory,
   manufacturerGiven,
   needsCard,
@@ -68,8 +71,7 @@ import { allAnswered, canSkip, layoutOf, movesOnByItself, openStep, STEP_TITLE, 
 import { leftToDo } from './left-to-do'
 import { serializeListOn, useConnectedMarketplaces } from './list-on'
 import { NewProductImages } from './new-images'
-import { filledViews, photoRef, refName, stillLost, type PhotoRef } from './new-images-model'
-import { PhotosLeaveGuard } from './photos-leave-guard'
+import { filledViews, photoRef, refName } from './new-images-model'
 import { SavedStatus } from './saved-status'
 import { CheckStep } from './steps/check-step'
 import { LabelStep } from './steps/label-step'
@@ -102,13 +104,14 @@ interface GuidedFormProps {
   onStep?: (step: StepId | null, how: { replace: boolean }) => void
 }
 
-/** Each brand has its own form: a brand switch never carries one brand's answers into another's draft. */
+/** Each brand has its own form: a brand switch never carries one brand's answers or photos into another's draft. */
 export function GuidedForm(props: GuidedFormProps) {
   const { tenantId } = useSession()
-  return <BrandGuidedForm key={tenantId} tenantId={tenantId} {...props} />
+  // Signed out: the page is on its way to sign-in, and a form without a brand would only ask in vain.
+  return tenantId ? <BrandGuidedForm key={tenantId} tenantId={tenantId} {...props} /> : null
 }
 
-function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps & { tenantId: string | null }) {
+function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps & { tenantId: string }) {
   const { tab, take } = useDraftTab(tenantId)
   /** Raised to open the form again from what the browser keeps: another product, or the draft of the tab before. */
   const [round, setRound] = useState(0)
@@ -142,6 +145,14 @@ function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps &
 /** On a phone every field, list, chip and small button of a screen is at least 44px high (radio dots answer through their label). */
 const TAP = 'max-sm:[&_:is(button,input:not([type=radio],[type=checkbox],[type=file]))]:min-h-11! max-sm:[&_[data-size^=icon]]:min-w-11!'
 
+/**
+ * The bar is one row on the narrowest phones too. Up to 380px the button that saves gets less padding and no
+ * spinner (the line above the bar says what is being saved), so nothing moves when it is pressed; up to 350px
+ * the words are smaller as well. Every button stays 44px.
+ */
+const NARROW_BAR =
+  'max-[380px]:[&_[data-testid=guided-send]]:px-3 max-[380px]:[&:has([data-testid=guided-send])_[data-icon]]:hidden max-[350px]:px-2 max-[350px]:[&_button]:min-w-11 max-[350px]:[&_button]:px-2 max-[350px]:[&_button]:text-small max-[350px]:[&_[data-testid=guided-step]]:px-4 max-[350px]:[&>:first-child]:ml-0'
+
 /** Where focus goes once the screen has rendered. */
 type FocusOn = 'title' | 'wrong'
 
@@ -158,11 +169,12 @@ function GuidedFields({
   onListOn,
   photosFirst = false,
 }: Omit<GuidedFormProps, 'step' | 'onStep'> & {
-  tenantId: string | null
+  tenantId: string
   /** This tab keeps the draft; another tab has it open otherwise. */
   mine: boolean
   /** Keep the draft in this tab from now on. `typed`: something was changed here, and stays. */
   onUseHere: (typed: boolean) => void
+  /** Open the form again from what the browser keeps. The photos of this one are let go before (`photos.kept.drop`). */
   onStartAgain: () => void
   /** Ask about an unfinished product found in this browser: not when the person has just chosen it. */
   offerDraft: boolean
@@ -225,11 +237,10 @@ function GuidedFields({
 
   /* ----------------------------------------------------------------------------- Images */
 
-  const photos = useGuidedPhotos()
-  const { images } = photos
-  /** Photos chosen before a reload: the files are gone, so they are asked for again by name. */
-  const [remembered, setRemembered] = useState<PhotoRef[]>(restored?.photos ?? initial?.photos ?? [])
-  const lost = stillLost(remembered, images)
+  const { userId } = useSession()
+  const photos = useGuidedPhotos({ tenantId, userId, draft: initial, savedWithout: restored?.photos })
+  /** `lost`: chosen before a reload. The files are gone, so they are asked for again by name. */
+  const { images, lost } = photos
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
   // disabled fieldset does nothing).
   const pendingFocus = useRef<FocusOn | null>(null)
@@ -254,7 +265,7 @@ function GuidedFields({
 
   // A save from an earlier visit has no draft: its answers are saved, and another product's draft stays as it is.
   // The answers as typed: `values` leaves "Let Kuinn suggest" out while its switch is still being read.
-  const draft = useGuidedDraft({ tenantId, initial, values: rawValues, photos: [...lost, ...images.map(photoRef)], mine: mine && !restored })
+  const draft = useGuidedDraft({ tenantId, initial, values: rawValues, photos: photos.kept, names: [...lost, ...images.map(photoRef)], mine: mine && !restored })
   const mayWrite = can('listing:generate') && !aiPaused
   const save = useGuidedSave({
     tenantId,
@@ -268,7 +279,6 @@ function GuidedFields({
     restored,
     mine,
     onErrors: showErrors,
-    onLost: setRemembered,
     onFinishedElsewhere: onStartAgain,
   })
   const { saved, conflict, formError, busy } = save
@@ -538,6 +548,7 @@ function GuidedFields({
   }
   const startNew = () => {
     save.letGo()
+    photos.kept.drop()
     onStartAgain()
   }
   const writeLabel = `Write my ${listOn.length > 1 ? 'listings' : 'listing'}`
@@ -613,6 +624,12 @@ function GuidedFields({
     setChange({ step: row.step, group: row.group ?? null })
     if (row.group === 'sku') setSkuOpened(true)
     onStep(row.step, { replace: false })
+  }
+  const goToPhotos = () => {
+    byItself.current = false
+    // From the last screen it is a change like any other: Next comes back here.
+    if (step === 'check') setChange({ step: 'photos', group: null })
+    onStep('photos', { replace: false })
   }
   const move = useMoveOn(() => void leaveFor(nextStep, 'moved'))
   // The browser's Back is no key and no tap here, so the screen itself stops the pause.
@@ -741,7 +758,7 @@ function GuidedFields({
     price: () => <PriceStep f={f} />,
     label: () => <LabelStep f={f} />,
     sizes: () => <SizesStep f={f} other={{ text: otherSize, onText: setOtherSize }} onMoreSizes={onPress(onVariants)} cannotSave={cannotSave} />,
-    pack: () => <PackStep f={f} maker={{ state: brand.isPending ? 'pending' : brand.error ? 'error' : 'ready', party: brandParty, retry: () => void brand.refetch() }} />,
+    pack: () => <PackStep f={f} maker={{ state: brand.isPending ? 'pending' : brand.error ? 'error' : 'ready', party: brandParty, retry: () => void brand.refetch(), canSet: can(OP_ACTION['PATCH /brand-profile']) }} />,
     check: () => (
       <CheckStep
         onOpen={open}
@@ -801,7 +818,18 @@ function GuidedFields({
               title="This product is open in another tab"
               data-testid="other-tab"
               action={
-                <Button type="button" variant="secondary" size="sm" onClick={() => onUseHere(rawValues !== firstValues || images.length > 0)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="max-sm:min-h-11!"
+                  onClick={() => {
+                    const typed = rawValues !== firstValues || images.length > 0
+                    // It opens again from the draft as it is now, with the names of the photos chosen in the other tab.
+                    if (!typed) photos.kept.drop()
+                    onUseHere(typed)
+                  }}
+                >
                   Use this tab
                 </Button>
               }
@@ -817,16 +845,17 @@ function GuidedFields({
               data-testid="unfinished-draft"
               action={
                 <>
-                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11" onClick={() => setOffer(false)}>
+                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11!" onClick={() => setOffer(false)}>
                     Continue
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="max-sm:min-h-11"
+                    className="max-sm:min-h-11!"
                     onClick={() => {
                       draft.forget()
+                      photos.kept.drop()
                       onStartAgain()
                     }}
                   >
@@ -841,8 +870,27 @@ function GuidedFields({
             </Banner>
           ) : null}
           {!saved && !offered && lost.length && mine && (step === 'photos' || step === 'check' || visit.seen.length === 1) ? (
-            <Banner tone="info" role="status" title="Add your photos again" data-testid="photos-again">
-              Photos are not kept when the page closes. You had chosen: {lost.map(refName).join(', ')}.
+            <Banner
+              tone="info"
+              role="status"
+              title="Add your photos again"
+              data-testid="photos-again"
+              action={
+                <>
+                  {step !== 'photos' && openStep('photos', { ...answers, steps, saved: false }) === 'photos' ? (
+                    <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11!" onClick={goToPhotos}>
+                      Go to photos
+                    </Button>
+                  ) : null}
+                  <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11!" onClick={() => photos.kept.setLost([])}>
+                    I don’t need them
+                  </Button>
+                </>
+              }
+            >
+              <span className="[overflow-wrap:anywhere]">
+                Photos are lost when the page reloads or closes, or when you sign out.{isEmptyGuided(values) ? '' : ' Your answers are still here.'} You had chosen: {lost.map(refName).join(', ')}.
+              </span>
             </Banner>
           ) : null}
           {conflict && !saved ? (
@@ -930,7 +978,7 @@ function GuidedFields({
             </div>
           </div>
 
-          <div data-slot="footer-bar" className="sticky bottom-0 z-20 flex items-center justify-end gap-1 border-t max-[350px]:flex-wrap border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-card sm:px-6">
+          <div data-slot="footer-bar" className={cn('sticky bottom-0 z-20 flex items-center justify-end gap-1 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-card sm:px-6', NARROW_BAR)}>
             {step === 'check' && bar.done ? (
               <>
                 <Button type="button" variant="ghost" size="lg" className="mr-auto -ml-3 px-3" onClick={startNew} data-testid="start-new-product">
@@ -987,7 +1035,6 @@ function GuidedFields({
           </div>
         </section>
       </div>
-      <PhotosLeaveGuard atRisk={() => !save.isSaved() && photos.current().length > 0} />
     </div>
   )
 }

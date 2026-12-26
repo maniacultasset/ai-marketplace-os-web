@@ -63,7 +63,7 @@ afterEach(cleanup)
 
 const KEPT: Partial<GuidedValues> = { title: 'Blue tee', sku: 'T-1', category: 'tshirts', gender: 'women', pkg: { ...emptyGuided().pkg, length: '30', breadth: '25', height: '4', weight: '650' } }
 function open(step: StepId, photosFirst = true) {
-  writeDraft('t1', { values: { ...emptyGuided(), ...KEPT }, photos: [], attempts: [] })
+  writeDraft('t1', { values: { ...emptyGuided(), ...KEPT }, photos: [], attempts: [], id: 'd1' })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>

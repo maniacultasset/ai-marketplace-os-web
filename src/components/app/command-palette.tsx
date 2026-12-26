@@ -13,6 +13,7 @@ import {
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { logout, switchTenant, useMe } from '@/lib/auth'
 import { useNavItems } from '@/lib/nav'
+import { isShortcut } from '@/lib/shortcut'
 import { NavIcon } from './nav-icon'
 
 const Ctx = createContext<{ open: boolean; setOpen: (v: boolean) => void } | null>(null)
@@ -27,7 +28,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (isShortcut(e, 'k')) {
         e.preventDefault()
         setOpen((v) => !v)
       }

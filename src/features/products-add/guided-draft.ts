@@ -3,12 +3,13 @@
  *
  * - The draft (`la.guided-draft.<brand>`): the answers of a product that is not saved yet. Its key and
  *   `{ values, savedAt }` never change, so a draft from an older or newer form always opens. Newer facts sit
- *   beside `values`, where an older form does not look.
+ *   beside `values`, where an older form does not look. Its `id` ties the photos in this tab's memory to it.
  * - The unfinished save (`la.guided-saved.<brand>`): the product exists, but photos, sizes or its listing do not yet.
  *   It is written the moment the server answers, before anything else is sent, so a reload never makes a
  *   second product. It keeps the request key of each listing asked for, so asking again is not paid twice.
  *
- * Photos are files and cannot be kept: only their places and names are, to ask for them again.
+ * Photos are files and cannot be kept here (./kept-photos.ts holds them while the page is open): only their
+ * places and names are, to ask for them again.
  */
 import { OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
 import type { Marketplace, Product } from './catalog-model'
@@ -39,6 +40,8 @@ export interface SaveAttempt {
 export interface GuidedDraft {
   values: GuidedValues
   savedAt: string
+  /** Which draft this is, so photos chosen for it never join another one. */
+  id: string
   /** Photos that were chosen; the files are gone after a reload. */
   photos: PhotoRef[]
   attempts: SaveAttempt[]
@@ -113,7 +116,8 @@ export function readDraft(tenantId: string | null): GuidedDraft | null {
   const d = read(draftKey(tenantId))
   const values = answers(d?.values)
   if (!d || !values || typeof d.savedAt !== 'string' || !d.savedAt) return null
-  return { values, savedAt: d.savedAt, photos: list(d.photos), attempts: list(d.attempts) }
+  // A draft from before it had an id goes by the time it was kept.
+  return { values, savedAt: d.savedAt, id: typeof d.id === 'string' && d.id ? d.id : d.savedAt, photos: list(d.photos), attempts: list(d.attempts) }
 }
 
 /** Keep the draft, or remove it when it holds nothing. Returns when it was kept, or null. */

@@ -42,17 +42,17 @@ export function SavedStatus({
         </Link>
       </p>
       {onPhotos ? (
-        <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={onPhotos}>
+        <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11!" onClick={onPhotos}>
           Go to photos
         </Button>
       ) : null}
       {onSizes ? (
-        <Button type="button" variant="secondary" size="sm" className={cn('mt-2 max-sm:min-h-11', onPhotos && 'ml-2')} onClick={onSizes} data-testid="saved-sizes">
+        <Button type="button" variant="secondary" size="sm" className={cn('mt-2 max-sm:min-h-11!', onPhotos && 'ml-2')} onClick={onSizes} data-testid="saved-sizes">
           Add sizes and colours
         </Button>
       ) : null}
       {onWriteAnyway ? (
-        <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11" onClick={onWriteAnyway} data-testid="write-anyway">
+        <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11!" onClick={onWriteAnyway} data-testid="write-anyway">
           Write anyway
         </Button>
       ) : null}

@@ -1,4 +1,4 @@
-/** Photos picked for a product that is not saved yet (see ./new-images.tsx and ./use-guided-photos.ts). */
+/** Photos picked for a product that is not saved yet (see ./new-images.tsx, ./kept-photos.ts and ./use-guided-photos.ts). */
 import { describeError, isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { IMAGE_FILES_LINE, imageLabel, photoSlotOf, validateImageFile, type ImageRole, type ImageSlot, type Marketplace } from '@/features/analytics-images/images/report'
@@ -97,7 +97,7 @@ export function leftOutLines(left: readonly LeftOutFile[]): string[] {
 /**
  * The photos after adding `added`: a new photo in a tile replaces the tile's old one, "More photos" keep
  * adding. Only checked files come here, so a bad file never pushes a good photo out. `dropped` are the
- * replaced ones (their preview URLs are revoked by the caller).
+ * replaced ones.
  */
 export function placePending(list: readonly PendingImage[], added: readonly PendingImage[]): { next: PendingImage[]; dropped: PendingImage[] } {
   const dropped = list.filter((old) => holdsOne(old) && added.some((a) => samePlace(a, old)))

@@ -60,15 +60,18 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
         onClick={onSelect}
         data-testid={`route-${def.id}`}
         className={cn(
-          'focus-ring tactile flex cursor-pointer flex-col rounded-card border p-5 text-left',
+          // On a phone the icon stands beside the words, so all three ways and "Sell on" clear the bar below.
+          'focus-ring tactile flex cursor-pointer rounded-card border p-5 text-left max-sm:gap-4 max-sm:p-4 sm:flex-col',
           selected
             ? 'border-brand bg-brand-bg/40 shadow-selected-inset'
             : 'lift border-line bg-surface shadow-raised-md hover:border-line-strong active:shadow-pressed',
         )}
       >
         <IconTile icon={def.icon} size="lg" tone={selected ? 'brand' : 'neutral'} />
-        <h3 className="mt-3 text-h3 text-ink">{def.title}</h3>
-        <p className="mt-1 text-small text-ink-2">{def.body}</p>
+        <div className="min-w-0">
+          <h3 className="text-h3 text-ink sm:mt-3">{def.title}</h3>
+          <p className="mt-1 text-small text-ink-2">{def.body}</p>
+        </div>
       </button>
       {selected ? (
         <p id={ruleId} className="px-1 pt-2 text-caption text-ink-2" data-testid="route-sku-rule">
@@ -126,7 +129,7 @@ export function AddChooser() {
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }
       >
-        <Button onClick={go} disabled={loadingMarketplaces} data-testid="add-continue">
+        <Button className="max-sm:min-h-11!" onClick={go} disabled={loadingMarketplaces} data-testid="add-continue">
           Continue
         </Button>
       </FooterBar>

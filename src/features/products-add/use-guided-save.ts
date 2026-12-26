@@ -136,7 +136,6 @@ export function useGuidedSave({
   restored,
   mine,
   onErrors,
-  onLost,
   onFinishedElsewhere,
 }: {
   tenantId: string | null
@@ -147,15 +146,13 @@ export function useGuidedSave({
   mayWrite: boolean
   photos: GuidedPhotos
   /** Photos remembered from before a reload, not added again yet. */
-  lost: PhotoRef[]
+  lost: readonly PhotoRef[]
   draft: DraftKeeper
   /** A save this form did not finish on an earlier visit. */
   restored: UnfinishedSave | null
   mine: boolean
   /** Show these on their fields and go to the first one. */
   onErrors: (errors: GuidedErrors) => void
-  /** Reading the restored save again showed which photos the product still misses. */
-  onLost: (photos: PhotoRef[]) => void
   /** Nothing of the restored save is left, or its product is gone: start with an empty form. */
   onFinishedElsewhere: () => void
 }) {
@@ -190,6 +187,11 @@ export function useGuidedSave({
 
   const photoPhase = (done: number, total: number) => setPhase({ kind: 'images', done, total })
   const photosLeft = (): PhotoRef[] => photos.current().filter((i) => i.stage.kind !== 'done').map(photoRef)
+  /** The product exists: its photos go up, and what is left is noted here too, for a form that closed meanwhile. */
+  const sendPhotos = async (id: string, how: { keepFront?: boolean } = {}) => {
+    await photos.join(id, { ...how, onProgress: photoPhase })
+    keep({ ...savedRef.current!, photos: [...photos.kept.read().lost, ...photosLeft()] })
+  }
 
   // A photo that went up on its own Try again, was added again or was taken away is no longer left.
   const lostKey = JSON.stringify(lost)
@@ -284,7 +286,8 @@ export function useGuidedSave({
       const { has, ...rest } = now
       const next: UnfinishedSave = { ...rest, photos: restored.photos.filter((p) => !(holdsOne(p) && (has ?? []).some((d) => samePlace(p, { slot: d.slot, role: d.role ?? null })))) }
       keep(next)
-      onLost(next.photos)
+      // Reading it again showed which photos the product still misses.
+      photos.kept.setLost(next.photos)
       if (!next.photos.length && !next.writes.length && !next.sizes) return onFinishedElsewhere()
       setRechecking(false)
       // Sizes that were being added when the page went away: only looked at, so nothing is sent or paid.
@@ -382,7 +385,7 @@ export function useGuidedSave({
       keep({ product: asSaved(p), values, photos: photosLeft(), asked: writes.length > 0, writes, sizes: newSizesLeft(sizes) })
       draft.forget()
       setConflict(null)
-      await photos.join(p.id, { onProgress: photoPhase })
+      await sendPhotos(p.id)
       return savedRef.current
     } catch (err) {
       if (isApiError(err) && err.status !== 0) draft.dropAttempt(attempt)
@@ -438,7 +441,8 @@ export function useGuidedSave({
     running.current = true
     setBusy(kind)
     try {
-      return await work()
+      // It goes on when the form closes, and still needs to know which photos went up.
+      return await photos.kept.during(work())
     } finally {
       running.current = false
       setBusy(null)
@@ -476,7 +480,7 @@ export function useGuidedSave({
         if (!s) return null
         if (was) {
           // Pressed again after the save: the photos that failed go first, so the listing can use them.
-          await photos.join(s.product.id, { onProgress: photoPhase })
+          await sendPhotos(s.product.id)
           // Saved without asking for a listing: with sizes left, this press is for them only.
           const writes = !was.asked && was.product.category && !sizesOpen(was.sizes) ? newWrites() : []
           if (writes.length) keep({ ...savedRef.current!, asked: true, writes })
@@ -508,7 +512,7 @@ export function useGuidedSave({
         setFormError(null)
         keep({ product: asSaved(p), values, photos: photosLeft(), asked: false, writes: [], sizes: newSizesLeft(sizesOf(values)) })
         draft.forget()
-        await photos.join(p.id, { keepFront: hasFront, onProgress: photoPhase })
+        await sendPhotos(p.id, { keepFront: hasFront })
         await addSizes(false)
         return outcome([])
       }),

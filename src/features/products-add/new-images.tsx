@@ -8,7 +8,8 @@
  * The Front image goes straight to the store under a minted product id (`stageImageForNewProduct`)
  * and is attached in the same POST /products. Other images wait in the browser and upload right
  * after the save (`uploadImage`), because the backend can attach only one image before the
- * product exists. Files are never kept in the draft, and the section says so.
+ * product exists. Files are never in the browser's draft: they stay in this tab's memory until the
+ * product is saved (./kept-photos.ts), a reload loses them, and the section says so.
  *
  * A file that is not added never takes a tile: a line under the tiles names it and says why.
  */
@@ -218,7 +219,7 @@ export function NewProductImages({
       </Collapsible>
 
       <p className="text-caption text-ink-3" data-testid="photo-rules">
-        {photoRulesText(sellOn ?? [])} Photos are not kept if you leave before saving.
+        {photoRulesText(sellOn ?? [])} Photos stay while Kuinn is open in this tab. If you reload or close it before saving, add them again.
       </p>
     </div>
   )

@@ -1,20 +1,23 @@
 /**
- * The photos of the add form: chosen, checked, sent. They live in memory only, never in the draft.
+ * The photos of the add form: chosen, checked, sent. They live in this tab's memory (./kept-photos.ts), so
+ * leaving the form keeps them; the draft holds only their names.
  *
  * - A file is read before it takes its place, so a bad one never pushes a good photo out; it is named in
  *   `leftOut` instead (./new-images-model.ts `sortFiles`).
  * - Before the save, the Front goes to the store under a minted product id (`stageImageForNewProduct`)
- *   and the others wait. A slow store never holds the save: past `PHOTO_READY_LIMIT_MS` the Front waits too.
+ *   and the others wait. A slow store never holds the save: past `PHOTO_READY_LIMIT_MS` the Front waits too,
+ *   and so does one whose form was closed before it was read.
  * - After the save (`join`) every photo that is not attached goes up, one by one, each with a time limit.
  *   What fails stays in `images`, with its reason and a retry.
  */
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
 import { useKeys } from '@/lib/query-keys'
+import { useKeptPhotos } from './kept-photos'
 import { holdsOne, newPendingImage, PhotoTooSlow, placePending, samePlace, sortFiles, type LeftOutFile, type PendingImage } from './new-images-model'
 
 /** How long the save waits for photos still being read or sent to the store. */
@@ -43,30 +46,20 @@ async function sendPhoto(img: PendingImage, productId: string): Promise<void> {
   }
 }
 
-export function useGuidedPhotos() {
+export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   const qc = useQueryClient()
   const keys = useKeys()
-  const [images, setState] = useState<PendingImage[]>([])
-  const list = useRef<PendingImage[]>([])
+  const { photos: kept, images, lost } = useKeptPhotos(from)
+  const { patch, staging } = kept
+  const current = () => kept.read().images
   const [leftOut, setLeftOut] = useState<LeftOutFile[]>([])
   const [reading, setReading] = useState(0)
   /** The product these photos belong to, once it is saved. */
   const productId = useRef<string | null>(null)
   /** Picks are read one after the other, so the last one chosen for a tile is the one that stays. */
   const picks = useRef<Promise<void>>(Promise.resolve())
-  const staging = useRef(new Map<string, Promise<void>>())
 
-  const update = (fn: (l: PendingImage[]) => PendingImage[]) => {
-    list.current = fn(list.current)
-    setState(list.current)
-  }
-  const patch = (localId: string, next: Partial<PendingImage>) => update((l) => l.map((i) => (i.localId === localId ? { ...i, ...next } : i)))
-  const stageOf = (localId: string) => list.current.find((i) => i.localId === localId)?.stage.kind
-
-  useEffect(() => {
-    const ref = list
-    return () => ref.current.forEach((i) => URL.revokeObjectURL(i.previewUrl))
-  }, [])
+  const stageOf = (localId: string) => current().find((i) => i.localId === localId)?.stage.kind
 
   const stage = (img: PendingImage) => {
     patch(img.localId, { stage: { kind: 'staging' } })
@@ -79,13 +72,14 @@ export function useGuidedPhotos() {
       // No signed upload here (for example no CORS on the bucket): it uploads after the save instead.
       .catch((error: unknown) => settle(error instanceof StageUnavailable ? { kind: 'queued' } : { kind: 'failed', error }))
       .finally(() => {
-        if (staging.current.get(img.localId) === run) staging.current.delete(img.localId)
+        if (staging.get(img.localId) === run) staging.delete(img.localId)
       })
-    staging.current.set(img.localId, run)
+    staging.set(img.localId, run)
   }
 
-  /** Send photos to the saved product, one by one. Returns how many failed. */
-  const send = async (id: string, photos: readonly PendingImage[], onProgress?: SendProgress): Promise<number> => {
+  /** Send photos to the saved product, one by one, also when the form closes meanwhile. Returns how many failed. */
+  const send = (id: string, photos: readonly PendingImage[], onProgress?: SendProgress) => kept.during(sendAll(id, photos, onProgress))
+  const sendAll = async (id: string, photos: readonly PendingImage[], onProgress?: SendProgress): Promise<number> => {
     let failed = 0
     for (const [done, img] of photos.entries()) {
       onProgress?.(done, photos.length)
@@ -105,41 +99,41 @@ export function useGuidedPhotos() {
   const add = (files: File[], slot: ImageSlot, role: ImageRole | null = null): Promise<void> => {
     const place = { slot, role: slot === 'secondary' ? role : null }
     setReading((n) => n + 1)
+    const pick = newIdempotencyKey()
     const run = picks.current
       .then(async () => {
-        const { take, left } = sortFiles(list.current, files, place)
+        const { take, left } = sortFiles(current(), files, place)
         const good: File[] = []
         for (const file of take) {
           const problem = await checkImageReadable(file)
           if (problem) left.push({ ...place, name: file.name, reason: problem })
           else good.push(file)
         }
+        // Signed out or started again meanwhile: they belong to nothing any more.
+        if (kept.isDropped()) return
         const here = (f: LeftOutFile) => (holdsOne(place) ? samePlace(f, place) : !holdsOne(f))
         setLeftOut((l) => [...l.filter((f) => !here(f)), ...left])
         const added = good.map((f) => newPendingImage(f, place.slot, place.role))
-        update((l) => {
-          const { next, dropped } = placePending(l, added)
-          for (const gone of dropped) URL.revokeObjectURL(gone.previewUrl)
-          return next
-        })
+        kept.update((l) => placePending(l, added).next)
         // Already saved: they go straight to the product.
         if (productId.current) void send(productId.current, added)
-        else for (const a of added) if (a.slot === 'main') stage(a)
+        // The form closed meanwhile: it waits, and goes up after the save like the others.
+        else if (kept.isShown()) for (const a of added) if (a.slot === 'main') stage(a)
       })
-      .finally(() => setReading((n) => n - 1))
+      .finally(() => {
+        setReading((n) => n - 1)
+        staging.delete(pick)
+      })
     picks.current = run.catch(() => undefined)
+    // Also for a save from the form opened again meanwhile.
+    staging.set(pick, picks.current)
     return run
   }
 
-  const remove = (localId: string) =>
-    update((l) => {
-      const gone = l.find((i) => i.localId === localId)
-      if (gone) URL.revokeObjectURL(gone.previewUrl)
-      return l.filter((i) => i.localId !== localId)
-    })
+  const remove = (localId: string) => kept.update((l) => l.filter((i) => i.localId !== localId))
 
   const retry = (localId: string) => {
-    const img = list.current.find((i) => i.localId === localId)
+    const img = current().find((i) => i.localId === localId)
     if (!img) return
     if (productId.current) void send(productId.current, [img])
     else if (img.slot === 'main') stage(img)
@@ -148,36 +142,45 @@ export function useGuidedPhotos() {
 
   /** Before the save: wait for photos being read or staged, but never longer than the limit. */
   const ready = async (limitMs = PHOTO_READY_LIMIT_MS): Promise<void> => {
-    await within(picks.current.then(() => Promise.all(staging.current.values())), limitMs)
-    for (const i of list.current) if (i.stage.kind === 'staging') patch(i.localId, { stage: { kind: 'queued' } })
+    const settled = async () => {
+      // A photo that was read goes to the store next, so look again until nothing is on its way.
+      while (staging.size) await Promise.all(staging.values())
+    }
+    await within(settled(), limitMs)
+    for (const i of current()) {
+      if (i.stage.kind !== 'staging') continue
+      staging.delete(i.localId)
+      patch(i.localId, { stage: { kind: 'queued' } })
+    }
   }
 
   /** The Front in the store, for the create to attach. */
   const staged = () => {
-    const front = list.current.find((i) => i.slot === 'main' && i.stage.kind === 'staged')
+    const front = current().find((i) => i.slot === 'main' && i.stage.kind === 'staged')
     return front && front.stage.kind === 'staged' ? { id: front.stage.productId, images: [{ storage_key: front.stage.storageKey, slot: front.slot }] } : undefined
   }
 
   /** The create could not attach the staged Front: it goes up with the others after the save. */
   const unstage = () => {
-    for (const i of list.current) if (i.stage.kind === 'staged') patch(i.localId, { stage: { kind: 'queued' } })
+    for (const i of current()) if (i.stage.kind === 'staged') patch(i.localId, { stage: { kind: 'queued' } })
   }
 
   /** From now on the photos belong to this product: `add` and `retry` send them straight to it. */
   const belongTo = (id: string) => {
     productId.current = id
+    kept.saved()
   }
 
   /** The product exists: what the create attached is done, the rest goes up now. Returns how many failed. */
   const join = (id: string, { keepFront = false, onProgress }: { keepFront?: boolean; onProgress?: SendProgress } = {}): Promise<number> => {
     belongTo(id)
-    for (const i of list.current) if (i.stage.kind === 'staged' && i.stage.productId === id) patch(i.localId, { stage: { kind: 'done' } })
+    for (const i of current()) if (i.stage.kind === 'staged' && i.stage.productId === id) patch(i.localId, { stage: { kind: 'done' } })
     // The product has a Front already: "Continue with it" fills gaps, it never replaces.
-    if (keepFront) for (const i of list.current.filter((x) => x.slot === 'main' && x.stage.kind !== 'done')) remove(i.localId)
-    return send(id, list.current.filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), onProgress)
+    if (keepFront) for (const i of current().filter((x) => x.slot === 'main' && x.stage.kind !== 'done')) remove(i.localId)
+    return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), onProgress)
   }
 
-  return { images, leftOut, reading: reading > 0, current: () => list.current, add, remove, retry, ready, staged, unstage, belongTo, join }
+  return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join }
 }
 
 export type GuidedPhotos = ReturnType<typeof useGuidedPhotos>

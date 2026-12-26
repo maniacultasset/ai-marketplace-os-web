@@ -7,6 +7,7 @@ import { ApiError } from '@/api/errors'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { UploadInput } from '@/features/analytics-images/images/upload'
 import { fakeLocks } from '@/test/fake-locks'
+import { forgetPage } from '@/test/forget-page'
 import { readDraft, readUnfinished, writeDraft, writeUnfinished, type SaveAttempt, type UnfinishedSave } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
@@ -108,11 +109,12 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  forgetPage()
   Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
 })
 
 const JEANS: Partial<GuidedValues> = { title: 'Blue jeans', sku: 'KS-1', category: 'tshirts' }
-const keepDraft = (values: Partial<GuidedValues>, attempts: SaveAttempt[] = []) => writeDraft(s.tenant, { values: { ...emptyGuided(), ...values }, photos: [], attempts })
+const keepDraft = (values: Partial<GuidedValues>, attempts: SaveAttempt[] = []) => writeDraft(s.tenant, { values: { ...emptyGuided(), ...values }, photos: [], attempts, id: 'd1' })
 const ui = (step?: StepId, listOn: ('amazon' | 'flipkart')[] = ['amazon']) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <TooltipProvider>
@@ -125,6 +127,7 @@ const open = (...a: Parameters<typeof ui>) => render(ui(...a))
 const reload = (...a: Parameters<typeof ui>) => {
   window.dispatchEvent(new Event('pagehide'))
   cleanup()
+  forgetPage()
   return open(...a)
 }
 const jpg = (name: string) => new File([name], name, { type: 'image/jpeg', lastModified: 1 })
@@ -204,6 +207,23 @@ describe('the answers are kept while they are typed', () => {
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')!.values.title).toBe('First tab and second')
     expect(await inFirst.findByTestId('other-tab')).toBeTruthy()
+  })
+
+  it('a tab that takes the product back keeps what it shows, also when nothing was changed there since', async () => {
+    Object.defineProperty(navigator, 'locks', { value: fakeLocks(), configurable: true })
+    const first = open()
+    const inFirst = within(first.container)
+    await userEvent.type(await inFirst.findByRole('textbox', { name: 'Name' }), 'First tab')
+    window.dispatchEvent(new Event('pagehide'))
+    const second = open()
+    const inSecond = within(second.container)
+    await userEvent.click(await inSecond.findByRole('button', { name: 'Use this tab' }))
+    await inFirst.findByTestId('other-tab')
+    // What the other tab does with the one draft of this brand: here it empties it.
+    localStorage.removeItem('la.guided-draft.t1')
+    await userEvent.click(inFirst.getByRole('button', { name: 'Use this tab' }))
+    await waitFor(() => expect(inFirst.queryByTestId('other-tab')).toBeNull())
+    await waitFor(() => expect(readDraft('t1')?.values.title).toBe('First tab'), { timeout: 2000 })
   })
 })
 

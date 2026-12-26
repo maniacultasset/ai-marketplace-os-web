@@ -33,12 +33,13 @@ const FULL: GuidedValues = {
 describe('the draft', () => {
   it('opens a draft from the form that is live today with every value', () => {
     localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z' }))
-    expect(readDraft('t1')).toEqual({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z', photos: [], attempts: [] })
+    // It has no id: the time it was kept stands for it.
+    expect(readDraft('t1')).toEqual({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z', id: '2026-12-24T10:00:00.000Z', photos: [], attempts: [] })
   })
 
   it('is read by the older form too, with newer facts beside the old values', () => {
     const newer = { ...FULL, sizes: { picked: ['30', '32'], barcodes: { '30': '4006381333931' }, again: [] } }
-    writeDraft('t1', { values: newer, photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [newAttempt(FULL, { id: null, wasFree: true })] })
+    writeDraft('t1', { values: newer, photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [newAttempt(FULL, { id: null, wasFree: true })], id: 'd1' })
     // The reader that shipped before this file, word for word.
     const older = () => {
       const raw = localStorage.getItem('la.guided-draft.t1')
@@ -54,7 +55,7 @@ describe('the draft', () => {
   })
 
   it('stays with its own brand', () => {
-    writeDraft('t1', { values: FULL, photos: [], attempts: [] })
+    writeDraft('t1', { values: FULL, photos: [], attempts: [], id: 'd1' })
     expect(readDraft('t2')).toBeNull()
     expect(draftKey('t1')).toBe('la.guided-draft.t1')
   })
@@ -62,11 +63,11 @@ describe('the draft', () => {
   it('is kept when only the size or weight of the product itself was typed, or only a photo was chosen', () => {
     const item = { ...emptyGuided(), item: { ...emptyGuided().item, length: '12' } }
     expect(isEmptyGuided(item)).toBe(false)
-    expect(writeDraft('t1', { values: item, photos: [], attempts: [] })).not.toBeNull()
+    expect(writeDraft('t1', { values: item, photos: [], attempts: [], id: 'd1' })).not.toBeNull()
     expect(readDraft('t1')!.values.item.length).toBe('12')
-    writeDraft('t1', { values: emptyGuided(), photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [] })
+    writeDraft('t1', { values: emptyGuided(), photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [], id: 'd1' })
     expect(readDraft('t1')!.photos).toHaveLength(1)
-    expect(writeDraft('t1', { values: emptyGuided(), photos: [], attempts: [] })).toBeNull()
+    expect(writeDraft('t1', { values: emptyGuided(), photos: [], attempts: [], id: 'd1' })).toBeNull()
     expect(localStorage.getItem(draftKey('t1'))).toBeNull()
   })
 
@@ -78,7 +79,7 @@ describe('the draft', () => {
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full')
     })
-    expect(writeDraft('t1', { values: FULL, photos: [], attempts: [] })).toBeNull()
+    expect(writeDraft('t1', { values: FULL, photos: [], attempts: [], id: 'd1' })).toBeNull()
     full.mockRestore()
   })
 })

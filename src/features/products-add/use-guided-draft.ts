@@ -1,7 +1,8 @@
 /** Keeps the draft of the add form while it is typed (./guided-draft.ts): a moment after the last change, and at once when the page goes away. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { writeDraft, type GuidedDraft, type SaveAttempt } from './guided-draft'
-import { emptyGuided, type GuidedValues } from './guided-model'
+import { readDraft, writeDraft, type GuidedDraft, type SaveAttempt } from './guided-draft'
+import { emptyGuided, isEmptyGuided, type GuidedValues } from './guided-model'
+import type { KeptPhotos } from './kept-photos'
 import type { PhotoRef } from './new-images-model'
 
 const KEEP_AFTER_MS = 600
@@ -11,36 +12,58 @@ export function useGuidedDraft({
   initial,
   values,
   photos,
+  names,
   mine,
 }: {
   tenantId: string | null
   /** What was read when the form opened. It is not written back until something changes. */
   initial: GuidedDraft | null
   values: GuidedValues
+  /** The photos of this draft: they carry its id, and are told whether the browser holds it. */
+  photos: Pick<KeptPhotos, 'draftId' | 'noteDraft'>
   /** Photos that a reload would lose. */
-  photos: PhotoRef[]
+  names: PhotoRef[]
   /** This tab keeps the draft (./use-draft-tab.ts). */
   mine: boolean
 }) {
-  const [savedAt, setSavedAt] = useState(initial?.savedAt ?? null)
+  const [savedAt, setSavedAt] = useState(initial && !isEmptyGuided(initial.values) ? initial.savedAt : null)
   const attempts = useRef<SaveAttempt[]>(initial?.attempts ?? [])
-  const now = useRef({ values, photos })
+  const now = useRef({ values, photos: names })
   const open = useRef(true)
   const kept = useRef(JSON.stringify([initial?.values ?? emptyGuided(), initial?.photos ?? [], initial?.attempts ?? []]))
+
+  /** Returns when it was kept, or null. */
+  const store = useCallback(
+    (draft: Parameters<typeof writeDraft>[1]) => {
+      const at = writeDraft(tenantId, draft)
+      photos.noteDraft(readDraft(tenantId)?.id === photos.draftId)
+      return at
+    },
+    [tenantId, photos],
+  )
 
   const keep = useCallback(() => {
     if (!mine || !open.current) return
     const text = JSON.stringify([now.current.values, now.current.photos, attempts.current])
     if (text === kept.current) return
     kept.current = text
-    setSavedAt(writeDraft(tenantId, { ...now.current, attempts: attempts.current }))
-  }, [tenantId, mine])
+    const at = store({ ...now.current, id: photos.draftId, attempts: attempts.current })
+    // The time shown speaks of the answers: photos are not kept in the browser.
+    setSavedAt(isEmptyGuided(now.current.values) ? null : at)
+  }, [mine, store, photos])
+
+  // Another tab took the draft over and may have changed it: once it is this tab's again, all it shows is kept anew.
+  const wasMine = useRef(mine)
+  useEffect(() => {
+    if (wasMine.current && !mine) kept.current = ''
+    wasMine.current = mine
+  }, [mine])
 
   useEffect(() => {
-    now.current = { values, photos }
+    now.current = { values, photos: names }
     const t = setTimeout(keep, KEEP_AFTER_MS)
     return () => clearTimeout(t)
-  }, [values, photos, keep])
+  }, [values, names, keep])
 
   // The last words before a reload, a closed tab, Back or a brand switch.
   useEffect(() => {
@@ -67,7 +90,7 @@ export function useGuidedDraft({
     /** The product is saved: nothing is kept from here on. */
     forget: () => {
       open.current = false
-      if (mine) writeDraft(tenantId, null)
+      if (mine) store(null)
       setSavedAt(null)
     },
   }

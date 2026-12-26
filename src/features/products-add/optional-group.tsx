@@ -2,7 +2,7 @@
  * A group of optional fields on the guided form, behind one line that says why it can wait. It opens
  * by itself when it holds a value or an error, or when a chosen marketplace needs one of its fields.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from '@/components/la/icons'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,7 @@ export function OptionalGroup({
   error,
   testId,
   onOpen,
+  lineRef,
   children,
 }: {
   title: string
@@ -25,6 +26,8 @@ export function OptionalGroup({
   testId: string
   /** Told each time it opens or closes, and when it goes away: an open group's questions are on the screen. */
   onOpen?: (open: boolean) => void
+  /** The line itself: it is always there, so focus can go back to it. */
+  lineRef?: Ref<HTMLButtonElement>
   children: ReactNode
 }) {
   // Each new reason opens it. Clearing the last value never closes it on the person typing, and
@@ -48,6 +51,7 @@ export function OptionalGroup({
   return (
     <Collapsible open={open} onOpenChange={(next) => setOpen(next || error)} className="border-t border-line">
       <CollapsibleTrigger
+        ref={lineRef}
         type="button"
         data-testid={testId}
         className="focus-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-2.5 text-left text-small text-ink-2"

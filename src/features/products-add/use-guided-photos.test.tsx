@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
 import type { UploadInput } from '@/features/analytics-images/images/upload'
+import { forgetPage } from '@/test/forget-page'
 
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<object>()), useSession: () => ({ tenantId: 't1', userId: 'u1' }) }))
 const upload = vi.hoisted(() => ({
@@ -16,10 +17,12 @@ const { PHOTO_READY_LIMIT_MS, PHOTO_SEND_LIMIT_MS, useGuidedPhotos } = await imp
 const { photoErrorText } = await import('./new-images-model')
 
 const jpg = (name: string, body = name) => new File([body], name, { type: 'image/jpeg', lastModified: 1 })
-const setup = () =>
-  renderHook(() => useGuidedPhotos(), {
+/** The form on screen. Rendered again after `unmount`, it is the same person coming back to it. */
+const form = () =>
+  renderHook(() => useGuidedPhotos({ tenantId: 't1', userId: 'u1', draft: null }), {
     wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
-  }).result
+  })
+const setup = () => form().result
 const names = (r: ReturnType<typeof setup>) => r.current.images.map((i) => `${i.file.name}:${i.stage.kind}`)
 
 beforeEach(() => {
@@ -37,6 +40,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+  forgetPage()
 })
 
 describe('photos of the add form', () => {
@@ -138,5 +142,53 @@ describe('photos of the add form', () => {
     await act(() => r.current.add([jpg('back.jpg')], 'secondary', 'back'))
     await act(async () => void (await r.current.join('p1', { keepFront: true })))
     expect(upload.send.mock.calls.map(([i]) => i.role)).toEqual(['back'])
+  })
+
+  it('a form closed while a photo is read: the photo is kept, waits for the save, and the save waits for it', async () => {
+    let read: () => void = () => {}
+    vi.stubGlobal('createImageBitmap', () => new Promise((res) => (read = () => res({ width: 10, height: 10, close() {} }))))
+    const first = form()
+    act(() => void first.result.current.add([jpg('front.jpg')], 'main'))
+    await waitFor(() => expect(first.result.current.reading).toBe(true))
+    first.unmount()
+    const again = setup()
+    let ready = false
+    void again.current.ready().then(() => (ready = true))
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(ready).toBe(false)
+    await act(async () => read())
+    await waitFor(() => expect(ready).toBe(true))
+    expect(names(again)).toEqual(['front.jpg:staged'])
+    expect(upload.stage).toHaveBeenCalledTimes(1)
+  })
+
+  it('nothing is sent to the store for a form that is closed: the brand or the person may be another by then', async () => {
+    let read: () => void = () => {}
+    vi.stubGlobal('createImageBitmap', () => new Promise((res) => (read = () => res({ width: 10, height: 10, close() {} }))))
+    const first = form()
+    act(() => void first.result.current.add([jpg('front.jpg')], 'main'))
+    await waitFor(() => expect(first.result.current.reading).toBe(true))
+    first.unmount()
+    await act(async () => read())
+    expect(upload.stage).not.toHaveBeenCalled()
+    const again = setup()
+    expect(names(again)).toEqual(['front.jpg:queued'])
+    await act(async () => void (await again.current.join('p1')))
+    expect(upload.send.mock.calls.map(([i]) => i.file.name)).toEqual(['front.jpg'])
+  })
+
+  it('a sign out while a photo is read holds on to nothing', async () => {
+    let read: () => void = () => {}
+    const made = vi.fn(() => 'blob:x')
+    URL.createObjectURL = made
+    vi.stubGlobal('createImageBitmap', () => new Promise((res) => (read = () => res({ width: 10, height: 10, close() {} }))))
+    const first = form()
+    act(() => void first.result.current.add([jpg('back.jpg')], 'secondary', 'back'))
+    await waitFor(() => expect(first.result.current.reading).toBe(true))
+    first.unmount()
+    forgetPage()
+    await act(async () => read())
+    expect(made).not.toHaveBeenCalled()
+    expect(names(setup())).toEqual([])
   })
 })
