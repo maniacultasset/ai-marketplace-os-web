@@ -169,6 +169,8 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
   const rowH = props.density === 'tall' ? 'h-[68px]' : 'h-12'
   const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original)
   const rows = table.getRowModel().rows
+  // The cards have no header row, so its tick sits above them: only with the same tick column.
+  const selectAll = !isLoading && !error && rows.length > 0 && table.getAllLeafColumns().some((c) => c.id === '__select')
 
   let body: ReactNode
   if (isLoading) {
@@ -258,6 +260,16 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
           <TableBody>{body}</TableBody>
         </Table>
       </div>
+      {props.renderCard && selectAll ? (
+        <label className={cn('flex w-fit items-center gap-2 px-4 text-small text-ink-2 pointer-coarse:min-h-11', xl ? 'xl:hidden' : 'lg:hidden')}>
+          <Checkbox
+            checked={table.getIsAllRowsSelected() ? true : table.getIsSomeRowsSelected() ? 'indeterminate' : false}
+            disabled={!rows.some((r) => r.getCanSelect())}
+            onCheckedChange={(v) => table.toggleAllRowsSelected(!!v)}
+          />
+          {hasMore ? 'Select all loaded' : 'Select all'}
+        </label>
+      ) : null}
       {props.renderCard ? (
         <div className={cn('flex flex-col gap-3', xl ? 'xl:hidden' : 'lg:hidden')} aria-label={props.label} role="list" aria-busy={isLoading || isStale || undefined}>
           {isLoading ? (

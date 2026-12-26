@@ -20,6 +20,7 @@ vi.mock('@/features/inbox/dismiss-issue', () => ({ DismissIssueButton: () => <bu
 const { InboxDetail } = await import('./inbox-detail')
 const { keysFor } = await import('@/lib/query-keys')
 const { listingDetailQuery } = await import('@/features/listings/api')
+const { productQuery } = await import('@/features/products/api')
 const { accountTaskHelp, isAccountReviewTask, issuesByListing, linkedIssues } = await import('@/features/inbox/model')
 
 afterEach(cleanup)
@@ -83,6 +84,11 @@ function show(t: Task, issues: Issue[]) {
       etag: '"l1"',
       data: { id, product_id: product, marketplace: 'amazon', status: 'failed', current_version_id: 'v1', created_at: 'x', updated_at: 'x' } as never,
     })
+  for (const [id, sku, title] of [
+    [PRODUCT, 'KS-1', 'Cotton kurta'],
+    [PRODUCT2, 'KS-2', 'Linen shirt'],
+  ] as const)
+    qc.setQueryData(productQuery(keys, id).queryKey, { id, sku, title, attributes: {}, image_details: [] } as never)
   const item = { kind: 'task' as const, id: t.id, at: t.created_at, task: t }
   return render(
     <QueryClientProvider client={qc}>
@@ -118,6 +124,12 @@ describe('Inbox account tasks', () => {
     expect(screen.getByTestId('account-task-count').textContent).toBe('2 listings')
     const blocks = screen.getAllByTestId('account-task-listing')
     expect(blocks).toHaveLength(2)
+    // Two listings with the same error stay apart by their product, and neither leads.
+    expect(screen.getAllByTestId('account-task-product').map((h) => [h.tagName, h.textContent])).toEqual([
+      ['H4', 'KS-1 · Cotton kurta'],
+      ['H4', 'KS-2 · Linen shirt'],
+    ])
+    expect(screen.getAllByTestId('task-open-listing').map((b) => b.getAttribute('data-variant'))).toEqual(['secondary', 'secondary'])
     const [a, b] = blocks.map((el) => within(el))
     expect(a!.getByTestId('task-open-listing').getAttribute('href')).toBe(`/listings/${LISTING}/review`)
     expect(a!.getByTestId('task-edit-product').getAttribute('href')).toBe(`/products/${PRODUCT}`)
@@ -132,7 +144,14 @@ describe('Inbox account tasks', () => {
     show(task('permission_decision'), [{ ...issue, error_code: 'PERMISSION_DENIED' }])
     expect(screen.getByTestId('account-task-help').textContent).toContain('Amazon Seller Central')
     expect(screen.queryByTestId('task-regenerate')).toBeNull()
-    expect(screen.getByTestId('task-open-listing')).toBeTruthy()
+    expect(screen.getByTestId('task-open-listing').getAttribute('data-variant')).toBe('primary')
+  })
+
+  it('does not repeat the plain sentence as the marketplace’s words: its code stays under support', () => {
+    show(task('marketplace_error_review'), [{ ...issue, plain_message: 'Amazon refused this size.', raw_message: 'Amazon refused this size' }])
+    const error = screen.getByTestId('account-task-error')
+    expect(error.textContent).not.toContain('(unchanged)')
+    expect(within(error).getByTestId('support-details').textContent).toContain('code 90220 · Amazon refused this size')
   })
 
   it('says so when no open error is linked any more', () => {

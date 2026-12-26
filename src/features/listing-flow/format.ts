@@ -102,12 +102,16 @@ const PLAIN_KEY: Readonly<Record<string, string>> = Object.fromEntries(
 /**
  * A mapping or check message with its raw field keys in plain words (prod QA 9 Nov: "6 mapping
  * problems: country_of_origin is required"): a snake_case key, bare or under `attributes.`, takes
- * the product form's label, else attrLabel's. Other words are left as they are.
+ * the product form's label, else attrLabel's. A field the category's template asks for reads as what
+ * to add, never as a "mapping" (the words of `recommendationText` on the health page). Other words
+ * are left as they are.
  */
 export function plainMessage(message: string): string {
-  return withAcronyms(withoutApiText(message))
+  const plain = withAcronyms(withoutApiText(message))
     .replace(/\battributes\.([a-z][a-z0-9_]*)\b/g, (_, key: string) => PLAIN_KEY[key] ?? attrLabel(key))
     .replace(/\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/g, (_, key: string) => PLAIN_KEY[key] ?? attrLabel(key))
+  const asked = /^(.+) is required by the (Amazon|Flipkart) category mapping\.$/.exec(plain)
+  return asked ? `Add the ${asked[1]!.replace(/\b[A-Z](?=[a-z])/g, (c) => c.toLowerCase())}. ${asked[2]} needs it for this category.` : plain
 }
 
 const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)

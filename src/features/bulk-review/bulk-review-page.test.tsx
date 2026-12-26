@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 const s = vi.hoisted(() => ({
   on: true,
   paused: false,
+  more: false,
   profileError: false,
   actions: new Set<string>(['listing:approve', 'listing:publish', 'tenant:read']),
   rows: [] as unknown[],
@@ -46,7 +47,7 @@ vi.mock('@/features/products/catalog-categories', async (orig) => ({
 vi.mock('@/features/listings/api', () => ({
   fetchListingsPage: (filters: unknown) => {
     s.fetched(filters)
-    return Promise.resolve({ data: s.rows, page: { has_more: false, next_cursor: null, limit: 200 } })
+    return Promise.resolve({ data: s.rows, page: { has_more: s.more, next_cursor: s.more ? 'c2' : null, limit: 200 } })
   },
   useReviewListings: () => ({ mutateAsync: s.review, isPending: false }),
   usePublishListings: () => ({ mutateAsync: s.publish, isPending: false }),
@@ -85,6 +86,7 @@ const table = () => screen.getByRole('table', { name: 'Listings to review' })
 beforeEach(() => {
   s.on = true
   s.paused = false
+  s.more = false
   s.profileError = false
   s.catalog = undefined
   s.actions = new Set(['listing:approve', 'listing:publish', 'tenant:read'])
@@ -103,6 +105,26 @@ describe('BulkReviewPage', () => {
     s.on = false
     renderPage()
     expect(screen.getByText('Bulk review is not on for this brand')).toBeTruthy()
+  })
+
+  it('says how many show at a time only when there is a next page', async () => {
+    s.rows = [listing('a')]
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    expect(document.body.textContent).not.toContain('at a time')
+    cleanup()
+    s.more = true
+    renderPage()
+    expect(await screen.findByText('200 shown at a time. Load more for the next 200.')).toBeTruthy()
+  })
+
+  it('a Critical listing says its problems once, in the status', async () => {
+    s.rows = [listing('a', { status: 'blocked', display_state: 'needs_you', needs_you_count: 3, latest_health: { band: 'critical', score: 41, confidence: 'high', coverage: 1, scanned_at: '2026-12-09T09:00:00Z' } })]
+    renderPage()
+    const t = await screen.findByRole('table', { name: 'Listings to review' })
+    await within(t).findByText('Critical')
+    expect(t.textContent).toContain('Needs you · 3 to fix')
+    expect(t.textContent).not.toMatch(/blocks? this listing/)
   })
 
   it('approves only what V1 allows in bulk, and reports each refusal honestly', async () => {

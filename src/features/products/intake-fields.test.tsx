@@ -41,6 +41,17 @@ describe('intake editors', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Fibre 2'))
   })
 
+  it('composition suggests fibres under the box, and "Add fibre" does not open the list', () => {
+    render(<Composition initial={[{ fibre: '', percent: '' }]} />)
+    const fibre = screen.getByLabelText('Fibre 1') as HTMLInputElement
+    fireEvent.click(fibre)
+    fireEvent.click(screen.getByRole('option', { name: 'Viscose' }))
+    expect(fibre.value).toBe('Viscose')
+    fireEvent.click(screen.getByRole('button', { name: /Add fibre/ }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Fibre 2'))
+    expect(screen.queryByRole('option')).toBeNull()
+  })
+
   it('composition never shows a number the seller did not type (KTEST-E2E-01: "100" placeholder read as filled)', () => {
     render(<Composition initial={[{ fibre: 'Cotton', percent: '' }]} />)
     const pct = screen.getByLabelText('Percent of fibre 1') as HTMLInputElement

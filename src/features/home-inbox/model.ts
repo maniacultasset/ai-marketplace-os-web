@@ -284,6 +284,13 @@ export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>)
   return i.severity === 'error' || i.error_code === 'LISTING_NOT_BUYABLE' ? 'live' : 'improves'
 }
 
+/**
+ * The open issue that says buyers cannot buy this listing, if there is one. The marketplace can still
+ * report the listing live, so a page that has the issues must not read as a plain "Live".
+ */
+export const notBuyableIssue = <T extends Pick<Issue, 'status' | 'error_code'>>(issues: readonly T[] | undefined): T | undefined =>
+  issues?.find((i) => i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE')
+
 export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []): Stake {
   if (item.kind === 'issue') return issueStake(item.issue)
   return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
@@ -666,7 +673,9 @@ export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
  * "Next step" for an issue. Only an open issue asks anything of a person; a closed one says
  * plainly that nothing is left, so an auto-fixed issue never reads as "needs you".
  */
-export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & LaneFields, ctx?: FixContext | null): string {
+export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code'>> & LaneFields, ctx?: FixContext | null): string {
+  // Settled on the marketplace, whatever lane the row carries: nothing in Kuinn makes it buyable.
+  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check price, stock and listing issues in Seller Central.'
   const lane = issueLane(i, ctx)
   if (lane) return lane.next
   if (isAutoFix({ status: i.status, resolution: i.resolution })) return 'Nothing. Kuinn fixed this on its own.'
@@ -738,7 +747,8 @@ export function issueClassLine(i: Pick<Issue, 'error_class'>): string {
 
 /** "RS-KS-102-L · Hand Block Print Kurta Set · Whole listing · Color". The product leads when known. */
 export function issueAffects(i: Pick<Issue, 'listing_item_id' | 'field_path'>, product?: { sku: string; title: string }): string {
-  return [product ? `${product.sku} · ${product.title}` : null, i.listing_item_id ? 'One variant' : 'The whole listing', fieldLabel(i.field_path)]
+  const field = fieldLabel(i.field_path)
+  return [product ? `${product.sku} · ${product.title}` : null, i.listing_item_id ? 'One variant' : 'The whole listing', field === 'Listing' ? null : field]
     .filter(Boolean)
     .join(' · ')
 }

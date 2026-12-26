@@ -5,7 +5,7 @@
  */
 import { CardHead, LaCard } from '@/components/la'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { agentLabel, featureLabel, formatCalls, marketplaceLabel, skuLabel, UNTAGGED, type AiSpend } from './model'
+import { agentLabel, featureLabel, formatCalls, marketplaceLabel, skuLabel, type AiSpend } from './model'
 import { Usd } from './usd'
 
 interface Row {
@@ -121,8 +121,8 @@ export function SpendBreakdowns({ spend }: { spend: AiSpend }) {
     })
   return (
     <section aria-label="Breakdowns" className="grid gap-3 lg:grid-cols-2">
-      <BreakdownTable title="By feature" sub={`What the spend was for. ${UNTAGGED}: recorded with no feature.`} rows={features} testId="by-feature" empty="Nothing in this range." />
-      <BreakdownTable title="By marketplace" sub={`Where the listing is sold. ${UNTAGGED}: no marketplace on the call.`} rows={markets} testId="by-marketplace" empty="Nothing in this range." />
+      <BreakdownTable title="By feature" sub="What the spend was for." rows={features} testId="by-feature" empty="Nothing in this range." />
+      <BreakdownTable title="By marketplace" sub="Where the listing is sold." rows={markets} testId="by-marketplace" empty="Nothing in this range." />
       <AgentTable spend={spend} />
       <BreakdownTable title="By SKU" sub="The 50 SKUs with the highest spend; the rest in one line." rows={skus} testId="by-sku" empty="Nothing in this range." />
     </section>

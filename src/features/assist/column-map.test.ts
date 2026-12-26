@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { confirmBody, duplicatePositions, FIELD_CHOICES, fieldChoices, headerText, mappableHeaders, needsAnswer, unanswered, usedColumns, type ColumnMap } from './column-map'
+import { COLUMN_ALIASES, COLUMN_GROUPS } from '@/features/imports/csv-template'
+import { columnFieldLabel, confirmBody, duplicatePositions, FIELD_CHOICES, fieldChoices, headerText, mappableHeaders, needsAnswer, unanswered, usedColumns, type ColumnMap } from './column-map'
 
 const map: Pick<ColumnMap, 'mappings'> = {
   mappings: [
@@ -10,6 +11,28 @@ const map: Pick<ColumnMap, 'mappings'> = {
     { position: 5, header_shown: 'column 5', key: null, method: 'none', confidence: 0, needs_review: true },
   ],
 }
+
+describe('our fields in words', () => {
+  it('names every field a column may fill, each one differently, with no code', () => {
+    const keys = [...fieldChoices({ sheetPhotos: true }), ...COLUMN_GROUPS.filter((g) => g.notStored).flatMap((g) => g.columns).filter((k) => /^[a-z0-9_]+$/.test(k))]
+    const labels = keys.map(columnFieldLabel)
+    for (const l of labels) expect(l).toMatch(/^[A-Z][^_]*$/)
+    expect(new Set(labels).size).toBe(keys.length)
+  })
+
+  it('uses the seller’s names, and plain words for a field it has no name for', () => {
+    expect(['seller_sku', 'mrp', 'wash_care', 'main_image', 'identifier_exemption', 'new_backend_field'].map(columnFieldLabel)).toEqual([
+      'Seller SKU',
+      'MRP',
+      'Wash care',
+      'Main photo link',
+      'No barcode, Amazon exemption',
+      'New backend field',
+    ])
+    // The other names the backend accepts read as the column they fill.
+    for (const { alias, column } of COLUMN_ALIASES) expect(columnFieldLabel(alias)).toContain(columnFieldLabel(column))
+  })
+})
 
 describe('column map review', () => {
   it('asks for every match below 80%, and for every unmatched column', () => {
@@ -23,6 +46,14 @@ describe('column map review', () => {
   it('finds two columns filling one field', () => {
     expect([...duplicatePositions(map, { 4: 'category' })].sort()).toEqual([3, 4])
     expect(duplicatePositions(map, { 4: 'color_name', 5: null }).size).toBe(0)
+  })
+
+  it('finds two columns filling one field through two accepted names, and sends each name as it is', () => {
+    const two = (a: string, b: string): Pick<ColumnMap, 'mappings'> => ({ mappings: [{ ...map.mappings[1]!, position: 1, key: a }, { ...map.mappings[1]!, position: 2, key: b }] })
+    for (const { alias, column } of COLUMN_ALIASES) expect([...duplicatePositions(two(alias, column), {})], alias).toEqual([1, 2])
+    expect([...duplicatePositions(two('weight_grams', 'package_weight_g'), {})]).toEqual([1, 2])
+    expect(duplicatePositions(two('mrp_inr', 'price_inr'), {}).size).toBe(0)
+    expect(confirmBody(two('mrp_inr', 'price_inr'), {}).mappings.map((m) => m.key)).toEqual(['mrp_inr', 'price_inr'])
   })
 
   it('confirms every column by position, with the seller’s answers', () => {

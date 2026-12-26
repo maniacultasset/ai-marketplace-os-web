@@ -60,9 +60,14 @@ describe('BrandVoiceCard', () => {
     expect(within(dialog()).getByTestId('voice-progress').textContent).toBe('Question 1 of 8')
     // an empty question offers Skip; an answered one offers Next
     expect(within(dialog()).getByTestId('voice-next').textContent).toBe('Skip')
+    // The blue button is for an answer, never for skipping one.
+    expect(within(dialog()).getByTestId('voice-next').getAttribute('data-variant')).toBe('secondary')
+    expect(within(dialog()).getByText(/Product facts always win/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('About your brand'), { target: { value: 'Cotton wear from Jaipur.' } })
     expect(within(dialog()).getByTestId('voice-next').textContent).toBe('Next')
+    expect(within(dialog()).getByTestId('voice-next').getAttribute('data-variant')).toBe('primary')
     next()
+    expect(within(dialog()).queryByText(/Product facts always win/)).toBeNull()
     fireEvent.change(screen.getByLabelText('Who buys it'), { target: { value: 'Women 25 to 40' } })
     next()
     fireEvent.click(screen.getByRole('radio', { name: /Premium/ }))
@@ -154,10 +159,25 @@ describe('BrandVoiceCard', () => {
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 
+  it('lets the footer buttons take a second line on a narrow phone', () => {
+    render(<BrandVoiceCard canEdit />)
+    fireEvent.click(screen.getByTestId('voice-start'))
+    const summary = within(dialog()).getByTestId('voice-to-summary')
+    expect(summary.closest('[data-slot=dialog-footer]')!.classList.contains('flex-wrap')).toBe(true)
+    expect(summary.parentElement!.classList.contains('flex-wrap')).toBe(true)
+  })
+
   it('skipping every question saves nothing and closes', async () => {
     render(<BrandVoiceCard canEdit />)
     fireEvent.click(screen.getByTestId('voice-start'))
-    fireEvent.click(within(dialog()).getByTestId('voice-to-summary'))
+    for (let i = 1; i < 8; i++) {
+      expect(within(dialog()).getByTestId('voice-to-summary').textContent).toBe('Go to the summary')
+      next()
+    }
+    // On the last question the next step is the summary itself, so one button says it.
+    expect(within(dialog()).getByTestId('voice-progress').textContent).toBe('Question 8 of 8')
+    expect(within(dialog()).queryByTestId('voice-to-summary')).toBeNull()
+    next()
     expect(within(dialog()).getByTestId('voice-summary-empty')).toBeTruthy()
     fireEvent.click(within(dialog()).getByTestId('voice-save'))
     await waitFor(() => expect(screen.queryByTestId('voice-dialog')).toBeNull())

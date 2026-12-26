@@ -35,7 +35,6 @@ import {
   LaField,
   MarketplaceName,
   SourceBadge,
-  TagChip,
   fieldHintId,
 } from '@/components/la'
 import { ScrollPane, SplitLayout } from '@/components/app/split-layout'
@@ -44,6 +43,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { Switch } from '@/components/ui/switch'
 import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
@@ -83,6 +83,7 @@ import type { Marketplace, Product } from './catalog-model'
 import { acceptedSummary, generateMany, planGenerate } from './generate'
 import {
   ATTR_FIELDS,
+  detailLabel,
   foldedForHome,
   foldedLine,
   formAttrFields,
@@ -977,7 +978,7 @@ export function GuidedForm({
                 </div>
               </OptionalGroup>
             ) : null}
-            <ExtraAttributes values={values} setValues={setValues} errors={errors} touch={touch} submitCount={submitCount} />
+            <ExtraAttributes values={values} setValues={setValues} clearServer={clearServer} errors={errors} touch={touch} submitCount={submitCount} />
             {starsFolded ? null : <CriticalNote />}
           </div>
         )
@@ -1170,7 +1171,7 @@ export function GuidedForm({
                   onClick={() => setSection(s.id)}
                   aria-current={s.id === section ? 'step' : undefined}
                   className={cn(
-                    'focus-ring tactile flex h-10 w-full items-center justify-between gap-3 rounded-lg border px-2.5 text-left text-body text-ink active:shadow-pressed',
+                    'focus-ring tactile flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-body leading-tight text-ink active:shadow-pressed',
                     s.id === section ? 'border-line bg-surface font-bold text-brand shadow-raised-sm' : 'border-transparent hover:bg-hover',
                   )}
                 >
@@ -1294,17 +1295,14 @@ export function GuidedForm({
               </LaCard>
             )}
             <LaCard pad="sm">
-              <h3 className="text-h3 text-ink">Ready to list on</h3>
+              <h3 className="text-h3 text-ink">Kuinn will write for</h3>
               {listOnPending ? (
                 <Skeleton className="mt-3 h-7 w-32" aria-label="Loading marketplaces" />
               ) : listOn.length ? (
                 <ul className="mt-3 flex flex-col gap-2.5">
                   {listOn.map((m) => (
-                    <li key={m} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-small">
-                      <MarketplaceName id={m} size="sm" className="shrink-0" />
-                      <TagChip tone="plain" className="shrink-0">
-                        Checked after writing
-                      </TagChip>
+                    <li key={m} className="text-small">
+                      <MarketplaceName id={m} size="sm" />
                     </li>
                   ))}
                 </ul>
@@ -1559,32 +1557,41 @@ function ManufacturerChoice({
 function ExtraAttributes({
   values,
   setValues,
+  clearServer,
   errors,
   touch,
   submitCount,
 }: {
   values: GuidedValues
   setValues: (fn: (v: GuidedValues) => GuidedValues) => void
+  /** What the server said about a row goes when the row is changed or removed. */
+  clearServer: (...prefixes: string[]) => void
   errors: GuidedErrors
   touch: (key: string) => void
   submitCount: number
 }) {
-  const update = (i: number, patch: Partial<{ key: string; value: string }>) =>
+  const update = (i: number, patch: Partial<{ key: string; value: string }>) => {
     setValues((v) => ({ ...v, extra: v.extra.map((x, j) => (j === i ? { ...x, ...patch } : x)) }))
+    clearServer(`extra.${i}`)
+  }
+  const remove = (i: number) => {
+    setValues((v) => ({ ...v, extra: v.extra.filter((_, j) => j !== i) }))
+    // The rows after it move up one place, so a message kept by place would sit on the wrong row.
+    clearServer(...values.extra.flatMap((_, j) => (j >= i ? [`extra.${j}`] : [])))
+  }
   const formKeys = new Set<string>([...formAttrFields(values.category, values.attrs).map((f) => f.key), 'fiber_composition', 'size_measurements'])
-  const options = ATTRIBUTE_KEY_SUGGESTIONS.filter((k) => !formKeys.has(k) && k !== 'material')
+  const options = ATTRIBUTE_KEY_SUGGESTIONS.filter((k) => !formKeys.has(k) && k !== 'material').map(detailLabel)
   return (
     <div className="flex flex-col gap-3">
       {values.extra.map((x, i) => (
         <div key={i} className="grid items-end gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <LaField label={`Attribute ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
-            <Input
+          <LaField label={`Detail ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
+            <SuggestInput
               id={`g-extra-${i}-key`}
               name={`g-extra-${i}-key`}
               value={x.key}
-              list="g-extra-keys"
-              placeholder="for example occasion"
-              autoComplete="off"
+              suggestions={options}
+              placeholder="for example Occasion"
               spellCheck={false}
               autoCapitalize="none"
               maxLength={64 + 8}
@@ -1610,22 +1617,17 @@ function ExtraAttributes({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Remove attribute ${i + 1}`}
-            onClick={() => setValues((v) => ({ ...v, extra: v.extra.filter((_, j) => j !== i) }))}
+            aria-label={`Remove detail ${i + 1}`}
+            onClick={() => remove(i)}
           >
             <Icon name="x" size={16} />
           </Button>
         </div>
       ))}
-      <datalist id="g-extra-keys">
-        {options.map((k) => (
-          <option key={k} value={k} />
-        ))}
-      </datalist>
       <div>
         <Button variant="secondary" size="sm" onClick={() => setValues((v) => ({ ...v, extra: [...v.extra, { key: '', value: '' }] }))}>
           <Icon name="plus" size={16} />
-          Add another attribute
+          Add another detail
         </Button>
       </div>
     </div>

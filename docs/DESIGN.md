@@ -68,7 +68,8 @@ focus ring, text at 4.5:1 or more, and status chips with a glyph plus a word.
 |---|---|---|
 | Raised sm | `shadow-raised-sm` (or `raised` utility = surface + hairline + shadow) | Buttons (secondary, danger), brand switcher, active nav tile, icon tiles, monogram tiles, the "what Kuinn is doing" card, chips that are controls |
 | Raised md | `shadow-raised-md` | Cards (`LaCard`, `Card`), DataTable container, mobile row cards |
-| Raised lg | `shadow-raised-lg` | Floating things: popover, dropdown, select list, dialog, alert dialog, sheet, toast, `BulkBar`, `StickyActions` on desktop |
+| Raised lg | `shadow-raised-lg` | Floating things on the page: popover, dropdown, select list, toast, `BulkBar`, `StickyActions` on desktop |
+| Overlay | `shadow-overlay` | A box on the dark page cover: dialog, alert dialog, sheet. Raised lg without its light part, which would glow there |
 | Raised up | `shadow-raised-up` | Bars pinned to the bottom edge (`FooterBar`, `StickyActions` on mobile) |
 | Raised brand / warn | `shadow-raised-brand`, `shadow-raised-warn` | Filled primary and warn buttons, logo mark, avatar, checked checkbox, current stepper dot |
 | Inset sm / md | `shadow-inset-sm`, `shadow-inset-md`; utilities `inset-field` (field fill + strong hairline + inset) and `inset-track` | Inputs, textareas, select triggers, top-bar search, segmented and progress tracks, switch track, unchecked checkbox, todo stepper dot |
@@ -233,6 +234,7 @@ The shadcn kit in `src/components/ui` is restyled to the tokens. The Kuinn piece
 |---|---|---|
 | `Button` | `ui/button` | `variant`: `primary` (= `default`), `secondary` (= `outline`), `ghost`, `danger` (= `destructive`), `warn` (attention fill, e.g. "Open Inbox"), `subtle`, `link`. `size`: `md` 36, `sm` 30, `lg` 44, `xs`, `icon*`. One primary button per view. Primary, secondary, danger and warn are raised with a 1px hover lift and press inset; ghost is quiet until pressed; disabled is flat. |
 | `Input`, `Textarea`, `Select`, `Checkbox` | `ui/*` | 40px, inset (`inset-field`: field fill, line-strong hairline, inset shadow), `aria-invalid` shows the danger ring over the inset. Checkbox is 18px, inset when empty, raised brand when checked. |
+| `SuggestInput` | `ui/suggest-input` | A text box with `suggestions`, for a value the seller may also type in their own words (fibres, attribute names, a category code). The list opens under the box at its width on a click, a key or an arrow, up to 16rem high with its own scroll, and goes above when there is no room over a pinned footer. A fixed choice, Yes or No too, is a `Select`. Never a list the browser draws: `src/test/browser-lists.test.ts` fails on one. |
 | `LaField` | `la/field` | Label 13 bold, hint 12 ink-3, error replaces the hint. `source` puts a badge on the hint line. `needsInput` adds the attention border and tint. `critical` adds the critical-fact star icon. `hintAction` is for the inline Confirm button. A form for a new product passes `quiet` to its fields (`ChipProps`): an empty field is then no warning, only a quiet mark beside the label ("Needed to save", "Needed for Amazon"). |
 | `StatusChip` | `la/status-chip` | A key per state, not the seller's words (those come from `listingChip`): `draft working ready live partly-live needs-you blocked error paused not-listed`. Each has a glyph and a word, never colour alone. Pass `iconOnly` with `label` for dense cells (24px, tooltip). `TagChip` is for "Recommended" and "Later". |
 | `listingChip(listing)` | `lib/listing-chip` | The only mapping from `ListingStatus` and `MarketplaceState` to a chip. **Live is shown only when `marketplace_state` is `live`.** |
@@ -419,7 +421,8 @@ Use `NOT_YET.*` sentences from `la/unavailable`.
   waitlist API does not exist, so the waitlist cannot capture interest yet. Home (p06) names them on one line, "On the
   roadmap", that links to Marketplaces. On Marketplaces, set-up step 3 and
   `/add` they are folded into one closed line, "4 more on the roadmap" (`la/roadmap-fold`), one click from the same
-  rows. It opens by itself when one of them is the selected row.
+  rows. It opens by itself when one of them is the selected row. A product shows that line on its Marketplaces tab
+  only, and every "List on" picker shows the same fold as one chip.
 - **Hidden because showing it would mislead:** the autonomous or approval-mode toggle (p19 shows approval as the
   only mode with a one-line explanation), "Change in Settings" on p13, Kuinn's confidence when the API returns none,
   and "Live" without `marketplace_state: live`.

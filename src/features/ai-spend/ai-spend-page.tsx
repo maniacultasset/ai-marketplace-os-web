@@ -78,9 +78,12 @@ function CapCard({ kind, cap, note }: { kind: 'brand' | 'scans'; cap: AiSpendCap
           </dd>
         </dl>
       </details>
-      <p className="mt-3 text-caption text-ink-2" data-testid={`cap-${kind}-line`}>
-        {capStateLine(state)}
-      </p>
+      {/* The bar already says how much is left. A line only where it changes what happens next. */}
+      {state === 'no-cap' || state === 'reached' ? (
+        <p className="mt-3 text-caption text-ink-2" data-testid={`cap-${kind}-line`}>
+          {capStateLine(state)}
+        </p>
+      ) : null}
       {note ? <p className="mt-1 text-caption text-ink-3">{note}</p> : null}
     </LaCard>
   )
@@ -115,9 +118,11 @@ function Today({ spend, canDraft }: { spend: AiSpend; canDraft: boolean }) {
         <NextGenerationChip value={spend.next_generation} />
         <span className="text-caption text-ink-3">Resets at {resetTime} IST</span>
       </div>
-      <p className="text-small text-ink-2" data-testid="next-generation-line">
-        {next.line}
-      </p>
+      {spend.next_generation === 'allowed' ? null : (
+        <p className="text-small text-ink-2" data-testid="next-generation-line">
+          {next.line}
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-3">
         <CapCard kind="brand" cap={spend.brand} />
         <CapCard kind="scans" cap={spend.scans} note={spend.scan_enabled ? null : 'Listing Health is off for this brand, so no scans run.'} />

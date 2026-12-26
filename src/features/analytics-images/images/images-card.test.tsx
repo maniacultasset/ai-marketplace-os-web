@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 const uploadImage = vi.fn()
 vi.mock('./upload', async (orig) => ({ ...(await orig<typeof import('./upload')>()), uploadImage: (...a: unknown[]) => uploadImage(...a) }))
@@ -56,10 +57,19 @@ function setup(p: Parameters<typeof ProductImagesCard>[0]['product'] = product) 
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
-      <ProductImagesCard product={p} />
+      <TooltipProvider>
+        <ProductImagesCard product={p} />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
 }
+
+// An open tooltip measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 beforeEach(() => {
   live = false
@@ -90,7 +100,10 @@ describe('ProductImagesCard per colour', () => {
     const rows = screen.getAllByTestId('image-row')
     expect(rows).toHaveLength(2)
     for (const r of rows) {
-      expect(within(r).getByTestId('image-file-name').textContent).toBe('Front photo')
+      expect(within(r).getByTestId('image-title').textContent).toBe('Front')
+      // Only this visit's own upload has a file name to show; the view is not said twice.
+      expect(within(r).queryByTestId('image-file-name')).toBeNull()
+      expect(r.textContent).not.toContain('Front photo')
       expect(r.textContent).not.toContain('/images/')
       expect(r.innerHTML).not.toContain(`${T}/${P}`)
     }
@@ -369,6 +382,9 @@ describe('ProductImagesCard photo QA warnings (SI14)', () => {
     for (const c of chips) expect(within(c).getAllByRole('listitem').map((li) => li.dataset.check)).toEqual(['text_overlay', 'fill_ratio'])
     expect(within(screen.getByTestId('photo-slot-front')).getByText('Checked')).toBeTruthy()
     expect(within(screen.getByTestId('photo-slot-front')).getByText('Low fill')).toBeTruthy()
+    // What to do about it opens on a tap or on focus, not on a mouse hover only.
+    await userEvent.click(within(screen.getByTestId('photo-slot-front')).getByText('Low fill'))
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Zoom or crop so the product fills the frame')
     // A warning, never a block: no alert role on the chips.
     expect(within(chips[0]!).queryByRole('alert')).toBeNull()
   })
@@ -694,5 +710,24 @@ describe('ProductImagesCard rows on a phone', () => {
     const reason = alert.lastElementChild!
     expect(reason.textContent).not.toContain('·')
     expect(alert.className + reason.className).not.toContain('truncate')
+    // The small tile points to that line instead of cutting the same words.
+    expect(within(screen.getByTestId('photo-slot-front')).getByRole('alert').textContent).toBe('Not uploaded, see below')
+  })
+
+  it('says why a photo was refused in full on its row, and the tile points to it', async () => {
+    setup({ ...product, colourways: [] })
+    await userEvent.upload(screen.getByLabelText('Front photo file'), new File(['x'], 'front.webp', { type: 'image/webp' }), { applyAccept: false })
+    const alert = await within(await screen.findByTestId('image-upload')).findByRole('alert')
+    expect(alert.lastElementChild!.textContent).toBe('WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.')
+    expect(within(screen.getByTestId('photo-slot-front')).getByRole('alert').textContent).toBe('Not added, see below')
+  })
+
+  it('gives the reason on the tile itself in a colour group, whose upload rows are above it', async () => {
+    setup()
+    const inputs = screen.getAllByLabelText('Front photo file')
+    await userEvent.upload(inputs[inputs.length - 1]!, new File(['x'], 'front.webp', { type: 'image/webp' }), { applyAccept: false })
+    await screen.findByTestId('image-upload')
+    const said = screen.getAllByTestId('photo-slot-front').flatMap((t) => within(t).queryAllByRole('alert')).map((a) => a.textContent)
+    expect(said).toEqual(['WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.'])
   })
 })

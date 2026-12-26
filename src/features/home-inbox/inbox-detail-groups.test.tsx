@@ -72,7 +72,7 @@ const group: InboxGroup = {
   members_more: false,
 }
 
-function show(selectedKey: string) {
+function show(selectedKey: string, items: { kind: 'issue'; id: string; at: string; issue: Issue }[] = []) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const loaded = [issue(1)].map((x) => ({ kind: 'issue' as const, id: x.id, at: x.last_seen_at, issue: x }))
   const members = new Map(group.members.map((m) => [`issue:${m.issue_id}`, { group, member: m }]))
@@ -81,10 +81,10 @@ function show(selectedKey: string) {
       <TooltipProvider>
         <InboxDetail
           selectedKey={selectedKey}
-          items={[]}
+          items={items}
           pending={false}
           search={{}}
-          products={{ map: new Map(), pending: false }}
+          products={{ map: new Map([[U(101), { sku: 'KTEST-1', title: 'Kurta 1', photoFixes: false, views: new Map() }]]), pending: false }}
           grouped={{ groups: [group], members, loaded }}
         />
       </TooltipProvider>
@@ -103,6 +103,15 @@ describe('Inbox detail, grouped', () => {
     const back = screen.getByTestId('member-back')
     expect(back.textContent).toBe('2 listings · Required field missing: Color')
     expect(back.getAttribute('href')).toBe(`/inbox?item=group:${group.key}`)
+  })
+  it('an issue on its own names its product and opens it: the grouped list reads no listings', () => {
+    const one = { ...issue(1), error_code: 'LISTING_NOT_BUYABLE', source: 'monitor', severity: 'warning', field_path: 'listing' } as Issue
+    show(`issue:${one.id}`, [{ kind: 'issue', id: one.id, at: AT, issue: one }])
+    const pane = screen.getByTestId('issue-pane').textContent
+    expect(pane).toContain('KTEST-1 · Kurta 1 · The whole listing')
+    expect(pane).not.toContain('The whole listing · Listing')
+    expect(pane).toContain('Check price, stock and listing issues in Seller Central.')
+    expect(screen.getByTestId('issue-open-product')).toBeTruthy()
   })
   it('a group no longer listed says it is done', () => {
     show('group:t|gone|x|y')

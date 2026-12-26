@@ -6,7 +6,7 @@
  *
  * SI12 adds where a seller value came from: "From sheet" (the CSV import), "Size chart" (rows read
  * from the size-chart photo and saved by the seller) and "Suggested" (a value offered, not saved
- * yet). "Needed" can name the marketplaces that need the field: "Flipkart needs this".
+ * yet). "Needed" can name the marketplaces that need the field: "Needed for Flipkart".
  */
 import { cn } from '@/lib/utils'
 
@@ -24,7 +24,7 @@ export type Source =
   | { kind: 'size-chart' }
   /** Offered for the seller to confirm by saving; not stored yet (SI12). */
   | { kind: 'suggested' }
-  /** Missing; `detail` says who needs it ("Flipkart needs this"). */
+  /** Missing; `detail` says who needs it ("Needed for Flipkart"). */
   | { kind: 'needed'; detail?: string }
 
 const BASE = 'inline-flex h-[18px] shrink-0 items-center rounded-[5px] border px-1.5 text-[11px] leading-none font-semibold whitespace-nowrap'

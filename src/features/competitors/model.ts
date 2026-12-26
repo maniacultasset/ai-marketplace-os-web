@@ -3,12 +3,13 @@
  *
  * The server picks the comparable products, keeps their order and works out where the own price
  * sits (min, median, max, below / within / above). This file only words what it sends: no price
- * maths, no float. An amount stays the decimal string Amazon gave, shown with its currency code.
+ * maths, no float. Rupees read as in the rest of the app; another currency stays the decimal string Amazon gave.
  * A missing price, own item or price position reads "not available" with its reason, never 0.
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { JobEnvelope, Schema } from '@/api/types'
 import { lookup } from '@/components/la/health-model'
+import { formatMoney } from '@/features/products/intake-model'
 import { waitWords, type Refusal } from '@/features/marketplace-listings/model'
 
 export type CompetitorsRead = Schema<'CompetitorsOut'>
@@ -45,10 +46,12 @@ export function gapReasons(...lists: (readonly string[] | null | undefined)[]): 
   return out
 }
 
-/** An amount as sent, with its currency code ("INR 799.00"); null when there is none. */
+/** Rupees as everywhere in the app ("₹799"), any other currency as sent with its code; null when there is none. */
 export function amountText(a: MarketAmount | null | undefined): string | null {
   if (!a) return null
-  return `${a.currency} ${a.amount}`
+  // An amount that is not whole paise comes back as sent: it keeps its code.
+  const rupees = a.currency === 'INR' ? formatMoney(a.amount) : null
+  return rupees && rupees !== a.amount ? rupees : `${a.currency} ${a.amount}`
 }
 
 export const POSITION_LABEL: Record<PricePosition['own'], string> = {

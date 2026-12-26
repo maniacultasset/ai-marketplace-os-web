@@ -130,4 +130,20 @@ describe('Settings > Brand profile', () => {
     fireEvent.change(box, { target: { value: 'Warm' } })
     expect(screen.getByTestId('brand-save-status').textContent).toBe('Unsaved: how your listings sound')
   })
+
+  it('shows the save bar only while there is something to save, and still says "All changes saved"', () => {
+    show(<ProfileEditor profile={profile as never} canEdit />)
+    const box = screen.getByRole('textbox', { name: LABEL })
+    const said = screen.getByTestId('brand-save-status')
+    expect(said.textContent).toBe('All changes saved')
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+    fireEvent.change(box, { target: { value: 'Warm' } })
+    expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByTestId('brand-save-bar').textContent).toBe('Unsaved: how your listings sound')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+    // The same line all along, so a screen reader hears each change.
+    expect(screen.getByTestId('brand-save-status')).toBe(said)
+    expect(said.textContent).toBe('All changes saved')
+  })
 })

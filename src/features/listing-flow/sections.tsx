@@ -9,14 +9,16 @@
  * your edit is kept" and offers Unlock.
  */
 import { Link } from '@tanstack/react-router'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { describeError, isApiError } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
-import { fieldHintId, Icon, LaCard, StatusChip, TagChip } from '@/components/la'
+import { CONCEPT_ICON, fieldHintId, Icon, IconGlyph, LaCard, StatusChip, TagChip } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { Textarea } from '@/components/ui/textarea'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
@@ -76,6 +78,8 @@ interface Shared {
   onSaved: (section: Section) => void
   /** GET /listings/{id}/requirements: undefined while it loads, null when it is not available. */
   requirements?: ListingRequirements | null
+  /** Tells the page which sections hold an open, unsaved edit. Must be a stable function. */
+  onEditing?: (section: Section, on: boolean) => void
 }
 
 /** The five cards, in the order the marketplace shows them. */
@@ -211,10 +215,11 @@ function RefusalLine({ refusal, className }: { refusal: Refusal; className?: str
  */
 function fieldNotes(findings: readonly ErrorItem[], refusal: Refusal | null) {
   const placed = new Set<string>()
-  const notes = (key: string, testId?: string) => {
+  /** `said`: a finding the field's own text already says; the key still counts as placed. */
+  const notes = (key: string, testId?: string, said?: (f: ErrorItem) => boolean) => {
     placed.add(key)
     // A missing recommended attribute says so on its own folded row: never a second time here.
-    const mine = findings.filter((f) => fieldKey(f.field) === key && !isRecommendation(f))
+    const mine = findings.filter((f) => fieldKey(f.field) === key && !isRecommendation(f) && !said?.(f))
     const refused = refusal && fieldKey(refusal.path) === key ? refusal : null
     if (!mine.length && !refused) return null
     return (
@@ -312,11 +317,13 @@ function SectionShell({
   onSave,
   saveDisabled,
   rules,
+  onEditing,
   children,
   editor,
 }: {
   section: Section
   listing: ListingDetail
+  onEditing?: Shared['onEditing']
   counter?: ReactNode
   warning?: string | null
   findings: readonly ErrorItem[]
@@ -337,6 +344,11 @@ function SectionShell({
 }) {
   const paused = useAiPaused()
   const headingId = useId()
+  useEffect(() => {
+    if (!editing || !onEditing) return
+    onEditing(section, true)
+    return () => onEditing(section, false)
+  }, [editing, onEditing, section])
   const locks = sectionLocks(section, listing.locked_paths)
   const locked = locks.length > 0
   const allLocked = fullyLocked(section, listing.locked_paths)
@@ -410,7 +422,7 @@ function SectionShell({
         ) : (
           <>
             <ActionButton state={editState} size="sm" variant="secondary" onClick={onEdit} data-testid={`section-${section}-edit`}>
-              <Icon name="file" size={14} />
+              <IconGlyph icon={CONCEPT_ICON.edit} size={14} />
               Edit
             </ActionButton>
             <ActionButton
@@ -892,7 +904,6 @@ function AttributesCard(props: Shared) {
     const kind = present ? attributeKind(r.value as AttributeValue) : 'text'
     const err = tried ? parsed[k]?.error : undefined
     const refused = !!actions.refusal && fieldKey(actions.refusal.path) === `attributes.${k}`
-    const listId = `${id}-allowed`
     // The rule beside the value only while it helps: editing, something to fix, or a needed value to add.
     const ruled = editing || refused || about(k).some((f) => !isRecommendation(f)) || (missing(r) && needed(r))
     return (
@@ -908,36 +919,27 @@ function AttributesCard(props: Shared) {
         <div className="min-w-0">
           {canEdit ? (
             kind === 'boolean' ? (
-              <select
-                id={id}
-                className="focus-ring h-9 w-full rounded-control border border-line bg-field px-2 text-body text-ink"
-                value={draft?.[k] ?? 'No'}
-                onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
-              >
-                <option>Yes</option>
-                <option>No</option>
-              </select>
+              <Select value={draft?.[k] ?? 'No'} onValueChange={(v) => setDraft((d) => ({ ...(d ?? {}), [k]: v }))}>
+                <SelectTrigger id={id} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Yes">Yes</SelectItem>
+                  <SelectItem value="No">No</SelectItem>
+                </SelectContent>
+              </Select>
             ) : (
-              <>
-                <Input
-                  id={id}
-                  value={draft?.[k] ?? ''}
-                  inputMode={kind === 'number' ? 'decimal' : undefined}
-                  autoComplete="off"
-                  list={req?.allowed_values?.length ? listId : undefined}
-                  aria-invalid={!!err || refused}
-                  aria-describedby={fieldHintId(id)}
-                  onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
-                  data-testid={`section-attributes-input-${k}`}
-                />
-                {req?.allowed_values?.length ? (
-                  <datalist id={listId}>
-                    {req.allowed_values.map((v) => (
-                      <option key={v} value={v} />
-                    ))}
-                  </datalist>
-                ) : null}
-              </>
+              <SuggestInput
+                id={id}
+                value={draft?.[k] ?? ''}
+                inputMode={kind === 'number' ? 'decimal' : undefined}
+                // A suggestion replaces the whole text, so none are offered over several values.
+                suggestions={kind === 'list' && draft?.[k]?.includes(',') ? [] : (req?.allowed_values ?? [])}
+                aria-invalid={!!err || refused}
+                aria-describedby={fieldHintId(id)}
+                onChange={(e) => setDraft((d) => ({ ...(d ?? {}), [k]: e.target.value }))}
+                data-testid={`section-attributes-input-${k}`}
+              />
             )
           ) : present ? (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 text-small break-words text-ink">
@@ -963,7 +965,8 @@ function AttributesCard(props: Shared) {
           {canEdit ? <FieldError id={fieldHintId(id)}>{err}</FieldError> : null}
           {ruled && allowed ? <p className="mt-0.5 text-caption text-ink-3">Allowed: {allowed}.</p> : null}
           {ruled && req?.max_length && present ? <p className="mt-0.5 text-caption text-ink-3">Up to {fmt(req.max_length)} characters.</p> : null}
-          {notes(`attributes.${k}`, `section-attributes-notes-${k}`)}
+          {/* The row above already says "Not set": the missing finding would say it twice. */}
+          {notes(`attributes.${k}`, `section-attributes-notes-${k}`, (f) => missing(r) && f.error_code === 'MISSING_ATTRIBUTE')}
         </div>
       </div>
     )

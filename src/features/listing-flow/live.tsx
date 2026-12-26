@@ -8,6 +8,7 @@
  *   GET /listings/{id}/submissions, GET /listings/{id}/history, GET /listings?product_id=,
  *   GET /products/{id}. Action: "Check status now" is POST /listings/{id}/refresh-status
  *   (Idempotency-Key; 429 inside 5 minutes).
+ *   GET /issues?listing_id=: an open "Buyers can't buy this" issue turns Live into "cannot be bought".
  *   SI11 "What Kuinn did": GET /listings/{id}/resolution (Amazon only), the tries and each step.
  *   Feedback item 20 "Issues and fixes": GET /listings/{id}/issue-history, each marketplace issue
  *   by who handles it and each fix Kuinn made (before, after, reason, outcome).
@@ -23,14 +24,17 @@ import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useListingIssues } from '@/features/home-inbox/api'
+import { notBuyableIssue } from '@/features/home-inbox/model'
 import { HealthLink } from '@/features/listing-health/health-link'
 import { ProfitLink } from '@/features/profit/profit-link'
-import { useListing, useListingHistory, useListingSubmissions, useRefreshStatus } from '@/features/listings/api'
+import { useListing, useListingHistory, useListingSubmissions, useListingVersions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
 import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
+import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
-import { NOT_BUYABLE_NEXT } from '@/lib/listing-chip'
+import { NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -134,7 +138,11 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   const refreshKey = useIntentKey()
   const [copied, setCopied] = useState(false)
 
-  const proof = liveProof(listing, status.data, subs.rows)
+  const reported = liveProof(listing, status.data, subs.rows)
+  // The marketplace can report a listing live that nobody can buy. The open issue says so.
+  const issues = useListingIssues(listing.id)
+  const noSale = reported.state === 'live' ? notBuyableIssue(issues.data) : undefined
+  const proof: Proof = noSale ? { ...reported, state: 'not-buyable', marketplaceState: 'inactive' } : reported
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
@@ -143,25 +151,26 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 
+  // Until every read lands, the proof state is a guess: show a neutral shape, never "has not been sent".
+  const reading = subs.isPending || status.isPending || (reported.state === 'live' && issues.isPending)
+
   // The design's toast: once, when this page watches the listing turn live with proof.
   const was = useRef<Proof['state'] | null>(null)
   useEffect(() => {
-    if (subs.isPending || status.isPending) return
+    if (reading) return
     if (was.current && was.current !== 'live' && proof.state === 'live')
       toast.success(`${title} is live`, { description: `${mp}${proof.externalId ? ` · ID ${maskId(proof.externalId)}` : ''}` })
     was.current = proof.state
-  }, [proof.state, proof.externalId, subs.isPending, status.isPending, title, mp])
+  }, [proof.state, proof.externalId, reading, title, mp])
 
   const others = SUPPORTED_MARKETPLACES.filter((m) => m.id !== listing.marketplace)
   const runJob = recallJob(listing.id)
-  // Until both reads land, the proof state is a guess: show a neutral shape, never "has not been sent".
-  const reading = subs.isPending || status.isPending
 
   return (
     <Page>
       <h1 className="sr-only">{reading ? 'Listing status' : hero.title}</h1>
       <LaCard
-        emphasis={proof.state === 'live' ? 'success' : 'default'}
+        emphasis={proof.state === 'live' && !reading ? 'success' : 'default'}
         className={cn('flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center', HERO[proof.state].tone === 'danger' && 'border-danger-line bg-danger-bg')}
         data-testid="live-hero"
         data-state={reading ? 'reading' : proof.state}
@@ -189,6 +198,13 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
+          {noSale ? (
+            <Button variant="warn" asChild>
+              <Link to="/issues/$issueId" params={{ issueId: noSale.id }} search={{ listing: listing.id }} data-testid="live-see-issue">
+                See the issue
+              </Link>
+            </Button>
+          ) : null}
           {(proof.state === 'live' || proof.state === 'not-buyable') && proof.liveUrl ? (
             <Button variant="secondary" asChild>
               <a href={proof.liveUrl} target="_blank" rel="noreferrer noopener" data-testid="view-live">
@@ -242,8 +258,8 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <LaCard data-testid="proof">
-          <h3 className="text-h3 text-ink">{proof.state === 'live' ? 'Proof it is live' : 'Proof so far'}</h3>
-          {subs.isPending || product.isPending ? (
+          <h3 className="text-h3 text-ink">{proof.state === 'live' && !reading ? 'Proof it is live' : 'Proof so far'}</h3>
+          {reading || product.isPending ? (
             // One row per proof line (7), term and value, so the list lands without a jump.
             <div className="mt-4 grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-2" aria-hidden>
               {Array.from({ length: 7 }, (_, i) => (
@@ -259,7 +275,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             <KeyValues
               className="mt-4"
               rows={[
-                { term: 'Marketplace status', value: MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
+                { term: 'Marketplace status', value: proof.state === 'not-buyable' ? STATUS_WORD.liveNotBuyable : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
                 {
                   term: 'Listing ID',
                   value: proof.externalId ? <span title={proof.externalId}>{maskId(proof.externalId)}</span> : <span className="text-ink-2">Not received yet</span>,
@@ -364,7 +380,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
         </p>
       ) : null}
       <span className="sr-only" aria-live="polite">
-        {proof.state === 'live' ? `${title} is live on ${mp}` : ''}
+        {proof.state === 'live' && !reading ? `${title} is live on ${mp}` : ''}
       </span>
     </Page>
   )
@@ -403,20 +419,24 @@ function WhatKuinnDid({ listing, marketplaceState }: { listing: ListingDetail; m
 /** "How this listing was written": only what the version and history prove. */
 function AgentDid({ listing }: { listing: ListingDetail }) {
   const history = useListingHistory(listing.id)
+  const versions = useListingVersions(listing.id)
+  const current = versions.rows.find((x) => x.id === listing.current_version_id)
   const c = listing.content
   const v = listing.validation
   const approved = history.rows.find((e) => e.action === 'listing.approved')
   const edits = history.rows.filter((e) => e.action === 'listing.edited').length
   const regen = history.rows.filter((e) => e.action === 'listing.regenerate_requested' || (e.action === 'listing.rejected' && e.after?.['status'] === 'generating')).length
   // An unread or half-read history proves no writer, so the line then names none.
-  const author = history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage)
+  const author = versionAuthor(current) ?? (history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage))
   const adopted = broughtIn(history.rows)
   const firstText = adopted ? `The first text came from your ${mpName(listing.marketplace)} listing` : !history.error && !history.hasNextPage ? 'Kuinn wrote the first draft' : null
-  const byTeam = 'Your team made the last change to this text'
+  const last = (who: string) => [firstText, `${who} made the last change to this text`].filter(Boolean).join('. ')
   const items: { text: string; tone: DotTone }[] = []
   let writer = firstText
-  if (author === 'team') writer = firstText ? `${firstText}. ${byTeam}` : byTeam
-  else if (author === 'agent' && c && firstText && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'bullet')} and the description`
+  if (author === 'team') writer = last('Your team')
+  // A fix by Kuinn after an edit: part of the text is still the team's.
+  else if (current?.written_by === 'kuinn' && current.version > 1 && (edits || !firstText || adopted)) writer = last('Kuinn')
+  else if (author === 'agent' && c && firstText && !adopted) writer = `Kuinn wrote the title, ${plural(c.content.bullets.length, 'key feature')} and the description`
   if (c && writer) items.push({ tone: 'ok', text: writer })
   if (c?.keywords?.search_terms?.length) items.push({ tone: 'ok', text: `${adopted ? 'Has' : 'Chose'} ${plural(c.keywords.search_terms.length, 'search term')}` })
   if (v && v.listing_version_id === listing.current_version_id)
@@ -433,7 +453,7 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   return (
     <LaCard data-testid="agent-did">
       <h3 className="text-h3 text-ink">How this listing was written</h3>
-      {history.isPending ? (
+      {history.isPending || versions.isPending ? (
         <div className="mt-4 flex flex-col gap-2" aria-hidden>
           <Skeleton className="h-4" />
           <Skeleton className="h-4 w-3/4" />

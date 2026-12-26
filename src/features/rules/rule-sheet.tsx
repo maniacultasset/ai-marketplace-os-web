@@ -1,8 +1,9 @@
 import { isV1Marketplace } from '@/components/la/marketplace'
 import { Link } from '@tanstack/react-router'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
-import { useState, type ReactNode } from 'react'
-import { Icon, IconGlyph } from '@/components/la/icons'
+import { type ReactNode } from 'react'
+import { IconGlyph } from '@/components/la/icons'
+import { SupportDetails } from '@/components/la/support-details'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
@@ -11,15 +12,13 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { categoryLabel } from '@/features/products/categories'
 import { useCan } from '@/lib/permissions'
-import { fieldLabel, RULE_TYPE_INFO, ruleTypeLabel, type Rule } from './labels'
+import { plainField, RULE_TYPE_INFO, ruleTypeLabel, severityText, type Rule } from './labels'
 import {
   CategoryText,
   EnabledDot,
-  FieldChip,
   MarketplaceMark,
   MarketplaceTile,
   ScopeBadge,
-  SeverityBadge,
 } from './rule-badges'
 
 export function RuleSheet({
@@ -105,15 +104,11 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
             <SheetTitle className="text-lg leading-tight font-semibold tracking-[-0.02em]">
               {ruleTypeLabel(rule.rule_type)}
             </SheetTitle>
-            <SheetDescription className="flex flex-wrap items-center gap-1.5">
-              <span>on</span>
-              <FieldChip>{rule.field}</FieldChip>
-              {rule.field === '*' ? <span>(every text field)</span> : null}
-            </SheetDescription>
+            <SheetDescription>{plainField(rule.field)}</SheetDescription>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SeverityBadge severity={rule.severity} />
+          <span className="text-small text-ink-2">{severityText(rule.severity)}</span>
           <ScopeBadge scope={rule.scope} />
           {!rule.enabled ? <Badge variant="muted">Disabled</Badge> : null}
         </div>
@@ -129,7 +124,7 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
           </p>
           <p className="text-[13px] text-muted-foreground">
             {rule.severity === 'error'
-              ? 'A failure blocks the listing from passing validation.'
+              ? 'A listing that fails this cannot be sent.'
               : 'A failure is reported as a warning and does not block the listing.'}
           </p>
         </section>
@@ -145,38 +140,26 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
             <Row label="Category">
               <CategoryText category={rule.category} />
             </Row>
-            <Row label="Field">
-              <span className="font-mono text-[12.5px] break-all">{fieldLabel(rule.field)}</span>
-            </Row>
-            <Row label="Rule type">
-              <code className="font-mono text-[12.5px]">{rule.rule_type}</code>
-            </Row>
-            <Row label="Severity">
-              <span className="capitalize">{rule.severity}</span>
-            </Row>
             <Row label="Version">
               <span className="tabular-nums">v{rule.version}</span>
             </Row>
             <Row label="Enabled">
               <EnabledDot enabled={rule.enabled} />
             </Row>
-            <Row label="Scope">{rule.scope === 'tenant' ? 'This brand' : 'Platform (all brands)'}</Row>
-            <Row label="Rule ID">
-              <CopyId id={rule.id} />
-            </Row>
           </dl>
-          <p className="flex gap-2 rounded-lg border border-line bg-sunken px-3 py-2.5 text-[13px] leading-relaxed text-ink-2">
-            <Icon name="info" size={14} className="mt-0.5" />
-            <span>
-              The API does not expose this rule’s parameters (limits, term lists, allowed values). Run a dry run to see
-              exactly what it reports.
-            </span>
-          </p>
+          {canCheck ? <p className="text-[13px] text-ink-2">To see the exact limit, check a draft against this rule.</p> : null}
+          <SupportDetails
+            rows={[
+              { label: 'Rule ID', value: rule.id, copy: 'rule ID' },
+              { label: 'Field code', value: rule.field, copy: 'field code' },
+              { label: 'Rule type', value: rule.rule_type, copy: 'rule type' },
+            ]}
+          />
         </section>
       </div>
 
       {canCheck || rule.category ? (
-        <div className="sticky bottom-0 flex flex-col gap-2 border-t bg-background px-6 py-4">
+        <div data-pinned-bar className="sticky bottom-0 flex flex-col gap-2 border-t bg-background px-6 py-4">
           {canCheck ? (
             <Button asChild>
               <Link
@@ -185,7 +168,7 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
                 data-testid="rule-sheet-check"
               >
                 <IconGlyph icon={CONCEPT_ICON.dryRun} size={16} />
-                Check a draft against {rule.category ? 'this category' : 'this marketplace'}
+                Check a draft
               </Link>
             </Button>
           ) : null}
@@ -206,30 +189,5 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-[13px] text-muted-foreground">{label}</dt>
       <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
     </div>
-  )
-}
-
-function CopyId({ id }: { id: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <span className="flex min-w-0 items-center justify-between gap-2">
-      <code className="font-mono text-[12px] break-all text-foreground/90">{id}</code>
-      <button
-        type="button"
-        aria-label="Copy rule ID"
-        className="inline-flex size-7 shrink-0 items-center justify-center tactile rounded-md text-muted-foreground hover:bg-hover hover:text-foreground active:bg-pressed active:shadow-pressed focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-        onClick={() =>
-          void navigator.clipboard
-            ?.writeText(id)
-            .then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            })
-            .catch(() => undefined)
-        }
-      >
-        {copied ? <Icon name="check" size={14} className="text-success" /> : <Icon name="copy" size={14} />}
-      </button>
-    </span>
   )
 }

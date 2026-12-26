@@ -42,7 +42,7 @@ export function OneTimeLink({ url, label, note, testId }: { url: string; label: 
           value={url}
           onFocus={selectAll}
           spellCheck={false}
-          className="min-w-0 flex-1 font-mono text-small"
+          className="min-w-0 font-mono text-small sm:flex-1"
           aria-describedby={`${id}-note`}
           data-testid={testId ? `${testId}-url` : undefined}
         />

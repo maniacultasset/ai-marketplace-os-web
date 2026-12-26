@@ -7,7 +7,7 @@ describe('field sources (SI12)', () => {
     const words = (['sheet', 'you', 'photo', 'confirmed', 'size_chart', 'brand'] as const).map((kind) => sourceLabel(toSource({ kind })))
     expect(words).toEqual(['From sheet', 'You', 'From photo, not confirmed', 'Confirmed', 'Size chart', 'Brand profile'])
     expect(sourceLabel({ kind: 'suggested' })).toBe('Suggested')
-    expect(sourceLabel({ kind: 'needed', detail: 'Flipkart needs this' })).toBe('Flipkart needs this')
+    expect(sourceLabel({ kind: 'needed', detail: 'Needed for Flipkart' })).toBe('Needed for Flipkart')
     expect(sourceLabel({ kind: 'needed' })).toBe('Needed')
   })
 
@@ -28,13 +28,13 @@ describe('field sources (SI12)', () => {
   })
 
   it('puts a Needed chip on an empty field and marks it as needing input', () => {
-    expect(chipFor(false, { needed: 'Flipkart needs this' })).toEqual({ source: { kind: 'needed', detail: 'Flipkart needs this' }, needsInput: true })
+    expect(chipFor(false, { needed: 'Needed for Flipkart' })).toEqual({ source: { kind: 'needed', detail: 'Needed for Flipkart' }, needsInput: true })
     // The guided form: a quiet mark beside the label, never an amber box or a bare "Needed".
     expect(chipFor(false, { needed: 'Needed for Amazon', quiet: true }, true)).toMatchObject({ source: undefined, needsInput: false, required: 'Needed for Amazon' })
     expect(chipFor(false, { quiet: true }, true)).toMatchObject({ needsInput: false })
     expect('required' in chipFor(false, { quiet: true }, true)).toBe(false)
     expect(chipFor(false, {}, true).needsInput).toBe(true)
-    expect(chipFor(true, { needed: 'Flipkart needs this' })).toEqual({ source: { kind: 'you' }, needsInput: false })
+    expect(chipFor(true, { needed: 'Needed for Flipkart' })).toEqual({ source: { kind: 'you' }, needsInput: false })
     expect(chipFor(true, { source: { kind: 'sheet' } })).toEqual({ source: { kind: 'sheet' }, needsInput: false })
     expect(chipFor(true, { source: null })).toEqual({ source: undefined, needsInput: false })
     expect(chipFor(false, {}, true)).toEqual({ source: undefined, needsInput: true })

@@ -29,6 +29,7 @@ import {
   checkRows,
   formatBytes,
   IMAGE_CONTENT_TYPES,
+  IMAGE_FILES_LINE,
   imageIdFromKey,
   imageLabel,
   marketplaceReports,
@@ -50,7 +51,7 @@ import {
   type PhotoSlotDef,
   type UploadStage,
 } from './report'
-import { PhotoChecklistNote, PhotoQaChips, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, type TileState } from './photo-slots'
+import { FAILED_BELOW, PhotoChecklistNote, PhotoQaChips, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, REFUSED_BELOW, type TileState } from './photo-slots'
 import {
   extraViews,
   fromChecklist,
@@ -299,9 +300,10 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
     const mine = uploads.find((u) => photoSlotOf(u.slot, u.role) === def.id && u.colourwayId === cw)
     if (mine) {
       const st = mine.stage
-      if (st.kind === 'invalid') return { filled: false, status: st.message, tone: 'bad' }
+      // Tiles in colour groups sit below the upload rows, so they give the reason themselves.
+      if (st.kind === 'invalid') return { filled: false, status: byColour ? st.message : REFUSED_BELOW, tone: 'bad' }
       if (st.kind === 'uploading') return { filled: true, previewUrl: mine.previewUrl, status: 'Uploading…', tone: 'busy' }
-      if (st.kind === 'failed') return { filled: false, status: describeError(st.error), tone: 'bad' }
+      if (st.kind === 'failed') return { filled: false, status: byColour ? describeError(st.error) : FAILED_BELOW, tone: 'bad' }
       // Accepted: once the product read has this image's verdict, the tile says it (no reload).
       const known = st.kind === 'accepted' ? details.find((d) => d.image_id === st.imageId) : undefined
       const imageId = known?.image_id
@@ -775,7 +777,7 @@ function Dropzone({
             ? colours && colour !== ALL_COLOURS
               ? `A new main image replaces the current one for ${colourName ?? 'this colour'}.`
               : 'A new main image replaces the current one.'
-            : 'JPEG, PNG or WebP, up to 10 MB each.'}
+            : `${IMAGE_FILES_LINE}.`}
         </span>
       </div>
       <div
@@ -943,7 +945,8 @@ function ImageRow({
   // The product read knows the image's role now (a replaced Back is a plain "Secondary").
   const role = knownSlot !== undefined ? knownRole : upload?.role
   const title = slot ? imageLabel(slot, role) : 'Image'
-  const fileName = imageFileName(upload?.file.name, slot, role)
+  // The original file name, while it is this visit's upload. Anything else would repeat the title.
+  const fileName = upload && imageFileName(upload.file.name, slot, role) === upload.file.name.trim() ? upload.file.name.trim() : null
 
   return (
     <li data-testid="image-row" data-image-id={imageId} data-compliance={report.data?.compliance_status}>
@@ -963,10 +966,11 @@ function ImageRow({
                 {title}
               </p>
             )}
-            {/* The original file name while it is this visit's upload, else the view: never the storage key. */}
-            <p className="truncate text-xs text-muted-foreground" title={fileName} data-testid="image-file-name">
-              {fileName}
-            </p>
+            {fileName ? (
+              <p className="truncate text-xs text-muted-foreground" title={fileName} data-testid="image-file-name">
+                {fileName}
+              </p>
+            ) : null}
             {badges ? <div className="mt-1.5 flex flex-wrap gap-1.5">{badges}</div> : null}
             <PhotoQaChips warnings={photoQaWarnings(report.data)} className="mt-1.5" />
           </div>
@@ -1010,7 +1014,7 @@ function ImageRow({
             ) : null}
             {viewMenu}
             {onDelete && !confirm ? (
-              <Button variant="ghost" size="icon-sm" aria-label={`Delete ${title.toLowerCase()} image`} onClick={() => setConfirm(true)} data-testid="image-delete">
+              <Button variant="ghost" size="icon-sm" aria-label={slot ? `Delete ${title.toLowerCase()} photo` : 'Delete photo'} onClick={() => setConfirm(true)} data-testid="image-delete">
                 <Icon name="trash" size={16} />
               </Button>
             ) : null}
@@ -1032,7 +1036,7 @@ function ImageRow({
         {confirm ? (
           <div className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-tile border border-danger-line bg-danger-bg px-3 py-2" role="alert">
             <p className="text-small text-ink">
-              {deleteError ? describeError(deleteError) : 'Delete this image? A marketplace that already has it keeps its own copy.'}
+              {deleteError ? describeError(deleteError) : 'Delete this photo? A marketplace that already has it keeps its own copy.'}
             </p>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => setConfirm(false)} disabled={deleting}>

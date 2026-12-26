@@ -236,7 +236,7 @@ describe('run steps', () => {
     // Past tense only once a step is done: the step in progress and the ones after it read as tasks.
     expect(s.map((x) => x.label)).toEqual([
       'Understood the product',
-      'Write titles and bullets',
+      'Write title and key features',
       'Check before sending',
       'Your approval',
       'Send to the marketplace',
@@ -268,7 +268,7 @@ describe('run steps', () => {
       runSteps({ job: { kind: 'listing_publish', status: 'succeeded', stage: null }, listing: { ...baseListing, status: 'published', marketplace_state: ms } as Listing, liveConfirmed })
     expect(pub('processing').find((x) => x.id === 'live')!.state).toBe('now')
     expect(pub('live', true).every((x) => x.state === 'done')).toBe(true)
-    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote titles and bullets', 'Checked', 'Approved', 'Sent', 'Confirmed live'])
+    expect(pub('live', true).map((x) => x.label)).toEqual(['Understood the product', 'Wrote title and key features', 'Checked', 'Approved', 'Sent', 'Confirmed live'])
     expect(pub('live').find((x) => x.id === 'live')).toMatchObject({ state: 'now', sub: 'Amazon reports it live. Kuinn can’t confirm it yet' })
     expect(pub('rejected').find((x) => x.id === 'submit')!.state).toBe('failed')
   })
@@ -626,6 +626,11 @@ describe('plainMessage', () => {
     expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most MRP')
     expect(plainMessage('fit_type is missing')).toBe('Fit type is missing')
     expect(plainMessage('The title is too long.')).toBe('The title is too long.')
+    // The same words as the health page (recommendationText).
+    expect(plainMessage('Fabric type is required by the Amazon category mapping.')).toBe('Add the fabric type. Amazon needs it for this category.')
+    expect(plainMessage('country_of_origin is required by the Flipkart category mapping.')).toBe('Add the country of origin. Flipkart needs it for this category.')
+    expect(plainMessage('mrp is required by the Amazon category mapping.')).toBe('Add the MRP. Amazon needs it for this category.')
+    expect(plainMessage('Fabric type is required by the Myntra category mapping.')).toBe('Fabric type is required by the Myntra category mapping.')
   })
 })
 

@@ -145,6 +145,8 @@ describe('AiSpendPage', () => {
     expect(details.open).toBe(false)
     expect(details.textContent).toContain('Set aside for work in progress')
     expect(screen.getByText(/Resets at 5:30 am IST/i)).toBeTruthy()
+    // The chip says it once: no second line under it, and none on a card that is within its budget.
+    for (const id of ['next-generation-line', 'cap-brand-line', 'cap-scans-line']) expect(screen.queryByTestId(id)).toBeNull()
   })
 
   it('keeps sub-cent figures: $0.0008 is never $0.00', async () => {

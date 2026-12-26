@@ -36,20 +36,20 @@ describe('competitors model', () => {
     expect(positionLabel('sideways')).toBe('Not known')
   })
 
-  it('the contract example reads as a set, its amounts as sent with the currency code', () => {
+  it('the contract example reads as a set, its amounts in rupees', () => {
     const view = competitorsView(contractExample)
     expect(view.kind).toBe('set')
     if (view.kind !== 'set') return
     expect(view.set.items!.map((i) => i.asin)).toEqual(['B0KURTA001', 'B0KURTA002'])
-    expect(amountText(view.set.own!.price)).toBe('INR 899.00')
-    expect(amountText(view.set.price_position!.median)).toBe('INR 799.00')
+    expect(amountText(view.set.own!.price)).toBe('₹899')
+    expect(amountText(view.set.price_position!.median)).toBe('₹799')
     expect(pricingNote(view.set)).toBeNull()
   })
 
   it('keeps every decimal Amazon gave: no rounding, no float', () => {
     expect(amountText({ amount: '0.000001', currency: 'USD' })).toBe('USD 0.000001')
     expect(amountText({ amount: '999999999999.999999', currency: 'INR' })).toBe('INR 999999999999.999999')
-    expect(amountText({ amount: '1.10', currency: 'INR' })).toBe('INR 1.10')
+    expect(amountText({ amount: '1.10', currency: 'INR' })).toBe('₹1.10')
   })
 
   it('a missing price is null, never 0', () => {

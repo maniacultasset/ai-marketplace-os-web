@@ -47,6 +47,7 @@ import {
   distinctListings,
   distinctProducts,
   fullPlan,
+  groupKind,
   groupMeta,
   groupTitle,
   heldReason,
@@ -105,13 +106,15 @@ export function GroupDetail({
           {[groupMeta(group), group.categories.length ? group.categories.map(categoryWords).join(', ') : null].filter(Boolean).join(' · ')}
         </p>
         <p className="mt-2 text-body text-ink" data-testid="group-sub">
-          {answers
-            ? startPick
-              ? `${group.field ? factLabel(group.field) : 'The answer'} can differ by product. Choose the products that share one answer.`
-              : 'Answer once for all of them, or pick some.'
-            : group.scope === 'per_item'
-              ? 'Each one needs its own fix. Open one to start.'
-              : null}
+          {groupKind(group) === 'kuinn'
+            ? 'Kuinn is working on these. Nothing to do yet.'
+            : answers
+              ? startPick
+                ? `${group.field ? factLabel(group.field) : 'The answer'} can differ by product. Choose the products that share one answer.`
+                : 'Answer once for all of them, or pick some.'
+              : group.scope === 'per_item'
+                ? 'Each one needs its own fix. Open one to start.'
+                : null}
         </p>
       </div>
 
@@ -690,7 +693,7 @@ function MemberRow({
   const kept = member.has_value && group.item_kind === 'task'
   const name = [member.sku, member.title].filter(Boolean).join(' · ') || 'A product'
   const items = memberItems(group, member)
-  const line = status ?? [kept ? keptLabel(group.scope) : 'Open', items].filter(Boolean).join(' · ')
+  const line = status ?? [kept ? keptLabel(group.scope) : null, items].filter(Boolean).join(' · ')
   return (
     <li className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5" data-testid="group-member" data-kept={kept || undefined}>
       {choosing && member.task_id ? (
@@ -705,9 +708,11 @@ function MemberRow({
       ) : null}
       <div className="min-w-0 flex-1">
         <p className="truncate text-small font-semibold text-ink">{name}</p>
-        <p className={cn('truncate text-caption', kept ? 'text-ink-3' : 'text-ink-2')} data-testid="group-member-status">
-          {line}
-        </p>
+        {line ? (
+          <p className={cn('truncate text-caption', kept ? 'text-ink-3' : 'text-ink-2')} data-testid="group-member-status">
+            {line}
+          </p>
+        ) : null}
       </div>
       {key ? (
         <Button asChild variant="ghost" size="sm" className="shrink-0">

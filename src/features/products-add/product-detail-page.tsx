@@ -27,6 +27,7 @@ import {
   LaCard,
   MARKETPLACES,
   MarketplaceName,
+  RoadmapFoldItem,
   RoadmapChip,
   StatusChip,
   TagChip,
@@ -111,8 +112,8 @@ function DetailSkeleton({ tab }: { tab: DetailTab }) {
   return (
     <Page>
       <div aria-busy="true" aria-label="Loading product">
-        <div className="flex flex-col gap-4 pb-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
+          <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
             <Skeleton className="size-16 shrink-0 rounded-card" />
             <div className="flex min-w-0 flex-col gap-2">
               <Skeleton className="h-7 w-72 max-w-full" />
@@ -142,7 +143,6 @@ function DetailSkeletonBody({ tab }: { tab: DetailTab }) {
       return (
         <div className="flex flex-col gap-4">
           <PendingSupportedGrid />
-          <MoreMarketplaces />
           <div className="grid gap-4 lg:grid-cols-2">
             <Skeleton className="h-56 rounded-card" />
             <Skeleton className="h-56 rounded-card" />
@@ -407,8 +407,9 @@ function LoadedDetail({
 
   return (
     <Page>
-      <header className="flex flex-col gap-4 pb-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3.5">
+      {/* The actions stay on the name's row, or drop under it as one group. */}
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-6">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
           <ProductThumb
             size={64}
             className="shrink-0 rounded-card"
@@ -417,25 +418,23 @@ function LoadedDetail({
             onError={refreshViews}
           />
           <div className="min-w-0">
-            <div className="flex min-w-0 items-start gap-2">
-              {/* Long titles wrap to two lines, and the full title is the tooltip. */}
-              <h1 className="line-clamp-2 font-display text-h1 break-words text-ink" title={p.title} data-testid="product-title">
-                {p.title}
-              </h1>
+            {/* Long titles wrap to two lines, and the full title is the tooltip. */}
+            <h1 className="line-clamp-2 font-display text-h1 break-words text-ink" title={p.title} data-testid="product-title">
+              {p.title}
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-body text-ink-2">
               {data.isVariant ? null : data.listingsPending ? (
-                <Skeleton className="mt-1.5 h-[22px] w-20 shrink-0 rounded-full" />
+                <InlineSkeleton className="mr-1 h-[22px] w-20 shrink-0 rounded-full" />
               ) : data.listingsFailed ? (
                 // The listings read failed: the state is unknown, never "Draft".
-                <StatusChip status="not-listed" className="mt-1.5 shrink-0" data-testid="product-status-unknown">
+                <StatusChip status="not-listed" className="mr-1 shrink-0" data-testid="product-status-unknown">
                   Unknown
                 </StatusChip>
               ) : (
-                <StatusChip status={overall.status} className="mt-1.5 shrink-0">
+                <StatusChip status={overall.status} className="mr-1 shrink-0">
                   {overall.label}
                 </StatusChip>
               )}
-            </div>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-body text-ink-2">
               <span data-testid="product-sku">{p.sku}</span>
               <span aria-hidden>·</span>
               <span data-testid="product-category">{productCategoryLabel(p.category)}</span>
@@ -645,7 +644,7 @@ function MarketplaceCards({ data, detailed }: { data: DetailData; detailed?: boo
           ))}
         </div>
         )}
-        <MoreMarketplaces />
+        {detailed ? <MoreMarketplaces /> : null}
       </div>
       {adding ? (
         <AddMarketplaceDialog
@@ -672,18 +671,16 @@ function ListingsFailed({ data }: { data: DetailData }) {
 }
 
 /**
- * Marketplaces not supported yet, one quiet row each (DESIGN p17 keeps every marketplace, its chip
- * and its waitlist control). No data needed, so the loading frame shows the same strip.
+ * Marketplaces not supported yet: one closed line on the Marketplaces tab that opens to a quiet row
+ * each, with its chip and its waitlist control (DESIGN p17). No data needed, so the loading frame
+ * shows the same line.
  */
 export function MoreMarketplaces() {
   return (
-    <DashedCard pad="sm" data-testid="more-marketplaces">
-      <h3 className="text-small font-semibold text-ink">More marketplaces</h3>
-      {/* Two columns only from xl: the card sits beside the sidebar, and at md each column was too
-          narrow for the name next to its chip and waitlist link. */}
-      <ul className="mt-2 grid gap-x-6 xl:grid-cols-2">
+    <ul aria-label="More marketplaces" data-testid="more-marketplaces">
+      <RoadmapFoldItem>
         {UNSUPPORTED.map((m) => (
-          <li key={m.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-1.5 last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+          <li key={m.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 pb-2.5 last:border-b-0">
             <MarketplaceName id={m.id} size="xs" className="gap-2 text-small" />
             {/* One wording for all four, as on the landing page (prod QA 9 Nov, item 4). On a phone
                 the chip and link wrap under a long name instead of running off the card. */}
@@ -698,8 +695,8 @@ export function MoreMarketplaces() {
             </span>
           </li>
         ))}
-      </ul>
-    </DashedCard>
+      </RoadmapFoldItem>
+    </ul>
   )
 }
 
@@ -973,12 +970,14 @@ function OverviewTab({ data, session, onEdit }: { data: DetailData; session: Pro
         />
       </div>
     )
+  // One plain sentence about variants does not earn half the row.
+  const single = !data.isVariant && !data.variantsPending && !data.variantsError && data.variants.length === 0
   return (
     <div className="flex flex-col gap-4">
       {/* SI14: a product saved without a category; renders nothing while the switch is off. */}
       {data.product.category === null ? <CategorySuggestionCard product={data.product} /> : null}
       <MarketplaceCards data={data} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cn('grid items-start gap-4', !single && 'lg:grid-cols-2')}>
         <ProductDetailsCard
           product={data.product}
           isVariant={data.isVariant}
@@ -987,6 +986,7 @@ function OverviewTab({ data, session, onEdit }: { data: DetailData; session: Pro
           source={session.source}
           sellOn={sellOn}
           onEdit={onEdit}
+          editInHeader
           categoryAction={
             // SI9: offered only by a backend that has it (its product read carries photo_read), to
             // people who edit products, once the product has listings (before that, Edit changes it).

@@ -55,21 +55,23 @@ export function HealthCell({
           <Skeleton className="h-4 w-24" />
         )}
       </div>
-      {score ? report : view.askWhy && !checking ? why : null}
-      {canCheck ? (
-        // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-disabled={checking || undefined}
-          onClick={checking ? undefined : onCheck}
-          data-testid={checking ? 'checking' : 'check-health'}
-        >
-          {checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-          {checking ? 'Checking…' : known ? 'Check again' : 'Check health'}
-          <span className="sr-only"> {name}</span>
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {score ? report : view.askWhy && !checking ? why : null}
+        {canCheck ? (
+          // It stays in place while the check runs, so a keyboard keeps its focus; a press then does nothing.
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-disabled={checking || undefined}
+            onClick={checking ? undefined : onCheck}
+            data-testid={checking ? 'checking' : 'check-health'}
+          >
+            {checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            {checking ? 'Checking…' : known ? 'Check again' : 'Check health'}
+            <span className="sr-only"> {name}</span>
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

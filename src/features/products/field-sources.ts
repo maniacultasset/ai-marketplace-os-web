@@ -71,7 +71,7 @@ export function editingSource(saved: Source | undefined, unchanged: boolean, fil
 /**
  * The chip on a form field's hint line. `source` overrides the default ("You" once filled): pass the
  * saved source (From sheet, From photo…) or null for none. `needed` names who needs an empty field
- * ("Flipkart needs this") and marks it as needing input.
+ * ("Needed for Flipkart") and marks it as needing input.
  */
 export interface ChipProps {
   source?: Source | null

@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { useSheetPhotos } from '@/features/imports/sheet-photos'
-import { duplicatePositions, fieldChoices, headerText, METHOD_LABEL, needsAnswer, resolvedKey, usedColumns, type Answers, type ColumnMap, type ColumnMapEntry } from './column-map'
+import { columnFieldLabel, duplicatePositions, fieldChoices, headerText, METHOD_LABEL, needsAnswer, resolvedKey, usedColumns, type Answers, type ColumnMap, type ColumnMapEntry } from './column-map'
 
 const SKIP = '__skip'
 
@@ -23,7 +23,13 @@ const pct = (c: number) => `${Math.round(Math.min(1, Math.max(0, c)) * 100)}%`
 
 function UsedField({ entry, answers }: { entry: ColumnMapEntry; answers: Answers }) {
   const key = resolvedKey(entry, answers)
-  return key ? <code className="font-mono text-small text-ink">{key}</code> : <span className="text-small text-ink-3">Not used</span>
+  return key ? (
+    <span className="text-small text-ink" title={key}>
+      {columnFieldLabel(key)}
+    </span>
+  ) : (
+    <span className="text-small text-ink-3">Not used</span>
+  )
 }
 
 function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: ColumnMapEntry; label: string; answers: Answers; onAnswer: (key: string | null) => void; invalid: boolean }) {
@@ -33,10 +39,12 @@ function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: Colu
   const sheetPhotos = useSheetPhotos()
   const choices = [...fieldChoices({ sheetPhotos })]
   for (const k of [entry.key, answers[entry.position]]) if (k && !choices.includes(k)) choices.push(k)
+  // Two names of one column read the same, so the list keeps the one in use.
+  const shown = choices.filter((k) => k === current || columnFieldLabel(k) !== columnFieldLabel(current))
   return (
     <Select value={current} onValueChange={(v) => onAnswer(v === SKIP ? null : v)}>
       <SelectTrigger
-        className={cn('h-9 w-full min-w-0 font-mono text-small', waiting && 'border-attention-line')}
+        className={cn('h-9 w-full min-w-0 text-small', waiting && 'border-attention-line')}
         aria-label={`Field for column ${label}`}
         aria-invalid={invalid || undefined}
         data-testid={`map-field-${entry.position}`}
@@ -45,9 +53,9 @@ function FieldSelect({ entry, label, answers, onAnswer, invalid }: { entry: Colu
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={SKIP}>Don’t use this column</SelectItem>
-        {choices.map((k) => (
-          <SelectItem key={k} value={k} className="font-mono">
-            {k}
+        {shown.map((k) => (
+          <SelectItem key={k} value={k} title={k}>
+            {columnFieldLabel(k)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -60,7 +68,10 @@ function Suggestion({ entry, onUse }: { entry: ColumnMapEntry; onUse: () => void
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-2">
       <span>
-        Suggested <code className="font-mono text-ink">{entry.key}</code>
+        Suggested{' '}
+        <span className="font-medium text-ink" title={entry.key}>
+          {columnFieldLabel(entry.key)}
+        </span>
       </span>
       <Button variant="ghost" size="sm" className="h-7 px-2" onClick={onUse} data-testid={`map-use-${entry.position}`}>
         Use it
@@ -75,9 +86,12 @@ function Confidence({ entry }: { entry: ColumnMapEntry }) {
   return (
     <span className="flex items-center gap-2">
       <span className="w-9 shrink-0 text-right tabular-nums">{pct(entry.confidence)}</span>
-      <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-subtle shadow-inset-sm lg:block" aria-hidden>
-        <span className={cn('block h-full rounded-full', low ? 'bg-attention' : 'bg-brand')} style={{ width: pct(entry.confidence) }} />
-      </span>
+      {/* The bar marks the match to check. A sure one is a number and nothing more. */}
+      {low ? (
+        <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-subtle shadow-inset-sm lg:block" aria-hidden data-testid="low-confidence-bar">
+          <span className="block h-full rounded-full bg-attention" style={{ width: pct(entry.confidence) }} />
+        </span>
+      ) : null}
     </span>
   )
 }

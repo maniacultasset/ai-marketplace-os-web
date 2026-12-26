@@ -21,7 +21,7 @@ export const STYLE_SUGGESTIONS: Readonly<Record<string, readonly string[]>> = {
   skirts: ['A-Line', 'Pencil', 'Flared', 'Pleated'],
 }
 
-export const STYLE_HINT = 'Amazon needs this. If you leave it empty, Kuinn uses your neckline or fit.'
+export const STYLE_HINT = 'If you leave it empty, Kuinn uses your neckline or fit.'
 
 const slug = (c: string | null | undefined) => (c ?? '').trim()
 

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Icon } from '@/components/la/icons'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SuggestInput } from '@/components/ui/suggest-input'
 import { Textarea } from '@/components/ui/textarea'
 import { filterInput } from '@/lib/validation'
 import { cn } from '@/lib/utils'
@@ -74,7 +75,6 @@ function Counter({ value, max }: { value: number; max: number }) {
 export function TargetSection({ form, categories }: { form: Form; categories: string[] }) {
   const { register, control, formState, setValue } = form
   const e = formState.errors
-  const listId = useId()
   return (
     <Card>
       <CardHeader>
@@ -110,24 +110,17 @@ export function TargetSection({ form, categories }: { form: Form; categories: st
           />
         </FieldBox>
         <FieldBox label="Category" htmlFor="category" error={e.category?.message} hint={CATEGORY_HINT}>
-          <Input
+          <SuggestInput
             id="category"
-            list={listId}
+            suggestions={categories}
             maxLength={64}
-            autoComplete="off"
             spellCheck={false}
             autoCapitalize="off"
             placeholder="e.g. ethnic_wear_kurta_sets"
-            className="[&::-webkit-calendar-picker-indicator]:opacity-40"
             aria-invalid={!!e.category}
             aria-describedby={describedBy('category', e.category, true)}
             {...register('category')}
           />
-          <datalist id={listId}>
-            {categories.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
         </FieldBox>
         <FieldBox
           className="sm:col-span-2"

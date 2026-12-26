@@ -181,8 +181,9 @@ describe('HealthPage', () => {
   it('opens with one sentence that leads to the first fix, and Fix with Kuinn right under the score', async () => {
     setup()
     const sentence = await screen.findByTestId('health-sentence')
-    // Two issues reach Medium; the Low one is an idea and is not counted.
-    expect(sentence.textContent).toBe('2 things to fix. Start with the first.')
+    // Two issues reach Medium; the Low one is an idea and is named apart.
+    expect(sentence.textContent).toBe('2 things to fix, 1 optional idea. Start with the first.')
+    expect(screen.getByTestId('fix-panel').textContent).toContain('Kuinn rewrites only the fields named below. A person approves every fix.')
     expect(within(sentence).getByRole('link').getAttribute('href')).toBe('#health-fixes')
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(before(screen.getAllByTestId('score-summary')[0]!, screen.getByTestId('fix-panel'))).toBe(true)
@@ -194,8 +195,12 @@ describe('HealthPage', () => {
     const noFix = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['A01'], fix: null } : i)) }
     setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', noFix, { band: 'critical' })) })
     const needs = await screen.findByTestId('critical-needs-you')
-    expect(needs.textContent).toBe('This one needs you. Open the Inbox')
-    expect(within(needs).getByRole('link').getAttribute('href')).toBe('/inbox')
+    // The one primary button, on the banner; Fix with Kuinn steps back beside it.
+    expect(needs.textContent).toBe('Open the Inbox')
+    expect(needs.getAttribute('href')).toBe('/inbox')
+    expect(screen.getByTestId('critical-banner').contains(needs)).toBe(true)
+    expect(screen.queryByText(/This one needs you/)).toBeNull()
+    expect(screen.queryByTestId('fix-with-kuinn')?.getAttribute('data-variant')).toBe('secondary')
     expect(screen.queryByTestId('health-sentence')).toBeNull()
   })
 
@@ -203,8 +208,8 @@ describe('HealthPage', () => {
     const noFix = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['A01'], fix: null } : i)) }
     setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', noFix, { band: 'critical', reason: 'creation_gate' })) })
     const needs = await screen.findByTestId('critical-needs-you')
-    expect(needs.textContent).toBe('This one needs you. Open the product')
-    expect(within(needs).getByRole('link').getAttribute('href')).toBe('/products/$productId')
+    expect(needs.textContent).toBe('Open the product')
+    expect(needs.getAttribute('href')).toBe('/products/$productId')
     const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
     expect(first.textContent).toContain('Open the product')
     expect(within(screen.getByTestId('fix-list')).queryByRole('link', { name: 'Open the Inbox' })).toBeNull()
@@ -213,7 +218,7 @@ describe('HealthPage', () => {
   it('the banner and the fix card agree: a title fix that needs an answer first is the seller’s in both', async () => {
     const ask = { ...critical, issues: critical.issues.map((i, n) => (n === 0 ? { ...i, check_ids: ['T03'], effort: 2, fix: null } : i)) }
     setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', ask, { band: 'critical' })) })
-    expect((await screen.findByTestId('critical-needs-you')).textContent).toBe('This one needs you. Open the Inbox')
+    expect((await screen.findByTestId('critical-needs-you')).textContent).toBe('Open the Inbox')
     const first = within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!
     expect(first.textContent).toContain('Needs an answer from you')
   })
@@ -252,6 +257,16 @@ describe('HealthPage', () => {
     expect((await screen.findByTestId('fix-no-change')).textContent).toBe('Kuinn has nothing to rewrite here.')
     expect(screen.getByTestId('fix-list').textContent).toContain('Kuinn found nothing important to fix.')
     expect(document.body.textContent).not.toContain('reaches Medium')
+  })
+
+  it('a listing with only Low issues reads as done, with its ideas apart', async () => {
+    const low = report.issues.filter((i) => i.severity === 'low')
+    setup({ 'GET /listing-health/scans/s1': () => json(200, scan('s1', { ...report, issues: low })) })
+    expect((await screen.findByTestId('health-sentence')).textContent).toBe('Nothing important to fix. See 1 idea.')
+    const list = screen.getByTestId('fix-list')
+    expect(within(list).getByRole('heading', { name: 'Ideas to improve' })).toBeTruthy()
+    expect(list.textContent).toContain('Optional. None of these stops approval.')
+    expect(list.textContent).not.toContain('never go to the Inbox')
   })
 
   it('says when it was scanned and how the score moved, beside the score', async () => {
@@ -492,6 +507,9 @@ describe('HealthPage', () => {
     })
     const status = await screen.findByTestId('fix-status')
     expect(status.getAttribute('data-state')).toBe('validated')
+    expect(screen.getByTestId('health-sentence').textContent).toBe('A fix is waiting for approval.')
+    // The marketplace had no part in it, so the line never says every check passed.
+    await within(status).findByText('The fix passed the checks that ran. The marketplace did not check it.')
     expect(within(status).getByRole('list', { name: 'Progress' })).toBeTruthy()
     const checks = await screen.findByRole('list', { name: 'Safety checks' })
     expect(checks.children).toHaveLength(4)

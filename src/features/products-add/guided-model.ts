@@ -34,6 +34,7 @@ import {
 import {
   ATTRIBUTE_KEY_MSG,
   ATTRIBUTE_KEY_PATTERN,
+  attributeKeyOf,
   ATTRIBUTE_TEXT_MAX,
   codePoints,
   productTitleProblem,
@@ -57,6 +58,7 @@ import { PHOTO_KEYS } from '@/features/photo-facts/model'
 import { attrNeededBy, marketplaceNames, recommendedBy, type Marketplace, type Need, type NeedFieldId, type Requirements } from '@/features/products/needs'
 import { categoryGroup, levelsName, showsForCategory, type RequirementLevels } from '@/features/products/size-profile'
 import { STYLE_CATEGORIES, STYLE_HINT } from '@/features/products/style'
+import { attributeLabel } from '@/features/listing-flow/sections-model'
 import { CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
 import { audienceServerMessage, brandNameProblem, GENDERS, type Gender } from '@/features/products/audience'
 import {
@@ -430,12 +432,12 @@ export function validateGuided(v: GuidedValues, listable?: readonly string[] | n
   // item 15: the product size has its own field ("Product itself"), so it is never an extra
   const seen = new Set([...formAttrFields(v.category, v.attrs).map((f) => f.key), 'fiber_composition', 'fabric_composition', 'size_measurements', 'product_dimensions'])
   v.extra.forEach((x, i) => {
-    const key = x.key.trim()
+    const key = attributeKeyOf(x.key)
     const val = x.value.trim()
     if (!key && !val) return
-    if (!key) e[`extra.${i}.key`] = 'Choose an attribute, or clear the value.'
+    if (!key) e[`extra.${i}.key`] = 'Choose a detail, or clear the value.'
     else if (!ATTRIBUTE_KEY_PATTERN.test(key)) e[`extra.${i}.key`] = ATTRIBUTE_KEY_MSG
-    else if (seen.has(key)) e[`extra.${i}.key`] = 'This attribute is already on the form. Fill it there instead.'
+    else if (seen.has(key)) e[`extra.${i}.key`] = 'This detail is already on the form. Fill it there instead.'
     else seen.add(key)
     if (key && !val) e[`extra.${i}.value`] = 'Enter a value or remove the row.'
     else {
@@ -524,6 +526,14 @@ export type ProductCreateBody = Schema<'ProductCreate'>
 export type ImageUploadIn = Schema<'ImageUploadIn'>
 
 /**
+ * A suggestion for an extra detail, as the seller reads it: "sleeve_type" → "Sleeve type", and "colour"
+ * as the form's own field spells it. `attributeKeyOf` turns it back.
+ */
+export const detailLabel = (key: string): string => (key === 'gsm' ? 'GSM' : attributeLabel(key.replace(/(^|_)color(?=_|$)/g, '$1colour')))
+
+const UNKNOWN_DETAIL = 'Kuinn does not know this detail. Choose one from the list or remove it.'
+
+/**
  * The exact POST /products body: blank fields are left out, never sent empty. `uploads` are the
  * images already in the store under the minted product `id` (sent together or not at all).
  */
@@ -536,7 +546,7 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
   const composition = compositionValue(v.composition)
   if (composition) attributes.fiber_composition = composition
   for (const x of v.extra) {
-    const key = x.key.trim()
+    const key = attributeKeyOf(x.key)
     const val = x.value.trim()
     if (key && val) attributes[key] = val
   }
@@ -772,12 +782,13 @@ export function mapCreateErrors(
       const attr = key.slice(5)
       if (err.type === 'UNKNOWN_FACT_KEY') msg = 'Unknown attribute.'
       if (!(FORM_ATTR_FIELDS.some((f) => f.key === attr) || attr === 'fiber_composition')) {
-        const i = v.extra.findIndex((x) => x.key.trim() === attr)
+        const i = v.extra.findIndex((x) => attributeKeyOf(x.key) === attr)
         if (i < 0) {
           unmapped = true
           continue
         }
         key = `extra.${i}.key`
+        if (err.type === 'UNKNOWN_FACT_KEY') msg = UNKNOWN_DETAIL
       }
     }
     if (key.startsWith('manufacturer') && !v.ownManufacturer) {

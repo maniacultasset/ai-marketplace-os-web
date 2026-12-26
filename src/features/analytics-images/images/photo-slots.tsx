@@ -9,6 +9,7 @@ import { Icon } from '@/components/la/icons'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
+import { TapTooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { IMAGE_CONTENT_TYPES, MAX_IMAGE_BYTES, type PhotoQaWarning, type PhotoSlotDef } from './report'
 
@@ -38,18 +39,23 @@ export function PhotoQaChips({ warnings, className }: { warnings: readonly Photo
   if (!warnings?.length) return null
   return (
     <ul className={cn('flex flex-wrap gap-1', className)} aria-label="Photo suggestions" data-testid="photo-qa">
-      {warnings.map((w) => (
-        <li
-          key={w.check}
-          className="inline-flex max-w-full items-center gap-1 rounded-md border border-line-strong bg-subtle px-1.5 py-0.5 text-caption text-ink-2"
-          title={w.suggestion ?? undefined}
-          data-check={w.check}
-        >
-          <Icon name="info" size={12} className="shrink-0 text-ink-3" aria-hidden />
-          <span className="truncate">{w.label}</span>
-          {w.suggestion ? <span className="sr-only">: {w.suggestion}</span> : null}
-        </li>
-      ))}
+      {warnings.map((w) => {
+        const chip = (
+          <span
+            tabIndex={w.suggestion ? 0 : undefined}
+            className="inline-flex max-w-full items-center gap-1 rounded-md border border-line-strong bg-subtle px-1.5 py-0.5 text-caption text-ink-2"
+          >
+            <Icon name="info" size={12} className="shrink-0 text-ink-3" aria-hidden />
+            <span className="truncate">{w.label}</span>
+            {w.suggestion ? <span className="sr-only">: {w.suggestion}</span> : null}
+          </span>
+        )
+        return (
+          <li key={w.check} className="flex max-w-full min-w-0" data-check={w.check}>
+            {w.suggestion ? <TapTooltip content={w.suggestion}>{chip}</TapTooltip> : chip}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -228,13 +234,18 @@ export function PhotoTile({
         aria-live={tone === 'bad' ? undefined : 'polite'}
       >
         {tone === 'busy' ? <Spinner className="size-3 shrink-0" aria-hidden /> : null}
-        <span className="line-clamp-2">{state.status}</span>
+        {/* A reason is never cut: the seller needs all of it to try again. */}
+        <span className={tone === 'bad' ? 'min-w-0 [overflow-wrap:anywhere]' : 'line-clamp-2'}>{state.status}</span>
       </p>
       ) : null}
       <PhotoQaChips warnings={state.warnings} className="mt-1" />
     </div>
   )
 }
+
+/** A small tile's short line for a file that did not go in; the full reason sits under the tiles, at full width. */
+export const REFUSED_BELOW = 'Not added, see below'
+export const FAILED_BELOW = 'Not uploaded, see below'
 
 /**
  * Feedback 7: what the category needs at a glance, with the why behind each view one click away.

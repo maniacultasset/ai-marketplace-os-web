@@ -17,7 +17,11 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({ to, params, search, children, ...rest }: { to: string; params?: Record<string, string>; search?: Record<string, string>; children: ReactNode }) => (
+    <a {...rest} href={`${Object.entries(params ?? {}).reduce((h, [k, v]) => h.replace(`$${k}`, v), to)}${search ? `?${new URLSearchParams(search).toString()}` : ''}`}>
+      {children}
+    </a>
+  ),
   useNavigate: () => vi.fn(),
 }))
 
@@ -37,8 +41,9 @@ afterEach(() => {
 })
 
 /** The Live page of a listing Amazon has taken; `market.live` turns every read to confirmed live. */
-function setup() {
-  const market = { live: false }
+function setup({ live = false, notBuyable }: { live?: boolean; notBuyable?: 'open' | 'resolved' } = {}) {
+  const market = { live }
+  const issue = { id: 'i1', listing_id: 'l1', status: notBuyable, error_code: 'LISTING_NOT_BUYABLE', source: 'monitor', severity: 'warning' }
   const listing = () => ({
     id: 'l1',
     product_id: 'p1',
@@ -65,6 +70,7 @@ function setup() {
     'GET /listings/l1/submissions': () => json(200, page([market.live ? { ...sent, outcome: 'live', resolved_at: AT, items: items('live') } : { ...sent, items: items('processing') }])),
     'GET /listings/l1/history': () => json(200, page([])),
     'GET /listings': () => json(200, page([])),
+    'GET /issues': (c) => json(200, page(notBuyable && c.query.includes(`status=${notBuyable}`) ? [issue] : [])),
     'GET /products/p1': () => json(200, { id: 'p1', sku: 'K1', title: 'Kurta set' }, { ETag: 'W/"1"' }),
   })
   render(
@@ -104,5 +110,24 @@ describe('Live page: the polled status moved', () => {
     await act(() => queryClient.refetchQueries({ queryKey: keysFor('t1').listings.status('l1') }))
     await new Promise((r) => setTimeout(r, 100))
     expect([reads(calls, '/listings/l1'), reads(calls, '/listings/l1/submissions')]).toEqual(before)
+  })
+})
+
+describe('Live page: Amazon reports it live, but buyers cannot buy it', () => {
+  it('with that issue open it never reads as live, and leads to the issue', async () => {
+    setup({ live: true, notBuyable: 'open' })
+    await screen.findByText('Kurta set is on Amazon but cannot be bought yet', { selector: 'h2' })
+    expect(state()).toBe('not-buyable')
+    expect((await screen.findByTestId('proof-state')).textContent).toBe('Live but cannot be bought')
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/i1?listing=l1')
+    expect(document.body.textContent).not.toMatch(/is live on|Proof it is live/)
+  })
+
+  it('once that issue is closed it is live as before', async () => {
+    setup({ live: true, notBuyable: 'resolved' })
+    await screen.findByText('Kurta set is live on Amazon', { selector: 'h2' })
+    expect(state()).toBe('live')
+    expect((await screen.findByTestId('proof-state')).textContent).toBe('Live')
+    expect(screen.queryByTestId('live-see-issue')).toBeNull()
   })
 })

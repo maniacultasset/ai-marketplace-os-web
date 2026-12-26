@@ -77,6 +77,26 @@ describe('guided form photos (SI12)', () => {
     expect(onRemove).toHaveBeenCalledWith(back.localId)
   })
 
+  it('a refused photo gives its whole reason under the tiles, once, and the tile points to it', () => {
+    const REASON = 'WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.'
+    setup([img({ slot: 'secondary', role: 'back', stage: { kind: 'invalid', message: REASON } })])
+    const tile = screen.getByTestId('photo-slot-back')
+    expect(within(tile).getByRole('alert').textContent).toBe('Not added, see below')
+    expect(within(tile).getByText('Not added, see below').className).not.toContain('line-clamp')
+    const line = screen.getByText(REASON, { exact: false })
+    expect(line.closest('[role=alert]')!.textContent).toBe(`Back: ${REASON}`)
+    expect(tile.contains(line)).toBe(false)
+    // Nothing went up, so there is nothing to try again.
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('never cuts the reason under a photo in More photos', () => {
+    const REASON = 'This photo is 14 MB. A photo can be 10 MB at most. Save a smaller copy and add it again.'
+    setup([img({ slot: 'lifestyle', stage: { kind: 'invalid', message: REASON } }), img({ slot: 'lifestyle' })])
+    expect(screen.getByText(REASON).className).not.toContain('line-clamp')
+    expect(screen.getByText('Uploads when you save').className).toContain('line-clamp-2')
+  })
+
   it('a new photo replaces the one in its tile; More photos keep adding', () => {
     const front = img({})
     const back = img({ slot: 'secondary', role: 'back' })

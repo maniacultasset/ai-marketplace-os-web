@@ -112,6 +112,26 @@ describe('a style’s barcode exemption follows its variants', () => {
   })
 })
 
+describe('one Edit on the product page', () => {
+  it('the header’s Edit hides the card’s button only: the card still knows the person may edit', async () => {
+    const { ProductDetailsCard } = await import('./product-details')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const p = { ...product, hsn_code: null, suggestions: { hsn_code: { value: '6109' } } } as unknown as ProductDetail
+    const show = (props: { onEdit?: () => void; editInHeader?: boolean }) => {
+      cleanup()
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ProductDetailsCard product={p} isVariant={false} source="brand" {...props} />
+        </QueryClientProvider>,
+      )
+      return { button: screen.queryByTestId('product-edit') !== null, mayEdit: screen.queryByText('Edit and save to confirm it.') !== null }
+    }
+    expect(show({ onEdit: () => {} })).toEqual({ button: true, mayEdit: true })
+    expect(show({ onEdit: () => {}, editInHeader: true })).toEqual({ button: false, mayEdit: true })
+    expect(show({})).toEqual({ button: false, mayEdit: false })
+  })
+})
+
 describe('SI8 and SI9 rows on the card', () => {
   const card = async (p: ProductDetail, isVariant = false) => {
     const { ProductDetailsCard } = await import('./product-details')

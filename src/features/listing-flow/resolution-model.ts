@@ -286,6 +286,18 @@ export function hasResolution(r: Pick<Resolution, 'state' | 'attempts'> | null |
   return r.state !== 'idle' || (r.attempts?.length ?? 0) > 0
 }
 
+/**
+ * No fix is running and every step is a clean pre-check, which the checks card already shows. A
+ * pre-check that did not finish is said nowhere else, so it keeps the card.
+ */
+export function nothingToTell(v: Pick<ResolutionView, 'headline' | 'steps' | 'action'>): boolean {
+  return (
+    v.headline.state === 'idle' &&
+    (v.action.kind === 'none' || v.action.kind === 'approve') &&
+    v.steps.every((s) => s.key.startsWith('precheck:') && s.outcome.tone === 'ok' && !s.said.length && !s.changed.length)
+  )
+}
+
 /** The listing was sent before: approving it now is a resend. */
 export function wasSent(r: Pick<Resolution, 'attempts'> | null | undefined): boolean {
   return (r?.attempts ?? []).some((a) => a.kind === 'submission')

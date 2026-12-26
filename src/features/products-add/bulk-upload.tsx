@@ -73,6 +73,7 @@ import { ColumnMapReview } from '@/features/assist/column-map-review'
 import {
   columnReviewOn,
   confirmBody,
+  columnFieldLabel,
   duplicatePositions,
   mappableHeaders,
   resolvedKey,
@@ -135,7 +136,9 @@ function ColumnTable({ analysis, sheetPhotos }: { analysis: HeaderAnalysis; shee
               <td aria-hidden className="text-ink-3">
                 <Icon name="arrow" size={14} />
               </td>
-              <td className="px-2 text-ink-2">{c.field ?? 'Not set'}</td>
+              <td className="px-2 text-ink-2" title={c.field ?? undefined}>
+                {c.field ? columnFieldLabel(c.field) : 'Not set'}
+              </td>
               <td className="px-4">
                 <StatusChip status={c.match === 'photo-link' && sheetPhotos ? 'live' : MATCH_CHIP[c.match]}>{matchCopy(c.match, { sheetPhotos })}</StatusChip>
               </td>
@@ -454,7 +457,9 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
                   sub={
                     map
                       ? 'How each of your columns was matched. Check any match below 80% before the rows are read.'
-                      : 'What Kuinn does with each column. Matching is by name; it can’t be changed here.'
+                      : analysis
+                        ? 'What Kuinn does with each column. Matching is by name; it can’t be changed here.'
+                        : undefined
                   }
                 />
               </div>
@@ -964,7 +969,7 @@ function CheckAndSend({
           <NeedsPhotosCard products={sendable} photosWaiting={sheetPhotos ? photosWaiting : 0} />
         ) : null}
 
-        {done && brandKnown && !runBatch ? <ListOnPicker className="mt-6" value={listOn} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} /> : null}
+        {done && brandKnown && !runBatch ? <ListOnPicker foldRoadmap className="mt-6" value={listOn} onChange={setListOn} connected={connected} connectedUnknown={!!accountsError} aiPaused={aiPaused} /> : null}
 
         {runBatch ? (
           <BatchProgress

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   hasResolution,
+  nothingToTell,
   resendAccepted,
   resolutionAction,
   resolutionHeadline,
@@ -198,6 +199,16 @@ describe('resolutionAction and helpers', () => {
     expect(hasResolution(resolution({ attempts: [attempt()] }))).toBe(true)
     expect(hasResolution(resolution({ state: 'checking' }))).toBe(true)
     expect(hasResolution(null)).toBe(false)
+  })
+
+  it('nothingToTell only when every pre-check came back clean', () => {
+    const quiet = (...outcomes: Attempt['outcome'][]) =>
+      nothingToTell(resolutionView(resolution({ attempts: outcomes.map((outcome) => attempt({ kind: 'precheck', number: 0, outcome })) }), ctx))
+    expect(quiet('clean')).toBe(true)
+    expect(quiet('clean', 'clean')).toBe(true)
+    expect(quiet('failed')).toBe(false)
+    expect(quiet('clean', 'failed')).toBe(false)
+    expect(quiet('pending')).toBe(false)
   })
 
   it('wasSent counts submissions, not pre-checks', () => {

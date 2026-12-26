@@ -52,7 +52,7 @@ import { fetchListingsPage, usePublishListings, useReviewListings } from '@/feat
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
-import { criticalReason, healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
+import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
 import { listingChip } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -99,7 +99,7 @@ const columns = col.columns([
     ),
   }),
   col.display({ id: 'status', header: 'Status', cell: ({ row }) => <RowChip row={row.original} /> }),
-  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-[150px]' } }),
+  col.display({ id: 'health', header: 'Health score', cell: ({ row }) => <RowHealth row={row.original} />, meta: { className: 'w-56' } }),
   col.accessor('updated_at', { header: 'Updated', cell: (c) => <span className="text-ink-2 tabular-nums">{clock(c.getValue())}</span> }),
   col.display({
     id: 'open',
@@ -133,20 +133,18 @@ function RowChip({ row }: { row: ReviewRow }) {
 
 /**
  * The listing's newest health scan, as the Products list shows it: the score beside its band,
- * Rough score on low confidence, what blocks a Critical listing, what the score rests on in one small line, no number under an
+ * Rough score on low confidence, what the score rests on in one small line, no number under an
  * ungraded band, "Not scanned" without a scan.
  */
-function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health' | 'display_state' | 'needs_you_count'> }) {
+function RowHealth({ row }: { row: Pick<ReviewRow, 'latest_health'> }) {
   const h = row.latest_health
   if (!h) return <span className="text-caption text-ink-3">Not scanned</span>
   const basis = healthBasis(h)
-  const blocks = criticalReason(h, row)
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="health-cell">
       {isGradedHealth(h) ? <b className="text-small font-semibold text-ink tabular-nums">{scoreText(h.score)}</b> : null}
       <BandChip band={(h.band ?? 'unknown') as Band} />
       {isProvisional(h.confidence) ? <ProvisionalTag /> : null}
-      {blocks ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink">{blocks}</small> : null}
       {basis ? <small className="min-w-32 basis-full text-caption whitespace-normal text-ink-2">{basis}</small> : null}
     </span>
   )
@@ -422,7 +420,11 @@ export function BulkReviewPage({
           <SelectItem value="flipkart">Flipkart</SelectItem>
         </SelectContent>
       </Select>
-      <p className="text-small text-ink-2">Up to {BATCH_MAX} at a time; Load more for the next {BATCH_MAX}.</p>
+      {list.hasNextPage ? (
+        <p className="text-small text-ink-2">
+          {BATCH_MAX} shown at a time. Load more for the next {BATCH_MAX}.
+        </p>
+      ) : null}
     </div>
   )
 
@@ -480,6 +482,7 @@ export function BulkReviewPage({
           rowSelection={selection}
           onRowSelectionChange={setSelection}
           renderCard={(row, s) => <RowCard row={row} {...s} />}
+          cardBreakpoint="xl"
           toolbar={toolbar}
           empty={<EmptyState icon="check" title="Nothing here" description="No listing matches this filter. Try another status or marketplace." />}
           bulkBar={(sel, clear) => (

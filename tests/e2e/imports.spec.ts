@@ -138,7 +138,8 @@ test.describe('imports', () => {
     await expect(rowNumbers.first()).toHaveText('2')
     expect(await apiHasSku(page.request, token, accepted.import_id, 'FX-001')).toBe(true)
     const productLink = page.getByTestId('row-product-link').first()
-    await expect(productLink).toBeVisible()
+    await expect(productLink).toHaveText('Open')
+    await expect(productLink).toHaveAccessibleName(/^Open product \S+$/)
     const href = await productLink.getAttribute('href')
     expect(href).toMatch(/^\/products\/[0-9a-f-]{36}$/)
     await productLink.click()
@@ -310,7 +311,8 @@ test.describe('imports', () => {
 
     // Without ?job= and no local history the report still renders, minus live progress.
     await page.goto(reportUrl.pathname)
-    await expect(page.getByText("Live progress isn't available here")).toBeVisible()
+    await expect(page.getByTestId('report-watch')).toBeVisible()
+    await expect(page.getByTestId('job-progress')).toHaveCount(0)
     await expect(page.getByTestId('count-total')).toHaveText('50')
     // The job is unknown, so the default tab stays All; the counts settle after a few polls.
     await expect(page.getByRole('tab', { name: /All/ })).toHaveAttribute('data-state', 'active')

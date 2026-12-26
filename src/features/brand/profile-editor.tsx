@@ -192,6 +192,12 @@ export function ProfileEditor({
 
   const t = baseline.data
   const changedByOthers = (f: ProfileField) => !!stale?.theirs.includes(f)
+  const saveStatus =
+    submitted && errorCount
+      ? `Fix ${errorCount} ${errorCount === 1 ? 'field' : 'fields'} to save`
+      : dirty
+        ? `Unsaved: ${dirtyFields.map((f) => FIELD_LABEL[f].toLowerCase()).join(', ')}`
+        : 'All changes saved'
 
   return (
     <form
@@ -343,16 +349,18 @@ export function ProfileEditor({
         </section>
       </Card>
 
+      {/* Always there for a screen reader, so "All changes saved" is read out after a save. */}
       {canEdit ? (
+        <p className="sr-only" aria-live="polite" data-testid="brand-save-status">
+          {saveStatus}
+        </p>
+      ) : null}
+      {canEdit && (dirty || save.isPending || (submitted && errorCount > 0)) ? (
         <StickyActions className="justify-between">
-          <p className="text-sm text-muted-foreground" aria-live="polite" data-testid="brand-save-status">
-            {submitted && errorCount
-              ? `Fix ${errorCount} ${errorCount === 1 ? 'field' : 'fields'} to save`
-              : dirty
-                ? `Unsaved: ${dirtyFields.map((f) => FIELD_LABEL[f].toLowerCase()).join(', ')}`
-                : 'All changes saved'}
+          <p className="text-sm text-muted-foreground" aria-hidden data-testid="brand-save-bar">
+            {saveStatus}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-end">
             <Button type="button" variant="ghost" onClick={discard} disabled={!dirty || save.isPending}>
               Discard
             </Button>

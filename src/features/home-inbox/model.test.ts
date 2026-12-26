@@ -731,6 +731,9 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueChip({ status: 'open', severity: 'error', lane: null })).toEqual({ status: 'needs-you', label: 'Needs you' })
     expect(issueChip({ status: 'auto_fixed', severity: 'error' }).label).toBe('Auto-fixed')
     expect(issueNextStep({ status: 'open', retry_class: 'user_action' })).toBe('Needs a person. Retrying alone will not fix it.')
+    const unsellable = { retry_class: 'user_action', error_code: 'LISTING_NOT_BUYABLE' } as const
+    expect(issueNextStep({ ...unsellable, status: 'open' })).toBe('Check price, stock and listing issues in Seller Central.')
+    expect(issueNextStep({ ...unsellable, status: 'resolved' })).toBe('Nothing. This is resolved.')
   })
 
   it('an unknown future lane reads as our team, never as fixed', () => {
@@ -795,6 +798,8 @@ describe('QA 2026-11-09: one problem, one item', () => {
     const i = issue(4, '2026-11-08T10:00:00Z', { field_path: 'images[0]', error_class: 'media_error', listing_item_id: null })
     expect(issueAffects(i, { sku: 'RS-KS-101-M', title: 'Kurta set' })).toBe('RS-KS-101-M · Kurta set · The whole listing · Image 1')
     expect(issueAffects({ ...i, field_path: 'facts.identifier' })).toBe('The whole listing · Barcode')
+    // An issue on the listing itself names no field: "The whole listing · Listing" said it twice.
+    expect(issueAffects({ ...i, field_path: 'listing' })).toBe('The whole listing')
     expect(issueClassLine(i)).toBe('Photo problem')
     expect(rawMarketplaceText({ marketplace_code: '99300', raw_message: 'Colour not allowed', message: 'x' })).toBe('code 99300 · Colour not allowed')
     expect(sentenceCase('title longer than 200 characters')).toBe('Title longer than 200 characters.')

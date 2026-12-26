@@ -23,7 +23,6 @@ import {
   MARKETPLACES,
   MarketplaceCell,
   MarketplaceName,
-  NOT_YET,
   ProvisionalTag,
   Segmented,
   StatusChip,
@@ -192,8 +191,8 @@ function MarketCell({ row, id, className }: { row: CatalogRow; id: MarketplaceId
 
 /**
  * The row's listing health (V2): the band chip with the score beside it, Rough score on low
- * confidence, then in small lines what blocks a Critical listing (`criticalReason`) and what the score rests
- * on (`healthBasis`). No number under an ungraded band ("Not enough data"), and "Not scanned" when no
+ * confidence, then in small lines what blocks a Critical listing (`criticalReason`, on the card only: the
+ * table's marketplace mark already says it) and what the score rests on (`healthBasis`). No number under an ungraded band ("Not enough data"), and "Not scanned" when no
  * listing has a scan, never 0. With two scanned listings it names the marketplace it shows.
  */
 function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
@@ -205,7 +204,7 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   const score = isGradedHealth(health) ? scoreText(health.score) : null
   const name = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? marketplace
   const basis = healthBasis(health)
-  const blocks = criticalReason(health, row.listings[marketplace])
+  const blocks = card ? criticalReason(health, row.listings[marketplace]) : null
   return (
     <span
       className={cn(ABOVE, 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1', card ? '' : 'max-w-full')}
@@ -226,11 +225,8 @@ function HealthCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   )
 }
 
-/** Marketplaces the API can list on today get a column; the rest share one caption line. */
+/** Marketplaces the API can list on today get a column. */
 const LISTABLE = MARKETPLACES.filter((m) => m.supported)
-const NOT_YET_NAMES = MARKETPLACES.filter((m) => !m.supported)
-  .map((m) => m.name)
-  .join(', ')
 
 const SK_PILL = <Skeleton className="h-[22px] w-20 rounded-full" />
 
@@ -345,6 +341,7 @@ function ProductCard({
   /** V2: show the Health line (Listing Health on). */
   health?: boolean
 }) {
+  const oneListing = Object.values(row.listings).filter(Boolean).length === 1
   return (
     <div className={cn('relative rounded-card border p-4', selected ? 'border-brand bg-brand-bg shadow-[var(--selected-ring),var(--shadow-raised-md)]' : 'border-line bg-surface shadow-raised-md')}>
       <div className="flex items-start gap-3">
@@ -376,7 +373,8 @@ function ProductCard({
       </div>
       <div className="mt-3 flex items-center justify-between gap-2 text-caption text-ink-2">
         <span className="flex min-w-0 items-center gap-2">
-          <OverallCell row={row} />
+          {/* One listing: its own status is just above, and the overall one would repeat it. */}
+          {oneListing ? null : <OverallCell row={row} />}
           <span className="truncate">
             <IssuesCell row={row} card />
           </span>
@@ -758,6 +756,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
         enableRowSelection
         rowSelection={selection}
         onRowSelectionChange={setSelection}
+        cardBreakpoint="xl"
         renderCard={(row, s) => <ProductCard row={row} {...s} health={healthOn} />}
         renderCardSkeleton={() => <ProductCardSkeleton health={healthOn} />}
         toolbar={
@@ -822,11 +821,6 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
                   <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setFilters({ listing: undefined })} data-testid="products-listing-filter-clear">
                     Show all
                   </Button>
-                </p>
-              ) : null}
-              {NOT_YET_NAMES ? (
-                <p className="text-caption text-ink-3" title={NOT_YET.waitlist}>
-                  {NOT_YET_NAMES}: not available yet.<span className="sr-only"> {NOT_YET.waitlist}</span>
                 </p>
               ) : null}
               {catalog.listingsState === 'error' || catalog.issuesState === 'error' ? (

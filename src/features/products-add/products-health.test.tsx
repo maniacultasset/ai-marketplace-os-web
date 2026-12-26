@@ -174,6 +174,21 @@ describe('Products Health column (listing health on)', () => {
     expect(screen.getAllByTestId('card-health')[0]!.textContent).toContain('64% of checks, Low confidence')
   })
 
+  it('says what blocks a listing on the card only, and one listing’s status once', async () => {
+    const blocked = { ...listing(1, health('20.00', 'critical')), status: 'needs_human', display_state: 'needs_you', needs_you_count: 2 }
+    const both = [listing(3, health('91.00', 'healthy')), listing(3, null, 'flipkart')]
+    setup({ routes: { 'GET /listings': () => json(200, page([blocked, ...both])) } })
+    await loaded(true)
+    const cards = screen.getAllByTestId('card-health').map((h) => h.parentElement!)
+    const cardOf = (sku: string) => cards.find((c) => c.textContent?.includes(sku))!
+    expect(within(table()).queryByTestId('health-blocks')).toBeNull()
+    expect(within(cardOf('RISK-55')).getByTestId('health-blocks').textContent).toBe('2 problems block this listing')
+    // One listing: Amazon's chip and Flipkart's. Two: the overall chip as well. None: it says Draft.
+    const chips = (sku: string) => cardOf(sku).querySelectorAll('[data-status]').length
+    expect(chips('HEALTHY-91')).toBe(chips('RISK-55') + 1)
+    expect(chips('NONE')).toBe(chips('RISK-55') + 1)
+  })
+
   it('reads "Not scanned" with no scan, never 0, and no number under Not enough data', async () => {
     setup()
     await loaded(true)

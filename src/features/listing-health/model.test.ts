@@ -397,9 +397,15 @@ describe('healthSentence', () => {
   const of = (over: Partial<Parameters<typeof healthSentence>[0]>) => healthSentence({ ...base, ...over })?.text ?? null
 
   it('counts what reaches Medium, and calls a clean report done only when it is', () => {
-    expect(of({ issues: [{ severity: 'high' }, { severity: 'medium' }, { severity: 'low' }] })).toBe('2 things to fix.')
-    expect(of({ issues: [{ severity: 'medium' }] })).toBe('1 thing to fix.')
-    expect(of({ issues: [{ severity: 'low' }] })).toBe('No change needed.')
+    const say = (over: Parameters<typeof of>[0]) => healthSentence({ ...base, ...over })
+    const [medium, low] = [{ severity: 'medium' }, { severity: 'low' }]
+    expect(say({ issues: [{ severity: 'high' }, medium, low, low] })).toEqual({ text: '2 things to fix, 2 optional ideas.', link: 'Start with the first.' })
+    expect(say({ issues: [medium, low] })).toEqual({ text: '1 thing to fix, 1 optional idea.', link: 'See it below.' })
+    expect(say({ issues: [medium] })).toEqual({ text: '1 thing to fix.', link: 'See it below.' })
+    expect(say({ issues: [low] })).toEqual({ text: 'Nothing important to fix.', link: 'See 1 idea.' })
+    expect(say({ issues: [low, low, low] })).toEqual({ text: 'Nothing important to fix.', link: 'See 3 ideas.' })
+    expect(say({})).toEqual({ text: 'No change needed.', link: null })
+    expect(say({ issues: [medium], fixWaiting: true })).toEqual({ text: 'A fix is waiting for approval.', link: null })
     expect(of({ complianceState: 'issues' })).toBe('No text change needed. Check the status and rule problems on this page.')
     expect(of({ quiet: noChangeView('coverage', true), complianceState: 'unknown' })).toBe('Nothing to fix yet.')
     expect(of({ quiet: noChangeView('compliance', true), complianceState: 'unknown' })).toBe('Not graded yet.')
@@ -408,6 +414,7 @@ describe('healthSentence', () => {
   it('stays quiet on a Critical or a past report', () => {
     expect(of({ critical: true, issues: [{ severity: 'critical' }] })).toBeNull()
     expect(of({ past: true, issues: [{ severity: 'medium' }] })).toBeNull()
+    expect(of({ past: true, fixWaiting: true })).toBeNull()
   })
 })
 
@@ -490,6 +497,10 @@ describe('put the earlier text back', () => {
     expect(next('proposed')).toBe('Kuinn is checking the earlier text…')
     expect(next('validated')).toBe('The earlier text passed its checks and waits for a reviewer on the Review screen.')
     expect(next('verified_live')).toBe('Live: the marketplace shows the earlier text.')
+    const local = [{ kind: 'validation' as const, to_state: null, passed: true, seq: 1, reason_code: null, checks: [{ check: 'marketplace', outcome: 'not_validated', reasons: [] }] }] as unknown as HealthFixEvent[]
+    const said = (rollback_of: string | null) => fixStepView({ state: 'validated', verify_failed_reason: null, rollback_of }, local).next
+    expect(said('f0')).toBe('The earlier text passed the checks that ran. The marketplace did not check it.')
+    expect(said(null)).toBe('The fix passed the checks that ran. The marketplace did not check it.')
     expect(rollbackNote(fix('verified_live'))).toBeNull()
     expect(rollbackNote(fix('proposed', 'f0'))).toBe('This change puts back the text from before an earlier change.')
     expect(rollbackNote(fix('rejected', 'f0'))).toContain('It was not put back.')

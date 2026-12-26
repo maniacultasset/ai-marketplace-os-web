@@ -116,6 +116,9 @@
      reads calm rather than embossed. */
   --shadow-card: -2px -2px 6px rgb(var(--light) / 0.7), 0 1px 2px rgb(var(--shade) / 0.05), 2px 6px 14px -4px rgb(var(--shade) / 0.09);
   --shadow-raised-lg: -8px -8px 22px rgb(var(--light) / 0.6), 14px 18px 40px rgb(var(--shade) / 0.16), 0 2px 4px rgb(var(--shade) / 0.06);
+  /* A box on the dark page cover (dialog, alert dialog, side sheet): raised-lg without its light part,
+     which shows there as a white glow. */
+  --shadow-overlay: 14px 18px 40px rgb(var(--shade) / 0.16), 0 2px 4px rgb(var(--shade) / 0.06);
   --shadow-inset-sm: inset 1.5px 1.5px 3px rgb(var(--shade) / 0.09), inset -1.5px -1.5px 3px rgb(var(--light) / 0.85);
   --shadow-inset-md: inset 2px 2px 6px rgb(var(--shade) / 0.11), inset -2px -2px 6px rgb(var(--light) / 0.9);
   --shadow-pressed: inset 2px 2px 5px rgb(var(--shade) / 0.14), inset -1px -1px 3px rgb(var(--light) / 0.6);
@@ -396,6 +399,7 @@ html:has([data-slot='footer-bar']) {
   --shadow-raised-sm: var(--shadow-raised-sm);
   --shadow-raised-md: var(--shadow-raised-md);
   --shadow-raised-lg: var(--shadow-raised-lg);
+  --shadow-overlay: var(--shadow-overlay);
   --shadow-card: var(--shadow-card);
   --shadow-raised-brand: var(--shadow-raised-brand);
   --shadow-raised-warn: var(--shadow-raised-warn);
@@ -546,6 +550,30 @@ html:has([data-slot='footer-bar']) {
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
+  }
+  /* "Show more" lines: our chevron after the words, never the browser's own triangle. A summary that
+     hides its marker itself draws its own mark, or none. */
+  summary:not(.list-none, .marker\:content-none, .lg\:list-none) {
+    list-style: none;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::after {
+      /* The `chev` icon's path (la/icons.tsx). */
+      --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      content: "";
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-left: 4px;
+      vertical-align: -2px;
+      background: currentColor;
+      mask: var(--chev) center / contain no-repeat;
+      transition: transform var(--dur-tactile) var(--ease-tactile);
+    }
+    details[open] > &::after {
+      transform: rotate(180deg);
+    }
   }
   * {
     scrollbar-width: thin;
@@ -796,6 +824,7 @@ html:has([data-slot='footer-bar']) {
   }
   /* Menu and select rows touch each other, with no gap to miss into, so each is a full 44px. */
   [data-slot="select-item"],
+  [data-slot="suggest-option"],
   [data-slot="dropdown-menu-item"],
   [data-slot="dropdown-menu-checkbox-item"],
   [data-slot="dropdown-menu-radio-item"] {

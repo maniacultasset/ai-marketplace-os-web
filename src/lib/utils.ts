@@ -16,6 +16,7 @@ const twMerge = extendTailwindMerge({
         "raised-sm",
         "raised-md",
         "raised-lg",
+        "overlay",
         "raised-brand",
         "raised-warn",
         "raised-up",

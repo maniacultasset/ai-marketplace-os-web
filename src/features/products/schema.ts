@@ -21,7 +21,17 @@ export const codePoints = (s: string) => [...s].length
 
 /** Shared by /products/new and the guided form. */
 export const ATTRIBUTE_KEY_MSG =
-  'Use lowercase letters, digits and _ in the attribute, starting with a letter (for example occasion).'
+  'Start with a letter and use letters and numbers only, for example occasion.'
+/**
+ * An attribute as the seller writes it ("Sleeve type") → the key it is stored under ("sleeve_type").
+ * The backend's keys spell it "color"; the form and its sellers write "colour".
+ */
+export const attributeKeyOf = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
+    .replace(/(^|_)colour(?=_|$)/g, '$1color')
 /** A number attribute value that is not a plain decimal (the same wording as the rules dry run). */
 export const NUMBER_MSG = 'Enter a number, like 42, -5 or 3.5.'
 

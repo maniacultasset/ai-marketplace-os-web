@@ -3,8 +3,8 @@
  *
  *   GET /catalog/requirements?category=  (tenant:read)  {category, amazon: [key], flipkart: [key]}
  *
- * Every entry is an attribute-dictionary key. A field shows "Flipkart needs this" (or "Amazon and
- * Flipkart need this") only while it is empty, and only for the marketplaces the seller ticked in
+ * Every entry is an attribute-dictionary key. A field shows "Needed for Flipkart" (or "Needed for
+ * Amazon and Flipkart") only while it is empty, and only for the marketplaces the seller ticked in
  * "Sell on". Keys with no field on our forms are not counted: the seller could not fill them here,
  * so the count would not be true. Client item 15: `product_dimensions` (the lamp templates) is the
  * "Product itself" size now, so it counts.
@@ -116,21 +116,17 @@ function styleNeededBy(req: Requirements, sellOn: readonly Marketplace[]): Marke
   return ORDER.filter((m) => sellOn.includes(m) && needs(m))
 }
 
-/** "Flipkart needs this", "Amazon and Flipkart need this"; null when no ticked marketplace needs it. */
-export function neededText(ms: readonly Marketplace[]): string | null {
-  if (!ms.length) return null
-  if (ms.length === 1) return `${NAME[ms[0]!]} needs this`
-  return `${ms.map((m) => NAME[m]).join(' and ')} need this`
-}
-
 /** "Amazon", "Amazon and Flipkart", in a fixed order. */
 export const marketplaceNames = (ms: readonly Marketplace[]) =>
   ORDER.filter((m) => ms.includes(m))
     .map((m) => NAME[m])
     .join(' and ')
 
-/** The guided form's mark beside an empty field: "Needed for Amazon"; undefined when nobody needs it. */
+/** An empty field's mark, in every form and list: "Needed for Amazon"; undefined when nobody needs it. */
 export const neededForText = (ms: readonly Marketplace[]): string | undefined => (marketplaceNames(ms) ? `Needed for ${marketplaceNames(ms)}` : undefined)
+
+/** The same words where "nobody" is null. */
+export const neededText = (ms: readonly Marketplace[]): string | null => neededForText(ms) ?? null
 
 /**
  * Client feedback item 10: the ticked marketplaces whose category template recommends `key`
@@ -153,12 +149,6 @@ export function attrNeededBy(key: string, req: Requirements | null | undefined, 
   return ORDER.filter((m) => sellOn.includes(m) && ((req[m] ?? []).includes(key) || req.levels?.[m]?.[key] === 'required'))
 }
 
-/** "Required for Amazon"; null when no ticked marketplace needs it. */
-export function requiredText(ms: readonly Marketplace[]): string | null {
-  if (!ms.length) return null
-  return `Required for ${ms.map((m) => NAME[m]).join(' and ')}`
-}
-
 export type Filled = Partial<Record<NeedFieldId, boolean>>
 
 export interface Need {
@@ -172,7 +162,7 @@ export function missingNeeds(req: Requirements | null | undefined, sellOn: reado
   return NEED_FIELDS.flatMap((field) => {
     if (filled[field.id] !== false) return []
     const by = neededBy(field, req, sellOn)
-    const text = field.id === 'style' ? requiredText(by) : neededText(by)
+    const text = neededText(by)
     return text ? [{ field, by, text }] : []
   })
 }

@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews, viewsById } from '@/features/products/image-views'
-import { checkImageReadable, imageIdFromKey, marketplaceReports, SLOT_LABEL, validateImageFile, type ImageSlot } from '@/features/analytics-images/images/report'
+import { checkImageReadable, IMAGE_CONTENT_TYPES, imageIdFromKey, marketplaceReports, SLOT_LABEL, validateImageFile, type ImageSlot } from '@/features/analytics-images/images/report'
 import { ALL_COLOURS, colourGroups, type ColourGroup, type ColourSource } from '@/features/analytics-images/images/colour-groups'
 import { uploadImage } from '@/features/analytics-images/images/upload'
 import { useImportHistory } from '@/features/imports/history'
@@ -432,7 +432,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
         <input
           ref={input}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={IMAGE_CONTENT_TYPES.join(',')}
           multiple
           hidden
           onChange={(e) => {
@@ -465,7 +465,7 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
           <input
             ref={input}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={IMAGE_CONTENT_TYPES.join(',')}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -476,14 +476,18 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
         </>
       ) : null}
       {last ? (
-        <div className="mt-3">
+        <div className="mt-3 max-w-full">
           {last.state.kind === 'accepted' ? (
             <ReportChip imageId={last.state.imageId} label="Size chart" />
           ) : last.state.kind === 'invalid' ? (
-            <StatusChip status="error">{last.state.message}</StatusChip>
+            <StatusChip status="error" className="h-auto min-h-[22px] rounded-xl py-0.5 whitespace-normal [overflow-wrap:anywhere]">
+              {last.state.message}
+            </StatusChip>
           ) : last.state.kind === 'failed' ? (
-            <span className="inline-flex items-center gap-2">
-              <StatusChip status="error">{describeError(last.state.error)}</StatusChip>
+            <span className="inline-flex max-w-full items-center gap-2">
+              <StatusChip status="error" className="h-auto min-h-[22px] min-w-0 shrink rounded-xl py-0.5 whitespace-normal [overflow-wrap:anywhere]">
+                {describeError(last.state.error)}
+              </StatusChip>
               <Button variant="ghost" size="xs" onClick={() => retry(last)}>
                 Retry
               </Button>
@@ -840,6 +844,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
                     return (
                       <tr key={r.key} className="border-t border-line align-top">
                         <td className="px-4 py-2">
+                          <span className="mb-1 block text-caption font-semibold text-ink md:hidden">{[r.colour, r.size].filter(Boolean).join(' · ')}</span>
                           <Input
                             id={`sku-${r.sku}`}
                             name={`sku-${r.sku}`}

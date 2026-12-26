@@ -1,6 +1,6 @@
 /**
- * 13 Review and approve (/listings/$listingId/review). Approval is always on in v1 (C-1): the
- * banner says so and there is no "Change in Settings". Data and actions:
+ * 13 Review and approve (/listings/$listingId/review). Approval is always on in v1 (C-1):
+ * the footer says approving does not send, and there is no "Change in Settings". Data and actions:
  *   - tabs: the product's listings (GET /listings?product_id=), one per marketplace;
  *   - "How it will read": the current version (GET /listings/{id}) + the adapter preview
  *     (GET /listings/{id}/preview) for what is sent and its mapping problems;
@@ -17,7 +17,7 @@
  *     history) and per item after; an owner alone is offered owner approval (ADR-0031), and a
  *     self-approval says it is recorded (ListingDetail.self_approval);
  *   - Send back with a note: POST /listings/approve `decision: reject` (+ `regenerate`);
- *   - once approved: Publish (POST /listings/publish) opens the publish run.
+ *   - once approved: Publish (POST /listings/publish), in the footer, opens the publish run.
  *   - client feedback 14 and 16: one card per section (sections.tsx: Title, Key features,
  *     Description, Search terms, Attributes), each with its own limit, errors, Save (no AI; the
  *     edit is locked) and "Regenerate this section"; "How it will read" is the full preview,
@@ -32,7 +32,7 @@
 import { DraftScoreCard } from '@/features/listing-health/draft-score-card'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import { Page } from '@/components/app/page-header'
@@ -52,7 +52,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
 import { useTasksList } from '@/features/inbox/api'
-import { invalidateListingWork, useListingHistory, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
+import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
 import {
   approveItems,
@@ -67,6 +67,7 @@ import {
   type Listing,
   type ListingDetail,
 } from '@/features/listings/model'
+import { versionAuthor } from '@/features/listings/versions'
 import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
 import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
@@ -91,7 +92,7 @@ import { autoFixTrail, FIXED_FOR_YOU_HASH, siblingFixes, versionRef } from './au
 import { EditDialog, SendBackDialog } from './dialogs'
 import { clock, fieldLabel, mpName, plainMessage, sentenceCase } from './format'
 import { FindingBody, FindingsCard } from './findings-card'
-import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals } from './gate-truth'
+import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
 import { answeredAfter } from './review-model'
@@ -104,7 +105,7 @@ import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
-import { hasResolution, resolutionView, type ResolutionAction } from './resolution-model'
+import { hasResolution, nothingToTell, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
@@ -153,7 +154,12 @@ export function ReviewScreen({ listingId }: { listingId: string }) {
   return <ReviewBody checks={c} listing={listing} />
 }
 
-/** Shaped like the screen: product line, approval banner, marketplace tabs, the two columns, the footer. */
+const APPROVED_TEXT = 'This version is approved.'
+/** Send takes the place of Approve: a second click meant for Approve lands within this time. */
+const SEND_HOLD_MS = 1000
+const NO_EDITS: ReadonlySet<Section> = new Set()
+
+/** Shaped like the screen: product line, marketplace tabs, the two columns, the footer. */
 function ReviewSkeleton() {
   const can = useCan()
   return (
@@ -161,7 +167,6 @@ function ReviewSkeleton() {
       <Page className="flex-1">
         <div aria-busy="true" aria-label="Loading the review">
           <Skeleton className="mb-3 h-4 w-56" />
-          <Skeleton className="mb-4 h-[50px] w-full rounded-banner" />
           <div className="mb-5 flex h-[42px] items-center gap-4 border-b border-line">
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 w-20" />
@@ -184,6 +189,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const qc = useQueryClient()
   const keys = useKeys()
   const history = useListingHistory(listing.id)
+  const versions = useListingVersions(listing.id)
   const fixesQ = useFixTrail(listing.id)
   const fixes = autoFixTrail(fixesQ.data ?? [], versionRef(listing))
   const hash = useLocation({ select: (l) => l.hash })
@@ -207,6 +213,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // Approve / publish stay "…ing" until the listing refetch shows the new status, so the buttons
   // never snap back to their resting label for a moment before the page changes.
   const [settling, setSettling] = useState<'approve' | 'publish' | null>(null)
+  /** The version Approve was clicked for on this screen, until Send may be clicked (SEND_HOLD_MS). */
+  const [approvedHere, setApprovedHere] = useState<string | null>(null)
   /** SI9: the blocking items an approve was refused for (422 VALIDATION_FAILED), for the version they belong to. */
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
@@ -215,6 +223,22 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const product = checks.product.data
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
+  // The sections with an unsaved edit: approving now would leave that text out.
+  const [openEdits, setOpenEdits] = useState<ReadonlySet<Section>>(NO_EDITS)
+  const onEditing = useCallback(
+    (section: Section, on: boolean) =>
+      setOpenEdits((was) => {
+        if (was.has(section) === on) return was
+        const next = new Set(was)
+        if (on) next.add(section)
+        else next.delete(section)
+        return next
+      }),
+    [],
+  )
+  /** A button that is on waits for the open edit; one that is off keeps its own reason. */
+  const held = (state: ActionState): ActionState =>
+    openEdits.size && state.show && state.enabled ? { show: true, enabled: false, reason: 'Save or cancel your edit first.' } : state
   const actions = listingActions({
     listing,
     validation: listing.validation,
@@ -227,11 +251,13 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // The server is the authority on maker-checker; until the history is read, say so instead of guessing.
   // The reviewer sees what Kuinn fixed before approving: Approve waits for that read too.
   // With the server's own answer (SI10 can_approve) there is nothing to wait for in the history.
-  const approveState = reviewApproveState(actions.approve, {
-    canApprove: listing.can_approve,
-    historySettled: !history.isPending && !history.isFetching,
-    fixesPending: fixesQ.isPending,
-  })
+  const approveState = held(
+    reviewApproveState(actions.approve, {
+      canApprove: listing.can_approve,
+      historySettled: !history.isPending && !history.isFetching,
+      fixesPending: fixesQ.isPending,
+    }),
+  )
   // The product line and tabs land together, once the product and its listings are read.
   const siblingsPending = checks.siblings.isPending
   const approver = useApproverState()
@@ -281,10 +307,22 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const liveJob = run.job && !run.isTerminal ? run.job : null
   const approving = review.isPending || settling === 'approve'
   const publishing = publish.isPending || settling === 'publish'
+  // Send waits like Approve while a section has an unsaved edit: sending now would leave that text out.
+  const send = held(actions.publish)
+  // Set with the click on Approve, so Send is never on for a moment before the hold starts.
+  const justApproved = !!approvedHere && approvedHere === listing.current_version_id
+  const sendHeld = approving || justApproved
+  const holdRuns = justApproved && !approving && listing.status === 'approved'
+  useEffect(() => {
+    if (!holdRuns) return
+    const timer = setTimeout(() => setApprovedHere(null), SEND_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [holdRuns])
   const refetchListing = () => qc.invalidateQueries({ queryKey: keys.listings.detail(listing.id) })
 
   async function approve(rows: readonly Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'>[]) {
     setSettling('approve')
+    setApprovedHere(listing.current_version_id ?? null)
     try {
       const res = await review.mutateAsync({ items: approveItems(rows), key: approveKey.get() })
       approveKey.reset()
@@ -313,6 +351,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
 
   async function approveAndResend() {
     setSettling('approve')
+    setApprovedHere(listing.current_version_id ?? null)
     try {
       const out = await approveThenPublish(listing, {
         approve: (items) => keyed(approveKey, review.mutateAsync({ items, key: approveKey.get() })),
@@ -365,11 +404,6 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
     }
   }
 
-  const infoBanner = (
-    <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4">
-      <b>Approval is always on.</b> Nothing is sent to a marketplace until a person approves it.
-    </Banner>
-  )
   // A brand where nobody else can approve learns it here, before the click (maker-checker). The
   // server's answer for this listing wins over the team read; an owner can turn on owner approval.
   const notice = approverNoticeFor(listing, approver)
@@ -381,9 +415,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
     </Banner>
   ) : notice && can('listing:approve') ? (
     <ApproverNotice state={notice} className="mb-4" />
-  ) : (
-    infoBanner
-  )
+  ) : null
   // Blocked on a question that is no longer open: the answers are saved, and nothing moves until
   // the listing is generated again (backend tasks.py: resuming is not automatic).
   // Prod demo 9 Nov: a photo question still open kept this hidden after an answer, so nothing on
@@ -438,7 +470,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   }
   // With "Sent to a teammate" there is no Approve button, and the bar already says who approves.
   const offReason = resend.kind === 'teammate' ? null : approveOffReason(approveShown)
+  // An approved version is not approved again: the footer sends it, or says where it stands.
+  const approvedNow = listing.status === 'approved' || (!!listing.approved_version_id && listing.approved_version_id === listing.current_version_id)
   const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
+  const sendBackButton = (
+    <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
+      Send back with a note
+    </ActionButton>
+  )
 
   return (
     <div className="flex min-h-[calc(100svh-56px)] flex-col">
@@ -462,7 +501,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             <MarketplaceTabs siblings={siblings} currentId={listing.id} counts={counts} gatesKnown={checks.gatesReady} />
           </>
         ) : (
-          <ReviewTopSkeleton>{infoBanner}</ReviewTopSkeleton>
+          <ReviewTopSkeleton />
         )}
 
         {busy ? (
@@ -494,13 +533,6 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             tone="success"
             className="mb-4"
             title={`Approved for ${mp}.`}
-            action={
-              actions.publish.show ? (
-                <ActionButton state={actions.publish} size="sm" disabled={publishing} onClick={() => void doPublish()} data-testid="publish">
-                  {publishing ? 'Sending…' : actions.publish.label}
-                </ActionButton>
-              ) : undefined
-            }
           >
             {publishingPaused
               ? AMAZON_PUBLISHING_PAUSED_TEXT
@@ -524,7 +556,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               </Button>
             }
           >
-            {listingChip(listing).label}. Live is shown only once {mp} confirms it.
+            {listingChip(listing).status === 'live' ? `Live on ${mp}.` : `${listingChip(listing).label}. Live is shown only once ${mp} confirms it.`}
           </Banner>
         ) : null}
 
@@ -545,8 +577,12 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 checks={checks}
                 listing={listing}
                 claims={claims}
-                author={history.isPending || history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage)}
-                authorPending={history.isPending}
+                // The version says who wrote it; the history, which names no fix by Kuinn, is the fallback.
+                author={
+                  versionAuthor(versions.rows.find((v) => v.id === listing.current_version_id)) ??
+                  (history.isPending || history.error ? 'unknown' : contentAuthor(history.rows, !history.hasNextPage))
+                }
+                authorPending={history.isPending || versions.isPending}
               />
               <SectionCards
                 listing={listing}
@@ -555,6 +591,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 editState={actions.edit}
                 regenerateState={actions.regenerate}
                 requirements={requirements}
+                onEditing={onEditing}
                 onSaved={(section) => {
                   // Item 17: with owner approval on, the owner approves their own edit (as EditDialog says).
                   const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp })
@@ -567,7 +604,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             {/* What Kuinn did, the gates and the photo facts stay in view while the listing scrolls. */}
             <div className={cn('flex min-w-0 flex-col gap-4', STICKY_ASIDE)}>
               {/* Lands with the gates (same ready flag), so it never pushes the cards below it. */}
-              {rview && checks.gatesReady && !fixesQ.isPending && !tasksPending ? (
+              {rview && !nothingToTell(rview) && checks.gatesReady && !fixesQ.isPending && !tasksPending ? (
                 <ResolutionCard
                   view={rview}
                   marketplace={listing.marketplace}
@@ -635,7 +672,37 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         )}
       </Page>
 
-      {listing.content && !busy && (actions.approve.show || actions.reject.show) ? (
+      {!listing.content || busy || listing.status === 'published' ? null : approvedNow ? (
+        listing.status === 'approved' ? (
+          actions.publish.show ? (
+            <FooterBar statusRow={!send.enabled} status={send.enabled ? APPROVED_TEXT : send.reason}>
+              {/* Its own key: a focused Send back button never turns into Send when a teammate approves. */}
+              <ActionButton
+                key="publish"
+                state={send}
+                disabled={publishing}
+                aria-disabled={sendHeld || !send.enabled || undefined}
+                onClick={sendHeld ? undefined : () => void doPublish()}
+                data-testid="publish"
+              >
+                {publishing ? 'Sending…' : actions.publish.label}
+              </ActionButton>
+            </FooterBar>
+          ) : null
+        ) : actions.approve.show ? (
+          <FooterBar
+            status={
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="approved-already">
+                <b className="text-ink">{APPROVED_TEXT}</b>
+                {offAction ? nextStep(offAction, true) : null}
+              </div>
+            }
+          >
+            {/* Checked again after the approval, it is up for review: the server still takes a send back. */}
+            {actions.reject.enabled ? sendBackButton : null}
+          </FooterBar>
+        ) : null
+      ) : actions.approve.show || actions.reject.show ? (
         <FooterBar
           statusRow
           status={
@@ -677,9 +744,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             </>
           }
         >
-          <ActionButton state={actions.reject} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
-            Send back with a note
-          </ActionButton>
+          {sendBackButton}
           {resend.kind === 'teammate' ? null : resend.kind === 'approve_and_resend' ? (
             <ActionButton state={resend.state} disabled={approving} onClick={() => void approveAndResend()} data-testid="approve-resend">
               {approving ? 'Sending…' : 'Approve and send again'}
@@ -821,7 +886,7 @@ function ReadsAs({
   checks: ReturnType<typeof useListingChecks>
   listing: ListingDetail
   claims: readonly ErrorItem[]
-  /** contentAuthor(): the version's confidence score is copied into edits, so history decides. */
+  /** versionAuthor(), else contentAuthor(): the version's confidence score is copied into edits, so history decides. */
   author: 'agent' | 'team' | 'unknown'
   /** The history is still being read: the author line is a placeholder, not a guess. */
   authorPending: boolean
@@ -862,6 +927,12 @@ function ReadsAs({
         sub={
           authorPending ? (
             <span aria-hidden className="skeleton inline-block h-4 w-44 rounded-md bg-subtle align-middle" />
+          ) : author === 'agent' && canonical.version > 1 ? (
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span>Version {canonical.version}</span>
+              <span>· last changed by Kuinn</span>
+              {canonical.confidence_score != null ? <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} /> : null}
+            </span>
           ) : author === 'agent' && canonical.confidence_score != null ? (
             <span className="inline-flex items-center gap-1.5">
               Written by Kuinn <SourceBadge source={{ kind: 'agent', confidence: canonical.confidence_score }} />
@@ -1048,8 +1119,10 @@ function GatesCard({
   const onCurrent = !!v && v.listing_version_id === listing.current_version_id
   const stage = onCurrent ? v.stages?.[v.stages.length - 1] : undefined
   const counts = gateCounts(gates)
-  const summary = gatesSummary(counts, questions.length)
-  const needs = needsGates(gates)
+  // What a listed question already asks for is not repeated as a finding; the line counts the same rows.
+  const shown = withoutAsked(gates, questions)
+  const summary = gatesSummary(gateCounts(shown), questions.length)
+  const needs = needsGates(shown)
   const serverBlocking = listing.display_state === 'needs_you' ? (listing.needs_you_count ?? 0) : 0
   // F1: the footer counts the same blockers the rows list (rules run, marketplace check, stored issues).
   const totals = gateTotals(gates)

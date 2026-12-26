@@ -476,6 +476,7 @@ export function FixPanel({
   noChange,
   kuinnHasWork = true,
   kuinnCanAsk = true,
+  sellerFirst = false,
   ungraded = null,
   complianceUnmeasured = false,
   onFixMoved,
@@ -491,6 +492,8 @@ export function FixPanel({
   kuinnHasWork?: boolean
   /** At least one important issue is one Kuinn asks the seller about. Read only without work of its own. */
   kuinnCanAsk?: boolean
+  /** The Critical banner leads with the seller's own step, so that is the view's one primary button. */
+  sellerFirst?: boolean
   /** Why the report is ungraded (`ungradedReason`): too little checked, or only compliance unmeasured. */
   ungraded?: UngradedReason | null
   /** Compliance & Status was not measured: "no change" is then not a full pass. */
@@ -564,7 +567,7 @@ export function FixPanel({
       size="sm"
       // One primary per view: while a checked fix waits on Review, that link is the primary.
       // Nor is it the way when only the seller can act.
-      variant={fix.data?.state === 'validated' || !kuinnHasWork ? 'secondary' : 'primary'}
+      variant={fix.data?.state === 'validated' || !kuinnHasWork || sellerFirst ? 'secondary' : 'primary'}
       onClick={ask}
       disabled={request.isPending || working}
       data-testid="fix-with-kuinn"
@@ -584,7 +587,7 @@ export function FixPanel({
             ? kuinnCanAsk
               ? 'These need you. Kuinn can only ask for what is missing.'
               : 'These need you. Kuinn can’t change them.'
-            : 'Kuinn rewrites only the fields the issues name. Every fix passes four safety checks, then a person approves it.'
+            : 'Kuinn rewrites only the fields named below. A person approves every fix.'
         }
         action={notAvailable ? null : action}
       />

@@ -97,6 +97,11 @@ describe('Bulk upload column review (SI14)', () => {
     expect(row.dataset.review).toBe('true')
     expect(row.textContent).toContain('Kuinn')
     expect(row.textContent).toContain('72%')
+    // The field reads in words, with its code on hover only, and only the weak match has a bar.
+    expect(row.textContent).toContain('Suggested Colour')
+    expect(screen.getByTestId('column-map-review').textContent).not.toContain('color_name')
+    expect(row.querySelector('[title="color_name"]')).toBeTruthy()
+    expect(screen.getAllByTestId('low-confidence-bar')).toHaveLength(1)
     expect(screen.getByTestId('column-map-summary').textContent).toBe('1 column needs your check before the rows are read.')
     const upload = screen.getByTestId('bulk-upload') as HTMLButtonElement
     expect(upload.disabled).toBe(true)
@@ -120,7 +125,9 @@ describe('Bulk upload column review (SI14)', () => {
     await waitFor(() => expect(post.mock.calls.some((c) => c[0] === '/imports/column-maps')).toBe(true))
     await waitFor(() => expect((screen.getByTestId('bulk-upload') as HTMLButtonElement).textContent).toBe('Fix the columns first'))
     expect(screen.queryByTestId('column-map-review')).toBeNull()
-    expect(screen.getByLabelText('Column matching')).toBeTruthy()
+    const table = screen.getByLabelText('Column matching')
+    expect(table.textContent).toContain('Seller SKU')
+    expect(table.querySelector('[title="seller_sku"]')).toBeTruthy()
   })
 
   it('uses the map when every column matched a known name, with no Kuinn call (B18)', async () => {

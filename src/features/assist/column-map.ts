@@ -15,7 +15,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
-import { COLUMN_GROUPS, type SheetPhotosOpt } from '@/features/imports/csv-template'
+import { COLUMN_ALIASES, COLUMN_GROUPS, type SheetPhotosOpt } from '@/features/imports/csv-template'
 import { useKeys } from '@/lib/query-keys'
 
 export type ColumnMap = Schema<'ColumnMapOut'>
@@ -31,6 +31,59 @@ export const METHOD_LABEL: Record<MapMethod, string> = {
   fuzzy: 'Close match',
   ai: 'Kuinn',
   none: 'No match',
+}
+
+/** Our fields in the seller's words. The code stays the value that is sent, and the title on screen. */
+const FIELD_LABEL: Record<string, string> = {
+  seller_sku: 'Seller SKU',
+  parent_style_id: 'Style SKU',
+  style_number: 'Style number',
+  product_name: 'Product name',
+  brand_name: 'Brand',
+  manufacturer_name: 'Manufacturer name',
+  manufacturer_address: 'Manufacturer address',
+  product_identifier_type: 'Barcode type',
+  product_identifier: 'Barcode number',
+  ean: 'EAN barcode',
+  upc: 'UPC barcode',
+  gtin: 'GTIN barcode',
+  barcode: 'Barcode, any type',
+  identifier_exemption: 'No barcode, Amazon exemption',
+  gender: 'Audience',
+  sub_category: 'Sub-category',
+  color_name: 'Colour',
+  normalized_color: 'Standard colour',
+  size_name: 'Size',
+  normalized_size: 'Standard size',
+  fiber_composition: 'Fabric composition',
+  mrp: 'MRP',
+  consumer_care_email: 'Customer care email',
+  consumer_care_phone: 'Customer care phone',
+  hsn_code: 'HSN code',
+  tax_rate: 'GST rate',
+  package_length_cm: 'Package length in cm',
+  package_breadth_cm: 'Package breadth in cm',
+  package_height_cm: 'Package height in cm',
+  main_image: 'Main photo link',
+  additional_images: 'More photo links',
+  size_chart: 'Size chart link',
+  title: 'Listing title',
+  description: 'Listing description',
+  marketplace_sku: 'Marketplace SKU',
+  marketplace_listing_id: 'Marketplace listing ID',
+  live_url: 'Live link',
+  // The backend may answer with another accepted name of a column: it reads as the column it fills.
+  parent_sku: 'Style SKU',
+  mrp_inr: 'MRP',
+  price_inr: 'Selling price',
+  weight_grams: 'Package weight in grams',
+  package_weight_g: 'Package weight in grams',
+}
+
+/** A field with no label of its own still reads as words: "sleeve_length" → "Sleeve length". */
+export function columnFieldLabel(key: string): string {
+  const words = key.replace(/_+/g, ' ').trim()
+  return FIELD_LABEL[key] ?? words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 /** position -> chosen key; null means "don't import this column". */
@@ -69,12 +122,17 @@ export function unanswered(map: Pick<ColumnMap, 'mappings'>, answers: Answers): 
   return map.mappings.filter((e) => needsAnswer(e) && !(e.position in answers))
 }
 
+/** The column a key fills: two accepted names of one column ("mrp_inr", "mrp") are the same field. */
+const filledColumn = (key: string) => COLUMN_ALIASES.find((a) => a.alias === key)?.column ?? key
+
 /** Positions whose field another column already fills (the backend refuses two columns per field). */
 export function duplicatePositions(map: Pick<ColumnMap, 'mappings'>, answers: Answers): Set<number> {
   const by = new Map<string, number[]>()
   for (const e of map.mappings) {
-    const k = resolvedKey(e, answers)
-    if (k) by.set(k, [...(by.get(k) ?? []), e.position])
+    const key = resolvedKey(e, answers)
+    if (!key) continue
+    const column = filledColumn(key)
+    by.set(column, [...(by.get(column) ?? []), e.position])
   }
   return new Set([...by.values()].filter((p) => p.length > 1).flat())
 }

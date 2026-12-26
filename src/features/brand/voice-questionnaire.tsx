@@ -157,13 +157,16 @@ function Steps({
             {isApiError(error) ? <ReferenceId id={error.correlationId} className="mt-1" /> : null}
           </Banner>
         ) : null}
-        <p className="flex items-start gap-1.5 text-caption text-ink-3">
-          <Icon name="info" size={14} className="mt-px shrink-0" />
-          {FACTS_WIN_COPY}
-        </p>
+        {index === 0 || summary ? (
+          <p className="flex items-start gap-1.5 text-caption text-ink-3">
+            <Icon name="info" size={14} className="mt-px shrink-0" />
+            {FACTS_WIN_COPY}
+          </p>
+        ) : null}
       </div>
 
-      <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+      {/* The buttons do not fit one line on a phone: the right group then takes its own. */}
+      <DialogFooter className="flex-row flex-wrap items-center justify-between sm:justify-between">
         <div>
           {index > 0 ? (
             <Button type="button" variant="ghost" onClick={() => go(index - 1)} disabled={saving}>
@@ -175,7 +178,7 @@ function Steps({
             </Button>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
           {summary ? (
             <Button
               type="button"
@@ -188,10 +191,13 @@ function Steps({
             </Button>
           ) : (
             <>
-              <Button type="button" variant="ghost" onClick={() => go(QUESTIONS)} data-testid="voice-to-summary">
-                Skip to the end
-              </Button>
-              <Button type="button" onClick={() => go(index + 1)} disabled={!!stepProblem} data-testid="voice-next">
+              {index < QUESTIONS - 1 ? (
+                <Button type="button" variant="ghost" onClick={() => go(QUESTIONS)} data-testid="voice-to-summary">
+                  Go to the summary
+                </Button>
+              ) : null}
+              {/* Skipping is allowed, never pushed: the blue button is for an answer. */}
+              <Button type="button" variant={stepHasAnswer(step.id, draft) ? 'primary' : 'secondary'} onClick={() => go(index + 1)} disabled={!!stepProblem} data-testid="voice-next">
                 {stepHasAnswer(step.id, draft) ? 'Next' : 'Skip'}
               </Button>
             </>

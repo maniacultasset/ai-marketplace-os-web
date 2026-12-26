@@ -88,7 +88,9 @@ describe('ComplianceAside', () => {
     const view = render(<ComplianceAside />)
     const aside = screen.getByTestId('compliance-aside')
     expect(aside.textContent).toContain('Manufacturer')
-    expect(aside.textContent).toContain('set once here')
+    // Said once, on the manufacturer's own row, and not again in a line under the list.
+    expect(aside.textContent).not.toContain('set once here')
+    expect(aside.textContent!.match(/once/gi)).toHaveLength(1)
     // Plain text rows: nothing drawn like a tick box that cannot be ticked.
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Manufacturer: Once for the brand',

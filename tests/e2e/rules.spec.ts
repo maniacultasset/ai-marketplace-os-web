@@ -425,8 +425,20 @@ test.describe('rules dry run', () => {
     const tokens = await loginAs(page, USERS.acme.operator, '/rules/check')
     const all = await apiRules(page.request, tokens.access_token, '')
     const cats = [...new Set(all.map((r) => r.category).filter((c): c is string => !!c))].sort()
-    const listId = await page.getByLabel('Category').getAttribute('list')
-    await expect(page.locator(`datalist[id="${listId}"] option`)).toHaveCount(cats.length)
+    // It is a combobox only once there is something to suggest: the rules have loaded.
+    await page.getByRole('combobox', { name: 'Category' }).click()
+    const list = page.getByRole('listbox', { name: 'Suggestions' })
+    await expect(list.getByRole('option')).toHaveCount(cats.length)
+    // Under the box, as wide as the box, and it fills the box.
+    // (measured until the opening animation is over)
+    await expect(async () => {
+      const [box, open] = [await page.getByLabel('Category').boundingBox(), await list.boundingBox()]
+      expect(Math.abs(open!.width - box!.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(open!.x - box!.x)).toBeLessThanOrEqual(1)
+    }).toPass({ timeout: 5_000 })
+    await list.getByRole('option').first().click()
+    await expect(page.getByLabel('Category')).toHaveValue(cats[0])
+    await expect(list).toBeHidden()
   })
 
   test('JSON editor: invalid JSON is caught; valid body runs; prefill from a real product', async ({ page }) => {

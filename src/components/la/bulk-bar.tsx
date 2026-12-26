@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 export function BulkBar({ count, onClear, children, className }: { count: number; onClear?: () => void; children: ReactNode; className?: string }) {
   return (
-    <div className="pointer-events-none sticky bottom-4 z-30 flex justify-center px-2">
+    <div data-pinned-bar className="pointer-events-none sticky bottom-4 z-30 flex justify-center px-2">
       <div
         role="region"
         aria-label="Bulk actions"

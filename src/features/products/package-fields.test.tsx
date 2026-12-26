@@ -13,8 +13,8 @@ describe('PackageFields copy', () => {
     expect(size.textContent).toMatch(/Amazon uses it for shipping and fees/)
     const weight = screen.getByText(/The packed box with the product inside, in grams/)
     expect(weight.textContent).toMatch(/Amazon uses it for shipping and fees/)
-    expect(screen.getByLabelText('Packed box weight in grams')).toBeTruthy()
-    expect(screen.getByText('Packed box: size')).toBeTruthy()
+    expect(screen.getByLabelText('Package weight in grams')).toBeTruthy()
+    expect(screen.getByText('Package size')).toBeTruthy()
     expect(screen.getAllByText('cm')).toHaveLength(3)
     expect(screen.getByText('g')).toBeTruthy()
   })
@@ -27,7 +27,7 @@ describe('PackageFields plausibility (item 15)', () => {
     expect(screen.getByText('A 140 cm side is 1.4 m long. Did you mean 140 mm (14 cm)?')).toBeTruthy()
     expect(screen.getByText('This box weighs 25 kg. Did you mean 25 g?')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByLabelText('Packed box weight in grams').getAttribute('aria-invalid')).toBeNull()
+    expect(screen.getByLabelText('Package weight in grams').getAttribute('aria-invalid')).toBeNull()
   })
   it('stays quiet for a sensible box', () => {
     const box = { length: '30', breadth: '25', height: '3', weight: '250' }
@@ -45,7 +45,7 @@ describe('PackageFields for the product itself (item 15)', () => {
     expect(screen.getByText(/The product out of its box/)).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Product size in cm' })).toBeTruthy()
     expect(screen.getByLabelText('Product weight in grams').getAttribute('aria-invalid')).toBe('true')
-    expect(screen.queryByText(/Packed box/)).toBeNull()
+    expect(screen.queryByText(/^Package (size|weight)/)).toBeNull()
     expect(document.querySelector('[data-package-warning]')).toBeNull()
   })
 })

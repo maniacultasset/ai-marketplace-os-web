@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import { useSignupQueue } from './api'
 import { ApproveDialog } from './approve-dialog'
 import { AskDialog } from './ask-dialog'
@@ -31,63 +32,65 @@ const DecideContext = createContext<Decide>(() => undefined)
 
 const col = columnHelper<SignupRequest>()
 
+function BrandCell({ row: r }: { row: SignupRequest }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="line-clamp-2 font-medium whitespace-normal [overflow-wrap:anywhere]" title={r.brand_name} data-testid="signup-row-brand">
+        {r.brand_name}
+      </span>
+      {r.website ? (
+        <a
+          href={r.website}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="inline-flex max-w-64 items-center gap-1 truncate text-xs text-muted-foreground underline-offset-4 hover:text-brand hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span className="truncate">{displayWebsite(r.website)}</span>
+          <span className="sr-only"> (opens in a new tab)</span>
+          <Icon name="external" size={14} />
+        </a>
+      ) : null}
+    </div>
+  )
+}
+
 const brandColumn = col.accessor('brand_name', {
   header: 'Brand',
   meta: { className: 'min-w-44' },
-  cell: (c) => {
-    const r = c.row.original
-    return (
-      <div className="flex min-w-0 flex-col">
-        <span className="max-w-64 truncate font-medium" title={r.brand_name} data-testid="signup-row-brand">
-          {r.brand_name}
-        </span>
-        {r.website ? (
-          <a
-            href={r.website}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="inline-flex max-w-64 items-center gap-1 truncate text-xs text-muted-foreground underline-offset-4 hover:text-brand hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="truncate">{displayWebsite(r.website)}</span>
-            <span className="sr-only"> (opens in a new tab)</span>
-            <Icon name="external" size={14} />
-          </a>
-        ) : null}
-      </div>
-    )
-  },
+  cell: (c) => <BrandCell row={c.row.original} />,
 })
+
+function OwnerCell({ row: r }: { row: SignupRequest }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar className="hidden size-8 border border-[var(--tile-brand-line)] shadow-raised-sm sm:flex">
+        <AvatarFallback className="bg-brand-soft text-[11px] font-semibold text-brand">{initials(r.owner_name, r.email)}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0">
+        <div className="max-w-64 truncate">
+          <span className="font-medium">{r.owner_name}</span>
+          {r.phone ? <span className="text-muted-foreground"> · {r.phone}</span> : null}
+        </div>
+        <div className="flex max-w-64 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="truncate" title={r.email}>
+            {r.email}
+          </span>
+          {r.verified_via === 'google' ? (
+            <Badge variant="muted" className="shrink-0" title="Google verified this email" data-testid="signup-row-google">
+              Google<span className="sr-only"> verified this email</span>
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 const ownerColumn = col.accessor('owner_name', {
   header: 'Owner',
   meta: { className: 'min-w-56' },
-  cell: (c) => {
-    const r = c.row.original
-    return (
-      <div className="flex min-w-0 items-center gap-3">
-        <Avatar className="hidden size-8 border border-[var(--tile-brand-line)] shadow-raised-sm sm:flex">
-          <AvatarFallback className="bg-brand-soft text-[11px] font-semibold text-brand">{initials(r.owner_name, r.email)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0">
-          <div className="max-w-64 truncate">
-            <span className="font-medium">{r.owner_name}</span>
-            {r.phone ? <span className="text-muted-foreground"> · {r.phone}</span> : null}
-          </div>
-          <div className="flex max-w-64 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="truncate" title={r.email}>
-              {r.email}
-            </span>
-            {r.verified_via === 'google' ? (
-              <Badge variant="muted" className="shrink-0" title="Google verified this email" data-testid="signup-row-google">
-                Google<span className="sr-only"> verified this email</span>
-              </Badge>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    )
-  },
+  cell: (c) => <OwnerCell row={c.row.original} />,
 })
 
 const requestedColumn = col.accessor('created_at', {
@@ -96,52 +99,54 @@ const requestedColumn = col.accessor('created_at', {
   cell: (c) => <TimeAgo iso={c.getValue()} className="text-muted-foreground" />,
 })
 
+function StatusCell({ row: r }: { row: SignupRequest }) {
+  const meta = SIGNUP_STATUS_META[r.status]
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <Badge variant={meta.variant} data-testid="signup-row-status">
+        <span className="size-1.5 rounded-full bg-current" aria-hidden />
+        {meta.label}
+      </Badge>
+      {r.decided_at ? <TimeAgo iso={r.decided_at} className="text-xs text-muted-foreground" /> : null}
+    </div>
+  )
+}
+
 const statusColumn = col.accessor('status', {
   header: 'Status',
   meta: { className: 'w-40 whitespace-nowrap' },
-  cell: (c) => {
-    const r = c.row.original
-    const meta = SIGNUP_STATUS_META[r.status]
-    return (
-      <div className="flex flex-col items-start gap-0.5">
-        <Badge variant={meta.variant} data-testid="signup-row-status">
-          <span className="size-1.5 rounded-full bg-current" aria-hidden />
-          {meta.label}
-        </Badge>
-        {r.decided_at ? <TimeAgo iso={r.decided_at} className="text-xs text-muted-foreground" /> : null}
-      </div>
-    )
-  },
+  cell: (c) => <StatusCell row={c.row.original} />,
 })
+
+function OutcomeCell({ row: r }: { row: SignupRequest }) {
+  if (r.status === 'approved' && r.tenant_id)
+    return (
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs text-muted-foreground">Workspace</span>
+        <code className="max-w-56 truncate font-mono text-[11px]" title={r.tenant_id}>
+          {r.tenant_id}
+        </code>
+      </span>
+    )
+  if (r.status === 'rejected' && r.reason)
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} className="line-clamp-2 max-w-72 rounded-sm text-sm whitespace-normal text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
+            {r.reason}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80 whitespace-pre-wrap">{r.reason}</TooltipContent>
+      </Tooltip>
+    )
+  return <ReviewCell row={r} />
+}
 
 const outcomeColumn = col.display({
   id: 'outcome',
   header: 'Outcome',
   meta: { className: 'min-w-48' },
-  cell: (c) => {
-    const r = c.row.original
-    if (r.status === 'approved' && r.tenant_id)
-      return (
-        <span className="flex min-w-0 flex-col">
-          <span className="text-xs text-muted-foreground">Workspace</span>
-          <code className="max-w-56 truncate font-mono text-[11px]" title={r.tenant_id}>
-            {r.tenant_id}
-          </code>
-        </span>
-      )
-    if (r.status === 'rejected' && r.reason)
-      return (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0} className="line-clamp-2 max-w-72 rounded-sm text-sm whitespace-normal text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
-              {r.reason}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-80 whitespace-pre-wrap">{r.reason}</TooltipContent>
-        </Tooltip>
-      )
-    return <ReviewCell row={r} />
-  },
+  cell: (c) => <OutcomeCell row={c.row.original} />,
 })
 
 /** A long text, two lines in the cell, the whole of it on hover or focus. */
@@ -182,15 +187,15 @@ function ReviewCell({ row }: { row: SignupRequest }) {
 const reviewColumn = col.display({
   id: 'review',
   header: 'Review',
-  meta: { className: 'min-w-56' },
+  meta: { className: 'min-w-36' },
   cell: (c) => <ReviewCell row={c.row.original} />,
 })
 
-function DecisionButtons({ row }: { row: SignupRequest }) {
+function DecisionButtons({ row, className }: { row: SignupRequest; className?: string }) {
   const decide = useContext(DecideContext)
   if (row.status !== 'pending') return null
   return (
-    <div className="flex justify-end gap-1.5">
+    <div className={cn('flex justify-end gap-1.5', className)}>
       {row.question ? null : (
         <Button size="sm" variant="ghost" onClick={() => decide(row, 'ask')} data-testid="signup-ask" aria-label={`Ask ${row.brand_name} a question`}>
           <Icon name="info" size={16} data-icon="inline-start" />
@@ -212,9 +217,32 @@ function DecisionButtons({ row }: { row: SignupRequest }) {
 const actionsColumn = col.display({
   id: 'actions',
   header: () => <span className="sr-only">Actions</span>,
-  meta: { className: 'w-64 text-right' },
+  // Pinned to the right edge, so a long reply beside it never pushes a decision out of view.
+  meta: { className: 'right-0 w-64 text-right', cellClassName: 'sticky bg-surface [tr:hover>&]:bg-sunken' },
   cell: (c) => <DecisionButtons row={c.row.original} />,
 })
+
+/** One request below 1280px: who asks, what is known, and the decisions in their own row. */
+function RequestCard({ row }: { row: SignupRequest }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-raised-md" data-testid="signup-card">
+      <div className="flex items-start justify-between gap-3">
+        <BrandCell row={row} />
+        <TimeAgo iso={row.created_at} className="shrink-0 text-caption text-ink-2" />
+      </div>
+      <OwnerCell row={row} />
+      {row.status === 'pending' ? (
+        <ReviewCell row={row} />
+      ) : (
+        <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
+          <StatusCell row={row} />
+          <OutcomeCell row={row} />
+        </div>
+      )}
+      <DecisionButtons row={row} className="border-t border-line pt-3 *:flex-1" />
+    </div>
+  )
+}
 
 /** The review queue: who is waiting, oldest first, and the two decisions. */
 const PENDING_COLUMNS = col.columns([brandColumn, ownerColumn, requestedColumn, reviewColumn, actionsColumn])
@@ -253,6 +281,8 @@ export function SignupQueue({ tab, onTabChange }: { tab: QueueTab; onTabChange: 
         list={list}
         columns={columns}
         getRowId={(r) => r.id}
+        renderCard={(r) => <RequestCard row={r} />}
+        cardBreakpoint="xl"
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Tabs value={tab} onValueChange={(v) => onTabChange(v as QueueTab)}>

@@ -26,6 +26,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { clock, fieldLabel } from '@/features/listing-flow/format'
+import { useListing } from '@/features/listings/api'
+import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
@@ -102,6 +104,10 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const canAck = can(OP_ACTION['POST /monitoring/alerts/{alert_id}/acknowledge'])
   // Mark as seen unmounts its own button: focus moves to the lifecycle line, which also announces it.
   const lifeLine = useRef<HTMLParagraphElement>(null)
+  // No SKU on the alert: its listing names the product instead.
+  const noSku = !!q.data && !q.data.seller_sku
+  const listing = useListing(q.data?.listing_id ?? '', { enabled: noSku })
+  const product = useProduct(noSku ? listing.data?.data.product_id : null)
   if (q.isPending) return <Skeleton className="h-64 rounded-card" />
   if (q.error)
     return (
@@ -116,28 +122,46 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const a = q.data
   const life = lifecycleMeta(a.lifecycle)
   const sev = alertSeverity(a.severity)
+  const field = fieldLabel(a.field_path)
+  const firstFound = clock(a.first_seen_at)
+  const lastFound = clock(a.last_seen_at)
+  const once = firstFound === lastFound
   return (
     <LaCard data-testid="alert-detail">
-      <CardHead title={a.message} sub={`${sev.label} · ${MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace}`} action={<LifecycleChip lifecycle={a.lifecycle} />} />
+      <CardHead title={a.message} sub={`${sev.label} · ${MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace}`} />
       <LifecycleSteps alert={a} />
       <p ref={lifeLine} tabIndex={-1} role="status" aria-live="polite" className="mt-3 text-small text-ink-2 outline-none" data-testid="alert-lifecycle-line">
         {life.line}
         {a.reraised ? ' It was raised again by a new change after someone marked it as seen.' : ''}
       </p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
-        <dt className="text-ink-3">Field</dt>
-        <dd className="text-ink">{fieldLabel(a.field_path)}</dd>
+        {/* "Listing" names no field: the alert is about the whole listing. */}
+        {a.field_path && field !== 'Listing' ? (
+          <>
+            <dt className="text-ink-3">Field</dt>
+            <dd className="text-ink">{field}</dd>
+          </>
+        ) : null}
         {a.seller_sku ? (
           <>
             <dt className="text-ink-3">SKU</dt>
             <dd className="text-ink">{a.seller_sku}</dd>
           </>
+        ) : product.data ? (
+          <>
+            <dt className="text-ink-3">Product</dt>
+            <dd className="text-ink">{product.data.title}</dd>
+          </>
         ) : null}
-        <dt className="text-ink-3">First found</dt>
-        <dd className="text-ink">{clock(a.first_seen_at)}</dd>
-        <dt className="text-ink-3">Last found</dt>
+        {once ? null : (
+          <>
+            <dt className="text-ink-3">First found</dt>
+            <dd className="text-ink">{firstFound}</dd>
+          </>
+        )}
+        <dt className="text-ink-3">{once ? 'Found' : 'Last found'}</dt>
         <dd className="text-ink">
-          {clock(a.last_seen_at)}
+          {lastFound}
           {a.occurrences > 1 ? ` · found ${a.occurrences} times` : ''}
         </dd>
         {a.acknowledged_at ? (
@@ -174,7 +198,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         ) : null}
       </div>
       {canAck && canAcknowledge(a) ? (
-        <p className="mt-2 text-caption text-ink-3">This tells your team you have seen it. The alert closes by itself once the marketplace shows it is fixed.</p>
+        <p className="mt-2 text-caption text-ink-3">Mark as seen tells your team you have looked. The alert closes by itself once it is fixed.</p>
       ) : null}
     </LaCard>
   )

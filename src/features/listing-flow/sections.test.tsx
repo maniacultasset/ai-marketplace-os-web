@@ -33,6 +33,8 @@ const { SectionCards } = await import('./sections')
 
 afterEach(cleanup)
 beforeEach(() => {
+  // The lists keep their active row in view; jsdom cannot scroll.
+  Element.prototype.scrollIntoView ??= () => {}
   save.mockReset()
   regenerate.mockReset()
   paused = false
@@ -404,6 +406,27 @@ describe('Section cards', () => {
     expect(lastBody().attributes).toEqual({ pattern: 'solid', color: 'Blue', sleeve_count: 3 })
   })
 
+  it('offers the allowed values under the box, and Yes or No in our own list', async () => {
+    show(listing({}, { attributes: { pattern: 'solid', is_lined: false, style: ['Casual', 'Party'] }, attribute_sources: {} }), [], {}, {
+      ...REQ,
+      attributes: [...REQ.attributes!, { key: 'style', level: 'optional', allowed_values: ['Casual', 'Formal'], allowed_count: 2 }],
+    })
+    await userEvent.click(screen.getByTestId('section-attributes-edit'))
+    // Several values in one box: a suggestion would replace them all, so none are offered.
+    await userEvent.click(screen.getByTestId('section-attributes-input-style'))
+    expect(screen.queryByRole('option')).toBeNull()
+    await userEvent.click(screen.getByTestId('section-attributes-input-pattern'))
+    await userEvent.click(screen.getByRole('option', { name: 'Printed' }))
+    const lined = within(screen.getByTestId('section-attributes-row-is_lined')).getByRole('combobox')
+    expect(lined.textContent).toBe('No')
+    expect((lined as HTMLButtonElement).labels![0]!.htmlFor).toBe(lined.id)
+    lined.focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(await screen.findByRole('option', { name: 'Yes' }))
+    await userEvent.click(screen.getByTestId('section-attributes-save'))
+    expect(lastBody().attributes).toEqual({ pattern: 'Printed', is_lined: true, style: ['Casual', 'Party'] })
+  })
+
   it('sends an untouched attribute value exactly as stored', async () => {
     const blend = ['Cotton, polyester blend', ' Viscose ']
     show(listing({}, { attributes: { material_mix: blend, pattern: ' solid ', sleeve_count: 2 }, attribute_sources: {} }))
@@ -463,7 +486,10 @@ describe('Section cards', () => {
     expect(screen.getByTestId('section-title-notes').textContent).toContain('banned term')
     expect(screen.getByTestId('section-keywords-hidden-notes').textContent).toContain('over 250 bytes')
     expect(screen.queryByTestId('section-keywords-search-notes')).toBeNull()
-    expect(screen.getByTestId('section-attributes-notes-fabric_type').textContent).toContain('Fabric type is required')
+    // a missing attribute is said once, by its own row, and never falls back to the card's list
+    expect(screen.getByTestId('section-attributes-row-fabric_type').textContent).toContain('Not set.')
+    expect(screen.queryByTestId('section-attributes-notes-fabric_type')).toBeNull()
+    expect(card('attributes').queryByTestId('section-attributes-findings')).toBeNull()
     // only what no field shows is listed on the card
     expect(card('bullets').queryByTestId('section-bullets-findings')).toBeNull()
     expect(card('keywords').getByTestId('section-keywords-findings').textContent).toContain('Keywords look odd.')

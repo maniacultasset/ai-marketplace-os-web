@@ -268,11 +268,10 @@ export function CardSkeleton({ lines = 4, className }: { lines?: number; classNa
  * p13 product line and marketplace tabs, until the product and its listings are read. `children`
  * (the approval banner) sits between them, exactly where it sits once they land.
  */
-export function ReviewTopSkeleton({ children }: { children?: ReactNode }) {
+export function ReviewTopSkeleton() {
   return (
     <div data-testid="review-top-loading">
       <Skeleton className="mb-3 h-4 w-56" />
-      {children}
       <div aria-hidden className="mb-5 flex h-[42px] items-center gap-4 border-b border-line">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-4 w-20" />
