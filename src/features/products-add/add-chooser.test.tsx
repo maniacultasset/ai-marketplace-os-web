@@ -41,6 +41,12 @@ describe('AddChooser', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
   })
 
+  it('the photo way promises only what is true: the price and the label are the seller’s to give', () => {
+    view()
+    expect(screen.getByTestId('route-photos').textContent).toContain('Start with photos. You add the price and what is on the label.')
+    expect(screen.getByTestId('route-photos').textContent).not.toMatch(/reads|fabric/i)
+  })
+
   it('a brand with nothing connected starts with Amazon ticked, so its first product gets a draft', () => {
     s.amazon = false
     view()

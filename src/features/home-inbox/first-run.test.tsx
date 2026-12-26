@@ -63,6 +63,9 @@ describe('FirstRun', () => {
     const photos = screen.getByTestId('route-photos')
     expect(photos.getAttribute('aria-disabled')).toBeNull()
     expect(photos.textContent).not.toContain('Coming soon')
+    // It says only what is true: Kuinn never reads the price or the label from a photo.
+    expect(photos.textContent).toContain('Start with photos. You add the price and what is on the label.')
+    expect(photos.textContent).not.toMatch(/reads/i)
     fireEvent.click(photos)
     fireEvent.click(screen.getByTestId('first-run-add'))
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })

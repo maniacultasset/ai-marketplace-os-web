@@ -2,8 +2,8 @@
  * Add products: choose how (hi-fi p08). Three real routes:
  *   Guided form         → /add/guided (POST /products)
  *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
- *   Photos and basics   → the guided form opened on its Photos section; Kuinn reads facts
- *                         from the photos when it drafts, and the seller confirms them.
+ *   Photos and basics   → the guided form opened on its Photos section. The card promises no
+ *                         reading: the price and the label are always the seller's to give.
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
  */
 import { useNavigate } from '@tanstack/react-router'
@@ -28,7 +28,7 @@ interface RouteDef {
 const ROUTES: readonly RouteDef[] = [
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. Kuinn asks only for what a listing needs.' },
   { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from photos of clothes, and you confirm.' },
+  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos. You add the price and what is on the label.' },
 ]
 
 /** Beside every step that only writes: what the seller fears does not happen here. */

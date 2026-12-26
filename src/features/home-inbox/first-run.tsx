@@ -49,7 +49,7 @@ const STEP_LINK: Record<SetupStep['id'], StepLink> = {
 type RouteId = 'guided' | 'photos' | 'bulk'
 const ROUTES: readonly { id: RouteId; icon: IconSource; title: string; sub: string; cta: string }[] = [
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', sub: 'One product, step by step.', cta: 'Start guided form' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', sub: 'Start from photos. Kuinn reads the rest.', cta: 'Start with photos' },
+  { id: 'photos', icon: 'image', title: 'Photos and basics', sub: 'Start with photos. You add the price and what is on the label.', cta: 'Start with photos' },
   { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', sub: 'Many products at once.', cta: 'Upload a spreadsheet' },
 ]
 
