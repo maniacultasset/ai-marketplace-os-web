@@ -80,3 +80,19 @@ describe('photo links in plain words (G2)', () => {
     expect(plainRowError(w, { sheetPhotos: false })).toBe('No photo yet. Add photos on the product’s Photos tab.')
   })
 })
+
+describe('a category cell Kuinn does not know', () => {
+  const base = 'category has no marketplace template yet.'
+  const own = 'write other_clothing in category and your own words in product_type, for example tank tops.'
+  const text = (message: string) => plainRowError({ error_code: 'CATEGORY_NOT_MAPPED', message })
+
+  it('keeps the codes to type exactly as the sheet needs them', () => {
+    expect(text(`${base} W${own.slice(1)}`)).toBe('Category has no marketplace template yet. Write other_clothing in category and your own words in product_type, for example tank tops.')
+    expect(text(`${base} Did you mean track_pants? If not, ${own}`)).toBe(`Category has no marketplace template yet. Did you mean track_pants? If not, ${own}`)
+  })
+
+  it('reads as before without a hint', () => {
+    expect(text(base)).toBe('Category has no marketplace template yet.')
+    expect(plainRowError({ error_code: 'X', message: 'selling_price must be a number' })).toBe('Selling price must be a number.')
+  })
+})

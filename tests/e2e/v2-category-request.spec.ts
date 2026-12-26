@@ -46,8 +46,8 @@ test.describe('V2 category request', V2, () => {
     const sku = `OWN-${RUN}`.slice(0, 40)
 
     await loginAs(page, OPERATOR, '/add/guided')
-    await page.getByLabel('SKU', { exact: true }).fill(sku)
-    await page.getByLabel(/^Product name/).fill(`Ribbed tank top ${RUN}`)
+    await page.getByRole('textbox', { name: 'SKU' }).fill(sku)
+    await page.getByRole('textbox', { name: 'Product name' }).fill(`Ribbed tank top ${RUN}`)
     await openCategories(page)
     await expect(page.getByTestId('category-not-listed')).toHaveCount(0)
     const search = page.getByRole('combobox', { name: 'Categories' })
