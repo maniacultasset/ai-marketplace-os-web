@@ -1,0 +1,157 @@
+/**
+ * What the add form keeps in this browser, per brand. Two records, never mixed:
+ *
+ * - The draft (`la.guided-draft.<brand>`): the answers of a product that is not saved yet. Its key and
+ *   `{ values, savedAt }` never change, so a draft from an older or newer form always opens. Newer facts sit
+ *   beside `values`, where an older form does not look.
+ * - The unfinished save (`la.guided-saved.<brand>`): the product exists, but photos or its listing do not yet.
+ *   It is written the moment the server answers, before anything else is sent, so a reload never makes a
+ *   second product. It keeps the request key of each listing asked for, so asking again is not paid twice.
+ *
+ * Photos are files and cannot be kept: only their places and names are, to ask for them again.
+ */
+import { OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
+import type { Marketplace, Product } from './catalog-model'
+import { isEmptyGuided, reviveGuided, toProductCreate, type GuidedValues } from './guided-model'
+import type { PhotoRef } from './new-images-model'
+
+const DRAFT_PREFIX = 'la.guided-draft.'
+const SAVED_PREFIX = 'la.guided-saved.'
+export const draftKey = (tenantId: string | null) => `${DRAFT_PREFIX}${tenantId ?? 'none'}`
+export const unfinishedKey = (tenantId: string | null) => `${SAVED_PREFIX}${tenantId ?? 'none'}`
+
+/** One try to create the product, noted before it is sent: its answer may never come back. */
+export interface SaveAttempt {
+  sku: string
+  title: string
+  category: string
+  productType: string
+  /** The product id sent with it (a Front that was in the store already). */
+  id: string | null
+  /** The server said the SKU was free just before. */
+  wasFree: boolean
+  /** This computer's clock, which may be wrong. */
+  at: number
+  /** The answers that were sent, to tell later changes from them. */
+  sent: string
+}
+
+export interface GuidedDraft {
+  values: GuidedValues
+  savedAt: string
+  /** Photos that were chosen; the files are gone after a reload. */
+  photos: PhotoRef[]
+  attempts: SaveAttempt[]
+}
+
+export type SavedProduct = Pick<Product, 'id' | 'sku' | 'title' | 'category' | 'created_at' | 'parent_product_id'>
+
+/** A listing the person asked for and the server has not confirmed. */
+export interface WriteLeft {
+  marketplace: Marketplace
+  key: string
+}
+
+export interface UnfinishedSave {
+  product: SavedProduct
+  /** The answers as they were saved, shown but locked. */
+  values: GuidedValues
+  /** Photos the product does not have yet. */
+  photos: PhotoRef[]
+  /** The person pressed the button that writes. */
+  asked: boolean
+  writes: WriteLeft[]
+}
+
+function read(key: string): Record<string, unknown> | null {
+  try {
+    const d: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return d && typeof d === 'object' ? (d as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/** False when the browser keeps nothing (blocked or full storage). */
+function write(key: string, value: object | null): boolean {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value))
+    else localStorage.removeItem(key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+const answers = (v: unknown): GuidedValues | null => {
+  try {
+    return v && typeof (v as GuidedValues).sku === 'string' ? reviveGuided(v as GuidedValues) : null
+  } catch {
+    return null
+  }
+}
+
+export function readDraft(tenantId: string | null): GuidedDraft | null {
+  const d = read(draftKey(tenantId))
+  const values = answers(d?.values)
+  if (!d || !values || typeof d.savedAt !== 'string' || !d.savedAt) return null
+  return { values, savedAt: d.savedAt, photos: list(d.photos), attempts: list(d.attempts) }
+}
+
+/** Keep the draft, or remove it when it holds nothing. Returns when it was kept, or null. */
+export function writeDraft(tenantId: string | null, draft: Omit<GuidedDraft, 'savedAt'> | null): string | null {
+  const key = draftKey(tenantId)
+  if (!draft || (isEmptyGuided(draft.values) && !draft.photos.length)) {
+    write(key, null)
+    return null
+  }
+  const savedAt = new Date().toISOString()
+  return write(key, { ...draft, savedAt }) ? savedAt : null
+}
+
+export function readUnfinished(tenantId: string | null): UnfinishedSave | null {
+  const d = read(unfinishedKey(tenantId))
+  const values = answers(d?.values)
+  const product = d?.product as SavedProduct | undefined
+  if (!d || !values || typeof product?.id !== 'string') return null
+  return { product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes) }
+}
+
+/** Keep what is left to do for a saved product. Nothing left: nothing is kept. */
+export function writeUnfinished(tenantId: string | null, save: UnfinishedSave | null): void {
+  write(unfinishedKey(tenantId), save && (save.photos.length || save.writes.length) ? save : null)
+}
+
+export function newAttempt(values: GuidedValues, { id, wasFree }: { id: string | null; wasFree: boolean }): SaveAttempt {
+  return {
+    sku: values.sku.trim(),
+    title: values.title.trim(),
+    category: values.category.trim(),
+    productType: values.category === OTHER_CLOTHING ? shortForm(values.productType) : '',
+    id,
+    wasFree,
+    at: Date.now(),
+    sent: JSON.stringify(toProductCreate(values)),
+  }
+}
+
+/**
+ * The try that made this product, or null: then the SKU is someone else's and the person needs another.
+ * Sure when the id is the one that was sent. Else the name and the type must match, and the SKU was free just
+ * before that try; when the server could not say so, the product must be newer than the try.
+ */
+export function madeBy(product: Pick<Product, 'id' | 'sku' | 'title' | 'category' | 'product_type' | 'created_at'>, attempts: readonly SaveAttempt[]): SaveAttempt | null {
+  return (
+    attempts.find((a) => {
+      if (a.sku !== product.sku) return false
+      if (a.id && a.id === product.id) return true
+      // Saved with no type: the product has none, or the one Kuinn found for it since.
+      const sameType = !a.category || (a.category === product.category && (a.category !== OTHER_CLOTHING || a.productType === product.product_type))
+      return a.title === product.title && sameType && (a.wasFree || Date.parse(product.created_at) >= a.at - 5_000)
+    }) ?? null
+  )
+}
+
+/** The answers changed after that try was sent, so the saved product does not have the changes. */
+export const changedSince = (attempt: SaveAttempt, values: GuidedValues) => attempt.sent !== JSON.stringify(toProductCreate(values))

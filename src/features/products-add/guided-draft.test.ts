@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
+import { changedSince, draftKey, madeBy, newAttempt, readDraft, readUnfinished, unfinishedKey, writeDraft, writeUnfinished, type UnfinishedSave } from './guided-draft'
+import { emptyGuided, isEmptyGuided, reviveGuided, type GuidedValues } from './guided-model'
+
+beforeEach(() => localStorage.clear())
+
+/** Every answer the form can hold, one that has no box of its own on the first screens too. */
+const FULL: GuidedValues = {
+  ...emptyGuided(),
+  sku: 'KS-1',
+  title: 'Cotton kurta set',
+  category: OTHER_CLOTHING,
+  productType: 'dupatta',
+  styleNumber: 'ST-9',
+  attrs: { fabric_type: 'Cotton', color: 'Rani Pink', fit: 'Slim', wash_care: 'Cold wash' },
+  composition: [{ fibre: 'Cotton', percent: '60' }, { fibre: '', percent: '40' }],
+  extra: [{ key: 'Occasion', value: 'Festive' }],
+  mrp: '2499',
+  sellingPrice: '1799',
+  ownManufacturer: true,
+  manufacturer: { ...emptyGuided().manufacturer, legal_name: 'Asha Textiles' },
+  barcode: { type: 'upc', value: '123', none: false, exempt: false },
+  gender: 'women',
+  ownBrand: true,
+  brandName: 'Loomline',
+  hsn: '6204',
+  country: 'IN',
+  pkg: { ...emptyGuided().pkg, length: '32' },
+  item: { ...emptyGuided().item, weight: '250' },
+}
+
+describe('the draft', () => {
+  it('opens a draft from the form that is live today with every value', () => {
+    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z' }))
+    expect(readDraft('t1')).toEqual({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z', photos: [], attempts: [] })
+  })
+
+  it('is read by the older form too, with newer facts beside the old values', () => {
+    const newer = { ...FULL, sizes: ['30', '32'] } as GuidedValues
+    writeDraft('t1', { values: newer, photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [newAttempt(FULL, { id: null, wasFree: true })] })
+    // The reader that shipped before this file, word for word.
+    const older = () => {
+      const raw = localStorage.getItem('la.guided-draft.t1')
+      if (!raw) return null
+      const d = JSON.parse(raw) as { values?: GuidedValues; savedAt?: string }
+      if (!d.values || typeof d.values.sku !== 'string' || !d.savedAt) return null
+      return { values: reviveGuided(d.values), savedAt: d.savedAt }
+    }
+    expect(older()!.values).toMatchObject(FULL)
+    // It writes the draft back with the values it was given: the newer fact is still inside.
+    localStorage.setItem('la.guided-draft.t1', JSON.stringify(older()))
+    expect(readDraft('t1')!.values).toEqual(newer)
+  })
+
+  it('stays with its own brand', () => {
+    writeDraft('t1', { values: FULL, photos: [], attempts: [] })
+    expect(readDraft('t2')).toBeNull()
+    expect(draftKey('t1')).toBe('la.guided-draft.t1')
+  })
+
+  it('is kept when only the size or weight of the product itself was typed, or only a photo was chosen', () => {
+    const item = { ...emptyGuided(), item: { ...emptyGuided().item, length: '12' } }
+    expect(isEmptyGuided(item)).toBe(false)
+    expect(writeDraft('t1', { values: item, photos: [], attempts: [] })).not.toBeNull()
+    expect(readDraft('t1')!.values.item.length).toBe('12')
+    writeDraft('t1', { values: emptyGuided(), photos: [{ slot: 'main', role: null, name: 'a.jpg' }], attempts: [] })
+    expect(readDraft('t1')!.photos).toHaveLength(1)
+    expect(writeDraft('t1', { values: emptyGuided(), photos: [], attempts: [] })).toBeNull()
+    expect(localStorage.getItem(draftKey('t1'))).toBeNull()
+  })
+
+  it('a broken record, or a browser that keeps nothing, is no draft and no crash', () => {
+    for (const raw of ['{', '"x"', '{"values":{"sku":1},"savedAt":"x"}', '{"values":{"sku":"a"}}']) {
+      localStorage.setItem(draftKey('t1'), raw)
+      expect(readDraft('t1')).toBeNull()
+    }
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    expect(writeDraft('t1', { values: FULL, photos: [], attempts: [] })).toBeNull()
+    full.mockRestore()
+  })
+})
+
+describe('the unfinished save', () => {
+  const save: UnfinishedSave = {
+    product: { id: 'p1', sku: 'KS-1', title: 'Cotton kurta set', category: null, created_at: '2026-12-24T10:00:00Z', parent_product_id: null },
+    values: FULL,
+    photos: [],
+    asked: true,
+    writes: [{ marketplace: 'amazon', key: 'k1' }],
+  }
+  it('keeps the product, the answers and the request key, apart from the draft', () => {
+    writeUnfinished('t1', save)
+    expect(readUnfinished('t1')).toEqual(save)
+    expect(readUnfinished('t2')).toBeNull()
+    expect(readDraft('t1')).toBeNull()
+  })
+  it('goes away once nothing is left', () => {
+    writeUnfinished('t1', save)
+    writeUnfinished('t1', { ...save, writes: [] })
+    expect(localStorage.getItem(unfinishedKey('t1'))).toBeNull()
+  })
+})
+
+describe('whose product has this SKU', () => {
+  const now = Date.now()
+  const at = (ms: number) => new Date(now + ms).toISOString()
+  const product = (over = {}) => ({ id: 'p1', sku: 'KS-1', title: 'Cotton kurta set', category: 'tshirts' as string | null, product_type: null, created_at: at(0), ...over })
+  const values = { ...emptyGuided(), sku: 'KS-1', title: 'Cotton kurta set', category: 'tshirts' }
+
+  it('is this form’s own when the SKU was free just before the try, whatever this computer’s clock says', () => {
+    const attempt = newAttempt(values, { id: null, wasFree: true })
+    expect(madeBy(product({ created_at: at(-86_400_000) }), [attempt])).toBe(attempt)
+  })
+
+  it('is found with no type, also when Kuinn has set one since', () => {
+    const attempt = newAttempt({ ...values, category: '', kuinnSuggests: true }, { id: null, wasFree: true })
+    expect(madeBy(product({ category: null }), [attempt])).toBe(attempt)
+    expect(madeBy(product(), [attempt])).toBe(attempt)
+  })
+
+  it('is certain by the id that was sent, even after the name was changed', () => {
+    const attempt = newAttempt(values, { id: 'p1', wasFree: false })
+    expect(madeBy(product({ title: 'Renamed', created_at: at(-86_400_000) }), [attempt])).toBe(attempt)
+  })
+
+  it('is someone else’s with another name, another type, or when it is older than the try', () => {
+    const free = newAttempt(values, { id: null, wasFree: true })
+    const unsure = newAttempt(values, { id: 'minted', wasFree: false })
+    expect(madeBy(product({ title: 'Old kurta' }), [free])).toBeNull()
+    expect(madeBy(product({ category: 'kurtas' }), [free])).toBeNull()
+    expect(madeBy(product({ sku: 'KS-2' }), [free])).toBeNull()
+    expect(madeBy(product({ created_at: at(-60_000) }), [unsure])).toBeNull()
+    expect(madeBy(product({ created_at: at(1_000) }), [unsure])).toBe(unsure)
+    expect(madeBy(product(), [])).toBeNull()
+    const words = newAttempt({ ...values, category: OTHER_CLOTHING, productType: 'dupatta' }, { id: null, wasFree: true })
+    expect(madeBy(product({ category: OTHER_CLOTHING, product_type: 'poncho' }), [words])).toBeNull()
+  })
+
+  it('knows what was changed after it was sent', () => {
+    const attempt = newAttempt(values, { id: null, wasFree: true })
+    expect(changedSince(attempt, values)).toBe(false)
+    expect(changedSince(attempt, { ...values, mrp: '999' })).toBe(true)
+  })
+})

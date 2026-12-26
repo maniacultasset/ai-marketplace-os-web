@@ -115,8 +115,18 @@ export function filledViews(images: readonly PendingImage[]): Set<string> {
   return new Set(images.map(pendingView).filter((v): v is string => !!v))
 }
 
+/** A photo by its place and file name: what is remembered of it when the file itself is gone. */
+export interface PhotoRef extends PhotoPlace {
+  name: string
+}
+
+export const photoRef = (img: Pick<PendingImage, 'slot' | 'role' | 'file'>): PhotoRef => ({ slot: img.slot, role: img.role, name: img.file.name })
 /** What a photo is called in a sentence: its tile, or the file's own name under "More photos". */
-export const photoName = (img: Pick<PendingImage, 'slot' | 'role' | 'file'>) => (holdsOne(img) ? imageLabel(img.slot, img.role) : img.file.name)
+export const refName = (r: PhotoRef) => (holdsOne(r) ? imageLabel(r.slot, r.role) : r.name)
+
+/** The remembered photos nobody has added again yet: a tile by its place, another photo by its file name. */
+export const stillLost = (lost: readonly PhotoRef[], images: readonly PendingImage[]): PhotoRef[] =>
+  lost.filter((l) => !images.some((i) => samePlace(i, l) && (holdsOne(l) || i.file.name === l.name)))
 
 /** Sending a photo ran past the time limit. */
 export class PhotoTooSlow extends Error {}

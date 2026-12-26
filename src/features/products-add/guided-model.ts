@@ -330,6 +330,7 @@ export function reviveGuided(raw: Partial<GuidedValues> & { attrs?: Record<strin
     hsnSuggested: raw.hsnSuggested === true,
     country: typeof raw.country === 'string' ? raw.country : '',
     pkg: { ...base.pkg, ...(raw.pkg ?? {}) },
+    item: { ...base.item, ...(raw.item ?? {}) },
   }
 }
 
@@ -356,7 +357,8 @@ export function isEmptyGuided(v: GuidedValues): boolean {
     !v.ownBrand &&
     (!v.hsn.trim() || v.hsnSuggested) &&
     !v.country &&
-    packageEmpty(v.pkg)
+    packageEmpty(v.pkg) &&
+    packageEmpty(v.item)
   )
 }
 
