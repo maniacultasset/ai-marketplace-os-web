@@ -18,7 +18,7 @@ import { CategorySuggest } from '../category-suggest'
 import { detailLabel, formAttrFields } from '../guided-model'
 import { IdGuide } from '../id-guide'
 import { STYLE_NUMBER_HINT } from '../identifiers'
-import { SkuField } from '../sku-field'
+import { SkuField, type SkuCheck } from '../sku-field'
 import type { SkuMaker } from '../use-make-sku'
 import { MoreLook } from './look-step'
 import { AttrInputs, LabelInputs, StepGroup, type StepForm } from './step-form'
@@ -52,7 +52,7 @@ export function WhatStep({
   storeName: string
   /** The form opened on this screen: the name is ready to type. */
   first: boolean
-  sku: { open: boolean; onOpen: () => void; made: string | null; maker: SkuMaker; ours: boolean }
+  sku: { open: boolean; onOpen: () => void; made: string | null; maker: SkuMaker; onCheck: (check: SkuCheck) => void; ours: boolean }
   onUnsentWords: (unsent: boolean) => void
   /** Next was pressed with words nobody has sent. */
   askAboutWords: boolean
@@ -231,7 +231,7 @@ export function WhatStep({
 }
 
 /** One quiet line while Kuinn takes care of the SKU; the box itself once the person wants it, or when it is needed. */
-function SkuLine({ f, open, onOpen, made, maker, ours, brandName }: { f: StepForm; open: boolean; onOpen: () => void; made: string | null; maker: SkuMaker; ours: boolean; brandName: string }) {
+function SkuLine({ f, open, onOpen, made, maker, onCheck, ours, brandName }: { f: StepForm; open: boolean; onOpen: () => void; made: string | null; maker: SkuMaker; onCheck: (check: SkuCheck) => void; ours: boolean; brandName: string }) {
   const sku = f.values.sku.trim()
   if (open)
     return (
@@ -247,6 +247,7 @@ function SkuLine({ f, open, onOpen, made, maker, ours, brandName }: { f: StepFor
         brandName={brandName}
         ours={ours}
         maker={maker}
+        onCheck={onCheck}
       />
     )
   const line: ReactNode = sku ? (

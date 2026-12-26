@@ -42,6 +42,9 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
 const req = (over: Partial<Requirements>): Requirements => ({ category: 'tshirts', amazon: [], flipkart: [], ...over }) as Requirements
 

@@ -4,7 +4,7 @@
  * screen is proven to show real data, never invented numbers.
  */
 import type { APIRequestContext, Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, goOn, loginAs, pressWhenSettled, test, USERS } from './fixtures'
 import { capabilities } from './v2-support'
 
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
@@ -415,7 +415,7 @@ test.describe('add products (p08-p11)', () => {
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided\?.*start=photos/)
     await expect(title(page)).toHaveText('Add your photos')
-    await page.getByTestId('guided-step').click()
+    await goOn(page)
     await expect(title(page)).toHaveText('What is it?')
     await page.goBack()
     await expect(title(page)).toHaveText('Add your photos')
@@ -441,19 +441,19 @@ test.describe('add products (p08-p11)', () => {
     const tokens = await loginAs(page, USERS.acme.operator, '/add/guided')
     const sku = `PW-G-${RUN}`
     await whatIsIt(page, { sku, name: 'PW guided kurta' })
-    await page.getByTestId('guided-step').click()
+    await goOn(page)
     for (const next of ['What does it look like?', 'What does it cost?']) {
       await expect(title(page)).toHaveText(next)
-      await page.getByTestId('guided-skip').click()
+      await goOn(page, 'guided-skip')
     }
     await expect(title(page)).toHaveText('What is on the label?')
     await page.getByRole('combobox', { name: /Main fabric/ }).click()
     await page.getByRole('option', { name: 'Other…' }).click()
     await page.getByLabel('Main fabric, your own words').fill('organic cotton')
-    await page.getByTestId('guided-step').click()
+    await goOn(page)
     await expect(title(page)).toHaveText('Which sizes do you sell?')
     const created = page.waitForResponse((r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST' && r.status() !== 401)
-    await page.getByTestId('more-sizes').click()
+    await pressWhenSettled(page, 'more-sizes')
     const res = await created
     expect(res.status()).toBe(201)
     const body = (await res.json()) as ProductOut & { attributes: Record<string, unknown> }
@@ -474,20 +474,20 @@ test.describe('add products (p08-p11)', () => {
       if (r.method() === 'POST' && ['/products', '/products/bulk', '/listings/generate'].includes(path)) sent.push(path)
     })
     await whatIsIt(page, { sku, name: 'PW sized kurta' })
-    await page.getByTestId('guided-step').click()
+    await goOn(page)
     await expect(title(page)).toHaveText('What does it look like?')
     for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
-      await page.getByTestId('guided-skip').click()
+      await goOn(page, 'guided-skip')
       await expect(title(page)).toHaveText(next)
     }
     const sizes = page.getByTestId('size-taps')
     for (const size of ['L', 'S', 'M']) await sizes.getByRole('button', { name: size, exact: true }).click()
     await expect(page.getByTestId('one-size')).toHaveAttribute('aria-pressed', 'false')
-    await page.getByTestId('guided-skip-rest').click()
+    await goOn(page, 'guided-skip-rest')
     await expect(page.getByTestId('check-rows')).toContainText('S, M, L')
     expect(sent).toEqual([])
     const generated = page.waitForRequest((r) => r.url().endsWith('/api/v1/listings/generate'))
-    await page.getByTestId('guided-send').click()
+    await pressWhenSettled(page, 'guided-send')
     await generated
     // At the moment the listing is asked for, every size is a product of its own.
     const all = await walk<ProductOut>(page.request, tokens.access_token, '/products')
@@ -500,17 +500,68 @@ test.describe('add products (p08-p11)', () => {
     expect(await stored.json()).toMatchObject({ sku, title: 'PW sized kurta', variation_theme: 'size', size_run: ['s', 'm', 'l'] })
   })
 
+  test('on a phone a tap meant for Next never saves or pays on the last screen', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+    try {
+      const page = await context.newPage()
+      const posts: string[] = []
+      page.on('request', (r) => {
+        const path = new URL(r.url()).pathname
+        if (r.method() === 'POST' && /\/(products|products\/bulk|listings\/generate)$/.test(path)) posts.push(path)
+      })
+      await loginAs(page, USERS.acme.operator, '/add/guided?start=photos&on=amazon')
+      await expect(title(page)).toHaveText('Add your photos')
+      await goOn(page)
+      await whatIsIt(page, { sku: `PW-T-${RUN}`, name: 'PW late tap kurta' })
+      for (const id of ['guided-step', 'guided-skip', 'guided-skip', 'guided-skip'] as const) await goOn(page, id)
+      await expect(title(page)).toHaveText('How is it packed?')
+      const spot = async (id: string) => {
+        const b = (await page.getByTestId(id).boundingBox())!
+        return [b.x + b.width / 2, b.y + b.height / 2] as const
+      }
+      // Two taps on Next: the second lands on the button that writes.
+      await expect(page.getByTestId('guided-card')).toHaveAttribute('data-settled', 'true')
+      const next = await spot('guided-step')
+      await page.touchscreen.tap(...next)
+      await page.waitForTimeout(250)
+      await expect(title(page)).toHaveText('Check and finish')
+      const write = (await page.getByTestId('guided-send').boundingBox())!
+      expect(next[0]).toBeGreaterThan(write.x)
+      expect(next[1]).toBeGreaterThan(write.y)
+      expect(next[1]).toBeLessThan(write.y + write.height)
+      await page.touchscreen.tap(...next)
+      await page.waitForTimeout(1500)
+      expect(posts).toEqual([])
+
+      // A new visit, so the packing screen is new: its last answer opens the last screen by itself, just before the tap on Next.
+      await page.goto('/add/guided?start=photos&on=amazon&step=sizes')
+      await expect(title(page)).toHaveText('Which sizes do you sell?')
+      await goOn(page)
+      for (const [k, v] of [['length', '32'], ['breadth', '26'], ['height', '5'], ['weight', '650']] as const) await page.locator(`#g-package-${k}`).fill(v)
+      const at = await spot('guided-step')
+      await page.locator('#g-country').tap()
+      await page.getByRole('option', { name: 'India', exact: true }).tap()
+      await page.waitForTimeout(700)
+      await expect(title(page)).toHaveText('Check and finish')
+      await page.touchscreen.tap(...at)
+      await page.waitForTimeout(1500)
+      expect(posts).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
   test('the add form shows a SKU conflict on the field', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/add/guided')
     await whatIsIt(page, { sku: 'KURTA-001', name: 'Duplicate' })
-    await page.getByTestId('guided-step').click()
+    await goOn(page)
     await expect(title(page)).toHaveText('What does it look like?')
-    await page.getByTestId('guided-skip-rest').click()
+    await goOn(page, 'guided-skip-rest')
     let creates = 0
     page.on('request', (r) => {
       if (r.url().endsWith('/api/v1/products') && r.method() === 'POST') creates += 1
     })
-    await page.getByTestId('guided-send').click()
+    await pressWhenSettled(page, 'guided-send')
     // Caught before anything is sent: back on the SKU itself, with the product that has it.
     await expect(skuField(page)).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByRole('alert').filter({ hasText: 'KURTA-001 is already used by' })).toBeVisible()

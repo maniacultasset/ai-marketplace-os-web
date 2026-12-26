@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { readUnfinished, writeDraft } from './guided-draft'
+import { emptySizeRow } from '@/features/products/intake-model'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -30,6 +31,16 @@ const post = vi.fn<(path: string, init: Init) => Promise<unknown>>()
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), api: { GET: (p: string, i?: Init) => get(p, i), POST: (p: string, i: Init) => post(p, i) } }))
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
+
+// cmdk (the category search) measures its list; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 /* ---------------------------------------------------------------- A small server */
 
@@ -287,6 +298,33 @@ describe('which sizes', () => {
     expect(sent('/products')).toHaveLength(0)
   })
 
+  it('a used size SKU does not hold up a type without sizes', async () => {
+    const answerGet = get.getMockImplementation()!
+    const type = (category: string, label: string, group: string) => ({ category, label, group, enabled: true, availability: 'available', marketplaces: [] })
+    get.mockImplementation((path, init) => (path === '/catalog/categories' ? ok({ suggest_enabled: false, items: [type('jeans', 'Jeans', 'bottomwear'), type('home_decor_lamps', 'Lamps', 'home')] }) : answerGet(path, init)))
+    rows = [row({ id: 'p9', sku: 'KS-1-32', title: 'Old jeans' })]
+    jeansSaved(ticked('30', '32'))
+    await userEvent.click(send())
+    await screen.findByText(/Size 32: the SKU KS-1-32 is already used/)
+    await press('guided-back')
+    await userEvent.click(screen.getByRole('button', { name: 'Change Type' }))
+    await press('g-category-trigger')
+    await userEvent.click(await screen.findByRole('option', { name: /lamps/i }))
+    await press('guided-step')
+    expect(title()).toBe('Check and finish')
+  })
+
+  it('a draft of the form before with a size chart: its sizes are ticked, listed and saved', async () => {
+    const chart = { ...emptyGuided().sizeChart, rows: ['30', '32'].map((size) => ({ ...emptySizeRow(size), waist: size })) }
+    const { sizes: _, ...before } = { ...emptyGuided(), ...JEANS, sizeChart: chart }
+    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: before, savedAt: '2026-12-24T10:00:00Z' }))
+    open('check')
+    expect(screen.getByTestId('check-rows').textContent).toContain('30, 32')
+    await userEvent.click(send())
+    await waitFor(() => expect(send().textContent).toBe('See it'))
+    expect(story).toEqual(['product saved', 'sizes sent', 'sizes added: 30 32', 'listing asked'])
+  })
+
   it('sizes put in the size chart are ticked; an unticked one stays so', async () => {
     keepDraft(JEANS)
     open('sizes')
@@ -323,7 +361,8 @@ describe('nothing is lost, doubled or paid twice', () => {
     post.mockImplementation(answer)
     reload()
     await waitFor(() => expect(said()).toContain('4 sizes are not added yet: 30, 32, 34 and 36.'))
-    expect(said()).toContain('Blue jeans is saved')
+    expect(said()).toContain('Blue jeans')
+    expect(title()).toBe('Your product is saved')
     expect(sent('/products/bulk')).toHaveLength(1)
     expect(sent('/listings/generate')).toHaveLength(0)
     await userEvent.click(send())

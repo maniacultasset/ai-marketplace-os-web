@@ -46,7 +46,9 @@ export const phaseText = (p: SavePhase) =>
         ? `Adding ${p.count} ${p.count === 1 ? 'size' : 'sizes'}…`
         : p.kind === 'checking'
           ? 'Checking photos…'
-          : `Starting listings ${p.done}/${p.total}…`
+          : p.total === 1
+            ? 'Starting the listing…'
+            : `Starting listings ${p.done}/${p.total}…`
 
 /** The product that already has the SKU. `mine`: a try of this form made it, and its answer was lost. */
 export interface SkuConflict {

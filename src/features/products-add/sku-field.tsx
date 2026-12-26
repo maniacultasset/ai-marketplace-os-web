@@ -14,8 +14,16 @@ import { TextField } from '@/features/products/intake-fields'
 import { SKU_MAX } from '@/features/products/schema'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
-import { SKU_CHECK_DELAY_MS, SKU_HINT, skuState, takenMessage } from './sku-check'
+import { SKU_CHECK_DELAY_MS, SKU_HINT, skuState, takenMessage, type SkuState } from './sku-check'
 import { useMakeSku, type SkuMaker } from './use-make-sku'
+
+/** What the box knows about the SKU in it. */
+export interface SkuCheck {
+  sku: string
+  kind: SkuState['kind']
+  /** Why it cannot be used: another product has it. */
+  taken?: string
+}
 
 export function SkuField({
   id,
@@ -29,6 +37,7 @@ export function SkuField({
   required = true,
   ours = false,
   maker: shared,
+  onCheck,
   className,
 }: {
   id: string
@@ -47,6 +56,8 @@ export function SkuField({
   ours?: boolean
   /** The form's own maker, so its Next and this button never make two. */
   maker?: SkuMaker
+  /** Told what the check says, so the form does not go on with a taken SKU. */
+  onCheck?: (check: SkuCheck) => void
   className?: string
 }) {
   const keys = useKeys()
@@ -78,6 +89,7 @@ export function SkuField({
 
   const v = value.trim()
   const taken = state.kind === 'taken' ? takenMessage(v, { title: state.title, is_variant: state.isVariant, deleted: state.deleted }) : undefined
+  useEffect(() => onCheck?.({ sku: v, kind: state.kind, taken }), [onCheck, v, state.kind, taken])
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>

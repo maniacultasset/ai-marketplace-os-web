@@ -34,6 +34,9 @@ vi.mock('@/features/ai-credit/use-ai-paused', () => ({ useAiPaused: () => s.aiPa
 vi.mock('@/features/assist/flags', async (orig) => ({ ...(await orig<object>()), useCategorySuggestEnabled: () => s.suggestOn, useLampsEnabled: () => ({ enabled: true, pending: false }) }))
 vi.mock('@/features/marketplaces/api', async (orig) => ({ ...(await orig<object>()), useCurrentMarketplaceAccounts: () => ({ data: { live: { amazon: { status: 'active' }, flipkart: { status: 'active' } } }, error: null }) }))
 vi.mock('@/features/category-requests/api', async (orig) => ({ ...(await orig<object>()), useCategoryRequestsEnabled: () => s.requestsOn }))
+/** How long reading a photo takes. */
+const photo = vi.hoisted(() => ({ ms: 0 }))
+vi.mock('@/features/analytics-images/images/report', async (orig) => ({ ...(await orig<object>()), checkImageReadable: () => new Promise((r) => setTimeout(r, photo.ms, null)) }))
 vi.mock('@/features/analytics-images/images/upload', async (orig) => ({
   ...(await orig<object>()),
   stageImageForNewProduct: () => Promise.resolve({ productId: 'minted', storageKey: 'k' }),
@@ -45,6 +48,8 @@ let requirements: Requirements | 'fail' | null = null
 let maker: object | 'fail' | null = null
 let sku: () => Promise<unknown>
 let catalog: object[] | null = null
+/** What the SKU check answers. */
+let lookup: ((sku: string) => Promise<unknown>) | null = null
 const ok = (data: unknown) => Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200, headers: { ETag: '"1"' } }) })
 const refuse = (status: number) => Promise.resolve({ data: undefined, error: { error: { type: 'INTERNAL', status, message: 'x', details: [] } }, response: new Response(null, { status }) })
 const never = () => new Promise(() => {})
@@ -52,10 +57,11 @@ const post = vi.fn<(path: string, init: Init) => Promise<unknown>>()
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<object>()),
   api: {
-    GET: (path: string) => {
+    GET: (path: string, init?: { params?: { query?: { sku?: string } } }) => {
       if (path === '/catalog/requirements' && requirements) return requirements === 'fail' ? refuse(500) : ok(requirements)
       if (path === '/catalog/categories' && catalog) return ok({ suggest_enabled: false, items: catalog })
       if (path === '/brand-profile' && maker) return maker === 'fail' ? refuse(500) : ok({ default_manufacturer: maker })
+      if (path === '/skus/availability' && lookup) return lookup(init!.params!.query!.sku!)
       if (path === '/skus/availability') return ok({ sku: 'x', available: true, product_id: null, title: null, is_variant: false, deleted: false })
       if (path === '/products') return ok({ data: [], page: { has_more: false, next_cursor: null } })
       return never()
@@ -65,6 +71,9 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
 const req = (over: Partial<Requirements> = {}) => ({ category: 'tshirts', amazon: [], flipkart: [], photo_views: [], levels: { amazon: {}, flipkart: {} }, ...over }) as unknown as Requirements
 const KEPT: Partial<GuidedValues> = { title: 'Blue tee', sku: 'T-1', category: 'tshirts' }
@@ -130,6 +139,8 @@ beforeEach(() => {
   requirements = null
   maker = null
   catalog = null
+  lookup = null
+  photo.ms = 0
   sku = () => ok({ sku: 'TS-0001' })
   post.mockReset().mockImplementation((path, init) => {
     if (path === '/skus/suggestion') return sku()
@@ -526,6 +537,101 @@ describe('moving on by itself', () => {
     expect(screen.getByTestId('guided-step').textContent).toBe('Done')
     await next()
     expect(title()).toBe('Check and finish')
+  })
+
+  it('Enter on a wrong answer says what is wrong, as Next does, and stays', async () => {
+    keep(KEPT)
+    open()
+    await next()
+    await next()
+    await userEvent.type(box('g-mrp'), '100')
+    await userEvent.type(box('g-selling_price'), '200')
+    expect(box('g-selling_price').getAttribute('aria-invalid')).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    expect(box('g-selling_price').getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(box('g-selling_price'))
+    await pause()
+    expect(title()).toBe('What does it cost?')
+  })
+
+  it('the browser’s Back in the pause wins', async () => {
+    keep(KEPT)
+    open()
+    await next()
+    await next()
+    await userEvent.type(box('g-mrp'), '999')
+    await userEvent.type(box('g-selling_price'), '799{Enter}')
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    act(() => goTo('look'))
+    await pause()
+    expect(title()).toBe('What does it look like?')
+  })
+
+  it('a front photo that is read late does not move the screen opened meanwhile', async () => {
+    photo.ms = 300
+    keep({ ...KEPT, gender: 'women', attrs: { color: 'Blue', style: 'Casual' } })
+    open({ photosFirst: true })
+    await userEvent.upload(screen.getByLabelText('Front photo file'), jpg('front.jpg'))
+    await next()
+    expect(title()).toBe('What is it?')
+    await act(() => new Promise((r) => setTimeout(r, 400)))
+    await pause()
+    expect(title()).toBe('What is it?')
+  })
+
+  it('leaving the page while the SKU is made opens nothing afterwards', async () => {
+    let made = (_: unknown) => {}
+    sku = () => new Promise((resolve) => (made = resolve))
+    open()
+    await userEvent.type(box('g-title'), 'Blue tee')
+    await chooseType()
+    await next()
+    expect(calls('/skus/suggestion')).toHaveLength(1)
+    cleanup()
+    made(await ok({ sku: 'TS-0001' }))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(address).toEqual([undefined])
+  })
+
+  it.each(['Tab', 'guided-step'])('a SKU another product has keeps the person here (%s)', async (way) => {
+    lookup = (sku) => ok({ sku, available: false, product_id: 'p9', title: 'Old tee', is_variant: false, deleted: false })
+    keep({ title: 'Blue tee', category: 'tshirts', gender: 'women' })
+    open()
+    await press('sku-change')
+    await userEvent.type(box('g-sku'), 'KS-1')
+    await screen.findByText(/KS-1 is already used by/)
+    act(() => box('g-sku').focus())
+    if (way === 'Tab') await userEvent.keyboard('{Tab}')
+    else await press(way)
+    await pause()
+    expect(title()).toBe('What is it?')
+  })
+
+  it('a SKU still being looked up does not go on by itself; a free one does', async () => {
+    lookup = never
+    keep({ title: 'Blue tee', category: 'tshirts', gender: 'women' })
+    open()
+    await press('sku-change')
+    await userEvent.type(box('g-sku'), 'KS-2{Enter}')
+    await pause()
+    expect(title()).toBe('What is it?')
+    lookup = (sku) => ok({ sku, available: true, product_id: null, title: null, is_variant: false, deleted: false })
+    await userEvent.type(box('g-sku'), '2')
+    await screen.findByText('Free to use in this brand')
+    await userEvent.type(box('g-sku'), '{Enter}')
+    await waitFor(() => expect(title()).toBe('What does it look like?'), { timeout: 1500 })
+  })
+
+  it('from the last box the keyboard reaches Back, Skip and Next before "Skip the rest"', async () => {
+    keep(KEPT)
+    open({ step: 'price' })
+    act(() => box('g-selling_price').focus())
+    const stops: (string | null)[] = []
+    for (let i = 0; i < 4; i++) {
+      await userEvent.tab()
+      stops.push(document.activeElement!.getAttribute('data-testid'))
+    }
+    expect(stops).toEqual(['guided-back', 'guided-skip', 'guided-step', 'guided-skip-rest'])
   })
 
   it('sizes wait for Next', async () => {

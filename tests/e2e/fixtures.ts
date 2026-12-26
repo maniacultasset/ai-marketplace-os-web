@@ -143,3 +143,17 @@ export const showBars = () =>
     style.textContent = '* { scrollbar-width: auto !important; scrollbar-color: auto !important } ::-webkit-scrollbar { width: 11px; height: 11px }'
     document.head.append(style)
   })
+
+/** The card of the add form. For a moment after a screen opens its bar ignores a press, so a test waits for that as a person does. */
+const addCard = (page: Page) => page.getByTestId('guided-card')
+export async function pressWhenSettled(page: Page, testId: string) {
+  await expect(addCard(page)).toHaveAttribute('data-settled', 'true')
+  await page.getByTestId(testId).click()
+}
+/** A press on the add form that opens another of its screens. */
+export async function goOn(page: Page, testId: 'guided-step' | 'guided-skip' | 'guided-skip-rest' = 'guided-step') {
+  await expect(addCard(page)).toHaveAttribute('data-settled', 'true')
+  const from = await addCard(page).getAttribute('data-step')
+  await page.getByTestId(testId).click()
+  await expect(addCard(page)).not.toHaveAttribute('data-step', from!)
+}

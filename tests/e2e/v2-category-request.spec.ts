@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, loginAs, test, USERS } from './fixtures'
+import { expect, goOn, loginAs, pressWhenSettled, test, USERS } from './fixtures'
 import { auth, expectNoAlert, RUN, session, V2, watchApi } from './v2-support'
 
 /**
@@ -69,9 +69,9 @@ test.describe('V2 category request', V2, () => {
     await expect(page.getByTestId('g-category-request')).toHaveCount(0)
 
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST')
-    await page.getByTestId('guided-step').click()
-    await page.getByTestId('guided-skip-rest').click()
-    await page.getByTestId('guided-send').click()
+    await goOn(page)
+    await goOn(page, 'guided-skip-rest')
+    await pressWhenSettled(page, 'guided-send')
     const res = await saved
     expect(res.status(), await res.text()).toBe(201)
     const product = (await res.json()) as { id: string; category: string; product_type: string }

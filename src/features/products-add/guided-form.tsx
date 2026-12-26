@@ -11,12 +11,13 @@
  * Moving on: Next always works. A screen also moves on by itself, after a short pause that any key or tap
  * stops (./use-move-on.ts), when the person finishes its last open question by choosing or with Enter or
  * Tab, every question on it has a good answer, and they did not come back to it. The last screen only
- * lists: nothing is saved or written there until a button is pressed. The screen is in the address, so
- * the browser's Back opens the one before.
+ * lists: nothing is saved or written there until a button is pressed, and a press that was meant for the
+ * screen before does nothing (./use-late-press.ts). The screen is in the address, so the browser's Back
+ * opens the one before.
  */
 import { Link, useNavigate } from '@tanstack/react-router'
-import { format } from 'date-fns'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { format, isToday } from 'date-fns'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { isApiError } from '@/api/errors'
 import { Banner } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
@@ -79,10 +80,12 @@ import { SizesStep } from './steps/sizes-step'
 import type { StepForm } from './steps/step-form'
 import { WhatStep } from './steps/what-step'
 import { useDraftTab } from './use-draft-tab'
+import type { SkuCheck } from './sku-field'
 import { useGuidedDraft } from './use-guided-draft'
 import { useGuidedPhotos } from './use-guided-photos'
 import { phaseText, useGuidedSave } from './use-guided-save'
 import { useMakeSku } from './use-make-sku'
+import { QUIET_MS, useLatePress } from './use-late-press'
 import { finishesHere, useMoveOn } from './use-move-on'
 
 interface GuidedFormProps {
@@ -131,6 +134,7 @@ function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps &
       mine={tab === 'mine'}
       onUseHere={(typed) => void take().then(() => (typed ? undefined : again()))}
       onStartAgain={again}
+      offerDraft={round === 0}
     />
   )
 }
@@ -146,8 +150,9 @@ function GuidedFields({
   mine,
   onUseHere,
   onStartAgain,
+  offerDraft,
   asked,
-  onStep,
+  onStep: openInAddress,
   listOn,
   listOnPending = false,
   onListOn,
@@ -159,6 +164,8 @@ function GuidedFields({
   /** Keep the draft in this tab from now on. `typed`: something was changed here, and stays. */
   onUseHere: (typed: boolean) => void
   onStartAgain: () => void
+  /** Ask about an unfinished product found in this browser: not when the person has just chosen it. */
+  offerDraft: boolean
   asked: string | undefined
   onStep: NonNullable<GuidedFormProps['onStep']>
 }) {
@@ -197,6 +204,17 @@ function GuidedFields({
   const [tries, setTries] = useState(0)
   /** Bumped to move focus once the screen has rendered. */
   const [focusTick, setFocusTick] = useState(0)
+  /** The person left this page: an answer that comes later opens nothing. */
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+  const onStep: typeof openInAddress = (to, how) => {
+    if (!gone.current) openInAddress(to, how)
+  }
   const cardRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const storeName = tenantName(useMe().data)
@@ -216,8 +234,8 @@ function GuidedFields({
   // disabled fieldset does nothing).
   const pendingFocus = useRef<FocusOn | null>(null)
   const addImages = (files: File[], slot: ImageSlot, role: ImageRole | null = null) => {
-    // The front photo finishes the screen once it is read and in its place; the others never do.
-    void photos.add(files, slot, role).then(() => (slot === 'main' ? picked() : undefined))
+    // The front photo finishes the photo screen once it is read and in its place, not the screen opened meanwhile.
+    void photos.add(files, slot, role).then(() => (slot === 'main' && stepNow.current === 'photos' ? picked() : undefined))
     clearServer('images')
   }
 
@@ -320,7 +338,9 @@ function GuidedFields({
   /** The closed lines that are open now: their questions are on the screen too. */
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set())
   /** Everything wrong with the answers now, shown yet or not. */
-  const wrong: GuidedErrors = { ...clientErrors, ...serverErrors }
+  const [skuCheck, setSkuCheck] = useState<SkuCheck | null>(null)
+  const skuTaken = !saved && skuCheck?.sku === values.sku.trim() ? skuCheck.taken : undefined
+  const wrong: GuidedErrors = { ...clientErrors, ...(skuTaken ? { sku: skuTaken } : {}), ...serverErrors }
   const answers = { values: rawValues, facts, filled: filledViews(images), openGroups, brandManufacturer: ctx.brandManufacturer, errors: wrong }
   const step = openStep(asked, { ...answers, steps, saved: !!saved })
   // A link to a screen that cannot open now: the address follows the one that does.
@@ -370,7 +390,8 @@ function GuidedFields({
     sku: ['sku', 'sizes.sku'],
     sizes: ['sizes'],
     title: ['title'],
-    category: ['category'],
+    // The sizes, and what was wrong with them, belong to the type.
+    category: ['category', 'sizes'],
     kuinnSuggests: ['category'],
     notListed: ['category'],
     styleNumber: ['style_number'],
@@ -438,9 +459,9 @@ function GuidedFields({
     if (!before) setSubmitCount((n) => n + 1)
     // The ticked sizes are not sent: they are filled in on the page that opens.
     const out = await save.save({ sizes: false })
-    if (!out) return
-    // Photos that did not go up are said here once; the next press moves on without them.
-    if (out.unfinished && !before) return
+    if (!out || gone.current) return
+    // Photos that did not go up are said here once; the button in that card moves on without them.
+    if (out.unfinished && !before) return focusOn('title')
     if (!sizesOf(values).length) save.letGo()
     toast.success('Product saved', { description: `${out.product.sku} is in your catalog. Add its sizes and colours next.` })
     const on = serializeListOn(listOn)
@@ -519,9 +540,14 @@ function GuidedFields({
     save.letGo()
     onStartAgain()
   }
+  const writeLabel = `Write my ${listOn.length > 1 ? 'listings' : 'listing'}`
+  /** What the bar and the page show. While a save runs they stay as they were when it was pressed. */
+  const barNow = { saved: !!saved, done: !!saved && !canAsk && !canRetry, label: canRetry ? 'Try again' : canAsk || willWrite ? writeLabel : 'Save product' }
+  const [barIdle, setBarIdle] = useState(barNow)
+  if (!isPending && JSON.stringify(barNow) !== JSON.stringify(barIdle)) setBarIdle(barNow)
+  const bar = isPending ? barIdle : barNow
   // What a save leaves to do is kept by the tab that has the draft, so another tab saves nothing.
   const cannotSave = isPending || listOnPending || save.rechecking || !mine
-  const writeLabel = `Write my ${listOn.length > 1 ? 'listings' : 'listing'}`
 
   /* ----------------------------------------------------------------------------- Moving */
 
@@ -541,11 +567,16 @@ function GuidedFields({
     focusOn('wrong')
   }
 
+  const wrongHere = Object.keys(wrong).some((k) => stepOf(k, facts) === step && !(k === 'sku' && skuComes))
+  /** The form goes on without a press: the person may still be on the way to Next. */
+  const byItself = useRef(false)
+
   /** Leave this screen for `to`, unless something on it is wrong or half filled. Next, Skip and moving on all come here. */
-  const leaveFor = async (to: StepId) => {
+  const leaveFor = async (to: StepId, how: 'pressed' | 'moved' = 'pressed') => {
     move.stop()
+    byItself.current = how === 'moved'
     if (!saved) {
-      if (Object.keys(wrong).some((k) => stepOf(k, facts) === step && !(k === 'sku' && skuComes))) return stay()
+      if (wrongHere) return stay()
       if (step === 'sizes' && otherSize.trim() && !home) {
         if (sizeProblem(otherSize)) return stay()
         // Typed and not added: it is taken along, and checked with the others.
@@ -557,7 +588,7 @@ function GuidedFields({
       if (step === 'what' && unsentWords && !askedWords) return setAskedWords(true)
       if (step === 'what' && !values.sku.trim()) {
         const made = await maker.make()
-        if (stepNow.current !== 'what') return
+        if (gone.current || stepNow.current !== 'what') return
         if (!made) {
           setSkuOpened(true)
           return stay()
@@ -572,28 +603,44 @@ function GuidedFields({
   const next = () => void leaveFor(nextStep)
   const back = () => {
     move.stop()
+    byItself.current = false
     if (changing) onStep('check', { replace: false })
     else if (idx > 0) onStep(steps[idx - 1]!, { replace: false })
     else void navigate({ to: '/add' })
   }
   const open = (row: CheckRow) => {
+    byItself.current = false
     setChange({ step: row.step, group: row.group ?? null })
     if (row.group === 'sku') setSkuOpened(true)
     onStep(row.step, { replace: false })
   }
-  const move = useMoveOn(next)
+  const move = useMoveOn(() => void leaveFor(nextStep, 'moved'))
+  // The browser's Back is no key and no tap here, so the screen itself stops the pause.
+  const stopMoving = move.stop
+  useEffect(() => stopMoving(), [step, stopMoving])
 
   // A finished question is looked at once, after its answer is in. Typing never comes here.
-  const [finished, setFinished] = useState(0)
-  const picked = () => setFinished((n) => n + 1)
+  const [finished, setFinished] = useState({ n: 0, enter: false })
+  const picked = (enter = false) => setFinished(({ n }) => ({ n: n + 1, enter }))
   useEffect(() => {
-    if (!finished) return
+    if (!finished.n) return
+    // Enter asks to go on: like Next, it says what is in the way.
+    if (finished.enter && wrongHere && !saved && !isPending) return stay()
+    // A SKU still being looked up may be taken: it waits for Next.
+    if (step === 'what' && skuShown && values.sku.trim() && (skuCheck?.sku !== values.sku.trim() || skuCheck.kind === 'checking')) return
     // The SKU box is a question too once it shows.
     const shown = skuShown ? new Set(openGroups).add('sku') : openGroups
     const photosGood = step !== 'photos' || (!photos.leftOut.length && !photos.reading && !images.some((i) => i.stage.kind === 'failed'))
     if (visit.fresh && !changing && !saved && !isPending && !maker.making && mine && movesOnByItself(step) && photosGood && allAnswered(step, { ...answers, openGroups: shown })) move.start()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per finished question, with the answers of that moment.
   }, [finished])
+
+  // The first screen of the visit answers at once: nothing was pressed in this place before it.
+  const press = useLatePress(`${step} ${isPending}`, () => (step === 'check' ? QUIET_MS.last : byItself.current ? QUIET_MS.moved : QUIET_MS.pressed))
+  /** For the buttons that go on, save or write: not with a press that was meant for something else. */
+  const onPress = (act: () => unknown) => (e: MouseEvent) => {
+    if (!press.late(e)) void act()
+  }
 
   // A new screen starts at its title, so a screen reader hears it. The first one keeps the page's own focus.
   const shownStep = useRef(step)
@@ -613,6 +660,9 @@ function GuidedFields({
 
   /* ---------------------------------------------------------------------------- What shows */
 
+  /** An unfinished product from before: said once, on the first screen, so its answers never slip into a new one. */
+  const [offer, setOffer] = useState(() => offerDraft && mine && !!initial && asked === undefined)
+  const offered = offer && !saved && !conflict && visit.seen.length === 1
   const layout = layoutOf(step, facts)
   const f: StepForm = {
     values,
@@ -626,7 +676,7 @@ function GuidedFields({
     errors,
     hasError: (...prefixes) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`))),
     submitCount: submitCount + tries,
-    picked,
+    picked: () => picked(),
     facts,
     layout,
     listOn,
@@ -679,7 +729,7 @@ function GuidedFields({
         }}
         storeName={storeName}
         first={visit.seen.length === 1}
-        sku={{ open: skuShown, onOpen: () => setSkuOpened(true), made: madeSku, maker, ours: conflict?.mine === true || !!saved }}
+        sku={{ open: skuShown, onOpen: () => setSkuOpened(true), made: madeSku, maker, onCheck: setSkuCheck, ours: conflict?.mine === true || !!saved }}
         onUnsentWords={(on) => {
           setUnsentWords(on)
           setAskedWords(false)
@@ -690,7 +740,7 @@ function GuidedFields({
     look: () => <LookStep f={f} />,
     price: () => <PriceStep f={f} />,
     label: () => <LabelStep f={f} />,
-    sizes: () => <SizesStep f={f} other={{ text: otherSize, onText: setOtherSize }} onMoreSizes={() => void onVariants()} cannotSave={cannotSave} />,
+    sizes: () => <SizesStep f={f} other={{ text: otherSize, onText: setOtherSize }} onMoreSizes={onPress(onVariants)} cannotSave={cannotSave} />,
     pack: () => <PackStep f={f} maker={{ state: brand.isPending ? 'pending' : brand.error ? 'error' : 'ready', party: brandParty, retry: () => void brand.refetch() }} />,
     check: () => (
       <CheckStep
@@ -714,7 +764,7 @@ function GuidedFields({
             ...(values.barcode.none && !values.barcode.exempt && listOn.includes('amazon') ? ['Amazon may ask for a barcode, or its approval to list without one.'] : []),
           ],
           reason: listOnPending ? null : noWriting,
-          locked: !!saved,
+          locked: bar.saved,
         }}
       />
     ),
@@ -725,9 +775,12 @@ function GuidedFields({
     pack: listOn.length ? `${marketplaceNames(listOn)} ${listOn.length > 1 ? 'use' : 'uses'} this for delivery.` : 'This is used for delivery.',
     check: saved || isPending ? undefined : willWrite ? 'Nothing is sent until you approve.' : undefined,
   }
-  const title = step === 'photos' && !photosFirst ? 'Do you have photos yet?' : STEP_TITLE[step]
+  const writing = wrote > 0 && !left.length
+  /** On the last screen the result is the title: there is nothing left to check. */
+  const result = step === 'check' && saved && !isPending ? (writing ? `Kuinn is writing your ${wrote > 1 ? 'listings' : 'listing'}` : 'Your product is saved') : null
+  const title = result ?? (step === 'photos' && !photosFirst ? 'Do you have photos yet?' : STEP_TITLE[step])
   const status = isPending
-    ? phaseLabel
+    ? `${saved ? 'Saved. ' : ''}${phaseLabel ?? ''}`
     : saved
       ? `Saved ${format(new Date(saved.product.created_at), 'HH:mm')}`
       : listOnPending && step === 'check'
@@ -756,7 +809,38 @@ function GuidedFields({
               What you type here is not kept or saved until you use this tab.
             </Banner>
           ) : null}
-          {!saved && lost.length && mine && (step === 'photos' || step === 'check' || visit.seen.length === 1) ? (
+          {offered ? (
+            <Banner
+              tone="info"
+              role="status"
+              title="You have an unfinished product"
+              data-testid="unfinished-draft"
+              action={
+                <>
+                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11" onClick={() => setOffer(false)}>
+                    Continue
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    onClick={() => {
+                      draft.forget()
+                      onStartAgain()
+                    }}
+                  >
+                    Start new
+                  </Button>
+                </>
+              }
+            >
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                {initial!.values.title.trim() || 'No name yet'}, from {isToday(new Date(initial!.savedAt)) ? 'today' : format(new Date(initial!.savedAt), 'd MMM')}. Continue, or start new?
+              </span>
+            </Banner>
+          ) : null}
+          {!saved && !offered && lost.length && mine && (step === 'photos' || step === 'check' || visit.seen.length === 1) ? (
             <Banner tone="info" role="status" title="Add your photos again" data-testid="photos-again">
               Photos are not kept when the page closes. You had chosen: {lost.map(refName).join(', ')}.
             </Banner>
@@ -803,7 +887,7 @@ function GuidedFields({
           ) : null}
         </div>
 
-        <section aria-labelledby="g-heading" className="flex flex-1 flex-col bg-surface sm:min-h-[34rem] sm:rounded-card sm:border sm:border-line sm:shadow-raised-sm" data-testid="guided-card" data-step={step}>
+        <section aria-labelledby="g-heading" className="flex flex-1 flex-col bg-surface sm:min-h-[min(44rem,calc(100svh-6.5rem))] sm:rounded-card sm:border sm:border-line sm:shadow-raised-sm" data-testid="guided-card" data-step={step} data-settled={press.settled || undefined}>
           <div className="@container flex flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
             <StepProgress at={idx} of={steps.length - 1} filling={move.moving} />
             {/* The new title is read out when focus goes to it, with where the person is. */}
@@ -812,15 +896,17 @@ function GuidedFields({
             </h1>
             {subtitle[step] ? <p className="mt-1 text-body text-pretty text-ink-2">{subtitle[step]}</p> : null}
             <div key={step} className="mt-5 flex flex-1 animate-page-in flex-col gap-4">
-              {saved ? (
+              {saved && bar.saved ? (
                 <SavedStatus
                   product={saved.product}
-                  title={wrote && !left.length ? `Kuinn is writing your ${wrote > 1 ? 'listings' : 'listing'}` : undefined}
-                  left={left}
+                  // The title above says "is saved" or "is writing" already.
+                  short={result !== null && !writing}
+                  left={isPending ? [] : left}
                   checking={save.rechecking}
-                  said={wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.` : outcome}
-                  onWriteAnyway={canWriteAnyway && step === 'check' && !isPending ? () => void onWriteAnyway() : undefined}
-                  onPhotos={(lost.length || photosFailed) && step !== 'photos' ? () => onStep('photos', { replace: false }) : undefined}
+                  said={isPending ? null : wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.` : outcome}
+                  onWriteAnyway={canWriteAnyway && step === 'check' && !isPending ? onPress(onWriteAnyway) : undefined}
+                  onSizes={step === 'sizes' && !saved.asked && !isPending ? onPress(onVariants) : undefined}
+                  onPhotos={(lost.length || photosFailed) && step !== 'photos' && !isPending ? () => onStep('photos', { replace: false }) : undefined}
                 />
               ) : null}
               {/* Locked while saving, and once saved: an edit made then would never be sent. Photos can still be added. */}
@@ -830,28 +916,24 @@ function GuidedFields({
                 className={cn('m-0 flex min-w-0 flex-col gap-4 border-0 p-0', TAP)}
                 data-testid="guided-fields"
                 onKeyDown={(e) => {
-                  if (finishesHere(e)) picked()
+                  if (finishesHere(e)) picked(e.key === 'Enter')
                 }}
               >
                 {screen[step]()}
               </fieldset>
-              <div className="mt-auto flex min-h-11 items-center justify-between gap-3 text-caption text-ink-2">
+              {/* While a save runs it stays in view above the bar. */}
+              <div className={cn('mt-auto flex min-h-11 items-center text-caption text-ink-2', isPending && 'sticky bottom-[calc(3.5625rem+max(0.75rem,env(safe-area-inset-bottom)))] z-10 bg-surface')}>
                 <span aria-live="polite" data-testid="guided-status">
                   {status}
                 </span>
-                {canSkip(step) && idx > steps.indexOf('what') && nextStep !== 'check' && !saved ? (
-                  <Button type="button" variant="link" size="sm" className="min-h-11" disabled={maker.making} onClick={() => void leaveFor('check')} data-testid="guided-skip-rest">
-                    Skip the rest
-                  </Button>
-                ) : null}
               </div>
             </div>
           </div>
 
-          <div data-slot="footer-bar" className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-card sm:px-6">
-            {step === 'check' && saved && !canAsk && !canRetry ? (
+          <div data-slot="footer-bar" className="sticky bottom-0 z-20 flex items-center justify-end gap-1 border-t max-[350px]:flex-wrap border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-b-card sm:px-6">
+            {step === 'check' && bar.done ? (
               <>
-                <Button type="button" variant="ghost" size="lg" className="-ml-3" onClick={startNew} data-testid="start-new-product">
+                <Button type="button" variant="ghost" size="lg" className="mr-auto -ml-3 px-3" onClick={startNew} data-testid="start-new-product">
                   Add another
                 </Button>
                 <Button type="button" size="lg" onClick={openSaved} data-testid="guided-send">
@@ -860,41 +942,46 @@ function GuidedFields({
               </>
             ) : (
               <>
-                <Button type="button" variant="ghost" size="lg" className="-ml-3 px-3" disabled={isPending || maker.making} onClick={step === 'check' && saved ? startNew : back} data-testid={step === 'check' && saved ? 'start-new-product' : 'guided-back'}>
-                  {step === 'check' && saved ? 'Add another' : 'Back'}
+                <Button type="button" variant="ghost" size="lg" className="mr-auto -ml-3 px-3" disabled={isPending || maker.making} onClick={step === 'check' && bar.saved ? startNew : back} data-testid={step === 'check' && bar.saved ? 'start-new-product' : 'guided-back'}>
+                  {step === 'check' && bar.saved ? 'Add another' : 'Back'}
                 </Button>
-                <div className="flex items-center gap-1">
-                  {step === 'check' ? (
-                    <>
-                      {saved ? (
-                        <Button type="button" variant="ghost" size="lg" className="px-3" disabled={isPending} onClick={openSaved}>
-                          See it
-                        </Button>
-                      ) : willWrite ? (
-                        <Button type="button" variant="ghost" size="lg" className="px-3 max-sm:text-small" disabled={cannotSave} onClick={() => void onSaveOnly()} data-testid="guided-save-only">
-                          {busy === 'save' ? spinner : null}
-                          Save, write later
-                        </Button>
-                      ) : null}
-                      <Button type="button" size="lg" disabled={cannotSave} onClick={() => void onSend()} aria-describedby={noWriting && !saved ? 'guided-reason' : undefined} data-testid="guided-send">
-                        {busy === 'write' ? spinner : null}
-                        {canRetry ? 'Try again' : canAsk || willWrite ? writeLabel : 'Save product'}
+                {step === 'check' ? (
+                  <>
+                    {bar.saved ? (
+                      <Button type="button" variant="ghost" size="lg" className="px-3" disabled={isPending} onClick={openSaved}>
+                        See it
                       </Button>
-                    </>
-                  ) : (
-                    <>
-                      {canSkip(step) && !changing && !saved ? (
-                        <Button type="button" variant="ghost" size="lg" className="px-3" disabled={isPending} onClick={next} data-testid="guided-skip">
-                          Skip
-                        </Button>
-                      ) : null}
-                      <Button type="button" size="lg" disabled={isPending || maker.making} onClick={next} data-testid="guided-step">
-                        {maker.making ? spinner : null}
-                        {changing ? 'Done' : 'Next'}
+                    ) : willWrite ? (
+                      <Button type="button" variant="ghost" size="lg" className={cn('px-3 max-sm:px-2 max-sm:text-small', busy === 'save' && 'max-sm:gap-1')} disabled={cannotSave} onClick={onPress(onSaveOnly)} data-testid="guided-save-only">
+                        {busy === 'save' ? spinner : null}
+                        Save, write later
                       </Button>
-                    </>
-                  )}
-                </div>
+                    ) : null}
+                    {/* The spinner takes the room of the padding on a phone, so the bar never outgrows it. */}
+                    <Button key="send" type="button" size="lg" className={isPending ? 'max-sm:gap-1 max-sm:px-2' : 'max-[400px]:px-4'} disabled={cannotSave} onClick={onPress(onSend)} aria-describedby={noWriting && !saved ? 'guided-reason' : undefined} data-testid="guided-send">
+                      {busy === 'write' ? spinner : null}
+                      {bar.label}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    {canSkip(step) && !changing && !saved ? (
+                      <Button type="button" variant="ghost" size="lg" className="order-2 px-3" disabled={isPending} onClick={onPress(next)} data-testid="guided-skip">
+                        Skip
+                      </Button>
+                    ) : null}
+                    <Button key="next" type="button" size="lg" className="order-3" disabled={isPending || maker.making} onClick={onPress(next)} data-testid="guided-step">
+                      {maker.making ? spinner : null}
+                      {changing ? 'Done' : 'Next'}
+                    </Button>
+                    {/* Seen before Skip, reached after Next: Tab and Enter from the last box never jump over screens. */}
+                    {canSkip(step) && idx > steps.indexOf('what') && nextStep !== 'check' && !saved ? (
+                      <Button type="button" variant="ghost" size="lg" className="order-1 px-3 max-sm:px-2 max-sm:text-small" disabled={isPending || maker.making} onClick={onPress(() => leaveFor('check'))} data-testid="guided-skip-rest">
+                        Skip the rest
+                      </Button>
+                    ) : null}
+                  </>
+                )}
               </>
             )}
           </div>

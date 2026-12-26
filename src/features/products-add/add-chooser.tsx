@@ -1,9 +1,9 @@
 /**
  * Add products: choose how (hi-fi p08). Three real routes:
- *   By hand              → /add/guided (POST /products)
- *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
- *   From photos          → the same form with the photos first. The card promises no
+ *   From photos          → /add/guided (POST /products) with the photos first. The card promises no
  *                         reading: the price and the label are always the seller's to give.
+ *   By hand              → the same form with the name first.
+ *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
  */
 import { useNavigate } from '@tanstack/react-router'
@@ -26,9 +26,9 @@ interface RouteDef {
 }
 
 const ROUTES: readonly RouteDef[] = [
+  { id: 'photos', icon: 'image', title: 'From photos', body: 'Fewest questions. You add the price and what is on the label.' },
   { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'By hand', body: 'No photos yet? Describe it.' },
   { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once.' },
-  { id: 'photos', icon: 'image', title: 'From photos', body: 'Start with photos. You add the price and what is on the label.' },
 ]
 
 /** Beside every step that only writes: what the seller fears does not happen here. */
@@ -82,7 +82,7 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
 export function AddChooser() {
   const navigate = useNavigate()
   const aiPaused = useAiPaused()
-  const [route, setRoute] = useState<RouteId>('guided')
+  const [route, setRoute] = useState<RouteId>('photos')
   const { connected, error: accountsError } = useConnectedMarketplaces()
   // The default is ticked until the person changes the choice; unticking all is kept (`on=none`).
   const [picked, setListOn] = useState<Marketplace[] | null>(null)

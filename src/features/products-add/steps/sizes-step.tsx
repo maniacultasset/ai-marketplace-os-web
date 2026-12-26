@@ -2,7 +2,7 @@
  * "Which sizes do you sell?" Tap them, or leave "One size". A tap needs no measurements: the size chart is
  * apart, and can wait. Colours, and a price per size, have a page of their own once the product is saved.
  */
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { LaField } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,7 +33,7 @@ export function SizesStep({
   /** The size being typed: Next takes it along. */
   other: OtherSize
   /** Saves the product, then opens the page for sizes and colours. */
-  onMoreSizes: () => void
+  onMoreSizes: (e: MouseEvent) => void
   cannotSave: boolean
 }) {
   const { values: v } = f

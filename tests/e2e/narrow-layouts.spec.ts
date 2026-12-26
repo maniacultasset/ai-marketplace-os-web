@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, showBars, test, USERS } from './fixtures'
+import { apiLogin, expect, goOn, loginAs, showBars, test, USERS } from './fixtures'
 
 /**
  * Pages whose columns and buttons once took all the room from the text beside them: the sidebar takes
@@ -114,7 +114,7 @@ test('pages keep their words readable beside the sidebar', { tag: '@smoke' }, as
       if ((await notSure.getAttribute('aria-pressed')) !== 'true') await notSure.click() // the draft is kept between widths
       const title = page.getByRole('heading', { level: 1 })
       for (const next of ['What does it look like?', 'What does it cost?', 'What is on the label?', 'Which sizes do you sell?', 'How is it packed?', 'Do you have photos yet?', 'Check and finish']) {
-        await page.getByTestId('guided-step').click()
+        await goOn(page)
         await expect(title).toHaveText(next)
         await page.waitForTimeout(250) // the screen fades in
         await look(`${path}: ${next}`)

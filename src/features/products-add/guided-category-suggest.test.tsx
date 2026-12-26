@@ -74,6 +74,9 @@ const requirementsAsked = () =>
   get.mock.calls.filter(([path]) => path === '/catalog/requirements').map(([, init]) => (init as { params: { query: { category: string } } }).params.query.category)
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
 const draft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), title: 'Tee', sku: 'T-1', ...values }, savedAt: '2026-12-24T10:00:00Z' }))
 

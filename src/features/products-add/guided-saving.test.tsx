@@ -38,6 +38,9 @@ const post = vi.fn<(path: string, init: Init) => Promise<unknown>>()
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), api: { GET: (p: string, i?: Init) => get(p, i), POST: (p: string, i: Init) => post(p, i) } }))
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 const { PHOTO_CHECK_LIMIT_MS, waitForImageChecks } = await import('./use-guided-save')
 
 /* ---------------------------------------------------------------- A small server */
@@ -132,6 +135,7 @@ const addPhoto = async (tile: 'Front' | 'Back', name = `${tile}.jpg`) => {
 const send = () => screen.getByTestId('guided-send') as HTMLButtonElement
 const nameBox = () => screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement
 const next = () => userEvent.click(screen.getByTestId('guided-step'))
+const title = () => screen.getByRole('heading', { level: 1 })
 const status = () => screen.findByTestId('saved-status')
 
 /* ---------------------------------------------------------------- The draft */
@@ -214,7 +218,10 @@ describe('one product, whatever happens', () => {
       send().click()
     })
     await waitFor(() => expect(send().textContent).toBe('See it'))
-    expect((await status()).textContent).toContain('Kuinn is writing your listing')
+    // The result is the title, so a screen reader hears it first.
+    expect(title().textContent).toBe('Kuinn is writing your listing')
+    expect(document.activeElement).toBe(title())
+    expect((await status()).textContent).toContain('Blue jeans is saved')
     expect(sent('/products')).toHaveLength(1)
     expect(sent('/listings/generate')).toHaveLength(1)
     // The person says where to go next.
@@ -254,7 +261,8 @@ describe('one product, whatever happens', () => {
     await userEvent.click(send())
     const said = await status()
     await waitFor(() => expect(said.textContent).toContain('This photo is not added yet: Back. Kuinn is still checking other photos. Try again in a minute.'))
-    expect(said.textContent).toContain('Blue jeans is saved')
+    expect(said.textContent).toContain('Blue jeans')
+    expect(title().textContent).toBe('Your product is saved')
     // The listing was started as today, and is said.
     expect(said.textContent).toContain('Kuinn is writing the listing.')
     expect(s.navigate).not.toHaveBeenCalled()
@@ -344,6 +352,97 @@ describe('one product, whatever happens', () => {
   })
 })
 
+describe('while it is saved', () => {
+  /** The listing request that the test answers. */
+  const holdListing = () => {
+    let answer = (_: Promise<unknown>) => {}
+    const held = new Promise<unknown>((resolve) => (answer = resolve))
+    post.mockImplementation((path, init) => (path === '/products' ? makeProduct(init) : path === '/listings/generate' ? held : never()))
+    return (with_: Promise<unknown>) => answer(with_)
+  }
+
+  it('one calm line says what is done, never that something did not start, and the button keeps its words', async () => {
+    const answer = holdListing()
+    keepDraft(JEANS)
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(sent('/listings/generate')).toHaveLength(1))
+    expect(screen.getByTestId('guided-status').textContent).toBe('Saved. Starting the listing…')
+    expect(document.body.textContent).not.toMatch(/did not start|not added/)
+    expect(send().textContent).toBe('Write my listing')
+    expect(send().disabled).toBe(true)
+    expect(title().textContent).toBe('Check and finish')
+    answer(refuse(429, 'RATE_LIMITED'))
+    // Only once it has ended.
+    await waitFor(() => expect(send().textContent).toBe('Try again'))
+    expect((await status()).textContent).toContain('Writing did not start for Amazon.')
+  })
+
+  it('"Try again" says so until it has ended too', async () => {
+    writeUnfinished('t1', { product: { ...row(), category: 'tshirts' }, values: { ...emptyGuided(), ...JEANS }, photos: [], asked: true, writes: [{ marketplace: 'amazon', key: 'k1' }], sizes: null })
+    rows = [row()]
+    const answer = holdListing()
+    open()
+    await waitFor(() => expect(send().disabled).toBe(false))
+    await userEvent.click(send())
+    await waitFor(() => expect(sent('/listings/generate')).toHaveLength(1))
+    expect(send().textContent).toBe('Try again')
+    expect(document.body.textContent).not.toContain('did not start')
+    answer(accept())
+    await waitFor(() => expect(title().textContent).toBe('Kuinn is writing your listing'))
+  })
+
+  it('"Save and add them" with a photo that failed goes on at the second press', async () => {
+    upload.send.mockRejectedValue(new ApiError({ status: 500, type: 'INTERNAL' as never, message: 'x' }))
+    keepDraft(JEANS)
+    open('photos')
+    await addPhoto('Back')
+    // By hand the photos come after the packing and the sizes.
+    for (let i = 0; i < 2; i++) await userEvent.click(screen.getByTestId('guided-back'))
+    expect(title().textContent).toBe('Which sizes do you sell?')
+    await userEvent.click(screen.getByTestId('more-sizes'))
+    await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('This photo is not added yet: Back.'))
+    expect(s.navigate).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add sizes and colours' }))
+    await waitFor(() => expect(s.navigate).toHaveBeenCalledWith({ to: '/add/variants', search: { product: 'p1', on: 'amazon' } }))
+    expect(sent('/products')).toHaveLength(1)
+  })
+})
+
+describe('an unfinished product from before', () => {
+  const asks = () => screen.queryByTestId('unfinished-draft')
+  const old = () => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...JEANS, mrp: '999' }, savedAt: '2026-12-24T10:00:00Z' }))
+
+  it('is asked about on the first screen, by name and day; "Continue" keeps every answer', async () => {
+    old()
+    open()
+    expect(asks()!.textContent).toContain('Blue jeans, from 24 Dec. Continue, or start new?')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(asks()).toBeNull()
+    expect(nameBox().value).toBe('Blue jeans')
+    expect(readDraft('t1')!.values.mrp).toBe('999')
+  })
+
+  it('"Start new" opens an empty form, and the old answers are gone', async () => {
+    old()
+    open()
+    await userEvent.click(screen.getByRole('button', { name: 'Start new' }))
+    expect(nameBox().value).toBe('')
+    expect(asks()).toBeNull()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(readDraft('t1')).toBeNull()
+  })
+
+  it('is not asked about with no draft, or on a screen the address names', () => {
+    open()
+    expect(asks()).toBeNull()
+    cleanup()
+    old()
+    open('price')
+    expect(asks()).toBeNull()
+  })
+})
+
 /* ---------------------------------------------------------------- A lost answer */
 
 describe('the answer to the save is lost', () => {
@@ -367,7 +466,8 @@ describe('the answer to the save is lost', () => {
     expect(found.textContent).toContain('The connection dropped, but the save went through.')
     expect(document.body.textContent).not.toMatch(/already used by|already exists/)
     await userEvent.click(screen.getByRole('button', { name: 'Continue with it' }))
-    expect((await status()).textContent).toContain('Blue jeans is saved')
+    expect((await status()).textContent).toContain('Blue jeans')
+    expect(title().textContent).toBe('Your product is saved')
     expect(sent('/products')).toHaveLength(1)
   })
 
