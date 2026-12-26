@@ -626,6 +626,11 @@ describe('plainMessage', () => {
     expect(plainMessage('attributes.selling_price must be at most mrp')).toBe('Selling price must be at most MRP')
     expect(plainMessage('fit_type is missing')).toBe('Fit type is missing')
     expect(plainMessage('The title is too long.')).toBe('The title is too long.')
+    // The same words as the health page (recommendationText).
+    expect(plainMessage('Fabric type is required by the Amazon category mapping.')).toBe('Add the fabric type. Amazon needs it for this category.')
+    expect(plainMessage('country_of_origin is required by the Flipkart category mapping.')).toBe('Add the country of origin. Flipkart needs it for this category.')
+    expect(plainMessage('mrp is required by the Amazon category mapping.')).toBe('Add the MRP. Amazon needs it for this category.')
+    expect(plainMessage('Fabric type is required by the Myntra category mapping.')).toBe('Fabric type is required by the Myntra category mapping.')
   })
 })
 

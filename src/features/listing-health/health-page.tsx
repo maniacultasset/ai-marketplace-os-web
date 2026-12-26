@@ -20,7 +20,7 @@ import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/e
 import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, FoldCard, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, SEVERITY_META, ungradedReason } from '@/components/la/health-model'
+import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, notMeasuredText, partsLabel, recommendationText, sellerPlace, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -38,7 +38,7 @@ import { useListing } from '@/features/listings/api'
 import { TimelineCard } from '@/features/monitoring/timeline-card'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
+import { useHealthScan, useHealthScanHistory, useInvalidateHealth, useLatestFix, useListingFixHistory, useListingHealthEnabled, useStartScan } from './api'
 import { FixPanel } from './fix-panel'
 import { dataAsOf, healthSentence, historyRows, isScanDone, noChangeView, scanFailure, scanForListing, scannedText, scanReason, scoreChangeText, type HealthScan, type HealthScanSummary } from './model'
 
@@ -185,24 +185,41 @@ function HistoryCard({ listingId, scans, shownId }: { listingId: string | null; 
 }
 
 /** The way to where the seller acts (`sellerPlace`). Until the listing is read, a product link is Review. */
-function PlaceLink({ place, listingId, productId, className }: { place: ReturnType<typeof sellerPlace>; listingId: string; productId: string | undefined; className: string }) {
-  const cls = cn('focus-ring rounded-sm font-semibold', className)
-  if (place === 'inbox')
-    return (
+function PlaceLink({
+  place,
+  listingId,
+  productId,
+  className,
+  button,
+}: {
+  place: ReturnType<typeof sellerPlace>
+  listingId: string
+  productId: string | undefined
+  className?: string
+  /** Drawn as the small primary button, with this test id; else a text link. */
+  button?: string
+}) {
+  const cls = button ? undefined : cn('focus-ring rounded-sm font-semibold', className)
+  const link =
+    place === 'inbox' ? (
       <Link to="/inbox" className={cls}>
         Open the Inbox
       </Link>
-    )
-  if (place === 'product' && productId)
-    return (
+    ) : place === 'product' && productId ? (
       <Link to="/products/$productId" params={{ productId }} className={cls}>
         Open the product
       </Link>
+    ) : (
+      <Link to="/listings/$listingId/review" params={{ listingId }} className={cls}>
+        Open Review
+      </Link>
     )
-  return (
-    <Link to="/listings/$listingId/review" params={{ listingId }} className={cls}>
-      Open Review
-    </Link>
+  return button ? (
+    <Button asChild size="sm" data-testid={button}>
+      {link}
+    </Button>
+  ) : (
+    link
   )
 }
 
@@ -238,28 +255,34 @@ export function HealthReportView({
     ? { title: 'Fixes, most important first', sub: 'Grouped by cause and ordered by Kuinn. Critical issues always come first.' }
     : quiet
       ? { title: quiet.title, sub: quiet.head }
-      : { title: 'No change needed', sub: 'Kuinn found nothing important to fix.' }
+      : issues.length
+        ? { title: 'Ideas to improve', sub: listingId ? 'Optional. None of these stops approval.' : 'Optional.' }
+        : { title: 'No change needed', sub: 'Kuinn found nothing important to fix.' }
   const changeThere = `Change it on ${marketplace ?? 'the marketplace'}.`
   const invalidate = useInvalidateHealth(listingId ?? 'none')
   const asOf = dataAsOf(report)
   // The change is of the latest score only, and never beside a score this page does not show.
   const change = past || reason ? null : scoreChangeText(scans.rows.find((s) => s.id === scan.id)?.score_change ?? scan.score_change)
   const firstCritical = issues.find((i) => i.severity === 'critical')
-  const sentence = healthSentence({ past, critical, issues, quiet, complianceState: report.compliance_status.state })
+  // When the seller acts on it first (the same rule as its fix card), the banner's button leads there.
+  const firstPlace = !past && listingId && firstCritical ? sellerPlace(firstCritical, scan.reason) : null
+  const newestFix = useLatestFix(listingId ?? 'none', { enabled: !!listingId && !past })
+  const sentence = healthSentence({ past, critical, issues, quiet, complianceState: report.compliance_status.state, fixWaiting: newestFix.data?.state === 'validated' })
   return (
     <div className="flex flex-col gap-4">
       {critical ? (
-        <Banner tone="danger" role="status" title={past ? 'Critical: Kuinn found a serious problem in this scan' : 'Critical: Kuinn found a serious problem'} data-testid="critical-banner">
+        <Banner
+          tone="danger"
+          role="status"
+          title={past ? 'Critical: Kuinn found a serious problem in this scan' : 'Critical: Kuinn found a serious problem'}
+          action={firstPlace && listingId ? <PlaceLink place={firstPlace} listingId={listingId} productId={listing?.data.product_id} button="critical-needs-you" /> : undefined}
+          data-testid="critical-banner"
+        >
           <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
-          {/* The same rule as its fix card: when the seller acts first, say so, and where. */}
-          {!past && firstCritical && (!listingId || sellerPlace(firstCritical, scan.reason) !== null) ? (
+          {/* Not in Kuinn: there is no page to open, so the place is said in words. */}
+          {!past && firstCritical && !listingId ? (
             <p className="mt-1" data-testid="critical-needs-you">
-              This one needs you.{' '}
-              {listingId ? (
-                <PlaceLink place={sellerPlace(firstCritical, scan.reason)} listingId={listingId} productId={listing?.data.product_id} className="underline underline-offset-4" />
-              ) : (
-                changeThere
-              )}
+              This one needs you. {changeThere}
             </p>
           ) : null}
           {/* The score stops no approval, so a failed gate is where the problem was found, never a block. */}
@@ -290,7 +313,7 @@ export function HealthReportView({
           </LaCard>
           {/* A fix is for the listing as it is now, never for a past report. */}
           {past || !listingId ? null : (
-            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} kuinnHasWork={issues.some((i) => i.severity !== 'low' && kuinnCanFix(i))} kuinnCanAsk={issues.some((i) => i.severity !== 'low' && kuinnAsks(i))} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
+            <FixPanel listingId={listingId} scanId={scan.id} listing={listing?.data} issues={issues} noChange={noChange} kuinnHasWork={issues.some((i) => i.severity !== 'low' && kuinnCanFix(i))} kuinnCanAsk={issues.some((i) => i.severity !== 'low' && kuinnAsks(i))} sellerFirst={!!firstPlace && critical} ungraded={reason} complianceUnmeasured={unmeasured} onFixMoved={() => void invalidate()} />
           )}
           <LaCard>
             <CardHead title="What the score is made of" sub="Title, description, attributes and search relevance." />
@@ -321,9 +344,6 @@ export function HealthReportView({
                   </li>
                 ))}
               </ol>
-            ) : null}
-            {issues.some((i) => i.severity === 'low') && noChange ? (
-              <p className="mt-3 text-caption text-ink-3">{SEVERITY_META.low.label} issues stay here as ideas; they never go to the Inbox.</p>
             ) : null}
           </LaCard>
         </div>

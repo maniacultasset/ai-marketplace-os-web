@@ -191,7 +191,8 @@ export function noChangeView(
 /**
  * The page's first sentence, from the report itself and never from the band alone: a good band can
  * still have something to fix. `link` is the rest of a sentence about the fix list: the page links it there.
- * Null when Critical (the banner says it) and on a past report. Low issues are ideas, not counted.
+ * Null when Critical (the banner says it) and on a past report. Low issues are ideas, named apart from
+ * what to fix. A fix that passed its checks waits for approval, and that comes before the rest.
  */
 export function healthSentence(input: {
   past: boolean
@@ -200,12 +201,20 @@ export function healthSentence(input: {
   /** `noChangeView`: the report is not graded, or compliance was not measured. */
   quiet: { title: string } | null
   complianceState: string
+  /** The newest fix passed its checks and nobody has approved it yet. */
+  fixWaiting?: boolean
 }): { text: string; link: string | null } | null {
   if (input.past || input.critical) return null
+  if (input.fixWaiting) return { text: 'A fix is waiting for your approval.', link: null }
   const n = input.issues.filter((i) => i.severity === 'critical' || i.severity === 'high' || i.severity === 'medium').length
-  if (n) return n === 1 ? { text: '1 thing to fix.', link: 'See it below.' } : { text: `${n} things to fix.`, link: 'Start with the first.' }
+  const ideas = input.issues.filter((i) => i.severity === 'low').length
+  if (n) {
+    const also = ideas ? `, ${ideas} optional ${ideas === 1 ? 'idea' : 'ideas'}` : ''
+    return n === 1 ? { text: `1 thing to fix${also}.`, link: 'See it below.' } : { text: `${n} things to fix${also}.`, link: 'Start with the first.' }
+  }
   if (input.quiet) return { text: `${input.quiet.title}.`, link: null }
   if (input.complianceState !== 'clear') return { text: 'No text change needed. Check the status and rule problems on this page.', link: null }
+  if (ideas) return { text: 'Nothing important to fix.', link: `See ${ideas} ${ideas === 1 ? 'idea' : 'ideas'}.` }
   return { text: 'No change needed.', link: null }
 }
 
@@ -231,7 +240,7 @@ export interface FixStepView {
   next: string | null
 }
 
-type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq' | 'reason_code'> & Partial<Pick<HealthFixEvent, 'note'>>
+type StepEvent = Pick<HealthFixEvent, 'kind' | 'to_state' | 'passed' | 'seq' | 'reason_code'> & Partial<Pick<HealthFixEvent, 'note' | 'checks'>>
 
 const lastRound = (events: readonly StepEvent[]) =>
   events.filter((e) => e.kind === 'validation').reduce<StepEvent | null>((a, e) => (!a || e.seq > a.seq ? e : a), null)
@@ -303,11 +312,16 @@ export function fixStepView(fix: Pick<HealthFix, 'state' | 'verify_failed_reason
   if (at < 0)
     return { current: 0, done: order.map(() => false), stoppedAt: null, stopped: null, next: 'This fix moved on. Refresh the page to see where it is.' }
   const done = order.map((_, i) => i < at)
+  // A step the marketplace did not take part in is never called passed.
+  const unchecked = !!events && !!lastRound(events)?.checks?.some((c) => c.outcome === 'not_validated')
+  const named = fix.rollback_of ? 'The earlier text' : 'The fix'
   const next =
     fix.state === 'proposed'
       ? `Kuinn is checking ${what}…`
       : fix.state === 'validated'
-        ? `${fix.rollback_of ? 'The earlier text' : 'The fix'} passed its checks and waits for a reviewer on the Review screen.`
+        ? unchecked
+          ? `${named} passed the checks that ran. The marketplace did not check it.`
+          : `${named} passed its checks and waits for a reviewer on the Review screen.`
         : fix.state === 'approved'
           ? 'Approved. It goes out when the listing is sent.'
           : 'Sent. Kuinn checks that the marketplace shows it.'
