@@ -6,7 +6,7 @@
  * 409 STALE_VERSION: the latest is loaded, the person's draft is kept, and they save again.
  * The save tells `onSaved` the PATCH reply's `affected_listings` (the backend's verdicts).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
 import { isApiError } from '@/api/errors'
 import { Banner, CardHead, LaCard, SourceBadge } from '@/components/la'
@@ -106,7 +106,8 @@ export function BrandPartyCard({
   const [touched, setTouched] = useState<ReadonlySet<PartyField>>(() => new Set())
   const [submitted, setSubmitted] = useState(0)
   const [serverErrors, setServerErrors] = useState<Partial<Record<PartyField, string>>>({})
-  const [stale, setStale] = useState(false)
+  /** How many saves met a newer version in this edit. */
+  const [stale, setStale] = useState(0)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [formEl, setFormEl] = useState<HTMLElement | null>(null)
@@ -122,6 +123,17 @@ export function BrandPartyCard({
   const edit: PartyEdit = save.isPending ? 'saving' : draft && !samePartyDraft(draft, base) ? 'typed' : 'clean'
   useEffect(() => onEdit?.(edit), [edit, onEdit])
 
+  // A dialog scrolls under its own buttons: what a failed save says must not stay behind them.
+  const scrolls = !!inDialog
+  const errorRef = useRef<HTMLDivElement>(null)
+  const staleRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scrolls && error) errorRef.current?.scrollIntoView({ block: 'center' })
+  }, [scrolls, error])
+  useEffect(() => {
+    if (scrolls && stale) staleRef.current?.scrollIntoView({ block: 'center' })
+  }, [scrolls, stale])
+
   const start = () => {
     setEtag(q.data?.etag ?? null)
     setBase(fromPartyOut(party))
@@ -129,13 +141,13 @@ export function BrandPartyCard({
     setTouched(new Set())
     setSubmitted(0)
     setServerErrors({})
-    setStale(false)
+    setStale(0)
     setError(null)
     onEditingChange?.(true)
   }
   const stop = () => {
     setDraft(null)
-    setStale(false)
+    setStale(0)
     setError(null)
     onEditingChange?.(false)
   }
@@ -159,7 +171,7 @@ export function BrandPartyCard({
           setError(fresh.error ?? err)
           return
         }
-        setStale(true)
+        setStale((n) => n + 1)
         setConfirmRemove(false)
         return
       }
@@ -205,9 +217,11 @@ export function BrandPartyCard({
   const fields = draft ? (
     <section ref={setFormEl} aria-label={`Edit ${lower}`} className="flex flex-col gap-4">
       {stale ? (
-        <Banner tone="attention" role="status" title="Someone changed this while you were editing">
-          The latest is now {party ? <b>{party.legal_name}</b> : 'empty'}. Your changes are kept below. Save again to use them.
-        </Banner>
+        <div ref={staleRef}>
+          <Banner tone="attention" role="status" title="Someone changed this while you were editing">
+            The latest is now {party ? <b>{party.legal_name}</b> : 'empty'}. Your changes are kept below. Save again to use them.
+          </Banner>
+        </div>
       ) : null}
       <PartyFields
         id={copy.id}
@@ -222,10 +236,12 @@ export function BrandPartyCard({
         disabled={save.isPending}
       />
       {error ? (
-        <Banner tone="danger" role="alert" title={`Couldn’t save the ${lower}`}>
-          {isApiError(error) ? error.message : 'Something went wrong. Try again.'}
-          {isApiError(error) ? <ReferenceId id={error.correlationId} className="mt-1" /> : null}
-        </Banner>
+        <div ref={errorRef}>
+          <Banner tone="danger" role="alert" title={`Couldn’t save the ${lower}`}>
+            {isApiError(error) ? error.message : 'Something went wrong. Try again.'}
+            {isApiError(error) ? <ReferenceId id={error.correlationId} className="mt-1" /> : null}
+          </Banner>
+        </div>
       ) : null}
       {inDialog ? (
         <DialogFooter>{buttons}</DialogFooter>
