@@ -48,6 +48,14 @@ describe('column map review', () => {
     expect(duplicatePositions(map, { 4: 'color_name', 5: null }).size).toBe(0)
   })
 
+  it('finds two columns filling one field through two accepted names, and sends each name as it is', () => {
+    const two = (a: string, b: string): Pick<ColumnMap, 'mappings'> => ({ mappings: [{ ...map.mappings[1]!, position: 1, key: a }, { ...map.mappings[1]!, position: 2, key: b }] })
+    for (const { alias, column } of COLUMN_ALIASES) expect([...duplicatePositions(two(alias, column), {})], alias).toEqual([1, 2])
+    expect([...duplicatePositions(two('weight_grams', 'package_weight_g'), {})]).toEqual([1, 2])
+    expect(duplicatePositions(two('mrp_inr', 'price_inr'), {}).size).toBe(0)
+    expect(confirmBody(two('mrp_inr', 'price_inr'), {}).mappings.map((m) => m.key)).toEqual(['mrp_inr', 'price_inr'])
+  })
+
   it('confirms every column by position, with the seller’s answers', () => {
     expect(confirmBody(map, { 4: 'color_name', 5: null })).toEqual({
       mappings: [

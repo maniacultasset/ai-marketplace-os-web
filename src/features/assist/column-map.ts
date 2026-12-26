@@ -15,7 +15,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
-import { COLUMN_GROUPS, type SheetPhotosOpt } from '@/features/imports/csv-template'
+import { COLUMN_ALIASES, COLUMN_GROUPS, type SheetPhotosOpt } from '@/features/imports/csv-template'
 import { useKeys } from '@/lib/query-keys'
 
 export type ColumnMap = Schema<'ColumnMapOut'>
@@ -122,12 +122,17 @@ export function unanswered(map: Pick<ColumnMap, 'mappings'>, answers: Answers): 
   return map.mappings.filter((e) => needsAnswer(e) && !(e.position in answers))
 }
 
+/** The column a key fills: two accepted names of one column ("mrp_inr", "mrp") are the same field. */
+const filledColumn = (key: string) => COLUMN_ALIASES.find((a) => a.alias === key)?.column ?? key
+
 /** Positions whose field another column already fills (the backend refuses two columns per field). */
 export function duplicatePositions(map: Pick<ColumnMap, 'mappings'>, answers: Answers): Set<number> {
   const by = new Map<string, number[]>()
   for (const e of map.mappings) {
-    const k = resolvedKey(e, answers)
-    if (k) by.set(k, [...(by.get(k) ?? []), e.position])
+    const key = resolvedKey(e, answers)
+    if (!key) continue
+    const column = filledColumn(key)
+    by.set(column, [...(by.get(column) ?? []), e.position])
   }
   return new Set([...by.values()].filter((p) => p.length > 1).flat())
 }
