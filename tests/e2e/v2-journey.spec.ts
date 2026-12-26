@@ -167,7 +167,11 @@ test.describe('V2 seller journey', V2, () => {
       await look(page, '05-report')
       await page.getByTestId('fix-with-kuinn').click()
       await expect(fix).toHaveAttribute('data-state', 'validated', { timeout: 180_000 })
-      await expect(fix).toContainText('The fix passed its checks and waits for a reviewer on the Review screen.')
+      // Where the marketplace is not asked about a fix, the page says so and never calls that check passed.
+      await expect(fix).toContainText(
+        /The fix passed (its checks and waits for a reviewer on the Review screen|the checks that ran\. The marketplace did not check it)\./,
+      )
+      await expect(page.getByTestId('fix-open-review')).toBeVisible()
       await expect(fix.getByTestId('before-after')).toContainText('nothing else was touched.')
       await expectNoAlert(page)
       await look(page, '06-fix-checked')
