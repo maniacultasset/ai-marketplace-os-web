@@ -676,7 +676,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         listing.status === 'approved' ? (
           actions.publish.show ? (
             <FooterBar statusRow={!send.enabled} status={send.enabled ? APPROVED_TEXT : send.reason}>
+              {/* Its own key: a focused Send back button never turns into Send when a teammate approves. */}
               <ActionButton
+                key="publish"
                 state={send}
                 disabled={publishing}
                 aria-disabled={sendHeld || !send.enabled || undefined}

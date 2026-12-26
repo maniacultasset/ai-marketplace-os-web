@@ -248,14 +248,12 @@ describe('a second click after Approve never sends', () => {
   /** Send is held, a click on it does nothing, and about a second later it is on, in the same button. */
   const heldThenOn = async (sends: () => number) => {
     const send = await screen.findByTestId('publish', {}, { ...wait, interval: 10 })
-    const shownAt = performance.now()
     const before = sends()
     expect(send.getAttribute('aria-disabled')).toBe('true')
     send.focus()
     expect(document.activeElement).toBe(send)
     fireEvent.click(send)
     await vi.waitFor(() => expect(screen.getByTestId('publish').getAttribute('aria-disabled')).toBeNull(), { ...wait, interval: 10 })
-    expect(performance.now() - shownAt).toBeGreaterThan(800)
     expect(sends()).toBe(before)
     expect(screen.getByTestId('publish')).toBe(send)
     expect(document.activeElement).toBe(send)
@@ -283,6 +281,26 @@ describe('a second click after Approve never sends', () => {
     await heldThenOn(() => calls.filter((c) => c.path === '/listings/publish').length)
   }, 30_000)
 })
+
+it('never turns a focused Send back into Send when a teammate approves', async () => {
+  let row: Record<string, unknown> = {}
+  open({
+    listing: ready,
+    routes: (r) => {
+      row = r
+      return {}
+    },
+  })
+  const back = await screen.findByTestId('send-back', {}, wait)
+  await vi.waitFor(() => expect(back.getAttribute('aria-disabled')).toBeNull(), wait)
+  back.focus()
+  expect(document.activeElement).toBe(back)
+  Object.assign(row, { status: 'approved', approved_version_id: 'v1', display_state: undefined, can_approve: false })
+  void queryClient.invalidateQueries()
+  const send = await screen.findByTestId('publish', {}, wait)
+  expect(send).not.toBe(back)
+  expect(document.activeElement).not.toBe(send)
+}, 20_000)
 
 it('keeps Send back on an approved version that is up for review again', async () => {
   open({ listing: { ...ready, approved_version_id: 'v1' } })

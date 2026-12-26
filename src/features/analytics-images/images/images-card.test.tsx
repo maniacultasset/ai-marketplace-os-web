@@ -721,4 +721,13 @@ describe('ProductImagesCard rows on a phone', () => {
     expect(alert.lastElementChild!.textContent).toBe('WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.')
     expect(within(screen.getByTestId('photo-slot-front')).getByRole('alert').textContent).toBe('Not added, see below')
   })
+
+  it('gives the reason on the tile itself in a colour group, whose upload rows are above it', async () => {
+    setup()
+    const inputs = screen.getAllByLabelText('Front photo file')
+    await userEvent.upload(inputs[inputs.length - 1]!, new File(['x'], 'front.webp', { type: 'image/webp' }), { applyAccept: false })
+    await screen.findByTestId('image-upload')
+    const said = screen.getAllByTestId('photo-slot-front').flatMap((t) => within(t).queryAllByRole('alert')).map((a) => a.textContent)
+    expect(said).toEqual(['WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.'])
+  })
 })
