@@ -405,7 +405,7 @@ describe('healthSentence', () => {
     expect(say({ issues: [low] })).toEqual({ text: 'Nothing important to fix.', link: 'See 1 idea.' })
     expect(say({ issues: [low, low, low] })).toEqual({ text: 'Nothing important to fix.', link: 'See 3 ideas.' })
     expect(say({})).toEqual({ text: 'No change needed.', link: null })
-    expect(say({ issues: [medium], fixWaiting: true })).toEqual({ text: 'A fix is waiting for your approval.', link: null })
+    expect(say({ issues: [medium], fixWaiting: true })).toEqual({ text: 'A fix is waiting for approval.', link: null })
     expect(of({ complianceState: 'issues' })).toBe('No text change needed. Check the status and rule problems on this page.')
     expect(of({ quiet: noChangeView('coverage', true), complianceState: 'unknown' })).toBe('Nothing to fix yet.')
     expect(of({ quiet: noChangeView('compliance', true), complianceState: 'unknown' })).toBe('Not graded yet.')

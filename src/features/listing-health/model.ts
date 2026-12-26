@@ -205,7 +205,7 @@ export function healthSentence(input: {
   fixWaiting?: boolean
 }): { text: string; link: string | null } | null {
   if (input.past || input.critical) return null
-  if (input.fixWaiting) return { text: 'A fix is waiting for your approval.', link: null }
+  if (input.fixWaiting) return { text: 'A fix is waiting for approval.', link: null }
   const n = input.issues.filter((i) => i.severity === 'critical' || i.severity === 'high' || i.severity === 'medium').length
   const ideas = input.issues.filter((i) => i.severity === 'low').length
   if (n) {

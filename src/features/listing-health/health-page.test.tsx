@@ -507,7 +507,7 @@ describe('HealthPage', () => {
     })
     const status = await screen.findByTestId('fix-status')
     expect(status.getAttribute('data-state')).toBe('validated')
-    expect(screen.getByTestId('health-sentence').textContent).toBe('A fix is waiting for your approval.')
+    expect(screen.getByTestId('health-sentence').textContent).toBe('A fix is waiting for approval.')
     // The marketplace had no part in it, so the line never says every check passed.
     await within(status).findByText('The fix passed the checks that ran. The marketplace did not check it.')
     expect(within(status).getByRole('list', { name: 'Progress' })).toBeTruthy()
