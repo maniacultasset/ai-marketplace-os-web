@@ -41,7 +41,7 @@ const columns = col.columns([
     ),
   }),
   col.accessor('severity', {
-    header: 'If it fails',
+    header: 'How strict',
     cell: (c) => <span className="text-ink-2">{severityText(c.getValue())}</span>,
     meta: { className: 'hidden w-24 whitespace-nowrap sm:table-cell' },
   }),

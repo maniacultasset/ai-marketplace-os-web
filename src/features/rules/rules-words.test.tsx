@@ -48,7 +48,7 @@ describe('Marketplace rules, in the seller’s words', () => {
     const list = { rows: [rule(), rule({ id: 'b', severity: 'warning' })], data: {}, isPending: false, hasNextPage: false }
     render(<RulesTable list={list as never} filters={{}} onFiltersChange={vi.fn()} onOpenRule={vi.fn()} />)
     const table = screen.getByRole('table', { name: 'Rules' })
-    expect(within(table).getByRole('columnheader', { name: 'If it fails' })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: 'How strict' })).toBeTruthy()
     expect(within(table).getAllByText(/^(Must pass|Advice)$/).map((e) => e.textContent)).toEqual(['Must pass', 'Advice'])
     expect(screen.getAllByTestId('rule-card')[0]!.textContent).toContain('Must pass')
     expect(document.body.textContent).not.toMatch(/error/i)
