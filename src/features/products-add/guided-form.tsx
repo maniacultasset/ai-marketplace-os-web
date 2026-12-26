@@ -247,7 +247,14 @@ export function GuidedForm({
   const suggestOnFromProduct = useCategorySuggestEnabled()
   const suggestOn = suggestOnFromProduct || catalog.data?.suggest_enabled === true
   const lamps = useLampsEnabled()
-  const values = useMemo(() => (suggestOn || !rawValues.kuinnSuggests ? rawValues : { ...rawValues, kuinnSuggests: false }), [rawValues, suggestOn])
+  // The seller's own words replace "My category isn’t here" and its request box, also in a draft kept
+  // from before they were offered: its category is asked for again.
+  const ownWordsOn = offersOwnWords(catalogItems)
+  const values = useMemo(() => {
+    const kuinnSuggests = rawValues.kuinnSuggests && suggestOn
+    const notListed = rawValues.notListed && !ownWordsOn
+    return kuinnSuggests === rawValues.kuinnSuggests && notListed === rawValues.notListed ? rawValues : { ...rawValues, kuinnSuggests, notListed }
+  }, [rawValues, suggestOn, ownWordsOn])
   const [savedAt, setSavedAt] = useState<string | null>(initial?.savedAt ?? null)
   const [section, setSection] = useState<SectionId>(startAt)
   /** Errors from the last save attempt's API response, cleared per field as it is edited. */
@@ -390,8 +397,6 @@ export function GuidedForm({
 
   const hasMain = images.some((i) => i.slot === 'main' && i.stage.kind !== 'invalid')
   const listable = useMemo(() => (catalogItems ? catalogItems.filter((c) => c.enabled).map((c) => c.category) : null), [catalogItems])
-  // The seller's own words replace "My category isn’t here" and its request box.
-  const ownWordsOn = offersOwnWords(catalogItems)
   const hiddenSlugs = useMemo(() => hiddenCategories(catalogItems), [catalogItems])
   const ctx: GuidedContext = {
     brandManufacturer: brand.data ? brandParty !== null : null,
@@ -891,7 +896,7 @@ export function GuidedForm({
                 }
               />
               {/* W3C-43: the seller's own words for a missing category; the product saves without it. */}
-              {values.notListed && !values.category.trim() && !ownWordsOn ? <CategoryRequestInput id="g-category-request" /> : null}
+              {values.notListed && !values.category.trim() ? <CategoryRequestInput id="g-category-request" /> : null}
               {categoryMapping ? (
                 <p className="text-caption text-ink-2" data-testid="g-category-mapping">
                   {categoryMapping}
@@ -912,6 +917,7 @@ export function GuidedForm({
                   draft={draftBody(values.title, values.ownBrand ? values.brandName : storeName, values.attrs, extraDescription(values.extra))}
                   value={values.category}
                   hidden={hiddenSlugs}
+                  ownWords={ownWordsOn}
                   onPick={(category) => {
                     set({ category, kuinnSuggests: false, notListed: false })
                     touch('category')

@@ -52,6 +52,10 @@ test.describe('V2 category request', V2, () => {
     await expect(page.getByTestId('category-not-listed')).toHaveCount(0)
     const search = page.getByRole('combobox', { name: 'Categories' })
 
+    // A listed category written another way is that category, never a dead end.
+    await search.fill('T shirts')
+    await expect(page.getByRole('option')).toHaveText(['T-shirts'])
+
     // One letter is no category: the field says how to write it.
     await search.fill('t')
     await page.getByTestId('category-own-words').click()
