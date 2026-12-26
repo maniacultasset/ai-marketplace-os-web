@@ -1282,9 +1282,13 @@ function ValidationCard({
     (e) => !ruled.has(`${e.field}|${e.error_code}`),
   ).length
   const rulesPassed = !!v && v.passed && blocking === 0
-  const clean = rulesPassed && mappingErrors != null && mapping === 0 && issuesState === 'ready' && openIssues === 0 && !HELD.has(listing.status)
+  const sendable = rulesPassed && mappingErrors != null && mapping === 0
+  const clean = sendable && issuesState === 'ready' && openIssues === 0 && !HELD.has(listing.status)
+  // A draft that only waits for the marketplace's format is a draft on every tab: issues that block
+  // nothing are counted below, and never turn it into "Needs you".
+  const onlyWaits = sendable && onlyWaitsForFormat(listing)
   // An unloaded mapping is unknown, not a problem: no green, and no "Needs you" either.
-  const held = rulesPassed && !clean && mappingErrors != null
+  const held = rulesPassed && !clean && !onlyWaits && mappingErrors != null
   // The one number on the card: the listing's headline count when the server gives one.
   const toFix = blockers || blocking + mapping
   // Clean is about approval only: a health score may still ask for a fix, and it blocks nothing.

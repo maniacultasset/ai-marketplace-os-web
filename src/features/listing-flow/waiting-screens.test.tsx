@@ -30,7 +30,7 @@ const MISSING = { field: 'listing', error_code: 'CATEGORY_NOT_MAPPED', severity:
 const HIDDEN = /not.confirmed|not available|other_clothing|category_not_mapped/i
 const draft = { status: 'needs_review', display_state: 'draft', needs_you_count: 0, publish_state: 'waiting_for_format' }
 
-function open(path: string, listing: Record<string, unknown> = draft, errors: unknown[] = [MISSING], role: 'owner' | 'operator' = 'owner') {
+function open(path: string, listing: Record<string, unknown> = draft, errors: unknown[] = [MISSING], role: 'owner' | 'operator' = 'owner', issues: unknown[] = []) {
   const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
   const row: Record<string, unknown> = {
     id: 'l1',
@@ -63,7 +63,7 @@ function open(path: string, listing: Record<string, unknown> = draft, errors: un
     'GET /products/p1': () => json(200, product, { ETag: 'W/"1"' }),
     'GET /products': () => json(200, page([product])),
     'GET /rules': () => json(200, page([])),
-    'GET /issues': () => json(200, page([])),
+    'GET /issues': () => json(200, page(issues)),
     'GET /tasks': () => json(200, page([])),
     'GET /jobs/j1': () => json(200, { job_id: 'j1', kind: 'listing_generate', status: 'succeeded', stage: null, attempt: 1, max_attempts: 3, listing_id: 'l1', product_id: 'p1', queued_at: AT, started_at: AT, finished_at: AT, error: null }),
   })
@@ -141,6 +141,37 @@ describe('a draft that waits for the marketplace’s format', () => {
     await waitFor(() => expect(screen.getAllByTestId('waiting-line').length).toBeGreaterThan(0), wait)
     expect(text()).toContain('Tank tops')
     expect(text()).not.toMatch(HIDDEN)
+  })
+
+  const OPEN = ['a', 'b'].map((id) => ({ id, listing_id: 'l1', product_id: 'p1', marketplace: 'amazon', listing_version_id: 'v1', severity: 'warning', status: 'open', error_code: 'TITLE_SHORT', message: 'The title is short.', created_at: AT }))
+  const chip = async () => (await screen.findByTestId('validation-chip', {}, wait)).textContent
+
+  it('Product page, Checks: other open issues that block nothing do not turn the draft into Needs you', async () => {
+    for (const over of [{}, { status: 'blocked', status_reason: 'validation_errors' }]) {
+      open('/products/p1?tab=validation', { ...draft, ...over }, [MISSING], 'owner', OPEN)
+      expect(await chip()).toContain('Checks passed')
+      expect(screen.getByTestId('validation-open-issues').textContent).toBe('2')
+      expect(screen.queryByTestId('validation-held')).toBeNull()
+      expect(screen.getByTestId('validation-chip').closest('[aria-busy]')).toBeNull()
+      expect(text()).not.toContain('Needs you')
+      expect(text()).not.toMatch(/still needs? you/)
+      cleanup()
+      queryClient.clear()
+    }
+  })
+
+  it('Product page, Checks: a real gap, a refused field or an open listing still needs the seller', async () => {
+    open('/products/p1?tab=validation', { ...draft, status: 'blocked', status_reason: 'validation_errors', display_state: 'needs_you', needs_you_count: 1 }, [MISSING], 'owner', OPEN)
+    expect(await chip()).toContain('Needs you · 1 to fix')
+    cleanup()
+    queryClient.clear()
+    open('/products/p1?tab=validation', draft, [MISSING, { ...MISSING, field: 'color', error_code: 'MISSING_REQUIRED', message: 'Add the colour.' }], 'owner', OPEN)
+    expect(await chip()).toMatch(/Needs you$/)
+    cleanup()
+    queryClient.clear()
+    open('/products/p1?tab=validation', { ...draft, publish_state: 'open' }, [], 'owner', OPEN)
+    expect(await chip()).toContain('Needs you')
+    expect(screen.getByTestId('validation-held').textContent).toContain('2 open issues still need you.')
   })
 
   it('The run page: the line once, and no word of approving', async () => {
