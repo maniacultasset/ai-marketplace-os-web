@@ -32,6 +32,7 @@ import { useKeys } from '@/lib/query-keys'
 import { focusFirstInvalid } from '@/lib/validation'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { isShortcut } from '@/lib/shortcut'
 import { fetchProfile, useSaveProfile } from './api'
 import { FieldError } from './field-error'
 import {
@@ -175,7 +176,7 @@ export function ProfileEditor({
   useEffect(() => {
     if (!canEdit) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      if (isShortcut(e, 's')) {
         e.preventDefault()
         onSave()
       }

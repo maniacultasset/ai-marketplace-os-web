@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { BrandPartyCard, type PartyEdit } from '@/features/brand/party-card'
+import { isShortcut } from '@/lib/shortcut'
 
 export function BrandManufacturerDialog({
   open,
@@ -98,7 +99,7 @@ function DiscardQuestion({
   useEffect(() => {
     if (!unsaved) return
     const hold = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey)) return
+      if (!isShortcut(e, 'k')) return
       e.preventDefault()
       e.stopPropagation()
     }
