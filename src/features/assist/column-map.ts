@@ -33,6 +33,53 @@ export const METHOD_LABEL: Record<MapMethod, string> = {
   none: 'No match',
 }
 
+/** Our fields in the seller's words. The code stays the value that is sent, and the title on screen. */
+const FIELD_LABEL: Record<string, string> = {
+  seller_sku: 'Seller SKU',
+  parent_style_id: 'Style SKU',
+  style_number: 'Style number',
+  product_name: 'Product name',
+  brand_name: 'Brand',
+  manufacturer_name: 'Manufacturer name',
+  manufacturer_address: 'Manufacturer address',
+  product_identifier_type: 'Barcode type',
+  product_identifier: 'Barcode number',
+  ean: 'EAN barcode',
+  upc: 'UPC barcode',
+  gtin: 'GTIN barcode',
+  barcode: 'Barcode, any type',
+  identifier_exemption: 'No barcode, Amazon exemption',
+  gender: 'Audience',
+  sub_category: 'Sub-category',
+  color_name: 'Colour',
+  normalized_color: 'Standard colour',
+  size_name: 'Size',
+  normalized_size: 'Standard size',
+  fiber_composition: 'Fibre composition',
+  mrp: 'MRP',
+  consumer_care_email: 'Customer care email',
+  consumer_care_phone: 'Customer care phone',
+  hsn_code: 'HSN code',
+  tax_rate: 'GST rate',
+  package_length_cm: 'Package length in cm',
+  package_breadth_cm: 'Package breadth in cm',
+  package_height_cm: 'Package height in cm',
+  main_image: 'Main photo link',
+  additional_images: 'More photo links',
+  size_chart: 'Size chart link',
+  title: 'Listing title',
+  description: 'Listing description',
+  marketplace_sku: 'Marketplace SKU',
+  marketplace_listing_id: 'Marketplace listing ID',
+  live_url: 'Live link',
+}
+
+/** A field with no label of its own still reads as words: "sleeve_length" → "Sleeve length". */
+export function columnFieldLabel(key: string): string {
+  const words = key.replace(/_+/g, ' ').trim()
+  return FIELD_LABEL[key] ?? words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** position -> chosen key; null means "don't import this column". */
 export type Answers = Readonly<Record<number, string | null>>
 

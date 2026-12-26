@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { confirmBody, duplicatePositions, FIELD_CHOICES, fieldChoices, headerText, mappableHeaders, needsAnswer, unanswered, usedColumns, type ColumnMap } from './column-map'
+import { COLUMN_GROUPS } from '@/features/imports/csv-template'
+import { columnFieldLabel, confirmBody, duplicatePositions, FIELD_CHOICES, fieldChoices, headerText, mappableHeaders, needsAnswer, unanswered, usedColumns, type ColumnMap } from './column-map'
 
 const map: Pick<ColumnMap, 'mappings'> = {
   mappings: [
@@ -10,6 +11,26 @@ const map: Pick<ColumnMap, 'mappings'> = {
     { position: 5, header_shown: 'column 5', key: null, method: 'none', confidence: 0, needs_review: true },
   ],
 }
+
+describe('our fields in words', () => {
+  it('names every field a column may fill, each one differently, with no code', () => {
+    const keys = [...fieldChoices({ sheetPhotos: true }), ...COLUMN_GROUPS.filter((g) => g.notStored).flatMap((g) => g.columns).filter((k) => /^[a-z0-9_]+$/.test(k))]
+    const labels = keys.map(columnFieldLabel)
+    for (const l of labels) expect(l).toMatch(/^[A-Z][^_]*$/)
+    expect(new Set(labels).size).toBe(keys.length)
+  })
+
+  it('uses the seller’s names, and plain words for a field it has no name for', () => {
+    expect(['seller_sku', 'mrp', 'wash_care', 'main_image', 'identifier_exemption', 'new_backend_field'].map(columnFieldLabel)).toEqual([
+      'Seller SKU',
+      'MRP',
+      'Wash care',
+      'Main photo link',
+      'No barcode, Amazon exemption',
+      'New backend field',
+    ])
+  })
+})
 
 describe('column map review', () => {
   it('asks for every match below 80%, and for every unmatched column', () => {
