@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptySizeRow } from '@/features/products/intake-model'
 import { missingNeeds, type Requirements } from '@/features/products/needs'
-import { emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, sectionOfError, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
+import { ATTRIBUTE_KEY_SUGGESTIONS, attributeKeyOf } from '@/features/products/schema'
+import { detailLabel, emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, sectionOfError, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
 
 const filled = () => ({ ...emptyGuided(), sku: 'FSH-TEE-001', title: 'Relaxed Cotton Tee', category: 'tshirts' })
 
@@ -37,6 +38,27 @@ describe('guided form', () => {
 
   it('rejects an extra attribute that repeats a form field', () => {
     expect(validateGuided({ ...filled(), extra: [{ key: 'fit', value: 'x' }] })['extra.0.key']).toBeDefined()
+    expect(validateGuided({ ...filled(), extra: [{ key: ' Fit ', value: 'x' }] })['extra.0.key']).toMatch(/already on the form/)
+    expect(validateGuided({ ...filled(), extra: [{ key: 'Print type', value: 'x' }, { key: 'print_type', value: 'y' }] })['extra.1.key']).toMatch(/already on the form/)
+  })
+
+  it('every suggested detail reads as words and turns back into its own key', () => {
+    for (const key of ATTRIBUTE_KEY_SUGGESTIONS) {
+      expect(detailLabel(key)).not.toMatch(/_|^[a-z]/)
+      expect(attributeKeyOf(detailLabel(key))).toBe(key)
+    }
+    expect(detailLabel('gsm')).toBe('GSM')
+  })
+
+  it('takes a detail in plain words or as its key, and stores the same key', () => {
+    for (const key of ['Print type', 'print_type', ' print-type ']) {
+      const v = { ...filled(), extra: [{ key, value: 'Block' }] }
+      expect(validateGuided(v)).toEqual({})
+      expect(toProductCreate(v).attributes).toEqual({ print_type: 'Block' })
+      const refused = mapCreateErrors({ status: 422, type: 'UNKNOWN_FACT_KEY', details: [{ loc: ['body', 'attributes', 'print_type'], msg: 'x' }] }, v)
+      expect(refused.fields['extra.0.key']).toBe('Unknown attribute.')
+    }
+    expect(validateGuided({ ...filled(), extra: [{ key: '3 pieces!', value: 'x' }] })['extra.0.key']).toBe('Start with a letter and use letters and numbers only, for example occasion.')
   })
 
   it('shows neckline and sleeve for tops, rise to waist style for bottomwear', () => {

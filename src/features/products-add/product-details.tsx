@@ -166,6 +166,7 @@ export function ProductDetailsCard({
   variants = [],
   source,
   onEdit,
+  editInHeader = false,
   categoryAction,
   sellOn = [],
 }: {
@@ -179,6 +180,8 @@ export function ProductDetailsCard({
   variants?: readonly BarcodeHolder[]
   source: ManufacturerSource
   onEdit?: () => void
+  /** The page header already has Edit, so the card shows none. `onEdit` still says the person may edit. */
+  editInHeader?: boolean
   /** "Change category" (SI9 recategorize), once the product has listings. */
   categoryAction?: ReactNode
 }) {
@@ -227,7 +230,7 @@ export function ProductDetailsCard({
         title="Product details"
         sub={
           <>
-            What you told us. Kuinn writes from these. Only you can give the critical ones.
+            What you told us. Kuinn writes from these.
             {summary ? (
               <span className="mt-1.5 flex" data-testid="details-needs-summary">
                 <SourceBadge source={{ kind: 'needed', detail: summary }} />
@@ -236,7 +239,7 @@ export function ProductDetailsCard({
           </>
         }
         action={
-          onEdit ? (
+          onEdit && !editInHeader ? (
             <Button variant="secondary" size="sm" onClick={onEdit} data-testid="product-edit">
               <IconGlyph icon={CONCEPT_ICON.edit} size={16} />
               Edit

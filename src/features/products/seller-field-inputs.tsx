@@ -116,12 +116,12 @@ function UnitInput({
 /** Client item 15: the two size groups, side by side and never confused. */
 const SIZE_KINDS = {
   package: {
-    size: 'Packed box: size',
-    weight: 'Packed box: weight',
+    size: 'Package size',
+    weight: 'Package weight',
     sizeHint: 'The packed box as you ship it, not the product itself. Length, breadth and height in cm. Amazon uses it for shipping and fees.',
     weightHint: 'The packed box with the product inside, in grams. Amazon uses it for shipping and fees.',
-    group: 'Packed box size in cm',
-    weightAria: 'Packed box weight in grams',
+    group: 'Package size in cm',
+    weightAria: 'Package weight in grams',
   },
   item: {
     size: 'Product itself: size',
@@ -183,7 +183,9 @@ export function PackageFields({
   const sizeChip = chipFor(DIMS.some((d) => value[d].trim() !== ''), { source, needed: neededSize, quiet }, false, sizeError)
   const weightChip = chipFor(packageHasWeight(value), { source, needed: neededWeight, quiet }, false, weightError)
   return (
-    <div className={cn('grid gap-x-5 gap-y-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]', className)}>
+    // Two columns only where the pane itself has the room: the form sits between two side columns.
+    <div className={cn('@container', className)}>
+      <div className="grid gap-x-5 gap-y-4 @xl:grid-cols-2">
       <LaField
         label={words.size}
         htmlFor={`${id}-length`}
@@ -224,6 +226,7 @@ export function PackageFields({
           inputMode="numeric"
         />
       </LaField>
+      </div>
     </div>
   )
 }

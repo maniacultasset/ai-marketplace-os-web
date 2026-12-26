@@ -50,13 +50,13 @@ describe('Style for apparel (Amazon needs it)', () => {
     expect(styleFilled('skirts', {})).toBe(false)
   })
 
-  it('says "Required for Amazon" while empty: from the levels, else the apparel fallback', () => {
+  it('says "Needed for Amazon" while empty: from the levels, else the apparel fallback', () => {
     const text = (r: Requirements, sellOn: ('amazon' | 'flipkart')[] = ['amazon']) =>
       missingNeeds(r, sellOn, { style: false }).map((n) => [n.field.id, n.text])
-    expect(text(req('tshirts', { levels: { amazon: { style: 'required' } } }))).toEqual([['style', 'Required for Amazon']])
-    expect(text(req('tshirts', { amazon: ['style'] }))).toEqual([['style', 'Required for Amazon']])
+    expect(text(req('tshirts', { levels: { amazon: { style: 'required' } } }))).toEqual([['style', 'Needed for Amazon']])
+    expect(text(req('tshirts', { amazon: ['style'] }))).toEqual([['style', 'Needed for Amazon']])
     // a backend that does not name it yet: the apparel categories still need it
-    expect(text(req('jeans'))).toEqual([['style', 'Required for Amazon']])
+    expect(text(req('jeans'))).toEqual([['style', 'Needed for Amazon']])
     // a template that names it at another level wins over the fallback
     expect(text(req('jeans', { levels: { amazon: { style: 'optional' } } }))).toEqual([])
     expect(text(req('home_decor_lamps'))).toEqual([])

@@ -11,23 +11,23 @@ const req: Requirements = {
 describe('Needed chips', () => {
   it('names the marketplaces in plain words', () => {
     expect(neededText([])).toBeNull()
-    expect(neededText(['flipkart'])).toBe('Flipkart needs this')
-    expect(neededText(['amazon', 'flipkart'])).toBe('Amazon and Flipkart need this')
+    expect(neededText(['flipkart'])).toBe('Needed for Flipkart')
+    expect(neededText(['amazon', 'flipkart'])).toBe('Needed for Amazon and Flipkart')
   })
 
   it('shows only empty fields, and only for the marketplaces ticked in Sell on', () => {
     const filled = { hsn_code: false, package_size: false, country_of_origin: false, identifier: false, mrp: true }
     const both = missingNeeds(req, ['amazon', 'flipkart'], filled)
     expect(both.map((n) => [n.field.id, n.text])).toEqual([
-      ['identifier', 'Amazon needs this'],
-      ['hsn_code', 'Flipkart needs this'],
-      ['package_size', 'Flipkart needs this'],
-      ['country_of_origin', 'Amazon and Flipkart need this'],
+      ['identifier', 'Needed for Amazon'],
+      ['hsn_code', 'Needed for Flipkart'],
+      ['package_size', 'Needed for Flipkart'],
+      ['country_of_origin', 'Needed for Amazon and Flipkart'],
     ])
     expect(missingSummary(both)).toBe('4 missing for Amazon and Flipkart')
     const amazonOnly = missingNeeds(req, ['amazon'], filled)
     expect(amazonOnly.map((n) => n.field.id)).toEqual(['identifier', 'country_of_origin'])
-    expect(needText(amazonOnly, 'country_of_origin')).toBe('Amazon needs this')
+    expect(needText(amazonOnly, 'country_of_origin')).toBe('Needed for Amazon')
     expect(needText(amazonOnly, 'hsn_code')).toBeUndefined()
     expect(missingNeeds(req, [], filled)).toEqual([])
     expect(missingNeeds(undefined, ['amazon'], filled)).toEqual([])
@@ -56,7 +56,7 @@ describe('Needed chips', () => {
 
   it('feedback 8: the size chart is Needed where the category needs one, never on a variant', () => {
     const apparel: Requirements = { category: 'tshirts', amazon: ['size_measurements'], flipkart: ['size_measurements'] }
-    expect(missingNeeds(apparel, ['flipkart'], { size_chart: false }).map((n) => [n.field.id, n.text])).toEqual([['size_chart', 'Flipkart needs this']])
+    expect(missingNeeds(apparel, ['flipkart'], { size_chart: false }).map((n) => [n.field.id, n.text])).toEqual([['size_chart', 'Needed for Flipkart']])
     expect(missingNeeds(apparel, ['amazon'], { size_chart: true })).toEqual([])
     expect(missingNeeds(req, ['amazon'], { size_chart: false })).toEqual([])
     const p = { id: 'p', attributes: {}, size_chart: null } as unknown as Product

@@ -35,7 +35,6 @@ import {
   LaField,
   MarketplaceName,
   SourceBadge,
-  TagChip,
   fieldHintId,
 } from '@/components/la'
 import { ScrollPane, SplitLayout } from '@/components/app/split-layout'
@@ -84,6 +83,7 @@ import type { Marketplace, Product } from './catalog-model'
 import { acceptedSummary, generateMany, planGenerate } from './generate'
 import {
   ATTR_FIELDS,
+  detailLabel,
   foldedForHome,
   foldedLine,
   formAttrFields,
@@ -1171,7 +1171,7 @@ export function GuidedForm({
                   onClick={() => setSection(s.id)}
                   aria-current={s.id === section ? 'step' : undefined}
                   className={cn(
-                    'focus-ring tactile flex h-10 w-full items-center justify-between gap-3 rounded-lg border px-2.5 text-left text-body text-ink active:shadow-pressed',
+                    'focus-ring tactile flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-body leading-tight text-ink active:shadow-pressed',
                     s.id === section ? 'border-line bg-surface font-bold text-brand shadow-raised-sm' : 'border-transparent hover:bg-hover',
                   )}
                 >
@@ -1295,17 +1295,14 @@ export function GuidedForm({
               </LaCard>
             )}
             <LaCard pad="sm">
-              <h3 className="text-h3 text-ink">Ready to list on</h3>
+              <h3 className="text-h3 text-ink">Kuinn will write for</h3>
               {listOnPending ? (
                 <Skeleton className="mt-3 h-7 w-32" aria-label="Loading marketplaces" />
               ) : listOn.length ? (
                 <ul className="mt-3 flex flex-col gap-2.5">
                   {listOn.map((m) => (
-                    <li key={m} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-small">
-                      <MarketplaceName id={m} size="sm" className="shrink-0" />
-                      <TagChip tone="plain" className="shrink-0">
-                        Checked after writing
-                      </TagChip>
+                    <li key={m} className="text-small">
+                      <MarketplaceName id={m} size="sm" />
                     </li>
                   ))}
                 </ul>
@@ -1573,18 +1570,18 @@ function ExtraAttributes({
   const update = (i: number, patch: Partial<{ key: string; value: string }>) =>
     setValues((v) => ({ ...v, extra: v.extra.map((x, j) => (j === i ? { ...x, ...patch } : x)) }))
   const formKeys = new Set<string>([...formAttrFields(values.category, values.attrs).map((f) => f.key), 'fiber_composition', 'size_measurements'])
-  const options = ATTRIBUTE_KEY_SUGGESTIONS.filter((k) => !formKeys.has(k) && k !== 'material')
+  const options = ATTRIBUTE_KEY_SUGGESTIONS.filter((k) => !formKeys.has(k) && k !== 'material').map(detailLabel)
   return (
     <div className="flex flex-col gap-3">
       {values.extra.map((x, i) => (
         <div key={i} className="grid items-end gap-x-5 gap-y-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <LaField label={`Attribute ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
+          <LaField label={`Detail ${i + 1}`} htmlFor={`g-extra-${i}-key`} error={errors[`extra.${i}.key`]} submitCount={submitCount} confirmFix>
             <SuggestInput
               id={`g-extra-${i}-key`}
               name={`g-extra-${i}-key`}
               value={x.key}
               suggestions={options}
-              placeholder="for example occasion"
+              placeholder="for example Occasion"
               spellCheck={false}
               autoCapitalize="none"
               maxLength={64 + 8}
@@ -1610,7 +1607,7 @@ function ExtraAttributes({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Remove attribute ${i + 1}`}
+            aria-label={`Remove detail ${i + 1}`}
             onClick={() => setValues((v) => ({ ...v, extra: v.extra.filter((_, j) => j !== i) }))}
           >
             <Icon name="x" size={16} />
@@ -1620,7 +1617,7 @@ function ExtraAttributes({
       <div>
         <Button variant="secondary" size="sm" onClick={() => setValues((v) => ({ ...v, extra: [...v.extra, { key: '', value: '' }] }))}>
           <Icon name="plus" size={16} />
-          Add another attribute
+          Add another detail
         </Button>
       </div>
     </div>
