@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -52,9 +53,10 @@ vi.mock('@/features/brand/api', async (orig) => ({
   useAmazonPublishing: () => ({ paused: amazonPaused, known: true }),
 }))
 const get = vi.fn((_path: string, _init?: unknown): Promise<unknown> => new Promise(() => {}))
+const post = vi.fn((_path: string): Promise<unknown> => new Promise(() => {}))
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
-  api: { GET: (path: string, init?: unknown) => get(path, init), POST: () => new Promise(() => {}) },
+  api: { GET: (path: string, init?: unknown) => get(path, init), POST: (path: string) => post(path) },
 }))
 
 /** The backend's answer for a category nobody chose yet: facts and extras, no template levels. */
@@ -91,6 +93,8 @@ beforeEach(() => {
   amazonPaused = false
   BUILT['listings.publish'] = true
   get.mockReset()
+  post.mockReset()
+  post.mockImplementation(() => new Promise(() => {}))
   get.mockImplementation(() => new Promise(() => {}))
   Element.prototype.hasPointerCapture ??= () => false
   Element.prototype.releasePointerCapture ??= () => {}
@@ -236,5 +240,83 @@ describe('W3C-42: the category\'s publish label in the guided form', () => {
     expect((await screen.findByTestId('g-category-publish')).textContent).toBe('Draft and score only on Amazon for now')
     await pick('Jeans')
     expect(screen.queryByTestId('g-category-publish')).toBeNull()
+  })
+})
+
+describe('the seller’s own words in the add form', () => {
+  const withCatalog = (items: unknown) => get.mockImplementation((path: string) => (path === '/catalog/categories' ? ok({ items }) : new Promise(() => {})))
+  const search = () => screen.getByRole('combobox', { name: 'Categories' })
+
+  it('takes them as the category, and replaces the request box', async () => {
+    requestsOn = true
+    withCatalog(CATALOG_ON)
+    setup()
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await screen.findByTestId('category-own-words-hint')
+    expect(screen.queryByTestId('category-not-listed')).toBeNull()
+    await userEvent.type(search(), 'tank tops')
+    await userEvent.click(screen.getByTestId('category-own-words'))
+    expect(screen.getByTestId('g-category-trigger').textContent).toBe('Tank tops')
+    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Tank tops')
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(NEVER_SHOWN)
+    // Another category drops the words.
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.click(screen.getByRole('option', { name: 'Jeans' }))
+    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Jeans')
+  })
+
+  it.each([['off', CATALOG_OFF], ['older server', CATALOG_OLD]])('keeps "My category isn’t here" and its request box (%s)', async (_, items) => {
+    requestsOn = true
+    withCatalog(items)
+    setup()
+    await waitFor(() => expect(get.mock.calls.some(([p]) => p === '/catalog/categories')).toBe(true))
+    await userEvent.click(screen.getByTestId('g-category-trigger'))
+    await userEvent.type(search(), 'tank tops')
+    expect(screen.queryByTestId('category-own-words')).toBeNull()
+    await userEvent.click(screen.getByTestId('category-not-listed'))
+    expect(await screen.findByLabelText(/Tell us your category/)).toBeTruthy()
+  })
+
+  it.each([
+    ['on', CATALOG_ON, 'None of our categories fit this yet. Type your own words in the category box.', false],
+    ['off', CATALOG_OFF, 'None of our categories fit this yet. Pick the closest, or leave the category empty for now.', true],
+  ])('Suggest finds no category: says what to do next (%s)', async (_, items, words, notListedButton) => {
+    suggestOn = true
+    withCatalog(items)
+    post.mockImplementation((path: string) =>
+      path === '/catalog/category-suggestions'
+        ? ok({ suggestion_id: 's1', status: 'suggested', not_listed: true, looks_like: null, candidates: [{ category: 'tshirts', label: 'T-shirts', confidence: 0.4, rationale: 'Cotton top.', unsure: true }] })
+        : new Promise(() => {}),
+    )
+    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top' }, savedAt: '2026-12-01T09:00:00Z' }))
+    setup()
+    await userEvent.click(screen.getByTestId('category-suggest-ask'))
+    const doubt = await screen.findByTestId('category-suggest-doubt')
+    await waitFor(() => expect(doubt.querySelector('p')!.textContent).toBe(words))
+    expect(!!screen.queryByTestId('category-suggest-not-listed')).toBe(notListedButton)
+  })
+
+  it.each([
+    ['on', CATALOG_ON],
+    ['off', CATALOG_OFF],
+  ])('a kept draft with "My category isn’t here" (%s)', async (state, items) => {
+    withCatalog(items)
+    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top', category: '', notListed: true }, savedAt: '2026-12-01T09:00:00Z' }))
+    setup()
+    const trigger = screen.getByTestId('g-category-trigger')
+    await userEvent.click(trigger)
+    if (state === 'on') {
+      // Own words took that choice's place: the category is asked for again.
+      await screen.findByTestId('category-own-words-hint')
+      expect(trigger.textContent).toBe('Choose a category')
+      expect(screen.queryByTestId('g-category-not-listed-note')).toBeNull()
+      expect(screen.getByTestId('guided-category-summary').textContent).toBe('Not chosen yet')
+    } else {
+      await waitFor(() => expect(get.mock.calls.some(([p]) => p === '/catalog/categories')).toBe(true))
+      expect(trigger.textContent).toBe('My category isn’t here')
+      expect(screen.getByTestId('g-category-not-listed-note')).toBeTruthy()
+      expect(screen.getByTestId('guided-category-summary').textContent).toBe('Not in the list yet')
+    }
   })
 })

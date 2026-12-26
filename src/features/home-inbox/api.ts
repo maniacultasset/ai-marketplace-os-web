@@ -26,6 +26,7 @@ import { api, unwrap } from '@/api/client'
 import type { Schema } from '@/api/types'
 import { fetchIssuesPage, homeSummaryKey } from '@/features/inbox/api'
 import { linkedIssues, type Issue } from '@/features/inbox/model'
+import { waitingDrafts, type WaitingDrafts } from './summary-model'
 import { autoFixedOn, versionRef } from '@/features/listing-flow/auto-fix-model'
 import { listingDetailQuery } from '@/features/listings/api'
 import { productQuery } from '@/features/products/api'
@@ -38,6 +39,8 @@ type Listing = Schema<'ListingOut'>
 /** Pages a listings walk reads at most. */
 const LISTINGS_PAGES = 5
 const HOME_REFRESH_MS = 60_000
+/** One page of drafts: enough to say that some wait. */
+const WAITING_LIMIT = 200
 
 export async function walkListings(
   fetchPage: (cursor: string | undefined) => Promise<{ data: Listing[]; page: { has_more: boolean; next_cursor?: string | null } }>,
@@ -126,6 +129,23 @@ export function useHomeSummary() {
     refetchInterval: (q) => summaryRefreshMs(q.state.data, unchangedFor(q, q.state.data)),
     refetchIntervalInBackground: false,
   })
+}
+
+/**
+ * Drafts that only wait for a marketplace's format, per marketplace, for the line on Home's
+ * marketplace cards. The summary counts drafts but not why they wait, so the draft bucket itself is
+ * read, and only while it holds something. Null until read, or when the read failed: no line then.
+ */
+export function useWaitingDrafts(drafts: number): WaitingDrafts | null {
+  const keys = useKeys()
+  const q = useQuery({
+    queryKey: [...keys.listings.lists(), 'home-waiting-drafts'] as const,
+    queryFn: ({ signal }) => unwrap(api.GET('/listings', { params: { query: { bucket: 'draft', limit: WAITING_LIMIT } }, signal })),
+    enabled: drafts > 0,
+    refetchInterval: HOME_REFRESH_MS,
+    refetchIntervalInBackground: false,
+  })
+  return drafts > 0 && q.data ? waitingDrafts(q.data.data) : null
 }
 
 /**

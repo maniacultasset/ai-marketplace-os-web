@@ -48,6 +48,7 @@ import {
   type BarcodeLevel,
 } from './barcode'
 import { ATTRIBUTE_TEXT_MAX, codePoints, productTitleProblem } from './schema'
+import { OTHER_CLOTHING, ownWordsProblem, shortForm } from './own-words'
 import { levelsName, showsForCategory, type RequirementLevels } from './size-profile'
 import { STYLE_CATEGORIES } from './style'
 import { audienceServerMessage, brandNameProblem, hasAudience, hasBrandName, type Gender } from './audience'
@@ -116,6 +117,8 @@ const PART_ATTRS: Partial<Record<EditAttr, 'top' | 'bottom'>> = {
 export interface EditDraft {
   title: string
   category: string
+  /** The seller's own words while `category` is `other_clothing` (./own-words.ts); else ''. */
+  productType: string
   styleNumber: string
   attrs: Record<EditAttr, string>
   composition: FibreRow[]
@@ -175,6 +178,7 @@ export function toEditDraft(p: Product, source: ManufacturerSource = manufacture
   return {
     title: p.title,
     category: p.category ?? '',
+    productType: p.category === OTHER_CLOTHING ? (p.product_type ?? '') : '',
     styleNumber: p.style_number ?? '',
     attrs,
     composition: compositionRows(typeof comp === 'string' ? comp : null, p.fiber_composition),
@@ -241,6 +245,11 @@ export function validateEdit(d: EditDraft, isVariant: boolean): EditErrors {
   const title = productTitleProblem(d.title, 'the product name')
   if (title) e.title = title
   if (!isVariant && !d.category.trim()) e.category = 'Choose a category.'
+  // A product saved without words (an old sheet row) keeps saving; words that are there must be good.
+  else if (!isVariant && d.category === OTHER_CLOTHING && d.productType.trim()) {
+    const words = ownWordsProblem(d.productType)
+    if (words) e.category = words
+  }
   if (!isVariant) {
     const style = d.styleNumber.trim()
     if (style && hasStrayControlChars(style)) e.style_number = CONTROL_MSG
@@ -289,6 +298,8 @@ export function buildPatch(base: EditDraft, d: EditDraft, isVariant: boolean, ba
   const body: ProductPatchBody = {}
   if (d.title.trim() !== base.title.trim()) body.title = d.title.trim()
   if (!isVariant && d.category.trim() && d.category.trim() !== base.category.trim()) body.category = d.category.trim()
+  const words = isVariant ? undefined : wordsPatch(base, d)
+  if (words !== undefined) body.product_type = words
   if (!isVariant && d.styleNumber.trim() !== base.styleNumber.trim()) body.style_number = d.styleNumber.trim() || null
   if (!sameMoney(d.mrp, base.mrp)) body.mrp = d.mrp.trim() ? normalizeMoney(d.mrp) : null
   if (!sameMoney(d.sellingPrice, base.sellingPrice)) body.selling_price = d.sellingPrice.trim() ? normalizeMoney(d.sellingPrice) : null
@@ -329,6 +340,17 @@ export function buildPatch(base: EditDraft, d: EditDraft, isVariant: boolean, ba
   return body
 }
 
+/**
+ * The words a save sends (pure): the new ones, `null` when the product leaves its own words for another
+ * category, `undefined` when nothing changed. A product that never had them sends nothing, so an older
+ * backend never sees the field.
+ */
+function wordsPatch(base: EditDraft, d: EditDraft): string | null | undefined {
+  const now = d.category === OTHER_CLOTHING ? shortForm(d.productType) : ''
+  if (now === shortForm(base.productType)) return undefined
+  return now || null
+}
+
 /** Map a 422 from PATCH onto editor keys. */
 export function mapPatchErrors(
   err: { type: string; details: readonly { loc: readonly (string | number)[]; msg: string }[] },
@@ -355,6 +377,8 @@ export function mapPatchErrors(
     if (key === 'size_chart.unit') msg = UNIT_CHOOSE_MSG
     if (key === 'selling_price' && priceAboveMrp(d.sellingPrice, d.mrp)) msg = 'Keep the selling price at or below the MRP.'
     if (key === 'category') msg = CATEGORY_LOCKED_MSG
+    // The seller's own words are the category field's value, with their own message.
+    if (key === 'product_type') key = 'category'
     if (key === 'brand_name' || key === 'gender') msg = audienceServerMessage(key, err.type, msg)
     if (isBarcodeErrorKey(key)) {
       key = BARCODE_KEY
@@ -379,7 +403,10 @@ export function mapPatchErrors(
 export function rebaseDraft(original: EditDraft, mine: EditDraft, fresh: EditDraft): EditDraft {
   const out: EditDraft = { ...fresh, attrs: { ...fresh.attrs } }
   if (mine.title.trim() !== original.title.trim()) out.title = mine.title
-  if (mine.category.trim() !== original.category.trim()) out.category = mine.category
+  if (mine.category.trim() !== original.category.trim() || mine.productType !== original.productType) {
+    out.category = mine.category
+    out.productType = mine.productType
+  }
   if (mine.styleNumber.trim() !== original.styleNumber.trim()) out.styleNumber = mine.styleNumber
   if (!sameMoney(mine.mrp, original.mrp)) out.mrp = mine.mrp
   if (!sameMoney(mine.sellingPrice, original.sellingPrice)) out.sellingPrice = mine.sellingPrice

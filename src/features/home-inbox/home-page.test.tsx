@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ISSUE, L2, P1, summary, TASK } from '@/test/home-summary'
-import type { HomeSummary } from './summary-model'
+import { waitingDrafts, waitingDraftsLine, type HomeSummary } from './summary-model'
 
 type LinkArgs = { to: string; params?: Record<string, string>; search?: Record<string, string>; children: ReactNode }
 vi.mock('@tanstack/react-router', () => ({
@@ -249,5 +249,31 @@ describe('Home empty states explain how to start', () => {
     view(quiet({}))
     expect(screen.getByTestId('waiting-empty').textContent).toMatch(/Nothing needs you right now/)
     expect(screen.queryByTestId('waiting-view-all')).toBeNull()
+  })
+})
+
+describe('drafts that wait for the marketplace’s format', () => {
+  const row = (marketplace: string, over = {}) => ({ marketplace, status: 'needs_review', display_state: 'draft', needs_you_count: 0, publish_state: 'waiting_for_format', ...over }) as never
+  const show = (waiting: Parameters<typeof waitingDraftsLine>[1]) =>
+    render(
+      <TooltipProvider>
+        <DashboardBody brand="Loomline" name="Priya Shah" summary={summary()} updatedAt={Date.now()} waiting={waiting} />
+      </TooltipProvider>,
+    )
+
+  it('counts only them, per marketplace', () => {
+    expect(waitingDrafts([row('amazon'), row('amazon', { publish_state: 'open' }), row('flipkart', { status: 'created', publish_state: null }), row('amazon', { publish_state: undefined })])).toEqual({ amazon: 1 })
+    expect(waitingDraftsLine('amazon', { amazon: 2 })).toBe('Your drafts are ready. Sending to Amazon is not open for these types yet.')
+  })
+
+  it('says it on that marketplace’s card, and nothing otherwise', () => {
+    show({ amazon: 1 })
+    expect(within(screen.getByTestId('home-mp-amazon')).getByTestId('mp-waiting').textContent).toBe('Your draft is ready. Sending to Amazon is not open for this type yet.')
+    expect(within(screen.getByTestId('home-mp-flipkart')).queryByTestId('mp-waiting')).toBeNull()
+    for (const none of [null, undefined, {}]) {
+      cleanup()
+      show(none)
+      expect(screen.queryByTestId('mp-waiting')).toBeNull()
+    }
   })
 })
