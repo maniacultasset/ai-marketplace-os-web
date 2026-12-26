@@ -159,7 +159,7 @@ function RuleDetail({ rule, onShowCategory }: { rule: Rule; onShowCategory: (rul
       </div>
 
       {canCheck || rule.category ? (
-        <div className="sticky bottom-0 flex flex-col gap-2 border-t bg-background px-6 py-4">
+        <div data-pinned-bar className="sticky bottom-0 flex flex-col gap-2 border-t bg-background px-6 py-4">
           {canCheck ? (
             <Button asChild>
               <Link

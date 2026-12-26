@@ -421,7 +421,7 @@ export function DryRunTool({
             </TabsContent>
           </Tabs>
 
-          <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3 shadow-raised-up sm:bottom-4 sm:mx-0 sm:rounded-card sm:border sm:px-3 sm:shadow-raised-lg">
+          <div data-pinned-bar className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3 shadow-raised-up sm:bottom-4 sm:mx-0 sm:rounded-card sm:border sm:px-3 sm:shadow-raised-lg">
             <Button type="button" variant="ghost" onClick={reset} className="text-muted-foreground">
               <Icon name="refresh" size={16} data-icon="inline-start" />
               Reset

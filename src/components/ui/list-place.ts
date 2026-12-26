@@ -9,14 +9,20 @@ export interface ListPlace {
   collisionPadding: { top: number; right: number; bottom: number; left: number }
 }
 
-/** Where a list that belongs to `box` may open: never over a pinned footer (`Select`, `SuggestInput`). */
+/** Bars pinned to the bottom. `data-pinned-bar` marks one that must not get the page padding of `footer-bar` (index.css). */
+const BARS = "[data-slot=footer-bar], [data-slot=dialog-footer], [data-slot=alert-dialog-footer], [data-pinned-bar]"
+
+/** Where a list that belongs to `box` may open: never over a pinned bar (`Select`, `SuggestInput`, `Popover`). */
 export function placeFor(box: HTMLElement): ListPlace {
-  const within = box.closest("[role=dialog], [role=alertdialog]") ?? document
-  const bar = within.querySelector("[data-slot=footer-bar], [data-slot=dialog-footer], [data-slot=alert-dialog-footer]")
-  const barTop = bar?.getBoundingClientRect().top ?? window.innerHeight
+  const dialogOf = (el: Element) => el.closest("[role=dialog], [role=alertdialog]")
+  const dialog = dialogOf(box)
   const rect = box.getBoundingClientRect()
   // A bar further down the page, or one the box itself sits below, takes no room here.
-  const floor = barTop > rect.bottom ? Math.min(barTop, window.innerHeight) : window.innerHeight
+  const tops = [...document.querySelectorAll(BARS)]
+    .filter((bar) => dialogOf(bar) === dialog)
+    .map((bar) => bar.getBoundingClientRect().top)
+    .filter((top) => top > rect.bottom)
+  const floor = Math.min(window.innerHeight, ...tops)
   const below = floor - rect.bottom - GAP
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   return {

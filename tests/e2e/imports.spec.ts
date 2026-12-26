@@ -138,7 +138,7 @@ test.describe('imports', () => {
     await expect(rowNumbers.first()).toHaveText('2')
     expect(await apiHasSku(page.request, token, accepted.import_id, 'FX-001')).toBe(true)
     const productLink = page.getByTestId('row-product-link').first()
-    await expect(productLink).toHaveText('Open product')
+    await expect(productLink).toHaveText('Open')
     await expect(productLink).toHaveAccessibleName(/^Open product \S+$/)
     const href = await productLink.getAttribute('href')
     expect(href).toMatch(/^\/products\/[0-9a-f-]{36}$/)

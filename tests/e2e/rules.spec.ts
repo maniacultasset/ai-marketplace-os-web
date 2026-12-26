@@ -430,9 +430,12 @@ test.describe('rules dry run', () => {
     const list = page.getByRole('listbox', { name: 'Suggestions' })
     await expect(list.getByRole('option')).toHaveCount(cats.length)
     // Under the box, as wide as the box, and it fills the box.
-    const [box, open] = [await page.getByLabel('Category').boundingBox(), await list.boundingBox()]
-    expect(Math.abs(open!.width - box!.width)).toBeLessThanOrEqual(1)
-    expect(Math.abs(open!.x - box!.x)).toBeLessThanOrEqual(1)
+    // (measured until the opening animation is over)
+    await expect(async () => {
+      const [box, open] = [await page.getByLabel('Category').boundingBox(), await list.boundingBox()]
+      expect(Math.abs(open!.width - box!.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(open!.x - box!.x)).toBeLessThanOrEqual(1)
+    }).toPass({ timeout: 5_000 })
     await list.getByRole('option').first().click()
     await expect(page.getByLabel('Category')).toHaveValue(cats[0])
     await expect(list).toBeHidden()

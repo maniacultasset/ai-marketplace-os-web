@@ -82,4 +82,19 @@ describe("Select", () => {
     expect(placeFor(inside)).toEqual({ side: "top", collisionPadding: { top: 8, right: 8, bottom: 376, left: 8 } })
     expect(placeFor(outside)).toEqual({ side: "bottom", collisionPadding: { top: 8, right: 8, bottom: 76, left: 8 } })
   })
+
+  it("keeps clear of any other pinned bar, and of the nearest when there are several", () => {
+    render(
+      <>
+        <button type="button">Box</button>
+        <div data-pinned-bar="" />
+        <div data-slot="footer-bar" />
+      </>,
+    )
+    const box = screen.getByText("Box")
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValue(rectAt(300))
+    vi.spyOn(document.querySelector("[data-pinned-bar]")!, "getBoundingClientRect").mockReturnValue(rectAt(640, 60))
+    vi.spyOn(document.querySelector("[data-slot=footer-bar]")!, "getBoundingClientRect").mockReturnValue(rectAt(700, 68))
+    expect(placeFor(box)).toEqual({ side: "bottom", collisionPadding: { top: 8, right: 8, bottom: 136, left: 8 } })
+  })
 })

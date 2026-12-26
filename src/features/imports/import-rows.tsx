@@ -48,10 +48,10 @@ function ProductCell({ productId, sku }: { productId: string | null | undefined;
       to={PRODUCT_ROUTE as never}
       params={{ productId } as never}
       className="inline-flex items-center gap-0.5 whitespace-nowrap text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-      aria-label={sku ? `Open product ${sku}` : undefined}
+      aria-label={sku ? `Open product ${sku}` : 'Open product'}
       data-testid="row-product-link"
     >
-      Open product
+      Open
       <Icon name="chev" size={14} className="-rotate-90" />
     </Link>
   )
