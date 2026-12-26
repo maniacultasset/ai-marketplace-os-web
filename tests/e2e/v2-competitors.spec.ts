@@ -30,7 +30,11 @@ type Read = {
     cannot_measure?: string[]
   } | null
 }
-const words = (a: Amount) => `${a.currency} ${a.amount}`
+/** Rupees as the app writes them ("₹1,199", "₹1,199.50"); any other currency as sent with its code. */
+const words = (a: Amount) =>
+  a.currency === 'INR'
+    ? `₹${Number(a.amount).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(Number(a.amount)) ? 0 : 2, maximumFractionDigits: 2 })}`
+    : `${a.currency} ${a.amount}`
 
 async function read(page: Page, token: string, id: string) {
   const res = await page.request.get(`/api/v1/competitors/listings/${id}`, { headers: auth(token) })
@@ -129,7 +133,7 @@ test.describe('V2 competitors', V2, () => {
     await expect(page.getByTestId('refresh-job')).toContainText('Refresh finished', { timeout: 30_000 })
     const rows = page.getByTestId('comparables').getByTestId('comparable')
     await expect(rows).toHaveCount(set.items!.length)
-    // The server's order, and its amounts as sent.
+    // The server's order, and its amounts.
     expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-asin')))).toEqual(set.items!.map((i) => i.asin))
     await expect(rows.first().getByTestId('comparable-price')).toHaveText(words(set.items![0]!.price!))
     const pos = set.price_position!
