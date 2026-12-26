@@ -12,13 +12,15 @@
  * One live task covers every listing the same refusal hit (one task per account and kind, or per
  * category), so the pane has one block per listing, each with its own error and actions. The
  * issues come from GET /issues?status=open (`human_task_id`), each listing from
- * GET /listings/{id}. The pane paints once all have answered.
+ * GET /listings/{id}, its SKU and title from GET /products/{id}. The pane paints once all have answered.
  */
 import { useQueries } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Banner } from '@/components/la/banner'
 import { LaCard } from '@/components/la/cards'
-import { Icon } from '@/components/la/icons'
+import { CONCEPT_ICON } from '@/components/la/concept-icons'
+import { IconGlyph } from '@/components/la/icons'
+import { SupportDetails } from '@/components/la/support-details'
 import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -29,7 +31,7 @@ import { listingDetailQuery } from '@/features/listings/api'
 import { RegenerateAction } from '@/features/listings/regenerate-action'
 import type { ListingDetail } from '@/features/listings/model'
 import { useKeys } from '@/lib/query-keys'
-import { useTaskIssues } from './api'
+import { useProductsById, useTaskIssues, type ProductSummary } from './api'
 import { CloseTaskActions } from './close-task'
 import { supportsClose } from './close-task-api'
 import { isMarketplaceResponse, rawMarketplaceText } from './model'
@@ -41,10 +43,11 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
   const groups = issuesByListing(issues.data ?? [])
   // Every listing is read before the pane paints, so the blocks land together.
   const listings = useQueries({ queries: groups.map((g) => listingDetailQuery(keys, g.listingId)) })
+  const products = useProductsById(listings.map((l) => l.data?.data.product_id))
   const marketplace = groups[0]?.issues[0]?.marketplace ?? null
   const { paused } = usePublishGate(marketplace ?? '')
 
-  if (issues.isPending || listings.some((l) => l.isPending))
+  if (issues.isPending || listings.some((l) => l.isPending) || products.pending)
     return (
       <div className="flex flex-col gap-3" aria-busy="true" data-testid="account-task-loading">
         <Skeleton className="h-24 w-full rounded-card" />
@@ -65,7 +68,14 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
             {groups.length} {groups.length === 1 ? 'listing' : 'listings'}
           </h3>
           {groups.map((g, i) => (
-            <ListingBlock key={g.listingId} kind={kind} issues={g.issues} listing={listings[i]?.data?.data} />
+            <ListingBlock
+              key={g.listingId}
+              kind={kind}
+              issues={g.issues}
+              listing={listings[i]?.data?.data}
+              product={products.map.get(listings[i]?.data?.data.product_id ?? '')}
+              alone={groups.length === 1}
+            />
           ))}
         </section>
       ) : (
@@ -85,23 +95,50 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
   )
 }
 
-/** One listing the refusal hit: its newest error, in plain words and unchanged, and its actions. */
-function ListingBlock({ kind, issues, listing }: { kind: AccountReviewKind; issues: readonly Issue[]; listing: ListingDetail | undefined }) {
+const flat = (text: string) => text.replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim().toLowerCase()
+
+/** One listing the refusal hit: its product, its newest error in plain words and unchanged, and its actions. */
+function ListingBlock({
+  kind,
+  issues,
+  listing,
+  product,
+  alone,
+}: {
+  kind: AccountReviewKind
+  issues: readonly Issue[]
+  listing: ListingDetail | undefined
+  product: ProductSummary | undefined
+  /** The only listing of the task: its way on is the pane's one primary. */
+  alone: boolean
+}) {
   const first = issues[0]!
   const regen = kind === 'marketplace_error_review' && !!listing
+  const headline = issueHeadline(first)
+  const said = isMarketplaceResponse(first)
+  // The same sentence twice helps nobody: with nothing to add, only its code is kept, for support.
+  const adds = said && flat(first.raw_message ?? first.message) !== flat(headline)
+  const mp = MARKETPLACE_LABEL[first.marketplace]
   return (
     <LaCard className="flex flex-col gap-3" data-testid="account-task-listing" data-listing-id={first.listing_id}>
+      {product ? (
+        <h4 className="font-sans text-small font-semibold [overflow-wrap:anywhere] text-ink" data-testid="account-task-product">
+          {[product.sku, product.title].filter(Boolean).join(' · ')}
+        </h4>
+      ) : null}
       <div data-testid="account-task-error" className="flex flex-col gap-3">
         <div>
           <div className="text-caption text-ink-3">In plain language</div>
-          <p className="mt-1 text-body text-ink">{issueHeadline(first)}</p>
+          <p className="mt-1 text-body text-ink">{headline}</p>
         </div>
         {/* Only a real marketplace answer is labelled as its words (B13 review). */}
-        {isMarketplaceResponse(first) ? (
+        {adds ? (
           <div>
-            <div className="text-caption text-ink-3">What {MARKETPLACE_LABEL[first.marketplace]} said (unchanged)</div>
+            <div className="text-caption text-ink-3">What {mp} said (unchanged)</div>
             <CodeBlock>{rawMarketplaceText(first)}</CodeBlock>
           </div>
+        ) : said ? (
+          <SupportDetails rows={[{ label: `What ${mp} said`, value: rawMarketplaceText(first), copy: `what ${mp} said` }]} />
         ) : null}
         {issues.length > 1 ? (
           <p className="text-caption text-ink-3">
@@ -111,15 +148,15 @@ function ListingBlock({ kind, issues, listing }: { kind: AccountReviewKind; issu
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         {regen ? <RegenerateAction listing={listing} /> : null}
-        <Button asChild variant={regen ? 'secondary' : 'primary'} data-testid="task-open-listing">
+        <Button asChild variant={regen || !alone ? 'secondary' : 'primary'} data-testid="task-open-listing">
           <Link to="/listings/$listingId/review" params={{ listingId: first.listing_id }}>
-            {openListingLabel(MARKETPLACE_LABEL[first.marketplace])}
+            {openListingLabel(mp)}
           </Link>
         </Button>
         {listing ? (
           <Button asChild variant="secondary" data-testid="task-edit-product">
             <Link to="/products/$productId" params={{ productId: listing.product_id }}>
-              <Icon name="file" size={16} />
+              <IconGlyph icon={CONCEPT_ICON.edit} size={16} />
               Edit product
             </Link>
           </Button>

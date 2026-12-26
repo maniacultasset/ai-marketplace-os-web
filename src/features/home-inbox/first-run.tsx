@@ -149,7 +149,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
           ) : (
             <h3 className="text-h3 text-ink">{saved ? 'Add another product' : 'Fastest ways to your first listing'}</h3>
           )}
-          <div role="radiogroup" aria-label={saved ? 'How to add another product' : 'How to add your first product'} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div role="radiogroup" aria-label={saved ? 'How to add another product' : 'How to add your first product'} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {ROUTES.map((r) => {
               const checked = route === r.id
               return (
@@ -161,7 +161,7 @@ export function FirstRun({ brand, actions }: { brand: string; actions?: ReactNod
                   onClick={() => setRoute(r.id)}
                   data-testid={`route-${r.id}`}
                   className={cn(
-                    'focus-ring tactile rounded-card border p-4 text-left',
+                    'focus-ring tactile flex flex-col items-start justify-start rounded-card border p-4 text-left',
                     checked
                       ? 'border-brand bg-brand-bg/60 shadow-selected-inset'
                       : 'lift border-line bg-surface shadow-raised-sm hover:border-line-strong active:shadow-pressed',

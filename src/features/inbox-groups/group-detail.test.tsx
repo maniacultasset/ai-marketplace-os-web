@@ -474,7 +474,7 @@ describe('GroupDetail, other scopes', () => {
     expect(screen.getByTestId('group-title').textContent).toBe('3 listings · Image non compliant')
     const rows = screen.getAllByTestId('group-member')
     expect(rows).toHaveLength(3)
-    expect(screen.getAllByTestId('group-member-status').map((s) => s.textContent)).toEqual(['Open · 2 photos needed', 'Open · 2 photos needed', 'Open'])
+    expect(screen.getAllByTestId('group-member-status').map((s) => s.textContent)).toEqual(['2 photos needed', '2 photos needed'])
     expect(screen.getAllByTestId('group-member-open')[0]!.getAttribute('href')).toBe(`/inbox?item=issue:${U(3010)}`)
     expect(screen.queryByTestId('group-show-all')).toBeNull()
   })
@@ -482,13 +482,19 @@ describe('GroupDetail, other scopes', () => {
   it('an issue group on anything else counts the issues of a listing', () => {
     const row = member(1, { task_id: null, issue_id: U(3001), issue_ids: [U(3001), U(3002)], items: 2 })
     setup(group({ key: 'i|VALUE_NOT_ALLOWED|facts.color|amazon|error', item_kind: 'issue', scope: 'per_item', task_kind: null, field: 'facts.color', error_code: 'VALUE_NOT_ALLOWED', answer: null, count: 2, listings: 1, members: [row] }))
-    expect(screen.getByTestId('group-member-status').textContent).toBe('Open · 2 issues')
+    expect(screen.getByTestId('group-member-status').textContent).toBe('2 issues')
   })
 
   it('an issue group on photos counts the photos of a listing', () => {
     const row = member(1, { task_id: null, issue_id: U(3001), issue_ids: [U(3001), U(3002)], items: 2 })
     setup(group({ key: 'i|IMAGE_NON_COMPLIANT|images[]|amazon|error', item_kind: 'issue', scope: 'per_item', task_kind: null, field: 'images[]', error_code: 'IMAGE_NON_COMPLIANT', answer: null, count: 2, listings: 1, members: [row] }))
-    expect(screen.getByTestId('group-member-status').textContent).toBe('Open · 2 photos needed')
+    expect(screen.getByTestId('group-member-status').textContent).toBe('2 photos needed')
+  })
+
+  it('a group Kuinn is fixing asks nothing of the seller', () => {
+    const sample = { status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', lane: 'auto_repair' } as unknown as InboxGroup['sample_issue']
+    setup(group({ key: 'i|FIELD_TOO_LONG|content.title|amazon|error', item_kind: 'issue', scope: 'per_item', task_kind: null, field: 'content.title', error_code: 'FIELD_TOO_LONG', answer: null, sample_issue: sample }))
+    expect(screen.getByTestId('group-sub').textContent).toBe('Kuinn is working on these. Nothing to do yet.')
   })
 
   it('per item: the list only, each row opens its item', () => {
@@ -496,6 +502,9 @@ describe('GroupDetail, other scopes', () => {
     expect(screen.getByTestId('group-title').textContent).toBe('3 photos need replacing')
     expect(screen.getByTestId('group-sub').textContent).toBe('Each one needs its own fix. Open one to start.')
     expect(screen.queryByTestId('group-answer')).toBeNull()
+    // The Open button says it: only the row with a value of its own has a second line.
+    expect(screen.getAllByTestId('group-member')).toHaveLength(3)
+    expect(screen.getByTestId('group-member-status').closest('[data-kept]')).toBeTruthy()
     expect(screen.getAllByTestId('group-member-open')[0]!.getAttribute('href')).toBe(`/inbox?item=task:${U(1001)}`)
   })
 })
