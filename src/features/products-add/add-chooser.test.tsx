@@ -32,9 +32,10 @@ describe('AddChooser', () => {
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('data-testid'))).toEqual(['route-guided', 'route-bulk', 'route-photos'])
     for (const gone of ['Catalog export', 'Product page URL', 'PIM or ERP']) expect(screen.queryByText(gone)).toBeNull()
     expect(screen.getByRole('radiogroup').textContent).not.toContain('Coming soon')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['By hand', 'Upload a spreadsheet', 'From photos'])
   })
 
-  it('"Photos and basics" opens the guided form on its photos', () => {
+  it('"From photos" opens the add form on its photos', () => {
     view()
     fireEvent.click(screen.getByTestId('route-photos'))
     fireEvent.click(screen.getByTestId('add-continue'))

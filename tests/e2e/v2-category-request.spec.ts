@@ -4,7 +4,7 @@ import { expect, loginAs, test, USERS } from './fixtures'
 import { auth, expectNoAlert, RUN, session, V2, watchApi } from './v2-support'
 
 /**
- * A category that is not in the list, on the guided add form. Live backend, no mocks.
+ * A category that is not in the list, on the add form. Live backend, no mocks.
  *
  * Three states of the server, read before each test:
  *  - own words (GET /catalog/categories lists `other_clothing` with `enabled: true`): "Use ‘tank
@@ -29,7 +29,6 @@ async function ownWordsOn(request: APIRequestContext, token: string): Promise<bo
 }
 
 async function openCategories(page: Page) {
-  await page.getByRole('button', { name: /^Category/ }).click()
   await page.getByTestId('g-category-trigger').click()
 }
 
@@ -46,8 +45,9 @@ test.describe('V2 category request', V2, () => {
     const sku = `OWN-${RUN}`.slice(0, 40)
 
     await loginAs(page, OPERATOR, '/add/guided')
-    await page.getByRole('textbox', { name: 'SKU' }).fill(sku)
-    await page.getByRole('textbox', { name: 'Product name' }).fill(`Ribbed tank top ${RUN}`)
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(`Ribbed tank top ${RUN}`)
+    await page.getByTestId('sku-change').click()
+    await page.getByRole('textbox', { name: 'SKU', exact: true }).fill(sku)
     await openCategories(page)
     await expect(page.getByTestId('category-not-listed')).toHaveCount(0)
     const search = page.getByRole('combobox', { name: 'Categories' })
@@ -65,6 +65,8 @@ test.describe('V2 category request', V2, () => {
     await expect(page.getByTestId('g-category-request')).toHaveCount(0)
 
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST')
+    await page.getByTestId('guided-step').click()
+    await page.getByTestId('guided-skip-rest').click()
     await page.getByTestId('guided-send').click()
     const res = await saved
     expect(res.status(), await res.text()).toBe(201)

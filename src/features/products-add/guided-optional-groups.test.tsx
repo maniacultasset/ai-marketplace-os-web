@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
-import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedValues, type SectionId } from './guided-model'
+import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedValues } from './guided-model'
+import type { StepId } from './guided-steps'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -44,12 +45,12 @@ const { GuidedForm } = await import('./guided-form')
 
 const req = (over: Partial<Requirements>): Requirements => ({ category: 'tshirts', amazon: [], flipkart: [], ...over }) as Requirements
 
-function setup(startAt: SectionId, draft: Partial<GuidedValues> = {}) {
-  localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...draft }, savedAt: '2026-12-23T10:00:00Z' }))
+function setup(step: StepId, draft: Partial<GuidedValues> = {}) {
+  localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), title: 'Kurta', sku: 'L-1', category: 'tshirts', ...draft }, savedAt: '2026-12-23T10:00:00Z' }))
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <GuidedForm listOn={['amazon']} startAt={startAt} />
+        <GuidedForm listOn={['amazon']} step={step} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -67,64 +68,63 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('Guided form: optional groups', () => {
-  it('starts closed, with the reason on the line, and opens with the keyboard', async () => {
-    setup('shipping')
-    expect(line('product-size').textContent).toBe('Product size and weight (optional). Only some categories need it.')
-    expect(isOpen('product-size')).toBe(false)
-    expect(box('g-item-length')).toBeNull()
+describe('Guided form: closed lines', () => {
+  it('start closed, say what is inside, and open with the keyboard', async () => {
+    setup('pack')
+    expect(line('product-size').textContent).toBe('The product’s own size and weight (optional)')
     // The packed box is needed, so it stays in view.
     expect(box('g-package-length')).toBeTruthy()
     line('product-size').focus()
     await userEvent.keyboard('{Enter}')
     expect(box('g-item-length')).toBeTruthy()
-
-    await userEvent.click(screen.getByRole('button', { name: /^Fabric and colour/ }))
-    expect(line('more-details').textContent).toBe('More details: 4 optional. Kuinn reads most from your photos.')
-    expect(isOpen('more-details')).toBe(false)
+    cleanup()
+    setup('look')
+    expect(line('more-look').textContent).toBe('More about the look (optional)')
     expect(box('g-attr-color')).toBeTruthy()
-    await userEvent.click(line('more-details'))
-    for (const k of ['fit', 'neckline', 'sleeve_length', 'pattern']) expect(box(`g-attr-${k}`)).toBeTruthy()
+    expect(box('g-attr-fit')).toBeTruthy()
+    await userEvent.click(line('more-look'))
+    for (const k of ['neckline', 'sleeve_length', 'pattern']) expect(box(`g-attr-${k}`)).toBeTruthy()
   })
 
-  it('opens by itself on a kept value, and clearing that value does not close it', async () => {
-    setup('fabric', { attrs: { fit: 'Slim' } })
-    expect(isOpen('more-details')).toBe(true)
-    await userEvent.clear(box('g-attr-fit')!)
-    expect(box('g-attr-fit')!.value).toBe('')
-    await userEvent.click(line('more-details'))
-    expect(isOpen('more-details')).toBe(false)
+  it('open by themselves on a kept value, and clearing that value does not close them', async () => {
+    setup('look', { attrs: { neckline: 'Round' } })
+    expect(isOpen('more-look')).toBe(true)
+    await userEvent.clear(box('g-attr-neckline')!)
+    expect(box('g-attr-neckline')!.value).toBe('')
+    await userEvent.click(line('more-look'))
+    expect(isOpen('more-look')).toBe(false)
   })
 
-  it('opens when the category needs a field inside, and stops calling it optional', async () => {
+  it('open when the category needs a field inside, and stop calling it optional', async () => {
     requirements = req({ category: 'home_decor_lamps', amazon: ['product_dimensions'] })
-    setup('shipping', { category: 'home_decor_lamps' })
+    setup('pack', { category: 'home_decor_lamps' })
     await waitFor(() => expect(isOpen('product-size')).toBe(true))
-    expect(line('product-size').textContent).toBe('Product size and weight: the size is needed for Amazon.')
-    expect(document.querySelector('label[for="g-item-length"]')!.textContent).toContain('Needed for Amazon')
-    await userEvent.click(screen.getByRole('button', { name: /^Material and colour/ }))
-    expect(line('fabric-details').textContent!.trim()).toBe('Fabric details, not needed for Lamps')
-    expect(isOpen('fabric-details')).toBe(false)
+    expect(line('product-size').textContent).toBe('The product’s own size and weight The size is needed for Amazon.')
   })
 
-  it('a save with a wrong value inside opens the group first, then moves to the field', async () => {
-    setup('shipping', { title: 'Kurta', sku: 'K-1', category: 'tshirts', item: { ...emptyGuided().item, weight: 'abc' } })
-    // Closed by the seller, on the same section.
+  it('a wrong value inside stops Next, opens the line, and moves to the field', async () => {
+    setup('pack', { item: { ...emptyGuided().item, weight: 'abc' } })
     await userEvent.click(line('product-size'))
     expect(box('g-item-weight')).toBeNull()
-    await userEvent.click(screen.getByTestId('guided-send'))
+    await userEvent.click(screen.getByTestId('guided-step'))
     await waitFor(() => expect(document.activeElement).toBe(box('g-item-weight')))
-    expect(isOpen('product-size')).toBe(true)
-    // An error is never folded away, and fixing it does not fold the group either.
+    // An error is never folded away, and fixing it does not fold the line either.
     await userEvent.click(line('product-size'))
     expect(isOpen('product-size')).toBe(true)
-    // The jump works from another section too.
-    await userEvent.click(screen.getByRole('button', { name: /^Identity/ }))
-    await userEvent.click(screen.getByTestId('guided-send'))
-    await waitFor(() => expect(document.activeElement).toBe(box('g-item-weight')))
-    expect(post).not.toHaveBeenCalled()
     await userEvent.clear(box('g-item-weight')!)
     expect(isOpen('product-size')).toBe(true)
+  })
+
+  it('the save goes to the screen of a wrong value, opens its line, and saves nothing', async () => {
+    setup('check', { item: { ...emptyGuided().item, weight: 'abc' } })
+    await userEvent.click(screen.getByTestId('guided-send'))
+    await waitFor(() => expect(document.activeElement).toBe(box('g-item-weight')))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How is it packed?')
+    expect(post).not.toHaveBeenCalled()
+    // Fixed: back to the last screen.
+    await userEvent.clear(box('g-item-weight')!)
+    await userEvent.click(screen.getByTestId('guided-step'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Check and finish')
   })
 })
 
@@ -133,75 +133,66 @@ describe('Guided form: a home product (lamps)', () => {
   const lampNeeds = (levels: object = {}) =>
     req({ category: LAMP, amazon: ['color', 'product_dimensions'], levels: { amazon: { color: 'required', lamp_type: 'recommended', ...levels }, flipkart: {} } as Requirements['levels'] })
 
-  it('shows its own fields and folds the fabric and care label facts, each on one closed line', async () => {
+  it('asks for its own look, and keeps the fabric and care facts behind "More details"', async () => {
     requirements = lampNeeds()
-    setup('fabric', { category: LAMP })
-    await waitFor(() => expect(line('fabric-details').textContent!.trim()).toBe('Fabric details, not needed for Lamps'))
-    expect(screen.getByRole('heading', { name: 'Material and colour', level: 2 })).toBeTruthy()
+    setup('look', { category: LAMP })
     for (const k of ['color', 'lamp_type', 'lamp_material', 'shade_material', 'light_source_type']) expect(box(`g-attr-${k}`)).toBeTruthy()
-    expect(isOpen('fabric-details')).toBe(false)
-    expect(screen.queryByTestId('more-details')).toBeNull()
-    // Folded, not removed: every one of them is one click away.
-    await userEvent.click(line('fabric-details'))
-    for (const k of ['fabric_type', 'fit', 'neckline', 'sleeve_length', 'pattern']) expect(box(`g-attr-${k}`)).toBeTruthy()
-    expect(screen.getByRole('group', { name: 'Fibres' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: /^Care and legal/ }))
-    expect(line('care-details').textContent!.trim()).toBe('Care label details, not needed for Lamps')
-    expect(isOpen('care-details')).toBe(false)
-    await userEvent.click(line('care-details'))
-    for (const k of ['wash_care', 'iron_care']) expect(box(`g-attr-${k}`)).toBeTruthy()
-  })
-
-  it('says "not needed" only once the category’s requirements are read', () => {
-    setup('fabric', { category: LAMP })
-    expect(line('fabric-details').textContent).toBe('Fabric details: Most lamps do not need them.')
-  })
-
-  it('opens by itself on a kept value, a composition row included', () => {
-    setup('fabric', { category: LAMP, attrs: { fabric_type: 'Linen', iron_care: 'Do not iron' } })
-    expect(isOpen('fabric-details')).toBe(true)
+    await waitFor(() => expect(box('g-attr-fit')).toBeNull())
+    expect(box('g-attr-neckline')).toBeNull()
+    expect(screen.queryByTestId('more-look')).toBeNull()
     cleanup()
-    setup('care', { category: LAMP, attrs: { iron_care: 'Do not iron' } })
-    expect(isOpen('care-details')).toBe(true)
-    cleanup()
-    setup('fabric', { category: LAMP, composition: [{ fibre: 'Cotton', percent: '100' }] })
-    expect(isOpen('fabric-details')).toBe(true)
-  })
-
-  it('never folds a field the category’s requirements name', async () => {
-    requirements = lampNeeds({ fabric_type: 'required', wash_care: 'recommended', pattern: 'optional' })
-    setup('fabric', { category: LAMP })
-    await waitFor(() => expect(box('g-attr-fabric_type')).toBeTruthy())
-    expect(isOpen('fabric-details')).toBe(false)
+    setup('what', { category: LAMP })
+    expect(isOpen('more-details')).toBe(false)
     await userEvent.click(line('more-details'))
-    expect(box('g-attr-pattern')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: /^Care and legal/ }))
-    expect(box('g-attr-wash_care')).toBeTruthy()
-    expect(isOpen('care-details')).toBe(false)
+    for (const k of ['fabric_type', 'wash_care', 'iron_care']) expect(box(`g-attr-${k}`)).toBeTruthy()
+    expect(screen.getByRole('group', { name: /^Fibre/ })).toBeTruthy()
   })
 
-  it('a wrong value inside opens the fold and moves to the field', async () => {
-    setup('identity', { title: 'Lamp', sku: 'L-1', category: LAMP, composition: [{ fibre: '', percent: '100' }] })
+  it('has no label screen', async () => {
+    setup('price', { category: LAMP })
+    await userEvent.click(screen.getByTestId('guided-step'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Which sizes do you sell?')
+  })
+
+  it('opens "More details" by itself on a kept value, a composition row included', () => {
+    for (const kept of [{ attrs: { iron_care: 'Do not iron' } }, { composition: [{ fibre: 'Cotton', percent: '100' }] }]) {
+      setup('what', { category: LAMP, ...kept })
+      expect(isOpen('more-details')).toBe(true)
+      cleanup()
+    }
+  })
+
+  it('never hides a field the category’s requirements name', async () => {
+    requirements = lampNeeds({ wash_care: 'recommended', pattern: 'optional' })
+    setup('look', { category: LAMP })
+    await userEvent.click(await screen.findByTestId('more-look'))
+    expect(box('g-attr-pattern')).toBeTruthy()
+    expect(box('g-attr-neckline')).toBeNull()
+  })
+
+  it('a wrong value inside opens the line and moves to the field', async () => {
+    setup('check', { category: LAMP, composition: [{ fibre: '', percent: '100' }] })
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(document.activeElement?.id).toBe('g-composition-0-fibre'))
-    expect(isOpen('fabric-details')).toBe(true)
+    expect(isOpen('more-details')).toBe(true)
     expect(post).not.toHaveBeenCalled()
   })
 
-  it('sends a typed Lamp type, and a value from the fold, with the product', async () => {
+  it('sends a typed Lamp type, and a value from the closed line, with the product', async () => {
     skuFree = true
-    setup('fabric', { title: 'Lamp', sku: 'L-1', category: LAMP, attrs: { fabric_type: 'Linen' } })
+    setup('look', { category: LAMP, attrs: { fabric_type: 'Linen' } })
     await userEvent.type(box('g-attr-lamp_type')!, 'Table')
+    await userEvent.click(screen.getByTestId('guided-skip-rest'))
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(post.mock.calls.some(([path]) => path === '/products')).toBe(true))
     expect(post.mock.calls.find(([path]) => path === '/products')![1]!.body!.attributes).toEqual({ lamp_type: 'Table', fabric_type: 'Linen' })
   })
 
   it('leaves clothes as they were', () => {
-    setup('fabric', { category: 'tshirts' })
-    expect(screen.getByRole('heading', { name: 'Fabric and colour', level: 2 })).toBeTruthy()
-    expect(screen.queryByTestId('fabric-details')).toBeNull()
+    setup('look', { category: 'tshirts' })
     expect(box('g-attr-lamp_type')).toBeNull()
+    cleanup()
+    setup('label', { category: 'tshirts' })
     expect(box('g-attr-fabric_type')).toBeTruthy()
   })
 })
@@ -215,7 +206,7 @@ describe('Guided form: a detail Kuinn does not know', () => {
       const error = { type: 'UNKNOWN_FACT_KEY', status: 422, message: 'x', correlation_id: 'r', details: [{ loc: ['body', 'attributes', 'handmade'], msg: 'x' }], error_report: null }
       return Promise.resolve({ error: { error }, response: new Response(null, { status: 422 }) })
     })
-    setup('fabric', { title: 'Kurta', sku: 'L-1', category: 'tshirts', extra: [{ key: 'Handmade', value: 'Yes' }, { key: 'Occasion', value: 'Casual' }] })
+    setup('check', { extra: [{ key: 'Handmade', value: 'Yes' }, { key: 'Occasion', value: 'Casual' }] })
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(box('g-extra-0-key')!.getAttribute('aria-invalid')).toBe('true'))
     expect(document.getElementById('g-extra-0-key-hint')!.textContent).toContain(REFUSED)

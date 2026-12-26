@@ -12,7 +12,7 @@
  *
  * A file that is not added never takes a tile: a line under the tiles names it and says why.
  */
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useDropzone, type FileRejection } from 'react-dropzone'
 import { Banner, Icon, Segmented } from '@/components/la'
 import { Button } from '@/components/ui/button'
@@ -29,7 +29,7 @@ import {
   type ImageSlot,
   type PhotoSlotDef,
 } from '@/features/analytics-images/images/report'
-import { FAILED_BELOW, PhotoChecklistNote, PhotoSlotGrid, PhotoSlotRowCaption, PhotoTile, REFUSED_BELOW, type TileState } from '@/features/analytics-images/images/photo-slots'
+import { FAILED_BELOW, PhotoChecklistNote, PhotoSlotGrid, PhotoTile, REFUSED_BELOW, type TileState } from '@/features/analytics-images/images/photo-slots'
 import {
   extraViews,
   fromChecklist,
@@ -39,10 +39,8 @@ import {
   recommendedGaps,
   requirementFor,
   tilesFor,
-  viewNeededBy,
   type PhotoViewRule,
 } from '@/features/analytics-images/images/photo-views'
-import { neededForText } from '@/features/products/needs'
 import type { Schema } from '@/api/types'
 import { filledViews, holdsOne, leftOutLines, photoErrorText, photoRulesText, samePlace, type LeftOutFile, type PendingImage, type PendingStage } from './new-images-model'
 import { cn } from '@/lib/utils'
@@ -109,33 +107,26 @@ export function NewProductImages({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <p className="text-body text-ink-2">
-          {checklist ? 'The photos this category needs, so Kuinn reads each one the same way.' : 'The same four photos for every product, so Kuinn reads each one the same way.'}
-        </p>
-      </div>
-      <PhotoSlotGrid>
+      <PhotoSlotGrid className="max-w-none">
         {tiles.map((def) => {
           const img = inTile(def.id)
           const typedChart = !img && def.id === 'size_chart' && hasChart
           return (
-            <Fragment key={def.id}>
-              {def.id === 'back' && !checklist ? <PhotoSlotRowCaption /> : null}
-              <PhotoTile
+            <PhotoTile
+              key={def.id}
               def={def}
               large={def.id === 'front'}
               state={img ? tileState(img) : leftFor(def).length ? { filled: false, status: REFUSED_BELOW, tone: 'bad' } : typedChart ? { filled: false, satisfied: true, status: 'Chart entered', tone: 'ok' } : { filled: false }}
               onFiles={(files) => onAdd(files, def.slot, def.role)}
               onRemove={img && img.stage.kind !== 'uploading' ? () => onRemove(img.localId) : undefined}
               disabled={locked}
-              showLevel={checklist}
-              neededText={neededForText(viewNeededBy(def.id, views, sellOn ?? [])) ?? null}
-              />
-            </Fragment>
+              low
+              // The last screen lists what is still needed: no marks on the tiles.
+              neededText={null}
+            />
           )
         })}
       </PhotoSlotGrid>
-      {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} requiredWord="Needed before approval" /> : null}
       <p role="status" className="sr-only">
         {checking ? 'Reading the photo' : ''}
       </p>
@@ -167,9 +158,9 @@ export function NewProductImages({
 
       {error ? <Banner tone="danger" role="alert">{error}</Banner> : null}
 
-      <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="rounded-card border border-line bg-surface">
+      <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="border-t border-line">
         <CollapsibleTrigger asChild>
-          <button type="button" className="focus-ring flex w-full items-center justify-between gap-3 rounded-card px-4 py-3 text-left" data-testid="more-photos-toggle">
+          <button type="button" className="focus-ring flex w-full items-center justify-between gap-3 rounded-control py-2.5 text-left" data-testid="more-photos-toggle">
             <span className="flex min-w-0 flex-col">
               <span className="text-small font-bold text-ink">More photos</span>
               <span className="text-caption text-ink-3">{extras.length ? `${extras.length} added` : moreSubtitle(extraLevels, 'Lifestyle and other angles. Optional.')}</span>
@@ -178,7 +169,7 @@ export function NewProductImages({
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
+          <div className="flex flex-col gap-3 pt-1 pb-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-small font-bold text-ink">Add as</span>
               <Segmented label="Photo type" value={moreSlot} onChange={setMoreSlot} options={MORE_NEW.map((s) => ({ value: s, label: SLOT_LABEL[s] }))} />
@@ -214,6 +205,7 @@ export function NewProductImages({
                 ))}
               </div>
             ) : null}
+            {checklist ? <PhotoChecklistNote needed={neededForApproval(gaps)} recommended={recommendedGaps(gaps)} rows={(views ?? []).map((v) => ({ ...v, requirement: requirementFor(v, sellOn) }))} requiredWord="Needed before approval" /> : null}
             {extras.length ? (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="More photos chosen" data-testid="new-images">
                 {extras.map((img) => (
@@ -225,9 +217,8 @@ export function NewProductImages({
         </CollapsibleContent>
       </Collapsible>
 
-      <p className="flex items-start gap-1.5 text-caption text-ink-3">
-        <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
-        <span data-testid="photo-rules">{photoRulesText(sellOn ?? [])} Photos are not kept in the draft: if you leave before saving, add them again.</span>
+      <p className="text-caption text-ink-3" data-testid="photo-rules">
+        {photoRulesText(sellOn ?? [])} Photos are not kept if you leave before saving.
       </p>
     </div>
   )

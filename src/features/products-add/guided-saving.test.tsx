@@ -8,7 +8,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { UploadInput } from '@/features/analytics-images/images/upload'
 import { fakeLocks } from '@/test/fake-locks'
 import { readDraft, readUnfinished, writeDraft, writeUnfinished, type SaveAttempt, type UnfinishedSave } from './guided-draft'
-import { emptyGuided, type GuidedValues, type SectionId } from './guided-model'
+import { emptyGuided, type GuidedValues } from './guided-model'
+import type { StepId } from './guided-steps'
 
 /** The add form from the first word to the listing: what is kept, what is sent, and that nothing is sent twice. */
 
@@ -109,10 +110,10 @@ afterEach(() => {
 
 const JEANS: Partial<GuidedValues> = { title: 'Blue jeans', sku: 'KS-1', category: 'tshirts' }
 const keepDraft = (values: Partial<GuidedValues>, attempts: SaveAttempt[] = []) => writeDraft(s.tenant, { values: { ...emptyGuided(), ...values }, photos: [], attempts })
-const ui = (startAt?: SectionId, listOn: ('amazon' | 'flipkart')[] = ['amazon']) => (
+const ui = (step?: StepId, listOn: ('amazon' | 'flipkart')[] = ['amazon']) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <TooltipProvider>
-      <GuidedForm listOn={listOn} startAt={startAt} />
+      <GuidedForm listOn={listOn} step={step} />
     </TooltipProvider>
   </QueryClientProvider>
 )
@@ -129,7 +130,8 @@ const addPhoto = async (tile: 'Front' | 'Back', name = `${tile}.jpg`) => {
   await waitFor(() => expect(within(screen.getByTestId(`photo-slot-${tile.toLowerCase()}`)).getByText(tile === 'Front' ? 'Ready' : 'Uploads when you save')).toBeTruthy())
 }
 const send = () => screen.getByTestId('guided-send') as HTMLButtonElement
-const nameBox = () => screen.getByRole('textbox', { name: 'Product name' }) as HTMLInputElement
+const nameBox = () => screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement
+const next = () => userEvent.click(screen.getByTestId('guided-step'))
 const status = () => screen.findByTestId('saved-status')
 
 /* ---------------------------------------------------------------- The draft */
@@ -141,9 +143,11 @@ describe('the answers are kept while they are typed', () => {
     reload()
     expect(nameBox().value).toBe('Blue jeans')
     expect(screen.queryByTestId('photos-again')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /^Photos/ }))
+    cleanup()
+    keepDraft(JEANS)
+    open('photos')
     await addPhoto('Front')
-    reload('media')
+    reload('photos')
     expect(screen.getByTestId('photos-again').textContent).toContain('You had chosen: Front.')
     // Added again: nothing more to say.
     await addPhoto('Front')
@@ -173,19 +177,22 @@ describe('the answers are kept while they are typed', () => {
 
   it('a second tab says so, and writes over the first only after the person chose it', async () => {
     Object.defineProperty(navigator, 'locks', { value: fakeLocks(), configurable: true })
+    keepDraft({ sku: 'KS-1', category: 'tshirts' })
     const first = open()
     const inFirst = within(first.container)
-    await userEvent.type(await inFirst.findByRole('textbox', { name: 'Product name' }), 'First tab')
+    await userEvent.type(await inFirst.findByRole('textbox', { name: 'Name' }), 'First tab')
     window.dispatchEvent(new Event('pagehide'))
-    const second = open()
+    const second = open('check')
     const inSecond = within(second.container)
     expect((await inSecond.findByTestId('other-tab')).textContent).toContain('What you type here is not kept or saved until you use this tab.')
+    await userEvent.click(inSecond.getByRole('button', { name: 'Change Name' }))
     // Both tabs are in one document here, so the label finds only the first box.
     const box = second.container.querySelector<HTMLInputElement>('#g-title')!
     await userEvent.type(box, ' and second')
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')!.values.title).toBe('First tab')
     // It cannot save either: what is left after a save would be kept nowhere.
+    await userEvent.click(inSecond.getByTestId('guided-step'))
     expect((inSecond.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(true)
     await userEvent.click(inSecond.getByRole('button', { name: 'Use this tab' }))
     await waitFor(() => expect((inSecond.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false))
@@ -201,14 +208,19 @@ describe('the answers are kept while they are typed', () => {
 describe('one product, whatever happens', () => {
   it('two presses in one moment make one product and ask for one listing', async () => {
     keepDraft(JEANS)
-    open()
+    open('check')
     act(() => {
       send().click()
       send().click()
     })
-    await waitFor(() => expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } }))
+    await waitFor(() => expect(send().textContent).toBe('See it'))
+    expect((await status()).textContent).toContain('Kuinn is writing your listing')
     expect(sent('/products')).toHaveLength(1)
     expect(sent('/listings/generate')).toHaveLength(1)
+    // The person says where to go next.
+    expect(s.navigate).not.toHaveBeenCalled()
+    await userEvent.click(send())
+    expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })
     // Done: neither a draft nor anything left to do.
     expect(readDraft('t1')).toBeNull()
     expect(readUnfinished('t1')).toBeNull()
@@ -216,17 +228,29 @@ describe('one product, whatever happens', () => {
 
   it('saving without the button that writes asks for no listing', async () => {
     keepDraft(JEANS)
-    open('variants')
-    await userEvent.click(screen.getByTestId('guided-next'))
+    open('sizes')
+    await userEvent.click(screen.getByTestId('more-sizes'))
     await waitFor(() => expect(s.navigate).toHaveBeenCalledWith({ to: '/add/variants', search: { product: 'p1', on: 'amazon' } }))
     expect(sent('/listings/generate')).toHaveLength(0)
+    cleanup()
+    // "Save, write later" on the last screen: saved, and the writing waits for its own button.
+    rows = []
+    post.mockClear()
+    keepDraft(JEANS)
+    open('check')
+    await userEvent.click(screen.getByTestId('guided-save-only'))
+    expect((await status()).textContent).toContain('No listing is written yet.')
+    expect(sent('/products')).toHaveLength(1)
+    expect(sent('/listings/generate')).toHaveLength(0)
+    expect(send().textContent).toBe('Write my listing')
   })
 
   it('a photo that fails keeps the page, with its name and Try again; the product is not made again', async () => {
     upload.send.mockRejectedValueOnce(new ApiError({ status: 429, type: 'RATE_LIMITED' as never, message: 'x' }))
     keepDraft({ ...JEANS, mrp: '999' })
-    open('media')
+    open('photos')
     await addPhoto('Back')
+    await next()
     await userEvent.click(send())
     const said = await status()
     await waitFor(() => expect(said.textContent).toContain('This photo is not added yet: Back. Kuinn is still checking other photos. Try again in a minute.'))
@@ -236,7 +260,7 @@ describe('one product, whatever happens', () => {
     expect(s.navigate).not.toHaveBeenCalled()
     expect(send().textContent).toBe('Try again')
     await userEvent.click(send())
-    await waitFor(() => expect(s.navigate).toHaveBeenCalled())
+    await waitFor(() => expect(send().textContent).toBe('See it'))
     expect(sent('/products')).toHaveLength(1)
     expect(sent('/listings/generate')).toHaveLength(1)
     expect(upload.send).toHaveBeenCalledTimes(2)
@@ -245,8 +269,9 @@ describe('one product, whatever happens', () => {
   it('after a reload it still says which photo to add, keeps the answers in view but locked, and links to the product', async () => {
     upload.send.mockRejectedValueOnce(new ApiError({ status: 500, type: 'INTERNAL' as never, message: 'x' }))
     keepDraft({ ...JEANS, mrp: '999' })
-    open('media')
+    open('photos')
     await addPhoto('Back')
+    await next()
     await userEvent.click(send())
     await waitFor(() => expect(readUnfinished('t1')?.photos.map((p) => p.role)).toEqual(['back']))
     await waitFor(() => expect(send().disabled).toBe(false))
@@ -255,7 +280,7 @@ describe('one product, whatever happens', () => {
     const mrp = document.getElementById('g-mrp') as HTMLInputElement
     expect(mrp.value).toBe('999')
     expect(mrp.closest('fieldset')!.disabled).toBe(true)
-    expect(screen.getByRole('link', { name: 'Open the product to change them' }).getAttribute('href')).toBe('/products/p1')
+    expect(screen.getByTestId('saved-status').textContent).toContain('To change an answer now, open the product.')
     // The saved answers never come back as a new draft.
     window.dispatchEvent(new Event('pagehide'))
     expect(readDraft('t1')).toBeNull()
@@ -271,8 +296,9 @@ describe('one product, whatever happens', () => {
   it('a reload in the middle of sending photos goes on with the saved product', async () => {
     upload.send.mockImplementation(never)
     keepDraft(JEANS)
-    open('media')
+    open('photos')
     await addPhoto('Back')
+    await next()
     await userEvent.click(send())
     await waitFor(() => expect(upload.send).toHaveBeenCalled())
     reload()
@@ -284,17 +310,18 @@ describe('one product, whatever happens', () => {
     expect(sent('/products')).toHaveLength(1)
   })
 
-  it('"Open the product" ends it: the next visit starts with an empty form', async () => {
+  it('"See it" ends it: the next visit starts with an empty form', async () => {
     upload.send.mockRejectedValueOnce(new ApiError({ status: 500, type: 'INTERNAL' as never, message: 'x' }))
     keepDraft(JEANS)
-    open('media')
+    open('photos')
     await addPhoto('Back')
+    await next()
     await userEvent.click(send())
     await waitFor(() => expect(readUnfinished('t1')?.writes).toEqual([]))
     await waitFor(() => expect(send().disabled).toBe(false))
     reload()
     await waitFor(() => expect(send().disabled).toBe(false))
-    expect(send().textContent).toBe('Open the product')
+    expect(send().textContent).toBe('See it')
     await userEvent.click(send())
     expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })
     reload()
@@ -302,16 +329,16 @@ describe('one product, whatever happens', () => {
     expect(nameBox().value).toBe('')
   })
 
-  it('"Add another product" starts empty', async () => {
+  it('"Add another" starts empty', async () => {
     upload.send.mockRejectedValueOnce(new ApiError({ status: 500, type: 'INTERNAL' as never, message: 'x' }))
     keepDraft(JEANS)
-    open('media')
+    open('photos')
     await addPhoto('Back')
+    await next()
     await userEvent.click(send())
     await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('not added yet'))
     await userEvent.click(screen.getByTestId('start-new-product'))
     expect(screen.queryByTestId('saved-status')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /^Identity/ }))
     expect(nameBox().value).toBe('')
     expect(readUnfinished('t1')).toBeNull()
   })
@@ -329,7 +356,7 @@ describe('the answer to the save is lost', () => {
   it('with no type and a wrong clock, also after a reload: the product is shown, not a taken SKU', async () => {
     makeThenLose()
     keepDraft({ ...JEANS, category: '', notListed: true })
-    open()
+    open('check')
     await userEvent.click(send())
     expect(await screen.findByText(/Can’t reach the server\. Your draft is kept/)).toBeTruthy()
     // The server's clock is a day behind this computer's.
@@ -347,17 +374,19 @@ describe('the answer to the save is lost', () => {
   it('says when answers were changed after it, and asks for the listing only on the button that says so', async () => {
     makeThenLose()
     keepDraft(JEANS)
-    open('price')
+    open('check')
     await userEvent.click(send())
     await screen.findByText(/Can’t reach the server/)
+    await userEvent.click(screen.getByRole('button', { name: 'Add: MRP' }))
     await userEvent.type(document.getElementById('g-mrp')!, '999')
+    await next()
     await userEvent.click(send())
     const found = await screen.findByTestId('sku-conflict')
     expect(found.textContent).toContain('What you changed after that is not in it')
     await userEvent.click(screen.getByRole('button', { name: 'Continue with it' }))
     await status()
     expect(sent('/listings/generate')).toHaveLength(0)
-    await waitFor(() => expect(send().textContent).toBe('Write listing'))
+    await waitFor(() => expect(send().textContent).toBe('Write my listing'))
     await userEvent.click(send())
     await waitFor(() => expect(sent('/listings/generate')).toHaveLength(1))
   })
@@ -365,7 +394,7 @@ describe('the answer to the save is lost', () => {
   it('someone else’s product with the same SKU is still refused', async () => {
     post.mockImplementationOnce(lostAnswer)
     keepDraft(JEANS)
-    open()
+    open('check')
     await userEvent.click(send())
     await screen.findByText(/Can’t reach the server/)
     rows.push(row({ id: 'p9', title: 'Old kurta' }))
@@ -378,7 +407,7 @@ describe('the answer to the save is lost', () => {
   it('a refused save leaves no try behind, so a taken SKU is still caught before the next one', async () => {
     post.mockImplementationOnce(() => refuse(422, 'VALIDATION_FAILED', [{ loc: ['body', 'title'], msg: 'No', type: 'x' }]))
     keepDraft(JEANS)
-    open()
+    open('check')
     await userEvent.click(send())
     await waitFor(() => expect(sent('/products')).toHaveLength(1))
     await waitFor(() => expect(readDraft('t1')!.attempts).toEqual([]))
@@ -391,7 +420,7 @@ describe('writing is asked for once', () => {
   it('when it did not start, the page stays, and asking again uses the same request key, also after a reload', async () => {
     post.mockImplementation((path, init) => (path === '/products' ? makeProduct(init) : lostAnswer()))
     keepDraft(JEANS)
-    open()
+    open('check')
     await userEvent.click(send())
     await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('Writing did not start for Amazon.'))
     expect(send().textContent).toBe('Try again')
@@ -404,7 +433,7 @@ describe('writing is asked for once', () => {
     expect(keysSent()).toHaveLength(2)
     post.mockImplementation(() => accept())
     await userEvent.click(send())
-    await waitFor(() => expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } }))
+    await waitFor(() => expect(send().textContent).toBe('See it'))
     expect(new Set(keysSent()).size).toBe(1)
     expect(sent('/products')).toHaveLength(1)
     expect(readUnfinished('t1')).toBeNull()
@@ -413,7 +442,7 @@ describe('writing is asked for once', () => {
   it('one marketplace that did not start is asked again alone', async () => {
     post.mockImplementation((path, init) => (path === '/products' ? makeProduct(init) : init.body!.marketplace === 'flipkart' ? refuse(429, 'RATE_LIMITED') : accept()))
     keepDraft(JEANS)
-    open('identity', ['amazon', 'flipkart'])
+    open('check', ['amazon', 'flipkart'])
     await userEvent.click(send())
     await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('Writing did not start for Flipkart. The request limit was reached.'))
     post.mockClear()
@@ -453,7 +482,7 @@ describe('writing is asked for once', () => {
     writeUnfinished('t1', unfinished)
     open()
     await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('Writing did not start for Amazon. AI is paused. Ask for the listing once it is back.'))
-    expect(send().textContent).toBe('Open the product')
+    expect(send().textContent).toBe('See it')
     await userEvent.click(send())
     expect(sent('/listings/generate')).toHaveLength(0)
     expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })

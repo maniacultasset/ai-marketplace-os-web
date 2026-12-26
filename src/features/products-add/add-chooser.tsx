@@ -1,8 +1,8 @@
 /**
  * Add products: choose how (hi-fi p08). Three real routes:
- *   Guided form         → /add/guided (POST /products)
+ *   By hand              → /add/guided (POST /products)
  *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
- *   Photos and basics   → the guided form opened on its Photos section. The card promises no
+ *   From photos          → the same form with the photos first. The card promises no
  *                         reading: the price and the label are always the seller's to give.
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
  */
@@ -26,9 +26,9 @@ interface RouteDef {
 }
 
 const ROUTES: readonly RouteDef[] = [
-  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. Kuinn asks only for what a listing needs.' },
-  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos. You add the price and what is on the label.' },
+  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'By hand', body: 'No photos yet? Describe it.' },
+  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once.' },
+  { id: 'photos', icon: 'image', title: 'From photos', body: 'Start with photos. You add the price and what is on the label.' },
 ]
 
 /** Beside every step that only writes: what the seller fears does not happen here. */

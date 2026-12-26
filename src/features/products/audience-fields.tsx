@@ -14,6 +14,8 @@ const NONE = '__none__'
 
 export function AudienceSelect({
   id,
+  label = 'Audience',
+  hint = AUDIENCE_HINT,
   value,
   onChange,
   error,
@@ -25,6 +27,8 @@ export function AudienceSelect({
   quiet,
 }: ChipProps & {
   id: string
+  label?: string
+  hint?: string
   value: Gender | ''
   onChange: (v: Gender | '') => void
   error?: string
@@ -35,9 +39,9 @@ export function AudienceSelect({
 }) {
   return (
     <LaField
-      label="Audience"
+      label={label}
       htmlFor={id}
-      hint={AUDIENCE_HINT}
+      hint={hint}
       error={error}
       {...chipFor(!!value, { source, needed, quiet }, false, error)}
       submitCount={submitCount}

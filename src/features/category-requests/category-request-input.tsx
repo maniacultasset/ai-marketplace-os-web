@@ -17,13 +17,24 @@ import { cn } from '@/lib/utils'
 import { useCategoryRequestsEnabled, useSendCategoryRequest } from './api'
 import { checkWords, PROMPT_LINE, sendRefusal, WORDS_MAX, type SendRefusal } from './model'
 
-export function CategoryRequestInput({ id, productId = null, className }: { id: string; productId?: string | null; className?: string }) {
+export function CategoryRequestInput({
+  id,
+  productId = null,
+  className,
+  onUnsent,
+}: {
+  id: string
+  productId?: string | null
+  className?: string
+  /** Told when the box holds words nobody has sent, so a form can ask before it leaves them behind. */
+  onUnsent?: (unsent: boolean) => void
+}) {
   const enabled = useCategoryRequestsEnabled()
   if (!enabled) return null
-  return <RequestForm id={id} productId={productId} className={className} />
+  return <RequestForm id={id} productId={productId} className={className} onUnsent={onUnsent} />
 }
 
-function RequestForm({ id, productId, className }: { id: string; productId: string | null; className?: string }) {
+function RequestForm({ id, productId, className, onUnsent }: { id: string; productId: string | null; className?: string; onUnsent?: (unsent: boolean) => void }) {
   const [raw, setRaw] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<SendRefusal | null>(null)
@@ -37,6 +48,16 @@ function RequestForm({ id, productId, className }: { id: string; productId: stri
   // The field the person was in goes away on a close: focus follows to the message that replaces it.
   const focusClosed = useRef(false)
   const closed = refusal?.kind === 'closed'
+  const unsent = raw.trim() !== '' && saved === null && !closed
+  const tell = useRef(onUnsent)
+  useEffect(() => {
+    tell.current = onUnsent
+  })
+  useEffect(() => {
+    if (!unsent) return
+    tell.current?.(true)
+    return () => tell.current?.(false)
+  }, [unsent])
   useEffect(() => {
     if (closed && focusClosed.current) closedRef.current?.focus()
   }, [closed])

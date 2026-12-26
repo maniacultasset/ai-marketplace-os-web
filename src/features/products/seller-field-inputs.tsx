@@ -18,6 +18,7 @@ type Errors = Partial<Record<string, string>>
 /** HSN: digits only. A suggested value carries the "Suggested" chip until the seller changes it. */
 export function HsnField({
   id,
+  label = 'HSN code',
   value,
   onChange,
   onBlur,
@@ -29,6 +30,7 @@ export function HsnField({
   quiet,
 }: ChipProps & {
   id: string
+  label?: string
   value: string
   onChange: (v: string) => void
   onBlur?: () => void
@@ -41,7 +43,7 @@ export function HsnField({
   const chip = chipFor(filled, { source: suggested && filled ? { kind: 'suggested' } : source, needed, quiet }, false, error)
   return (
     <LaField
-      label="HSN code"
+      label={label}
       htmlFor={id}
       error={error}
       hint={suggested && filled ? 'From the category. Saving confirms it.' : 'The GST heading on your invoice, 4, 6 or 8 digits.'}
@@ -156,6 +158,7 @@ export function PackageFields({
   category,
   className,
   kind = 'package',
+  words: own,
 }: {
   id: string
   value: PackageDraft
@@ -174,8 +177,10 @@ export function PackageFields({
   className?: string
   /** `package` (the packed box) or `item` (the product itself). */
   kind?: 'package' | 'item'
+  /** Other labels and hints for these inputs; an empty hint shows none. */
+  words?: Partial<Record<'size' | 'weight' | 'sizeHint' | 'weightHint', string>>
 }) {
-  const words = SIZE_KINDS[kind]
+  const words = { ...SIZE_KINDS[kind], ...own }
   const warn = category === undefined || kind === 'item' ? {} : packageWarnings(value, category)
   const sizeError = errors[kind] ?? DIMS.map((d) => errors[`${kind}.${d}`]).find(Boolean)
   const weightError = errors[`${kind}.weight`]
@@ -190,7 +195,7 @@ export function PackageFields({
         label={words.size}
         htmlFor={`${id}-length`}
         error={sizeError}
-        hint={<PackageHint text={words.sizeHint} warning={warn.size} />}
+        hint={packageHint(words.sizeHint, warn.size)}
         {...sizeChip}
         submitCount={submitCount}
         confirmFix
@@ -212,7 +217,7 @@ export function PackageFields({
           ))}
         </div>
       </LaField>
-      <LaField label={words.weight} htmlFor={`${id}-weight`} error={weightError} hint={<PackageHint text={words.weightHint} warning={warn.weight} />} {...weightChip} submitCount={submitCount} confirmFix>
+      <LaField label={words.weight} htmlFor={`${id}-weight`} error={weightError} hint={packageHint(words.weightHint, warn.weight)} {...weightChip} submitCount={submitCount} confirmFix>
         <UnitInput
           id={`${id}-weight`}
           label={words.weightAria}
@@ -232,10 +237,11 @@ export function PackageFields({
 }
 
 /** The field hint, and under it a plausibility warning when there is one. */
-function PackageHint({ text, warning }: { text: string; warning?: string }) {
+function packageHint(text: string, warning?: string) {
+  if (!text && !warning) return undefined
   return (
     <>
-      <span className="block">{text}</span>
+      {text ? <span className="block">{text}</span> : null}
       {warning ? (
         <span className="mt-1 block text-attention-ink" data-package-warning>
           {warning}
@@ -254,6 +260,7 @@ const NONE = '__none__'
  */
 export function CountryField({
   id,
+  label = 'Country of origin',
   value,
   onChange,
   error,
@@ -265,6 +272,7 @@ export function CountryField({
   quiet,
 }: ChipProps & {
   id: string
+  label?: string
   value: string
   onChange: (v: string) => void
   error?: string
@@ -288,7 +296,7 @@ export function CountryField({
   }
   return (
     <LaField
-      label="Country of origin"
+      label={label}
       htmlFor={id}
       error={error}
       hint={hint ?? 'Where it was made, as on the label.'}

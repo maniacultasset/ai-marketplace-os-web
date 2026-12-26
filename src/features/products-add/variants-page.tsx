@@ -519,11 +519,11 @@ function ProductPicker({ listOn }: { listOn: Marketplace[] | null }) {
             icon="box"
             tone="brand"
             title="No products yet"
-            description="Save a product with the guided form first."
+            description="Add a product first."
             actions={
               <Button size="sm" asChild>
                 <Link to="/add/guided" search={on ? { on } : {}}>
-                  Open the guided form
+                  Add a product
                 </Link>
               </Button>
             }

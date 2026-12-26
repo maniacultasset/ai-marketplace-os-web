@@ -36,14 +36,9 @@ describe('guided form photos (SI12)', () => {
       'photo-slot-close_up',
       'photo-slot-size_chart',
     ])
-    // Saving works without a photo, so no tile says "Required"; the row of three has its own "Recommended" caption.
-    expect(screen.queryByText('Required')).toBeNull()
+    // The last screen of the form says what is still needed: the tiles carry no marks.
+    expect(screen.queryByText(/Required|Recommended/)).toBeNull()
     expect(screen.queryByTestId('photo-slot-needed')).toBeNull()
-    const caption = screen.getByTestId('photo-slots-recommended')
-    expect(caption.textContent).toBe('Recommended')
-    expect(caption.compareDocumentPosition(screen.getByTestId('photo-slot-front')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect(caption.compareDocumentPosition(screen.getByTestId('photo-slot-back')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(screen.getByTestId('photo-slot-back')).queryByText('Recommended')).toBeNull()
     const f = new File(['x'], 'back.jpg', { type: 'image/jpeg' })
     await userEvent.upload(screen.getByLabelText('Back photo file'), f)
     expect(onAdd).toHaveBeenCalledWith([f], 'secondary', 'back')
@@ -51,12 +46,6 @@ describe('guided form photos (SI12)', () => {
     expect(onAdd).toHaveBeenLastCalledWith([f], 'main', null)
     await userEvent.upload(screen.getByLabelText('Size chart photo file'), f)
     expect(onAdd).toHaveBeenLastCalledWith([f], 'size_chart', null)
-  })
-
-  it('the Front tile says who needs it, for the ticked marketplaces only', () => {
-    render(<NewProductImages images={[]} onAdd={vi.fn()} onRemove={vi.fn()} onRetry={vi.fn()} sellOn={['amazon', 'flipkart']} />)
-    expect(screen.getAllByTestId('photo-slot-needed').map((e) => e.textContent)).toEqual(['Needed for Amazon and Flipkart'])
-    expect(within(screen.getByTestId('photo-slot-front')).getByTestId('photo-slot-needed')).toBeTruthy()
   })
 
   it('keeps More photos collapsed until opened, then adds other kinds', async () => {
@@ -207,22 +196,25 @@ describe('guided form photo checklist (feedback 7)', () => {
   })
   const KURTA = [rule('front', 'required'), rule('back', 'recommended'), rule('close_up', 'recommended'), rule('size_chart', 'required', 'required', 'optional')] as never[]
 
-  it('draws the tiles from the checklist and says what approval will need', () => {
+  it('draws the tiles from the checklist, and says what approval will need under More photos', async () => {
     render(<NewProductImages images={[img({ slot: 'main' })]} onAdd={vi.fn()} onRemove={vi.fn()} onRetry={vi.fn()} views={KURTA} sellOn={['amazon']} />)
-    expect(screen.queryByTestId('photo-slots-recommended')).toBeNull()
-    expect(within(screen.getByTestId('photo-slot-back')).getByTestId('photo-slot-level').textContent).toBe('Recommended')
-    expect(within(screen.getByTestId('photo-slot-size_chart')).getByTestId('photo-slot-needed').textContent).toBe('Needed for Amazon')
+    expect(screen.queryByTestId('photo-slot-level')).toBeNull()
+    expect(screen.queryByTestId('photo-slot-needed')).toBeNull()
+    expect(screen.queryByTestId('photo-needed')).toBeNull()
+    await userEvent.click(screen.getByTestId('more-photos-toggle'))
     expect(screen.getByTestId('photo-needed').textContent).toContain('Needed before approval: Size chart.')
     expect(screen.getByTestId('photo-recommended').textContent).toBe('Recommended: Back, Close-up.')
   })
 
-  it('takes the ticked marketplace level, and a typed chart meets the size chart', () => {
+  it('takes the ticked marketplace level, and a typed chart meets the size chart', async () => {
     render(<NewProductImages images={[img({ slot: 'main' })]} onAdd={vi.fn()} onRemove={vi.fn()} onRetry={vi.fn()} views={KURTA} sellOn={['flipkart']} />)
-    expect(within(screen.getByTestId('photo-slot-size_chart')).getByTestId('photo-slot-level').textContent).toBe('Optional')
+    await userEvent.click(screen.getByTestId('more-photos-toggle'))
+    expect(screen.getByTestId('photo-recommended')).toBeTruthy()
     expect(screen.queryByTestId('photo-needed')).toBeNull()
     cleanup()
     render(<NewProductImages images={[img({ slot: 'main' })]} onAdd={vi.fn()} onRemove={vi.fn()} onRetry={vi.fn()} views={KURTA} sellOn={['amazon']} hasChart />)
     expect(within(screen.getByTestId('photo-slot-size_chart')).getByText('Chart entered')).toBeTruthy()
+    await userEvent.click(screen.getByTestId('more-photos-toggle'))
     expect(screen.queryByTestId('photo-needed')).toBeNull()
   })
 })
