@@ -464,6 +464,42 @@ test.describe('add products (p08-p11)', () => {
     expect(stored.status()).toBe(200)
   })
 
+  test('sizes tapped on the add form are saved before one listing is asked for', async ({ page }) => {
+    const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
+    const auth = { Authorization: `Bearer ${tokens.access_token}` }
+    const sku = `PW-Z-${RUN}`
+    const sent: string[] = []
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname.replace('/api/v1', '')
+      if (r.method() === 'POST' && ['/products', '/products/bulk', '/listings/generate'].includes(path)) sent.push(path)
+    })
+    await whatIsIt(page, { sku, name: 'PW sized kurta' })
+    await page.getByTestId('guided-step').click()
+    await expect(title(page)).toHaveText('What does it look like?')
+    for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
+      await page.getByTestId('guided-skip').click()
+      await expect(title(page)).toHaveText(next)
+    }
+    const sizes = page.getByTestId('size-taps')
+    for (const size of ['L', 'S', 'M']) await sizes.getByRole('button', { name: size, exact: true }).click()
+    await expect(page.getByTestId('one-size')).toHaveAttribute('aria-pressed', 'false')
+    await page.getByTestId('guided-skip-rest').click()
+    await expect(page.getByTestId('check-rows')).toContainText('S, M, L')
+    expect(sent).toEqual([])
+    const generated = page.waitForRequest((r) => r.url().endsWith('/api/v1/listings/generate'))
+    await page.getByTestId('guided-send').click()
+    await generated
+    // At the moment the listing is asked for, every size is a product of its own.
+    const all = await walk<ProductOut>(page.request, tokens.access_token, '/products')
+    const product_id = all.find((p) => p.sku === sku)?.id
+    const kids = all.filter((p) => p.parent_product_id === product_id)
+    expect(kids.map((p) => p.sku).sort()).toEqual([`${sku}-L`, `${sku}-M`, `${sku}-S`])
+    await expect(page.getByTestId('guided-send')).toHaveText('See it')
+    expect(sent).toEqual(['/products', '/products/bulk', '/listings/generate'])
+    const stored = await page.request.get(`/api/v1/products/${product_id}`, { headers: auth })
+    expect(await stored.json()).toMatchObject({ sku, title: 'PW sized kurta', variation_theme: 'size', size_run: ['s', 'm', 'l'] })
+  })
+
   test('the add form shows a SKU conflict on the field', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/add/guided')
     await whatIsIt(page, { sku: 'KURTA-001', name: 'Duplicate' })
