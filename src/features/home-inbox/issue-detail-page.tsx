@@ -121,6 +121,8 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   const marketplace = MARKETPLACE_LABEL[issue.marketplace]
   // Reported live, but an open issue here says buyers cannot buy it: never a plain "Live".
   const chip = l ? listingChip(l.marketplace_state === 'live' && notBuyableIssue(issues.data) ? { ...l, marketplace_state: 'inactive' } : l, chipCtx) : null
+  // An open "Buyers can't buy this" is settled on the marketplace, so that page leads.
+  const livePage = issue.status === 'open' && issue.error_code === 'LISTING_NOT_BUYABLE' ? l?.live_url : null
   // The head paints once: title, SKU line and chip together. Until the listing (and then its
   // product) has answered, each slot holds a skeleton of its own size. "<Marketplace> listing"
   // is only the fallback when one of those reads failed.
@@ -181,12 +183,19 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
                 </Link>
               </Button>
             ) : null}
+            {livePage ? (
+              <Button asChild data-testid="issue-open-marketplace">
+                <a href={livePage} target="_blank" rel="noreferrer noopener">
+                  Open on {marketplace}
+                </a>
+              </Button>
+            ) : null}
             {listing.isPending ? (
               <Skeleton className="h-9 w-32 rounded-control" />
             ) : l ? (
               <Button
                 asChild
-                variant={(issue.status === 'open' && isCategoryIssue(issue)) || fixed ? 'secondary' : 'primary'}
+                variant={(issue.status === 'open' && isCategoryIssue(issue)) || fixed || livePage ? 'secondary' : 'primary'}
                 data-testid="issue-open-product"
               >
                 <Link to="/products/$productId" params={{ productId: l.product_id }}>

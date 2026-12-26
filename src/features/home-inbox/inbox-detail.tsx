@@ -159,7 +159,7 @@ export function InboxDetail({
             key={item.id}
             issue={item.issue}
             position={positionLabel(items, itemKey(item))}
-            product={productFor(products, issueProducts?.get(item.issue.listing_id) ?? undefined)}
+            product={productFor(products, item.issue.product_id ?? issueProducts?.get(item.issue.listing_id))}
           />
         )}
       </div>
