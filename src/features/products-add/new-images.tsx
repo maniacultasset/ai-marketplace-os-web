@@ -19,6 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Spinner } from '@/components/ui/spinner'
 import {
   IMAGE_CONTENT_TYPES,
+  IMAGE_FILES_LINE,
   imageLabel,
   MAX_IMAGE_BYTES,
   photoSlotOf,
@@ -176,7 +177,7 @@ export function NewProductImages({
                   </>
                 )}
               </p>
-              <p className="text-caption text-ink-3">JPEG, PNG or WebP, up to 10 MB each.</p>
+              <p className="text-caption text-ink-3">{IMAGE_FILES_LINE}</p>
             </div>
             {extras.length ? (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="More photos chosen" data-testid="new-images">
@@ -191,7 +192,7 @@ export function NewProductImages({
 
       <p className="flex items-start gap-1.5 text-caption text-ink-3">
         <Icon name="info" size={14} className="mt-[calc((1lh-14px)/2)] shrink-0" />
-        JPEG, PNG or WebP, up to 10 MB each, checked against Amazon and Flipkart rules. Photos are not kept in the draft: if you leave before saving, add them again.
+        {IMAGE_FILES_LINE}, checked against Amazon and Flipkart rules. Photos are not kept in the draft: if you leave before saving, add them again.
       </p>
     </div>
   )

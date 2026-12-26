@@ -29,6 +29,7 @@ import {
   checkRows,
   formatBytes,
   IMAGE_CONTENT_TYPES,
+  IMAGE_FILES_LINE,
   imageIdFromKey,
   imageLabel,
   marketplaceReports,
@@ -775,7 +776,7 @@ function Dropzone({
             ? colours && colour !== ALL_COLOURS
               ? `A new main image replaces the current one for ${colourName ?? 'this colour'}.`
               : 'A new main image replaces the current one.'
-            : 'JPEG, PNG or WebP, up to 10 MB each.'}
+            : `${IMAGE_FILES_LINE}.`}
         </span>
       </div>
       <div

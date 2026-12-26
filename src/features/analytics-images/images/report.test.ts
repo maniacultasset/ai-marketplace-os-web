@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  checkImageReadable,
   checkRows,
   defaultSlot,
+  IMAGE_CONTENT_TYPES,
   imageFileName,
   imageIdFromKey,
   marketplaceReports,
@@ -44,10 +46,38 @@ describe('image keys and files', () => {
 
   it('validates type and size like the backend', () => {
     expect(validateImageFile({ type: 'image/png', size: 100 })).toBeNull()
-    expect(validateImageFile({ type: 'image/gif', size: 100 })).toMatch(/JPEG, PNG or WebP/)
+    expect(validateImageFile({ type: 'image/gif', size: 100 })).toMatch(/JPG or PNG/)
     expect(validateImageFile({ type: 'image/jpeg', size: 0 })).toMatch(/empty/)
-    expect(validateImageFile({ type: 'image/webp', size: 10_485_761 })).toMatch(/10 MB/)
-    expect(validateImageFile({ type: 'image/webp', size: 10_485_760 })).toBeNull()
+    expect(validateImageFile({ type: 'image/png', size: 10_485_761 })).toMatch(/10 MB/)
+    expect(validateImageFile({ type: 'image/png', size: 10_485_760 })).toBeNull()
+  })
+
+  it('refuses a WebP photo at once, because the photo check cannot read one', () => {
+    expect(IMAGE_CONTENT_TYPES).toEqual(['image/jpeg', 'image/png'])
+    expect(validateImageFile({ type: 'image/webp', size: 100 })).toBe('WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.')
+  })
+
+  describe('the size in pixels', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    const read = (width: number, height: number) => {
+      vi.stubGlobal('createImageBitmap', () => Promise.resolve({ width, height, close: () => undefined }))
+      return checkImageReadable(new Blob(['x']))
+    }
+
+    it('takes a photo of exactly 40 megapixels and refuses one row more', async () => {
+      expect(await read(8000, 5000)).toBeNull()
+      expect(await read(8000, 5001)).toBe('The photo is 8,000 x 5,001 pixels, too large to check. Make it smaller, for example 3,000 pixels on the long side.')
+    })
+
+    it('refuses a long thin photo over 20,000 pixels on a side', async () => {
+      expect(await read(20_000, 100)).toBeNull()
+      expect(await read(20_001, 100)).toMatch(/too large to check/)
+    })
+
+    it('still says so when the file is not a photo', async () => {
+      vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no')))
+      expect(await checkImageReadable(new Blob(['x']))).toMatch(/not a readable image/)
+    })
   })
 
   it('a variant cannot take a size chart; first image defaults to main', () => {

@@ -14,7 +14,15 @@ export type Marketplace = Schema<'Marketplace'>
 
 /** `MAX_IMAGE_BYTES` (10 MiB) in schemas/images.py. */
 export const MAX_IMAGE_BYTES = 10_485_760
-export const IMAGE_CONTENT_TYPES: readonly ImageContentType[] = ['image/jpeg', 'image/png', 'image/webp']
+/**
+ * The files a photo may be. The API also takes WebP, but the photo check cannot read it
+ * (`DECODE_FORMATS` in services/image_checks.py), so the listing would be blocked later.
+ */
+export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const satisfies readonly ImageContentType[]
+export const IMAGE_FILES_LINE = 'JPG or PNG, up to 10 MB each'
+/** `MAX_PIXELS` and `MAX_SIDE` in services/image_checks.py: a larger photo is refused there. */
+export const MAX_IMAGE_PIXELS = 40_000_000
+export const MAX_IMAGE_SIDE = 20_000
 
 export const SLOTS: readonly ImageSlot[] = ['main', 'secondary', 'lifestyle', 'size_chart', 'packaging_label']
 
@@ -115,16 +123,17 @@ export function isImageContentType(t: string): t is ImageContentType {
 
 /** A plain sentence for a file the API would refuse, or null when it may be sent. */
 export function validateImageFile(f: { size: number; type: string }): string | null {
-  if (!isImageContentType(f.type)) return 'This file type is not supported. Use a JPEG, PNG or WebP image.'
+  if (f.type === 'image/webp') return 'WebP photos cannot be checked. Save the photo as JPG or PNG and add it again.'
+  if (!isImageContentType(f.type)) return 'This file type is not supported. Use a JPG or PNG photo.'
   if (f.size === 0) return 'The file is empty. Choose the image again.'
   if (f.size > MAX_IMAGE_BYTES) return 'The image is over 10 MB. Use a smaller one.'
   return null
 }
 
-export const UNREADABLE_IMAGE = 'This file is not a readable image. Choose a JPEG, PNG or WebP photo.'
+export const UNREADABLE_IMAGE = 'This file is not a readable image. Choose a JPG or PNG photo.'
 
 /**
- * Whether the browser can decode the file: a text file named .jpg passes the type check (the type
+ * Whether the browser can decode the file and the photo is small enough for the server's check: a text file named .jpg passes the type check (the type
  * comes from the extension) but is not a photo. Null when it is readable, or when this browser
  * cannot tell (no createImageBitmap, as in tests): the server check still runs.
  */
@@ -132,11 +141,19 @@ export async function checkImageReadable(file: Blob): Promise<string | null> {
   if (typeof createImageBitmap !== 'function') return null
   try {
     const bitmap = await createImageBitmap(file)
+    const { width, height } = bitmap
     bitmap.close()
-    return null
+    return tooManyPixels(width, height)
   } catch {
     return UNREADABLE_IMAGE
   }
+}
+
+/** A plain sentence for a photo with more pixels than the server's check reads, or null. */
+export function tooManyPixels(width: number, height: number): string | null {
+  if (width * height <= MAX_IMAGE_PIXELS && Math.max(width, height) <= MAX_IMAGE_SIDE) return null
+  const px = (n: number) => n.toLocaleString('en-IN')
+  return `The photo is ${px(width)} x ${px(height)} pixels, too large to check. Make it smaller, for example 3,000 pixels on the long side.`
 }
 
 export function formatBytes(n: number): string {

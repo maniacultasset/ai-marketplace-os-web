@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews, viewsById } from '@/features/products/image-views'
-import { checkImageReadable, imageIdFromKey, marketplaceReports, SLOT_LABEL, validateImageFile, type ImageSlot } from '@/features/analytics-images/images/report'
+import { checkImageReadable, IMAGE_CONTENT_TYPES, imageIdFromKey, marketplaceReports, SLOT_LABEL, validateImageFile, type ImageSlot } from '@/features/analytics-images/images/report'
 import { ALL_COLOURS, colourGroups, type ColourGroup, type ColourSource } from '@/features/analytics-images/images/colour-groups'
 import { uploadImage } from '@/features/analytics-images/images/upload'
 import { useImportHistory } from '@/features/imports/history'
@@ -432,7 +432,7 @@ function ImagesCard({ product, canUpload }: { product: ColourSource & { id: stri
         <input
           ref={input}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={IMAGE_CONTENT_TYPES.join(',')}
           multiple
           hidden
           onChange={(e) => {
@@ -465,7 +465,7 @@ function SizeChartCard({ productId, canUpload }: { productId: string; canUpload:
           <input
             ref={input}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={IMAGE_CONTENT_TYPES.join(',')}
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0]
