@@ -97,6 +97,7 @@ import { recategorizeState } from '@/features/products/recategorize'
 import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
+import { WaitingSizes } from './waiting-sizes'
 import { WaitingLine } from '@/features/listing-flow/waiting-line'
 
 const TAB_LABEL: Record<DetailTab, string> = {
@@ -508,6 +509,8 @@ function LoadedDetail({
           <span className="text-small text-ink-2">{ARCHIVED_NOTE} Unarchive it from the More menu (owners and admins).</span>
         </Banner>
       ) : null}
+
+      <WaitingSizes product={p} listed={data.listingsPending || data.listingsFailed || Object.values(data.listings).some((l) => l.status !== 'created')} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList variant="line" aria-label="Product sections">

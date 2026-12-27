@@ -405,6 +405,230 @@ describe('leaving the add form and coming back in the same tab', () => {
     expect(asksToLeave()).toBe(false)
   })
 
+  describe('left while it is saved, and opened again before that has ended', () => {
+    const SAVED = { id: 'minted', sku: 'BK-1', title: 'Blue kurta', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:01:00Z', parent_product_id: null, image_details: [] as { slot: string; role: string | null; compliance_status: string }[] }
+    let product: typeof SAVED
+    const asked = (path: string) => post.mock.calls.filter(([p]) => p === path)
+    const wrong = /photos? again|did not start|not added yet|unfinished product/i
+    const status = () => screen.getByTestId('guided-status').textContent
+    const send_ = () => screen.getByTestId<HTMLButtonElement>('guided-send')
+    /** An answer that the test gives. */
+    const held = () => {
+      let give: (v: unknown) => void = () => {}
+      const answer = new Promise((resolve) => (give = resolve))
+      return { answer, give: (v: unknown) => act(async () => give(await v)) }
+    }
+
+    beforeEach(() => {
+      product = { ...SAVED }
+      const answerGet = get.getMockImplementation()!
+      get.mockImplementation((path: string) => {
+        if (path === '/products/{product_id}') return Promise.resolve({ data: JSON.stringify(product), error: undefined, response: new Response(null, { status: 200, headers: { ETag: '"1"' } }) })
+        if (path === '/products') return reply({ data: [], page: { has_more: false, next_cursor: null } })
+        if (path === '/listings') return reply({ data: [], page: { has_more: false, next_cursor: null } })
+        return answerGet(path)
+      })
+      post.mockImplementation((path: string) => {
+        if (path === '/products') return reply(product, 201)
+        if (path === '/listings/generate') return reply({ job_id: 'g1', listing_id: 'l1', poll_url: '/x', status: 'queued', estimated_duration_seconds: 30, waiting_for_slot: false }, 202)
+        return never()
+      })
+      send.mockImplementation(({ slot, role }: { slot: string; role: string | null }) => {
+        product.image_details = [...product.image_details, { slot, role, compliance_status: 'passed' }]
+        return Promise.resolve({})
+      })
+    })
+    /** Three photos chosen, and the last screen open. */
+    const ready = async () => {
+      keepDraft(JEANS)
+      const first = open()
+      await add('Front', 'front.jpg')
+      await add('Back', 'back.jpg')
+      await press('more-photos-toggle')
+      await userEvent.upload(screen.getByLabelText('Photo files'), jpg('one.jpg'))
+      await waitFor(() => expect(more()).toHaveLength(1))
+      first()
+      return open('check')
+    }
+
+    it.each([
+      ['the last screen', 'check' as const],
+      ['the first screen, as from the menu', undefined],
+    ])('photos on their way: it shows how far they are, asks for none, and ends with the listing (opened on %s)', async (_where, step) => {
+      const leave = await ready()
+      const back_ = held()
+      send.mockImplementationOnce(() => back_.answer)
+      await press('guided-send')
+      await waitFor(() => expect(status()).toBe('Saved. Uploading photos 1/2…'))
+      leave()
+      open(step)
+      expect(title()).toBe('Check and finish')
+      expect(status()).toBe('Saved. Uploading photos 1/2…')
+      expect(document.body.textContent).not.toMatch(wrong)
+      expect([send_().disabled, send_().textContent]).toEqual([true, 'Write my listing'])
+      // Nothing changes by waiting.
+      await new Promise((r) => setTimeout(r, 300))
+      expect(document.body.textContent).not.toMatch(wrong)
+      expect(readUnfinished('t1')!.photos.map((p) => p.name)).toEqual(['back.jpg', 'one.jpg'])
+      await back_.give({})
+      await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
+      expect(document.body.textContent).not.toMatch(wrong)
+      expect(send_().textContent).toBe('See it')
+      expect(document.activeElement?.tagName).toBe('H1')
+      expect(send.mock.calls.map(([i]) => i.file.name)).toEqual(['back.jpg', 'one.jpg'])
+      expect([asked('/products').length, asked('/listings/generate').length]).toEqual([1, 1])
+      expect(readUnfinished('t1')).toBeNull()
+      // The next product starts with nothing of this one.
+      await press('start-new-product')
+      expect(title()).toBe('Add your photos')
+      expect(preview('front')).toBeNull()
+      expect(urls.size).toBe(0)
+      expect(localStorage.getItem('la.guided-draft.t1')).toBeNull()
+    })
+
+    it('photos being checked: it never says that writing did not start', async () => {
+      const leave = await ready()
+      const read = held()
+      const answerGet = get.getMockImplementation()!
+      get.mockImplementation((path: string) => (path === '/products/{product_id}' ? read.answer : answerGet(path)))
+      await press('guided-send')
+      await waitFor(() => expect(status()).toBe('Saved. Checking photos…'))
+      leave()
+      open()
+      expect(status()).toBe('Saved. Checking photos…')
+      expect(document.body.textContent).not.toMatch(wrong)
+      get.mockImplementation(answerGet)
+      await read.give(answerGet('/products/{product_id}'))
+      await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
+      expect(asked('/listings/generate')).toHaveLength(1)
+    })
+
+    it('the product itself is being made: its draft is not offered as if nothing was saved', async () => {
+      const leave = await ready()
+      const made = held()
+      const answerPost = post.getMockImplementation()!
+      post.mockImplementation((path: string) => (path === '/products' ? made.answer : answerPost(path)))
+      await press('guided-save-only')
+      await waitFor(() => expect(asked('/products')).toHaveLength(1))
+      leave()
+      open()
+      expect(status()).toBe('Saving product…')
+      expect(title()).toBe('Check and finish')
+      expect(screen.getByTestId('check-rows').textContent).toContain('Blue kurta')
+      expect(document.body.textContent).not.toMatch(wrong)
+      await made.give(reply(product, 201))
+      await waitFor(() => expect(title()).toBe('Your product is saved'))
+      expect(screen.getByTestId('saved-status').textContent).toContain('No listing is written yet.')
+      expect(send_().textContent).toBe('Write my listing')
+      expect([asked('/products').length, asked('/listings/generate').length, send.mock.calls.length]).toEqual([1, 0, 2])
+      // The saved answers never come back as a draft.
+      cleanup()
+      expect(localStorage.getItem('la.guided-draft.t1')).toBeNull()
+    })
+
+    it('the product is refused meanwhile: the reason shows, and the answers and photos are all there', async () => {
+      const leave = await ready()
+      const made = held()
+      const answerPost = post.getMockImplementation()!
+      post.mockImplementation((path: string) => (path === '/products' ? made.answer : answerPost(path)))
+      await press('guided-send')
+      await waitFor(() => expect(asked('/products')).toHaveLength(1))
+      leave()
+      open()
+      await made.give(reply({ error: { type: 'VALIDATION_FAILED', status: 422, message: 'x', details: [{ loc: ['body', 'title'], msg: 'This name can’t be used.', type: 'value_error' }] } }, 422))
+      await waitFor(() => expect(title()).toBe('What is it?'))
+      expect(document.body.textContent).toContain('This name can’t be used.')
+      expect(nameBox().value).toBe('Blue kurta')
+      expect(screen.queryByTestId('unfinished-draft')).toBeNull()
+      post.mockImplementation(answerPost)
+      await userEvent.type(nameBox(), ' two')
+      await next()
+      await press('guided-send')
+      await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
+      expect(asked('/products').at(-1)![1].body.title).toBe('Blue kurta two')
+      expect(send.mock.calls.map(([i]) => i.file.name)).toEqual(['back.jpg', 'one.jpg'])
+    })
+
+    it('a photo fails meanwhile: it is still here, and Try again sends it without choosing it again', async () => {
+      const leave = await ready()
+      const back_ = held()
+      const sendNow = send.getMockImplementation()!
+      send.mockImplementationOnce(() => back_.answer.then(() => Promise.reject(new TypeError('Failed to fetch'))))
+      await press('guided-save-only')
+      await waitFor(() => expect(status()).toBe('Saved. Uploading photos 1/2…'))
+      leave()
+      open()
+      await back_.give({})
+      await waitFor(() => expect(title()).toBe('Your product is saved'))
+      expect(screen.getByTestId('saved-status').textContent).toContain('This photo is not added yet: Back.')
+      expect(document.body.textContent).not.toMatch(/again: Back/)
+      expect(send_().textContent).toBe('Write my listing')
+      send.mockImplementation(sendNow)
+      await press('guided-send')
+      await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
+      expect(send.mock.calls.map(([i]) => i.file.name)).toEqual(['back.jpg', 'one.jpg', 'back.jpg'])
+      expect(asked('/products')).toHaveLength(1)
+    })
+
+    it('a photo sent on its own after the save counts too: left meanwhile, it is not asked for again', async () => {
+      const leave = await ready()
+      const sendNow = send.getMockImplementation()!
+      send.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await press('guided-save-only')
+      await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('These photos are not added yet: Back, one.jpg.'))
+      await userEvent.click(screen.getByRole('button', { name: 'Go to photos' }))
+      const one = held()
+      send.mockImplementationOnce((i) => one.answer.then(() => sendNow(i)))
+      await userEvent.click(within(more()[0]!).getByRole('button', { name: /try again|retry/i }))
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+      leave()
+      open()
+      expect(status()).toBe('Saved. Uploading photos 1/1…')
+      expect(document.body.textContent).not.toMatch(/again: |did not start/)
+      await one.give({})
+      await waitFor(() => expect(title()).toBe('Your product is saved'))
+      // The other one failed before, and its file is still here.
+      expect(screen.getByTestId('saved-status').textContent).toContain('This photo is not added yet: Back.')
+      expect(document.body.textContent).not.toMatch(/again: |one\.jpg/)
+      expect(readUnfinished('t1')!.photos.map((p) => p.name)).toEqual(['back.jpg'])
+    })
+
+    it('a photo sent on its own that ends while the form is closed is not named any more', async () => {
+      const leave = await ready()
+      const sendNow = send.getMockImplementation()!
+      send.mockResolvedValueOnce({}).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await press('guided-save-only')
+      await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('This photo is not added yet: one.jpg.'))
+      await userEvent.click(screen.getByRole('button', { name: 'Go to photos' }))
+      const one = held()
+      send.mockImplementationOnce((i) => one.answer.then(() => sendNow(i)))
+      await userEvent.click(within(more()[0]!).getByRole('button', { name: /try again|retry/i }))
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+      leave()
+      await one.give({})
+      await waitFor(() => expect(readUnfinished('t1')).toBeNull())
+      open()
+      expect(title()).toBe('Add your photos')
+    })
+
+    it('left again while waiting: nothing is lost or sent twice', async () => {
+      const leave = await ready()
+      const back_ = held()
+      send.mockImplementationOnce(() => back_.answer)
+      await press('guided-save-only')
+      await waitFor(() => expect(status()).toBe('Saved. Uploading photos 1/2…'))
+      leave()
+      open()()
+      await back_.give({})
+      await waitFor(() => expect(readUnfinished('t1')).toBeNull())
+      expect(send.mock.calls.map(([i]) => i.file.name)).toEqual(['back.jpg', 'one.jpg'])
+      await waitFor(() => expect(urls.size).toBe(0))
+      open()
+      expect(title()).toBe('Add your photos')
+      expect(document.body.textContent).not.toMatch(wrong)
+    })
+  })
+
   it('photos another tab added to the same product are named, not forgotten', async () => {
     const leave = open()
     await add('Front', 'front.jpg')

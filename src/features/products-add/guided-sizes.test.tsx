@@ -525,6 +525,21 @@ describe('nothing is lost, doubled or paid twice', () => {
     expect(readUnfinished('t1')?.writes).toHaveLength(1)
   })
 
+  it('left while the sizes are added and opened again: it waits for them here, then the listing is asked for', async () => {
+    working = false
+    jeansSaved()
+    await userEvent.click(send())
+    await waitFor(() => expect(screen.getByTestId('guided-status').textContent).toBe('Saved. Adding 4 sizes…'))
+    cleanup()
+    open()
+    expect(screen.getByTestId('guided-status').textContent).toBe('Saved. Adding 4 sizes…')
+    expect(document.body.textContent).not.toMatch(/not added|did not start/)
+    work()
+    await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'), { timeout: 4000 })
+    expect(story).toEqual(['product saved', 'sizes sent', 'sizes added: 30 32 34 36', 'listing asked'])
+    expect(readUnfinished('t1')).toBeNull()
+  })
+
   it('two marketplaces: one press, one file, one listing for each', async () => {
     keepDraft({ ...JEANS, sizes: ticked('30', '32') })
     open('check', ['amazon', 'flipkart'])
@@ -551,6 +566,84 @@ describe('nothing is lost, doubled or paid twice', () => {
     expect(uploads[0]!.text).toContain('KS-1-S,KS-1,Blue jeans,tshirts,,S')
     // Not asked for, so not written and not paid.
     expect(sent('/listings/generate')).toHaveLength(0)
+  })
+
+  /** Kuinn may suggest a type, as on the real catalog. */
+  const suggesting = () => {
+    const answerGet = get.getMockImplementation()!
+    get.mockImplementation((path, init) => (path === '/catalog/categories' ? ok({ suggest_enabled: true, items: [{ category: 'tshirts', label: 'T-shirts', group: 'topwear', enabled: true, availability: 'available', marketplaces: [] }] }) : answerGet(path, init)))
+  }
+
+  it('no type yet, and the message followed word for word: the sizes are on the product before the listing', async () => {
+    suggesting()
+    keepDraft({ ...JEANS, category: '', kuinnSuggests: true, sizes: ticked('M', 'L') })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('2 sizes wait for a type: M and L. Choose the type on the product page, then come back here to add them.'))
+    expect(said()).toContain('Kuinn is suggesting a type.')
+    // Asking for the listing first would leave the sizes out.
+    expect(said()).not.toMatch(/ask for the listing/i)
+    await userEvent.click(send())
+    expect(s.navigate).toHaveBeenCalledWith({ to: '/products/$productId', params: { productId: 'p1' } })
+    // Chosen on the product page. Then back here, in the same tab.
+    rows[0]!.category = 'tshirts'
+    cleanup()
+    open()
+    await waitFor(() => expect(said()).toContain('2 sizes are not added yet: M and L.'))
+    expect(screen.getByTestId('check-rows').textContent).not.toContain('Not chosen yet')
+    expect(send().textContent).toBe('Add the sizes')
+    await userEvent.click(send())
+    await waitFor(() => expect(send().textContent).toBe('Write my listing'))
+    expect(document.body.textContent).not.toMatch(/once the product has a type|left out/)
+    expect(sent('/listings/generate')).toHaveLength(0)
+    await userEvent.click(send())
+    await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
+    expect(story).toEqual(['product saved', 'sizes sent', 'sizes added: M L', 'listing asked'])
+    expect(readUnfinished('t1')).toBeNull()
+  })
+
+  it('no type yet and no sizes: the listing is still asked for on the product page', async () => {
+    suggesting()
+    keepDraft({ ...JEANS, category: '', kuinnSuggests: true })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('Kuinn is suggesting a type. Choose it on the product page, then ask for the listing.'))
+  })
+
+  it('the type is chosen in another tab: this one sees it when the person comes back to it', async () => {
+    keepDraft({ ...JEANS, category: '', notListed: true, sizes: ticked('S', 'M') })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('2 sizes wait for a type: S and M.'))
+    rows[0]!.category = 'tshirts'
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(send().textContent).toBe('Add the sizes'))
+    expect(sent('/products/bulk')).toHaveLength(0)
+  })
+
+  it('the type is chosen and the listing asked for on the product page: the sizes are left out, and no second listing is offered', async () => {
+    keepDraft({ ...JEANS, category: '', notListed: true, sizes: ticked('S', 'M') })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('2 sizes wait for a type'))
+    rows[0]!.category = 'tshirts'
+    listings = [{ marketplace: 'amazon', status: 'generating', product_id: 'p1' }]
+    cleanup()
+    open()
+    await waitFor(() => expect(said()).toContain('Sizes S and M were left out.'))
+    expect(screen.getByTestId('check-rows').textContent).not.toContain('Not chosen yet')
+    expect(send().textContent).toBe('See it')
+  })
+
+  it('a type without sizes is chosen: the sizes are not sent, and the listing can be asked for', async () => {
+    keepDraft({ ...JEANS, category: '', notListed: true, sizes: ticked('S', 'M') })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('2 sizes wait for a type'))
+    rows[0]!.category = 'home_decor_lamps'
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(send().textContent).toBe('Write my listing'))
+    expect(said()).not.toMatch(/size/i)
   })
 
   it('"Save, write later" saves the sizes too and asks for no listing (I11)', async () => {

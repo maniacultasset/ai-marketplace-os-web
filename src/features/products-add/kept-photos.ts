@@ -153,6 +153,8 @@ interface PhotosFrom {
   draft: DraftPhotos | null
   /** Instead of a draft: the photos that a product saved on an earlier visit still misses. */
   savedWithout?: readonly PhotoRef[]
+  /** The photos of a save that is running, or has just ended, in this tab (./running-save.ts). */
+  held?: KeptPhotos
 }
 
 /** The photos of this brand's draft: the ones chosen earlier in this tab, or a new empty set. */
@@ -188,7 +190,7 @@ subscribeSession(() => {
 
 /** The photos of the draft the form opened with (`draft`), live. */
 export function useKeptPhotos(from: PhotosFrom) {
-  const [photos] = useState(() => openPhotos(from))
+  const [photos] = useState(() => from.held ?? openPhotos(from))
   const { images, lost } = useSyncExternalStore(photos.subscribe, photos.read)
   useEffect(() => photos.show(), [photos])
   return { photos, images, lost }

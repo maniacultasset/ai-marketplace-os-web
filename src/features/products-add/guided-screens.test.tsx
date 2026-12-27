@@ -691,6 +691,35 @@ describe('Check and finish', () => {
     expect(send).not.toContain('MRP')
   })
 
+  it('two marketplaces: says which of them asks for what, each thing once', async () => {
+    requirements = req({ amazon: ['mrp', 'gender', 'identifier'], flipkart: ['mrp', 'hsn_code'] } as never)
+    keep({ ...KEPT, mrp: '', sellingPrice: '799', country: 'IN', hsn: '' })
+    open({ step: 'check', listOn: ['amazon', 'flipkart'] })
+    const groups = () => [...needed().querySelectorAll('section')].slice(1).map((x) => [x.querySelector('h2')!.textContent, [...x.querySelectorAll('li')].map((l) => l.textContent)] as const)
+    await waitFor(() => expect(groups()).toHaveLength(3))
+    const [both, amazon, flipkart] = groups()
+    expect(both![0]).toBe('Needed before it goes to Amazon and Flipkart')
+    expect(both![1]).toContain('MRP')
+    expect(amazon).toEqual(['Only for Amazon', ['Who is it for', 'Style', 'Barcode', 'Box size', 'Packed weight']])
+    expect(flipkart).toEqual(['Only for Flipkart', ['Tax code']])
+    const all = groups().flatMap(([, items]) => items)
+    expect(new Set(all).size).toBe(all.length)
+    // One marketplace: one list, under its name.
+    await userEvent.click(screen.getByRole('button', { name: 'Change marketplaces' }))
+    await userEvent.click(within(screen.getByTestId('writes-for')).getByRole('checkbox', { name: /Flipkart/ }))
+    expect(groups().map(([title]) => title)).toEqual(['Needed before it goes to Amazon'])
+    expect(needed().textContent).not.toContain('Tax code')
+  })
+
+  it('two marketplaces and nothing that both need: each has its own title', async () => {
+    requirements = req({ flipkart: ['hsn_code'] } as never)
+    keep({ ...FULL, hsn: '', barcode: { ...emptyGuided().barcode } })
+    open({ step: 'check', listOn: ['amazon', 'flipkart'] })
+    await waitFor(() => expect(needed().textContent).toContain('Tax code'))
+    const titles = [...needed().querySelectorAll('h2')].map((h) => h.textContent)
+    expect(titles.filter((t) => /Amazon|Flipkart/.test(t!))).toEqual(['Needed before it goes to Amazon', 'Needed before it goes to Flipkart'])
+  })
+
   it('opens the screen, and the line, of what is needed, and comes back', async () => {
     keep(KEPT)
     open({ step: 'check' })

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { forgetPage } from '@/test/forget-page'
 import { writeDraft } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
@@ -59,7 +60,11 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 const KEPT: Partial<GuidedValues> = { title: 'Blue tee', sku: 'T-1', category: 'tshirts', gender: 'women', pkg: { ...emptyGuided().pkg, length: '30', breadth: '25', height: '4', weight: '650' } }
 function open(step: StepId, photosFirst = true) {

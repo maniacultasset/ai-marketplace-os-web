@@ -5,6 +5,8 @@ import { GENDER_LABEL } from '@/features/products/audience'
 import { compositionValue, formatMoney, normalizeMoney, partyPlace } from '@/features/products/intake-model'
 import { attributeKeyOf } from '@/features/products/schema'
 import { countryName, type PackageDraft } from '@/features/products/seller-fields'
+import { marketplaceNames } from '@/features/products/needs'
+import type { Marketplace } from './catalog-model'
 import { barcodeOf, sizesOf } from './sizes-model'
 import { detailLabel, type GuidedValues, type NeededKey, type StillNeeded } from './guided-model'
 import { layoutOf, stepOf, stepsFor, type GroupId, type StepFacts, type StepId } from './guided-steps'
@@ -15,6 +17,11 @@ export interface CheckRow {
   step: StepId
   /** The closed line to open there. */
   group?: GroupId
+}
+
+/** Something the listing needs before it is sent, and which of the chosen marketplaces need it. */
+export interface SendRow extends CheckRow {
+  by: Marketplace[]
 }
 
 const some = (...parts: (string | null | undefined | false)[]) => parts.map((p) => (p || '').trim()).filter(Boolean)
@@ -94,7 +101,7 @@ const KEY: Partial<Record<NeededKey, string>> = {
  * What is still needed, in two groups: the needed photos and the size chart hold back the approval, the
  * rest is needed before the listing is sent. `lacks`: ticked sizes that the needed size chart has no row for.
  */
-export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewGap[], facts: StepFacts, lacks: readonly string[] = []): { approve: CheckRow[]; send: CheckRow[] } {
+export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewGap[], facts: StepFacts, lacks: readonly string[] = []): { approve: CheckRow[]; send: SendRow[] } {
   const row = (label: string, key: string): CheckRow => {
     const step = stepOf(key, facts)
     const group = layoutOf(step, facts).groups.find((g) => g.keys.includes(key))?.id
@@ -110,7 +117,16 @@ export function neededRows(missing: readonly StillNeeded[], gaps: readonly ViewG
     if (m.key === 'size_chart' && !has('size_chart')) approve.push(row('Size chart', 'size_chart'))
   }
   if (lacks.length) approve.push(row(`Size chart for ${sizeList(lacks)}`, 'size_chart'))
-  const send = missing.filter((m) => m.key !== 'front_photo' && m.key !== 'size_chart').map((m) => row(LABEL[m.key] ?? m.label, KEY[m.key] ?? m.key))
+  const send = missing.filter((m) => m.key !== 'front_photo' && m.key !== 'size_chart').map((m) => ({ ...row(LABEL[m.key] ?? m.label, KEY[m.key] ?? m.key), by: m.by }))
   const at = (r: CheckRow) => stepsFor(facts).indexOf(r.step)
   return { approve, send: [...send].sort((a, b) => at(a) - at(b)) }
+}
+
+/** What is needed before the listing is sent, each thing once: first what every chosen marketplace needs, then what only one does. */
+export function sendGroups(send: readonly SendRow[], listOn: readonly Marketplace[]): { title: string; rows: SendRow[] }[] {
+  const forAll = (r: SendRow) => listOn.every((m) => r.by.includes(m))
+  const before = (to: readonly Marketplace[]) => `Needed before it goes to ${marketplaceNames(to) || 'a marketplace'}`
+  const shared = send.filter(forAll)
+  const rest = send.filter((r) => !forAll(r))
+  return [{ title: before(listOn), rows: shared }, ...listOn.map((m) => ({ title: shared.length ? `Only for ${marketplaceNames([m])}` : before([m]), rows: rest.filter((r) => r.by.includes(m)) }))].filter((g) => g.rows.length)
 }

@@ -26,6 +26,7 @@ export const PHOTO_READY_LIMIT_MS = 20_000
 export const PHOTO_SEND_LIMIT_MS = 120_000
 
 export type SendProgress = (done: number, total: number) => void
+export type SendAlone = (work: (onProgress?: SendProgress) => Promise<number>) => Promise<unknown>
 
 /** Resolves when `work` settles or the time is up, whichever is first. */
 async function within(work: Promise<unknown>, ms: number): Promise<void> {
@@ -58,6 +59,10 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   const productId = useRef<string | null>(null)
   /** Picks are read one after the other, so the last one chosen for a tile is the one that stays. */
   const picks = useRef<Promise<void>>(Promise.resolve())
+
+  /** How a photo goes to the saved product on its own (added again, or its Try again). ./use-guided-save.ts notes it as a save. */
+  const alone = useRef<SendAlone>((work) => work())
+  const sendAlone = (id: string, list: readonly PendingImage[]) => void alone.current((onProgress) => send(id, list, onProgress))
 
   const stageOf = (localId: string) => current().find((i) => i.localId === localId)?.stage.kind
 
@@ -116,7 +121,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
         const added = good.map((f) => newPendingImage(f, place.slot, place.role))
         kept.update((l) => placePending(l, added).next)
         // Already saved: they go straight to the product.
-        if (productId.current) void send(productId.current, added)
+        if (productId.current) sendAlone(productId.current, added)
         // The form closed meanwhile: it waits, and goes up after the save like the others.
         else if (kept.isShown()) for (const a of added) if (a.slot === 'main') stage(a)
       })
@@ -135,7 +140,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   const retry = (localId: string) => {
     const img = current().find((i) => i.localId === localId)
     if (!img) return
-    if (productId.current) void send(productId.current, [img])
+    if (productId.current) sendAlone(productId.current, [img])
     else if (img.slot === 'main') stage(img)
     else patch(localId, { stage: { kind: 'queued' } })
   }
@@ -180,7 +185,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), onProgress)
   }
 
-  return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join }
+  return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join, alone }
 }
 
 export type GuidedPhotos = ReturnType<typeof useGuidedPhotos>

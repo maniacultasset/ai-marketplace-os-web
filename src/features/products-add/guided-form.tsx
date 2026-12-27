@@ -8,7 +8,8 @@
  * so leaving the form and coming back loses nothing (a reload loses them: the browser asks first, and the
  * form then names the ones to add again); ./use-guided-save.ts makes the product once, sends its photos and,
  * on the button that writes, asks for the listings. Once the product exists its answers are locked, and
- * ./saved-status.tsx says what is left.
+ * ./saved-status.tsx says what is left. A save goes on when the form is left, and a form opened meanwhile
+ * shows that save until it ends (./running-save.ts).
  *
  * Moving on: Next always works. A screen also moves on by itself, after a short pause that any key or tap
  * stops (./use-move-on.ts), when the person finishes its last open question by choosing or with Enter or
@@ -72,6 +73,7 @@ import { leftToDo } from './left-to-do'
 import { serializeListOn, useConnectedMarketplaces } from './list-on'
 import { NewProductImages } from './new-images'
 import { filledViews, photoRef, refName } from './new-images-model'
+import { savingNow, type RunningSave, type SaveEnd } from './running-save'
 import { SavedStatus } from './saved-status'
 import { CheckStep } from './steps/check-step'
 import { LabelStep } from './steps/label-step'
@@ -85,7 +87,7 @@ import { useDraftTab } from './use-draft-tab'
 import type { SkuCheck } from './sku-field'
 import { useGuidedDraft } from './use-guided-draft'
 import { useGuidedPhotos } from './use-guided-photos'
-import { phaseText, useGuidedSave } from './use-guided-save'
+import { phaseText, useGuidedSave, type SaveOutcome } from './use-guided-save'
 import { useMakeSku } from './use-make-sku'
 import { QUIET_MS, useLatePress } from './use-late-press'
 import { finishesHere, useMoveOn } from './use-move-on'
@@ -113,6 +115,10 @@ export function GuidedForm(props: GuidedFormProps) {
 
 function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps & { tenantId: string }) {
   const { tab, take } = useDraftTab(tenantId)
+  const { userId } = useSession()
+  /** A save from before this visit that still runs: it is followed first, then the form opens with its end. */
+  const [before] = useState(() => savingNow(tenantId, userId))
+  const [earlier, setEarlier] = useState<{ follow: RunningSave | null; end: SaveEnd | null }>({ follow: before, end: null })
   /** Raised to open the form again from what the browser keeps: another product, or the draft of the tab before. */
   const [round, setRound] = useState(0)
   const [ownStep, setOwnStep] = useState<string | undefined>(step)
@@ -121,7 +127,18 @@ function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps &
   /** The screen the last product ended on: it is not a wish for the new form, until the address moves on. */
   const [old, setOld] = useState<string | null>(null)
   if (old !== null && old !== address) setOld(null)
+  useEffect(
+    () =>
+      before?.wait((end) => {
+        setEarlier({ follow: null, end })
+        setRound((n) => n + 1)
+      }),
+    [before],
+  )
+  // Between the two its photos have no form that shows them.
+  useEffect(() => before?.photos.show(), [before])
   const again = () => {
+    setEarlier({ follow: null, end: null })
     setOld(address ?? null)
     goTo(null, { replace: true })
     setRound((n) => n + 1)
@@ -131,6 +148,7 @@ function BrandGuidedForm({ tenantId, step, onStep, ...props }: GuidedFormProps &
     <GuidedFields
       key={round}
       {...props}
+      {...earlier}
       asked={old !== null && old === address ? undefined : address}
       onStep={goTo}
       tenantId={tenantId}
@@ -159,6 +177,8 @@ type FocusOn = 'title' | 'wrong'
 function GuidedFields({
   tenantId,
   mine,
+  follow,
+  end,
   onUseHere,
   onStartAgain,
   offerDraft,
@@ -172,6 +192,10 @@ function GuidedFields({
   tenantId: string
   /** This tab keeps the draft; another tab has it open otherwise. */
   mine: boolean
+  /** A save that was started before this form opened and still runs: the form shows it and waits. */
+  follow: RunningSave | null
+  /** The save that was followed has just ended. */
+  end: SaveEnd | null
   /** Keep the draft in this tab from now on. `typed`: something was changed here, and stays. */
   onUseHere: (typed: boolean) => void
   /** Open the form again from what the browser keeps. The photos of this one are let go before (`photos.kept.drop`). */
@@ -185,9 +209,10 @@ function GuidedFields({
   const can = useCan()
   const aiPaused = useAiPaused()
   // Another tab that keeps the draft also finishes its save: here only the draft is shown.
-  const [restored] = useState(() => (mine ? readUnfinished(tenantId) : null))
-  const [initial] = useState(() => (restored ? null : readDraft(tenantId)))
-  const [firstValues] = useState(() => restored?.values ?? initial?.values ?? emptyGuided())
+  // The note of a save that still runs says too little: nothing starts from it (`follow`).
+  const [restored] = useState(() => end?.saved ?? (mine && !follow ? readUnfinished(tenantId) : null))
+  const [initial] = useState(() => (restored || follow ? null : readDraft(tenantId)))
+  const [firstValues] = useState(() => follow?.values ?? restored?.values ?? initial?.values ?? emptyGuided())
   const [rawValues, setValues] = useState<GuidedValues>(firstValues)
   // The categories and the classifier switch from the backend (client feedback 11 Nov); the
   // product-detail read stays as the fallback for the switch (SI14).
@@ -200,13 +225,13 @@ function GuidedFields({
   // The seller's own words replace "My category isn’t here" and its request box, also in a draft kept
   // from before they were offered: its category is asked for again.
   const ownWordsOn = offersOwnWords(catalogItems)
-  const values = useMemo(() => {
+  const typed = useMemo(() => {
     const kuinnSuggests = rawValues.kuinnSuggests && suggestOn
     const notListed = rawValues.notListed && !ownWordsOn
     return kuinnSuggests === rawValues.kuinnSuggests && notListed === rawValues.notListed ? rawValues : { ...rawValues, kuinnSuggests, notListed }
   }, [rawValues, suggestOn, ownWordsOn])
   /** Errors from the last save attempt's API response, cleared per field as it is edited. */
-  const [serverErrors, setServerErrors] = useState<GuidedErrors>({})
+  const [serverErrors, setServerErrors] = useState<GuidedErrors>(end?.said.errors ?? {})
   /** Fields the person has left (blurred): their client errors show from then on. */
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set())
   /** Save attempts: after the first, every client error shows and re-checks on each change. */
@@ -238,7 +263,7 @@ function GuidedFields({
   /* ----------------------------------------------------------------------------- Images */
 
   const { userId } = useSession()
-  const photos = useGuidedPhotos({ tenantId, userId, draft: initial, savedWithout: restored?.photos })
+  const photos = useGuidedPhotos({ tenantId, userId, draft: initial, savedWithout: restored?.photos, held: follow?.photos ?? (end?.saved ? end.photos : undefined) })
   /** `lost`: chosen before a reload. The files are gone, so they are asked for again by name. */
   const { images, lost } = photos
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
@@ -264,12 +289,12 @@ function GuidedFields({
   /* --------------------------------------------------------------------- Draft and save */
 
   // A save from an earlier visit has no draft: its answers are saved, and another product's draft stays as it is.
-  // The answers as typed: `values` leaves "Let Kuinn suggest" out while its switch is still being read.
-  const draft = useGuidedDraft({ tenantId, initial, values: rawValues, photos: photos.kept, names: [...lost, ...images.map(photoRef)], mine: mine && !restored })
+  // The answers as typed: `typed` leaves "Let Kuinn suggest" out while its switch is still being read.
+  const draft = useGuidedDraft({ tenantId, initial, values: rawValues, photos: photos.kept, names: [...lost, ...images.map(photoRef)], mine: mine && !restored && !follow })
   const mayWrite = can('listing:generate') && !aiPaused
   const save = useGuidedSave({
     tenantId,
-    values,
+    values: typed,
     listable,
     listOn,
     mayWrite,
@@ -277,11 +302,15 @@ function GuidedFields({
     lost,
     draft,
     restored,
+    follow,
+    end,
     mine,
     onErrors: showErrors,
     onFinishedElsewhere: onStartAgain,
   })
   const { saved, conflict, formError, busy } = save
+  // Once saved, the product's own answers count: its type may have been chosen on its page since.
+  const values = saved?.values ?? typed
 
   // Client errors are re-checked on every change; one shows once its field was left or a save was
   // tried (react-hook-form's onTouched + reValidateMode onChange). Server errors win until edited.
@@ -351,11 +380,11 @@ function GuidedFields({
   const [skuCheck, setSkuCheck] = useState<SkuCheck | null>(null)
   const skuTaken = !saved && skuCheck?.sku === values.sku.trim() ? skuCheck.taken : undefined
   const wrong: GuidedErrors = { ...clientErrors, ...(skuTaken ? { sku: skuTaken } : {}), ...serverErrors }
-  const answers = { values: rawValues, facts, filled: filledViews(images), openGroups, brandManufacturer: ctx.brandManufacturer, errors: wrong }
-  const step = openStep(asked, { ...answers, steps, saved: !!saved })
+  const answers = { values: saved ? values : rawValues, facts, filled: filledViews(images), openGroups, brandManufacturer: ctx.brandManufacturer, errors: wrong }
+  const step = openStep(follow ? 'check' : asked, { ...answers, steps, saved: !!saved || !!follow })
   // A link to a screen that cannot open now: the address follows the one that does.
   useEffect(() => {
-    if (asked !== undefined && asked !== step) onStep(step, { replace: true })
+    if ((asked !== undefined || follow) && asked !== step) onStep(step, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per address; `onStep` only navigates.
   }, [asked, step])
   const idx = steps.indexOf(step)
@@ -460,9 +489,17 @@ function GuidedFields({
     focusOn('wrong')
   }
 
+  // The save that was followed was refused: its reasons are on their fields, on another screen.
+  useEffect(() => {
+    if (end && !end.saved) showErrors(end.said.errors)
+    else if (end) focusOn('title')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for what the form opened with.
+  }, [])
+
   /** What the last press did, said beside "is saved". */
-  const [outcome, setOutcome] = useState<string | null>(null)
-  const [wrote, setWrote] = useState(0)
+  const [last, setLast] = useState<{ kind: 'save' | 'write'; out: SaveOutcome } | null>(end?.out ? { kind: end.kind, out: end.out } : null)
+  const accepted = (out: SaveOutcome | undefined) => out?.written.filter((o) => o.kind === 'accepted').length ?? 0
+  const [wrote, setWrote] = useState(() => accepted(last?.out))
 
   const onVariants = async () => {
     const before = save.isSaved()
@@ -492,10 +529,8 @@ function GuidedFields({
     if (!save.isSaved()) setSubmitCount((n) => n + 1)
     const out = await save.saveAndWrite()
     if (!out) return
-    const ok = out.written.filter((o) => o.kind === 'accepted').length
-    setWrote((n) => n + ok)
-    // SI14: no type yet, so no writing can start. Kuinn's suggestion waits on the product page.
-    setOutcome(ok ? 'Nothing is sent until you approve.' : !out.product.category && values.kuinnSuggests ? 'Kuinn is suggesting a type. Choose it on the product page, then ask for the listing.' : noWriting)
+    setWrote((n) => n + accepted(out))
+    setLast({ kind: 'write', out })
     focusOn('title')
   }
 
@@ -504,7 +539,7 @@ function GuidedFields({
     setSubmitCount((n) => n + 1)
     const out = await save.save()
     if (!out) return
-    setOutcome('No listing is written yet.')
+    setLast({ kind: 'save', out })
     focusOn('title')
   }
 
@@ -512,11 +547,23 @@ function GuidedFields({
   const onWriteAnyway = async () => {
     const out = await save.writeAnyway()
     if (!out) return
-    const ok = out.written.filter((o) => o.kind === 'accepted').length
-    setWrote((n) => n + ok)
-    setOutcome(ok ? 'Nothing is sent until you approve.' : noWriting)
+    setWrote((n) => n + accepted(out))
+    setLast({ kind: 'write', out })
     focusOn('title')
   }
+
+  // SI14: no type yet, so no writing can start. Kuinn's suggestion waits on the product page. With sizes
+  // left the listing is not mentioned: asked for there, it would leave them out.
+  const suggesting = !!saved && !saved.product.category && values.kuinnSuggests
+  const outcome = !last
+    ? null
+    : last.kind === 'save'
+      ? 'No listing is written yet.'
+      : accepted(last.out)
+        ? 'Nothing is sent until you approve.'
+        : suggesting
+          ? `Kuinn is suggesting a type.${last.out.sizesLeft ? '' : ' Choose it on the product page, then ask for the listing.'}`
+          : noWriting
 
   const isPending = busy !== null
   const phaseLabel = save.phase ? phaseText(save.phase) : null
@@ -539,6 +586,8 @@ function GuidedFields({
   const canAsk = !!saved && !saved.asked && willWrite && !sizesLeft
   const photosFailed = images.some((i) => i.stage.kind === 'failed')
   const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed || (sizesLeft && !!saved.product.category))
+  /** Sizes that waited for a type were never sent: that is no second try. */
+  const firstSizes = sizesLeft && !saved.asked && !photosFailed && !saved.sizes!.file && !saved.sizes!.job && !saved.sizes!.reason && !Object.keys(saved.sizes!.why).length
   /** Not while the sizes may still be added: the listing would close the door on them. */
   const canWriteAnyway = sizesLeft && !saved.sizes!.job && !!saved.product.category && mayWrite && (saved.writes.length > 0 || (!saved.asked && willWrite))
   const openSaved = () => {
@@ -553,8 +602,8 @@ function GuidedFields({
   }
   const writeLabel = `Write my ${listOn.length > 1 ? 'listings' : 'listing'}`
   /** What the bar and the page show. While a save runs they stay as they were when it was pressed. */
-  const barNow = { saved: !!saved, done: !!saved && !canAsk && !canRetry, label: canRetry ? 'Try again' : canAsk || willWrite ? writeLabel : 'Save product' }
-  const [barIdle, setBarIdle] = useState(barNow)
+  const barNow = { saved: !!saved, done: !!saved && !canAsk && !canRetry, label: canRetry ? (firstSizes ? `Add the ${saved!.sizes!.left.length === 1 ? 'size' : 'sizes'}` : 'Try again') : canAsk || willWrite ? writeLabel : 'Save product' }
+  const [barIdle, setBarIdle] = useState(() => (!follow ? barNow : follow.again ? { ...barNow, done: false } : { saved: false, done: false, label: willWrite ? writeLabel : 'Save product' }))
   if (!isPending && JSON.stringify(barNow) !== JSON.stringify(barIdle)) setBarIdle(barNow)
   const bar = isPending ? barIdle : barNow
   // What a save leaves to do is kept by the tab that has the draft, so another tab saves nothing.
@@ -765,7 +814,6 @@ function GuidedFields({
         c={{
           rows: answerRows(values, { facts, photos: images.length, brandMaker: brandParty?.legal_name ?? null, typeLabel }),
           needed: neededRows(missing, gaps, facts, chartNeeded ? chartLacks(values) : []),
-          sendTo: marketplaceNames(listOn) || 'a marketplace',
           needsState: requirements.isError ? 'error' : requirements.isLoading ? 'pending' : 'ready',
           onRetryNeeds: () => void requirements.refetch(),
           allSet: card.kind === 'so_far' ? card.text : 'Everything it needs is filled in.',

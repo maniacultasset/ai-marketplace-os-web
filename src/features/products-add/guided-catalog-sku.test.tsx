@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { forgetPage } from '@/test/forget-page'
 import { emptyGuided } from './guided-model'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -80,7 +81,11 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 describe('Guided form: backend categories and the SKU check (client feedback 11 Nov)', () => {
   it('shows what each marketplace is sent for the chosen category, and offers Suggest', async () => {

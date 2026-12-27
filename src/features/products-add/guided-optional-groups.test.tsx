@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
+import { forgetPage } from '@/test/forget-page'
 import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -69,7 +70,11 @@ beforeEach(() => {
   post.mockClear()
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 describe('Guided form: closed lines', () => {
   it('start closed, say what is inside, and open with the keyboard', async () => {

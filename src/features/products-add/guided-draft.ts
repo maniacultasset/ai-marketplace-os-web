@@ -181,6 +181,12 @@ export function madeBy(product: Pick<Product, 'id' | 'sku' | 'title' | 'category
   )
 }
 
+/** The answers of a saved product, with the type it has now: one chosen on its own page counts here too. */
+export function withType(values: GuidedValues, p: Pick<Product, 'category' | 'product_type'>): GuidedValues {
+  if (!p.category || p.category === values.category) return values
+  return { ...values, category: p.category, productType: p.category === OTHER_CLOTHING ? (p.product_type ?? '') : '', kuinnSuggests: false, notListed: false }
+}
+
 /** The answers changed after that try was sent, so the saved product does not have the changes. */
 export const changedSince = (attempt: SaveAttempt, values: GuidedValues) => attempt.sent !== JSON.stringify(toProductCreate(values))
 

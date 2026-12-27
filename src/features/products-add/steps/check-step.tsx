@@ -6,15 +6,13 @@ import { useState } from 'react'
 import { MarketplaceName } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { CheckRow } from '../check-rows'
+import { sendGroups, type CheckRow, type SendRow } from '../check-rows'
 import type { Marketplace } from '../catalog-model'
 import { ListOnPicker } from '../list-on'
 
 export interface CheckFacts {
   rows: CheckRow[]
-  needed: { approve: CheckRow[]; send: CheckRow[] }
-  /** "Before it goes to Amazon". */
-  sendTo: string
+  needed: { approve: CheckRow[]; send: SendRow[] }
   /** What the type needs could not be read, or is still being read: the list may be too short. */
   needsState: 'ready' | 'pending' | 'error'
   onRetryNeeds: () => void
@@ -61,7 +59,9 @@ export function CheckStep({ c, onOpen }: { c: CheckFacts; onOpen: (row: CheckRow
           {approve.length || send.length ? (
             <div className="flex flex-col gap-4" data-testid="still-needed">
               <Needed title="Needed before you approve" rows={approve} onOpen={onOpen} />
-              <Needed title={`Needed before it goes to ${c.sendTo}`} rows={send} onOpen={onOpen} />
+              {sendGroups(send, c.listOn).map((g) => (
+                <Needed key={g.title} title={g.title} rows={g.rows} onOpen={onOpen} />
+              ))}
             </div>
           ) : c.needsState === 'ready' ? (
             <p className="text-small text-ink-2" data-testid="needs-done">

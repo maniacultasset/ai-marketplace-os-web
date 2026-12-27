@@ -9,7 +9,7 @@ export function sizesLine(s: SizesLeft, typed: boolean): string {
   const [n, names] = [s.left.length, sizeList(s.left)]
   if (s.closed) return `${n === 1 ? 'Size' : 'Sizes'} ${names} ${n === 1 ? 'was' : 'were'} left out.`
   const count = `${n} ${n === 1 ? 'size' : 'sizes'}`
-  if (!typed) return `${count} ${n === 1 ? 'waits' : 'wait'} for a type: ${names}. Choose the type on the product page.`
+  if (!typed) return `${count} ${n === 1 ? 'waits' : 'wait'} for a type: ${names}. Choose the type on the product page, then come back here to add ${n === 1 ? 'it' : 'them'}.`
   if (s.job) return `${count} ${n === 1 ? 'is' : 'are'} still being added: ${names}. You can close this page and come back.`
   const why = [...new Set([s.reason, ...s.left.map((z) => s.why[z])].filter(Boolean))]
   return [`${count} ${n === 1 ? 'is' : 'are'} not added yet: ${names}.`, ...why].join(' ')

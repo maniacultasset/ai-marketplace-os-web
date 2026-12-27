@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
+import { forgetPage } from '@/test/forget-page'
 import { emptyGuided, type GuidedValues } from './guided-model'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
@@ -107,7 +108,11 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 describe('Guided form category (SI14)', () => {
   const notSure = () => screen.getByTestId('g-not-sure')
