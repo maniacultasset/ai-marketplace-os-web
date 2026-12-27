@@ -44,4 +44,11 @@ describe('listingChip', () => {
     expect(isNotBuyable(l)).toBe(true)
     expect(isNotBuyable({ status: 'blocked', marketplace_state: 'inactive' })).toBe(false)
   })
+  it('asks the seller when an open problem is why it is not sold, never "this often clears"', () => {
+    const l = { status: 'published', marketplace_state: 'inactive', display_state: 'needs_you', needs_you_count: 1 } as const
+    expect(listingChip(l)).toEqual({ status: 'needs-you', label: 'Needs you · 1 to fix' })
+    expect(isNotBuyable(l)).toBe(false)
+    // Sent again and waiting: the old problem is not asked for a second time.
+    expect(listingChip({ ...l, marketplace_state: 'processing', marketplace: 'amazon' }).label).toBe('Waiting for Amazon')
+  })
 })

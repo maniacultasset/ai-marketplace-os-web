@@ -110,9 +110,9 @@ describe('card copy', () => {
     expect(groupMeta(kuinn)).toBe('Kuinn is fixing · 2 listings · Amazon')
     const read = [kuinn, issue('staff', true, { lane: 'staff' }), issue('seller', true, { lane: 'seller' }), issue('weak', false, { source: 'health', severity: 'warning' }), issue('hidden', false, { source: 'monitor' })]
     expect(orderGroups(read).map((g) => [g.key, groupKind(g)])).toEqual([
+      ['staff', 'blocks'],
       ['seller', 'blocks'],
       ['kuinn', 'kuinn'],
-      ['staff', 'kuinn'],
       ['hidden', 'live'],
       ['weak', 'improves'],
     ])

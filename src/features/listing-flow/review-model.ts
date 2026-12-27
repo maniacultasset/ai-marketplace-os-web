@@ -128,16 +128,26 @@ const FACT_TASKS: ReadonlySet<string> = new Set(['missing_fact', 'conflicting_fa
  * Whether the seller answered a fact question about this product after its text was written
  * (`textWrittenAt`): the text does not use that answer until the listing is generated again (backend
  * tasks.py: resuming is not automatic), so Review offers Regenerate. A version with no time is
- * never "older" (no false prompt).
+ * never "older" (no false prompt). `named`, when the server sends it, is the sections an unused
+ * answer feeds: none named means none waits (a skipped question), but the server names none for a
+ * size's own fact (`variants[...]`), so that answer still counts.
  */
 export function answeredAfter(
-  tasks: readonly Pick<Schema<'TaskOut'>, 'kind' | 'product_id' | 'answered_at'>[],
+  tasks: readonly (Pick<Schema<'TaskOut'>, 'kind' | 'product_id' | 'answered_at'> & { target_path?: string | null })[],
   productId: string,
   versionCreatedAt: string | null | undefined,
+  named?: readonly unknown[] | null,
 ): boolean {
   const since = versionCreatedAt ? Date.parse(versionCreatedAt) : NaN
   if (Number.isNaN(since)) return false
-  return tasks.some((t) => FACT_TASKS.has(t.kind) && t.product_id === productId && !!t.answered_at && Date.parse(t.answered_at) > since)
+  return tasks.some(
+    (t) =>
+      FACT_TASKS.has(t.kind) &&
+      t.product_id === productId &&
+      !!t.answered_at &&
+      Date.parse(t.answered_at) > since &&
+      (named?.length !== 0 || !!t.target_path?.startsWith('variants[')),
+  )
 }
 
 /**
@@ -226,6 +236,8 @@ export function approveOffAction(
   action: ResolutionAction | undefined,
   questions: readonly { id: string }[],
 ): ResolutionAction | null {
+  // Approved once, so only a new text goes on: also while the version is up for review.
+  if (action?.kind === 'edit_content') return action
   if (status !== 'blocked' && status !== 'failed') return null
   if (action && action.kind !== 'none') return action
   return questions[0] ? { kind: 'answer', taskId: questions[0].id } : null

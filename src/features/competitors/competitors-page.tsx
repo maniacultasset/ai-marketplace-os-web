@@ -74,6 +74,7 @@ function ItemRow({ item }: { item: ComparableItem }) {
 
 function PositionCard({ set }: { set: ComparableSet }) {
   const pos = set.price_position
+  // The server can place the product's price with no own item in the set: no amount to show then.
   const own = amountText(set.own?.price)
   const note = pricingNote(set)
   return (
@@ -81,10 +82,14 @@ function PositionCard({ set }: { set: ComparableSet }) {
       <CardHead title="Your price among them" sub="Worked out by Kuinn from the prices Amazon gave." />
       {pos ? (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-small">
-          <dt className="text-ink-3">Your price</dt>
-          <dd className="font-semibold text-ink tabular-nums" data-testid="own-price">
-            {own ?? 'No price'}
-          </dd>
+          {own ? (
+            <>
+              <dt className="text-ink-3">Your price</dt>
+              <dd className="font-semibold text-ink tabular-nums" data-testid="own-price">
+                {own}
+              </dd>
+            </>
+          ) : null}
           <dt className="text-ink-3">Where it sits</dt>
           <dd className="font-semibold text-ink" data-testid="own-position" data-position={pos.own}>
             {positionLabel(pos.own)}

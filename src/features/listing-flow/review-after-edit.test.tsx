@@ -118,7 +118,8 @@ function server(state: Record<string, unknown> = BLOCKED, { namesSections = true
     versions,
     answers,
     questions,
-    body: () => ({ ...row, affected_sections: affected() }),
+    // A server that names no sections leaves the field out; an empty list says no answer waits.
+    body: () => (namesSections ? { ...row, affected_sections: affected() } : { ...row }),
     write: (minute: number, next: Record<string, unknown> = {}) => add(versions.length ? 'regeneration' : 'generation', minute, 'Cotton kurta set', next),
     edit: (minute: number, next: Record<string, unknown> = {}, title = 'Blue cotton kurta set') =>
       add('edit', minute, title, { locked_paths: ['content.title'], ...next }),
@@ -257,7 +258,7 @@ describe('blocked on a question, with more open questions in the brand than one 
   })
   const reads = (api: ReturnType<typeof open>) => api.calls.filter((c) => c.path === '/tasks' && !c.query.includes('status=applied'))
 
-  it('says they are saved for a value typed on the product page, which closes the question', async () => {
+  it('asks for a new version after a value typed on the product page, which closes the question', async () => {
     // The fabric was asked for further down; typing it on the product page cancels the question.
     const s = asked([...others(60), ask('fabric')])
     open(s)
@@ -265,7 +266,7 @@ describe('blocked on a question, with more open questions in the brand than one 
     expect(bannerText()).toBe('no banner')
     s.questions.pop()
     await readAgain()
-    expect(bannerText()).toContain('Your answers are saved.')
+    expect(bannerText()).toContain('No question is open.')
     expect(bannerText()).toContain('Until then it stays blocked.')
   }, 20_000)
 
@@ -384,7 +385,7 @@ describe('blocked on a question, with more open questions in the brand than one 
   }, 20_000)
 })
 
-it('says they are saved, with one page of open questions and none for this product, in one read', async () => {
+it('asks for a new version, with one page of open questions and none for this product, in one read', async () => {
   const s = server(ASKED)
   s.write(1)
   s.questions.push(answer(0, { id: 'other', status: 'open', answered_at: null, product_id: 'p2' }))

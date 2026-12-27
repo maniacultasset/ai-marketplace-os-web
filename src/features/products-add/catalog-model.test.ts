@@ -262,6 +262,7 @@ describe('listingBucket (the backend test_listing_bucket table)', () => {
     ['needs_review', 'not_submitted', false, 'ready_to_approve'],
     ['approved', 'not_submitted', false, 'ready_to_publish'],
     ['published', 'inactive', false, 'inactive'],
+    ['published', 'inactive', true, 'problem'],
     ['published', 'removed', false, 'inactive'],
     ['created', 'not_submitted', false, 'draft'],
   ]

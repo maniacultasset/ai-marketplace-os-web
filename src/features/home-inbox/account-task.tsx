@@ -31,6 +31,7 @@ import { listingDetailQuery } from '@/features/listings/api'
 import { RegenerateAction } from '@/features/listings/regenerate-action'
 import type { ListingDetail } from '@/features/listings/model'
 import { useKeys } from '@/lib/query-keys'
+import { supportMailto } from '@/lib/support'
 import { useProductsById, useTaskIssues, type ProductSummary } from './api'
 import { CloseTaskActions } from './close-task'
 import { supportsClose } from './close-task-api'
@@ -56,11 +57,14 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
     )
   if (issues.error) return <ErrorState compact error={issues.error} title="Couldn’t load what the marketplace said" onRetry={() => void issues.refetch()} />
 
+  const help = accountTaskHelp(kind, marketplace, paused, task.target_path)
   return (
     <div className="flex flex-col gap-4" data-testid="account-task">
-      <Banner tone="attention" icon={kind === 'permission_decision' ? 'lock' : 'alert'}>
-        <span data-testid="account-task-help">{accountTaskHelp(kind, marketplace, paused)}</span>
-      </Banner>
+      {help ? (
+        <Banner tone="attention" icon={kind === 'permission_decision' ? 'lock' : 'alert'}>
+          <span data-testid="account-task-help">{help}</span>
+        </Banner>
+      ) : null}
 
       {groups.length ? (
         <section className="flex flex-col gap-3" aria-labelledby={`account-task-count-${task.id}`}>
@@ -165,6 +169,9 @@ function ListingBlock({
           <Link to="/issues/$issueId" params={{ issueId: first.id }} search={{ listing: first.listing_id }}>
             Open issue details
           </Link>
+        </Button>
+        <Button asChild variant="ghost" data-testid="task-ask-support">
+          <a href={supportMailto(`Help with ${first.error_code}`, `Issue ${first.id} on listing ${first.listing_id}.\n\n`)}>Ask support</a>
         </Button>
       </div>
     </LaCard>

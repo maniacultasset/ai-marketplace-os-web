@@ -382,6 +382,8 @@ describe('live proof', () => {
     expect(p.externalId).toBe('B0C9X12345')
     // Without SI9 the ID still comes from the link.
     expect(liveProof({ ...l, external_id: undefined, live_url: 'https://www.amazon.in/dp/B0AAAAAAAA' }, null, []).externalId).toBe('B0AAAAAAAA')
+    // An open problem is why it is not sold: a problem, not something that clears by itself.
+    expect(liveProof({ ...l, display_state: 'needs_you' }, null, []).state).toBe('problem')
     // Inactive while blocked is still a problem.
     expect(liveProof({ ...l, status: 'blocked' }, null, []).state).toBe('problem')
   })
@@ -400,6 +402,8 @@ describe('approve gate (SI9, SI10)', () => {
     const own = listingActions({ ...base, canApprove: false, approveHint: 'own_work' }).approve
     expect(own).toMatchObject({ enabled: false, reason: 'You made this version, so a teammate approves it.' })
     expect(listingActions({ ...base, canApprove: false, approveHint: 'no_other_approver' }).approve.reason).toMatch(/Invite one in Team/)
+    // No reason sent: this version was approved once, and no version is approved twice.
+    expect(listingActions({ ...base, canApprove: false, approveHint: null }).approve.reason).toBe('This version was approved before. Edit the text to make a new one.')
   })
 
   it('tells an owner alone how to unblock: owner approval or a reviewer (ADR-0031)', () => {

@@ -169,7 +169,7 @@ export function groupStake(g: Pick<InboxGroup, 'blocking'> & Partial<Pick<InboxG
 }
 
 /**
- * Who has the group, when that is Kuinn or our team. The read carries the lane of the newest issue
+ * Who has the group, when that is Kuinn. The read carries the lane of the newest issue
  * only, so a group speaks for its newest issue.
  */
 const groupLane = (g: Partial<Pick<InboxGroup, 'sample_issue'>>) => (g.sample_issue ? kuinnLane(g.sample_issue) : null)

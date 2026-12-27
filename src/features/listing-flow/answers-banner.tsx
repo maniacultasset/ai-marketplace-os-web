@@ -14,6 +14,7 @@ import { useRegenerateListing } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
 import type { ActionState, ListingDetail } from '@/features/listings/model'
 import { toastError } from '@/lib/toast'
+import { SKIPPED_COMES_BACK } from './resolution-model'
 import { sectionList, type Section } from './sections-model'
 import { ActionButton } from './ui'
 
@@ -27,11 +28,14 @@ export function AnswersBanner({
   affected,
   state,
   shown = true,
+  answers = true,
 }: {
   listing: ListingDetail
   affected: readonly Section[]
   state: ActionState
   shown?: boolean
+  /** An answer is known. Off: no question is open, and it may have been skipped. */
+  answers?: boolean
 }) {
   const writing = useStartWriting(listing.id)
   if (!shown) return null
@@ -39,7 +43,7 @@ export function AnswersBanner({
     <Banner
       tone="attention"
       className="mb-4"
-      title="Your answers are saved."
+      title={answers ? 'Your answers are saved.' : 'No question is open.'}
       data-testid="answered-regenerate"
       action={
         <span className="flex flex-wrap gap-2">
@@ -59,7 +63,9 @@ export function AnswersBanner({
     >
       {affected.length
         ? `They affect: ${sectionList(affected)}. Only these sections are rewritten, and the new version waits for approval.`
-        : listing.status === 'blocked'
+        : !answers
+          ? `Write the listing again to use what you added. Until then it stays ${listing.status === 'blocked' ? 'blocked' : 'as it is'}. ${SKIPPED_COMES_BACK}`
+          : listing.status === 'blocked'
           ? 'Write the listing again to use them. Until then it stays blocked.'
           : 'Write the listing again to use them. The new version stays a draft until it is approved.'}
     </Banner>

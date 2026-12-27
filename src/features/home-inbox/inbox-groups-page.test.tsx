@@ -188,7 +188,7 @@ describe('Inbox groups (G1)', () => {
     await waitFor(() => expect(screen.getAllByTestId('inbox-group')).toHaveLength(3))
     expect(screen.getAllByTestId('inbox-heading').map((h) => h.textContent)).toEqual([
       'Do these first: they block a listing',
-      'Kuinn is working on these: nothing to do yet',
+      'Kuinn is working on these',
       'Look at these next: a listing has a serious problem',
       'Optional: these improve a listing',
     ])
