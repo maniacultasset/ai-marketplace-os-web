@@ -673,7 +673,7 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
     expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
     // A fault at Amazon: nothing sends it again, and the server refuses a plain second send.
-    expect(issueNextStep(open('retry'))).toBe('A fault at Amazon, not in your listing. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
+    expect(issueNextStep(open('retry'))).toBe('A fault at Amazon. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
     expect(kuinnLane(open('retry'))).toBeNull()
     expect(kuinnLane(open('auto_repair'))).toBeTruthy()
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
@@ -757,7 +757,7 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueCause({ cause: 'seller_fact', marketplace: 'amazon' })).toBe('A product fact')
     expect(issueCause({ cause: 'mapping', marketplace: 'amazon' })).toBe('How the value is sent to Amazon')
     expect(issueCause({ cause: null })).toBeNull()
-    // A fault at Amazon: no part of the listing caused it.
+    // A fault at Amazon: which part of the listing played a role, if any, is not known.
     expect(issueCause({ cause: 'mapping', marketplace: 'amazon', lane: 'retry' })).toBeNull()
   })
 })

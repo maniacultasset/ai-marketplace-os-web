@@ -83,7 +83,7 @@ export const cantFixAlone = (marketplace: string | null) =>
 
 /** A fault at the marketplace. Kuinn does not send it again by itself. A plain second send is refused for some codes; a changed, approved version is always taken. */
 export const faultAt = (marketplace: string) =>
-  `A fault at ${mpName(marketplace)}, not in your listing. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
+  `A fault at ${mpName(marketplace)}. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
 
 /** A lane we do not know yet (a newer API) needs a look: never reads as "fixed". */
 const known = (lane: string): lane is Lane => lane in LANE_GROUP
