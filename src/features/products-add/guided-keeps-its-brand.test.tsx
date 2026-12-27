@@ -49,7 +49,7 @@ const usual = ({ method, path }: Sent) => {
 }
 
 /** The store takes the front photo only when `arrive` is called. */
-function holdFront(answer: (r: Sent) => Response | undefined = () => undefined) {
+function holdFront(answer: (r: Sent) => Response | Promise<Response> | undefined = () => undefined) {
   let arrive = () => {}
   const held = new Promise<Response>((resolve) => (arrive = () => resolve(new Response(null, { status: 200 }))))
   const log = installBrands((r, req) => (req.url.startsWith('http://store.test') ? held : (answer(r) ?? usual(r))))
@@ -215,4 +215,50 @@ it('a switch while the photos go up after the save: the rest and the listing sta
   saysNothing()
   // The product is made, so its answers are not a draft any more.
   expect(draftTitle()).toBeUndefined()
+})
+
+it('a switch while the product is being made: its photos and listing stay out of the next brand', async () => {
+  let made = () => {}
+  const held = new Promise<Response>((resolve) => (made = () => resolve(json(201, product))))
+  const log = holdFront(({ method, path }) => (method === 'POST' && path === '/products' ? held : undefined))
+  await saveWithPhotos(log)
+  await log.arrive()
+  await waitFor(() => expect(log.lines()).toContain('/products as t1/u1'))
+  act(() => signInTo('t2'))
+  await act(async () => made())
+  await settle()
+  expect(log.lines()).toEqual(['/images/upload-url', '/products'].map((p) => `${p} as t1/u1`))
+  saysNothing()
+})
+
+describe('a photo added to a saved product', () => {
+  /** A finished save, then a size chart whose file is read only when `read` is called. */
+  async function addSizeChart() {
+    const log = holdFront()
+    await saveWithPhotos(log)
+    await log.arrive()
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    const before = log.lines().length
+    let read = () => {}
+    const held = new Promise<object>((resolve) => (read = () => resolve({ width: 1200, height: 1200, close: () => {} })))
+    const reading = vi.fn(() => held)
+    vi.stubGlobal('createImageBitmap', reading)
+    await add('Size chart', 'size-chart.jpg')
+    await waitFor(() => expect(reading).toHaveBeenCalled())
+    return { added: () => log.lines().slice(before), read: () => act(async () => read()) }
+  }
+
+  it('goes up in the same brand', async () => {
+    const photo = await addSizeChart()
+    await photo.read()
+    await waitFor(() => expect(photo.added()).toEqual(['/images/upload-url as t1/u1', '/images/upload as t1/u1']))
+  })
+
+  it('is not sent to the next brand after a switch', async () => {
+    const photo = await addSizeChart()
+    act(() => signInTo('t2'))
+    await photo.read()
+    await settle()
+    expect(photo.added()).toEqual([])
+  })
 })

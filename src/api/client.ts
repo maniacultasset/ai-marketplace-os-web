@@ -95,9 +95,8 @@ async function errorType(res: Response): Promise<string | null> {
  * once with the new access token (step-up.ts). A 403 `MFA_ENROLLMENT_REQUIRED` routes to
  * enrolment. Either way the caller gets the final response.
  *
- * The request and its replays belong to one brand and person. The stored refresh token is shared by
- * all tabs, so a refresh can answer for the brand another tab switched to: the request is then not
- * sent (SESSION_CHANGED). Work of several requests: work.ts.
+ * A request and its replays belong to one brand and person (SESSION_CHANGED). Work of several
+ * requests: work.ts.
  */
 export async function authFetch(input: Request): Promise<Response> {
   if (isPublicPath(input.url)) return send(input, null)
