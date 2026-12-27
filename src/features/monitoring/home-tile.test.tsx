@@ -158,6 +158,13 @@ describe('MonitoringHomeTile', () => {
     })
   })
 
+  it('on a phone the words keep a readable width, and the button goes under them', async () => {
+    setup()
+    const text = (await screen.findByTestId('home-monitoring-caption')).parentElement!
+    expect(text.className).toContain('basis-44')
+    expect(text.className).toContain('sm:basis-0')
+  })
+
   it('a full page with more to come reads as a lower bound', async () => {
     const rows = Array.from({ length: 50 }, (_, i) => alert(`a${i}`))
     setup({ 'GET /monitoring/alerts': () => json(200, page(rows, 'c2')) })

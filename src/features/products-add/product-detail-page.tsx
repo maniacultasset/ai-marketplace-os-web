@@ -883,7 +883,8 @@ function MarketplaceCard({
           ) : null}
         </p>
       )}
-      {!detailed && (chip.status === 'blocked' || chip.status === 'error') && l.status_reason ? (
+      {/* Only when the line above does not say it already. */}
+      {!detailed && !why && (chip.status === 'blocked' || chip.status === 'error') && l.status_reason ? (
         <p className="mt-2 text-small text-ink-2" data-testid={`marketplace-reason-${id}`}>
           {statusReasonLabel(l.status_reason)}
         </p>

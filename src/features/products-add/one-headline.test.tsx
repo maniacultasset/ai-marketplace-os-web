@@ -115,8 +115,16 @@ describe('one headline number per listing', () => {
     open('/products/p1')
     const card = await screen.findByTestId('marketplace-card-amazon', {}, wait)
     expect(within(card).getByText('Needs you · 4 to fix')).toBeTruthy()
-    expect(within(card).getByTestId('blocked-why-amazon').textContent).toBe('A question needs your answer')
+    expect(within(card).getByTestId('blocked-why-amazon').textContent).toBe('Held by a question. The review shows the next step')
     expect(card.textContent).not.toContain('open issue')
+  }, 60_000)
+
+  it('Overview: a block with no open issue says why once, also after the last answer', async () => {
+    open('/products/p1', { status: 'blocked', status_reason: 'human_task_open', display_state: 'blocked', needs_you_count: 0 }, [])
+    const card = await screen.findByTestId('marketplace-card-amazon', {}, wait)
+    await vi.waitFor(() => expect(within(card).getByTestId('blocked-why-amazon').textContent).toBe('Held by a question. The review shows the next step'), wait)
+    expect(card.textContent!.split('Held by a question')).toHaveLength(2)
+    expect(card.textContent).not.toContain('your answer')
   }, 60_000)
 
   it('Overview: a listing that does not wait for the seller keeps its issue count', async () => {

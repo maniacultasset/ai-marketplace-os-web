@@ -369,8 +369,9 @@ test.describe('inbox', () => {
         await page.goto(`/inbox?item=task:${task.id}`)
         const detail = page.getByTestId('task-detail')
         await expect(detail).toHaveAttribute('data-task-id', task.id)
-        // The API writes a fact's key ("the mrp"); the screen puts MRP, SKU, HSN and GST in capitals.
-        await expect(detail.getByTestId('task-question')).toHaveText(task.question, { ignoreCase: true })
+        // The API writes a fact's key ("the mrp"); the screen puts MRP, SKU, HSN and GST in capitals,
+        // and names the Settings page as the app does.
+        await expect(detail.getByTestId('task-question')).toHaveText(task.question.replace('Settings > Compliance', 'Settings > Legal details'), { ignoreCase: true })
         // A photo task's codes are put into words, so its text is not the API's.
         if (card === 'image_replacement') await expect(detail.getByTestId('task-reason')).not.toBeEmpty()
         else await expect(detail.getByTestId('task-reason')).toHaveText(task.reason, { ignoreCase: true })

@@ -13,6 +13,11 @@ export function withoutApiText(text: string): string {
   return out === text ? text : out.replace(/\s+([.,;:])/g, '$1').trim()
 }
 
+/** A question as the server words it, with the app's name for the Settings page it points to. */
+export function questionText(question: string): string {
+  return withAcronyms(question.replace('Settings > Compliance', 'Settings > Legal details'))
+}
+
 /**
  * MRP, SKU, HSN and GST in capitals, however a key or a server sentence writes them ("mrp is
  * required"). Only as a word of its own: a seller's SKU ("sku-01") and a path stay as they are.

@@ -387,7 +387,8 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
       const pane = screen.getByTestId('task-detail')
       expect(pane.textContent).not.toMatch(/coming soon/i)
       expect(screen.queryByRole('radio')).toBeNull()
-      expect(pane.querySelector('button, [aria-disabled="true"], [disabled]')).toBeNull()
+      // The one button there may be writes the listing again.
+      expect(pane.querySelector('button:not([data-testid="answer-regenerate"]), [aria-disabled="true"], [disabled]')).toBeNull()
     }
 
     it.each([
@@ -403,6 +404,8 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
       const link = screen.getByRole('link', { name: label })
       expect(link.getAttribute('href')).toBe('/products/$productId')
       expect(JSON.parse(link.getAttribute('data-search')!)).toEqual({ edit })
+      // The question stays open after a save on the product: the step after it is here too, second.
+      expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
       const line = screen.getByTestId('task-resume').textContent
       expect(line).toContain('Write the listing again once this is done.')
       expect(line).not.toContain('resumes')
@@ -415,26 +418,44 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
       expect(screen.getByTestId('fact-place').textContent).toBe('An operator or owner sets the package weight on the product.')
       expect(links()).toHaveLength(1)
       expect(screen.getByTestId('task-open-product').textContent).toBe('Open product')
+      expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
+    })
+
+    it('a role that cannot write the listing again reads who can, with no button', () => {
+      only('tenant:read')
+      showTask(mkTask({ target_path: 'facts.package_weight' }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe(
+        'An operator or owner sets the package weight on the product. An owner, operator or reviewer then writes the listing again.',
+      )
+      expect(screen.queryByTestId('answer-regenerate')).toBeNull()
     })
 
     it.each(['manufacturer', 'marketer', 'packer', 'importer'])('the %s is set once for the brand, for a role that may', (party) => {
       only('settings:manage')
       showTask(mkTask({ target_path: `facts.${party}` }))
       noDeadControls()
-      expect(screen.getByTestId('fact-place').textContent).toBe(`The ${party} is set once for the brand, in Legal details.`)
+      expect(screen.getByTestId('fact-place').textContent).toBe(
+        `The ${party} is set once for the brand, in Legal details${party === 'manufacturer' ? '' : ', under Other companies on the label'}.`,
+      )
       expect(links()).toHaveLength(1)
       expect(screen.getByRole('link', { name: `Set the ${party}` }).getAttribute('href')).toBe('/settings/compliance')
     })
 
     it('an operator sets the manufacturer on the product, and reads who sets the importer', () => {
-      only('product:import')
+      only('product:import', 'listing:regenerate')
       const { unmount } = showTask(mkTask({ target_path: 'facts.manufacturer' }))
-      expect(screen.getByTestId('fact-place').textContent).toBe('The manufacturer is set on the product.')
+      expect(screen.getByTestId('fact-place').textContent).toBe('The manufacturer is set on the product, under Manufacturer. Turn on “Different for this product” there.')
       expect(screen.getByRole('link', { name: 'Set the manufacturer' }).getAttribute('href')).toBe('/products/$productId')
       unmount()
       showTask(mkTask({ target_path: 'facts.importer' }))
       noDeadControls()
       expect(screen.getByTestId('fact-place').textContent).toBe('An owner or admin sets the importer for the brand.')
+    })
+
+    it('the question names the Settings page by the name it has in the app', () => {
+      showTask(mkTask({ target_path: 'facts.manufacturer', question: 'Add the manufacturer. Set it once for the brand in Settings > Compliance, or on this product.' }))
+      expect(screen.getByTestId('task-question').textContent).toBe('Add the manufacturer. Set it once for the brand in Settings > Legal details, or on this product.')
     })
 
     it('a reviewer reads who sets the manufacturer', () => {

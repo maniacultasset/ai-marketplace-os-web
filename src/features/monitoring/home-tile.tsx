@@ -43,7 +43,8 @@ function MonitoringHomeTileBody() {
     <LaCard pad="sm" className="mt-4" data-testid="home-monitoring" aria-busy={loading || undefined}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <IconTile icon="bell" tone={view.attention && !loading && !failed ? 'warn' : 'neutral'} />
-        <div className="min-w-0 flex-1">
+        {/* On a phone the text keeps a readable width, and the button goes under it (as in Banner). */}
+        <div className="min-w-0 flex-1 basis-44 sm:basis-0">
           <h3 className="text-h3 text-ink">Monitoring</h3>
           {loading ? (
             <Skeleton className="mt-1 h-4 w-40" data-testid="home-monitoring-loading" />

@@ -507,6 +507,13 @@ describe('a step that is not a question', () => {
   })
 })
 
+it('a listed question names the Settings page by the name it has in the app', async () => {
+  open({ tasks: [question('q1', { target_path: 'facts.manufacturer', question: 'Add the manufacturer. Set it once for the brand in Settings > Compliance, or on this product.' })] })
+  const list = await screen.findByTestId('gates-questions', {}, wait)
+  expect(list.textContent).toContain('in Settings > Legal details, or on this product.')
+  expect(list.textContent).not.toContain('Compliance')
+}, 20_000)
+
 describe('the only question was skipped, and the server asks for a new version', () => {
   it('an answer about one size, for which the server names no section, still reads as saved', async () => {
     const size = question('q1', { status: 'applied', answered_at: '2026-12-09T09:05:00Z', target_path: 'variants[KS-1-M].facts.size' })
