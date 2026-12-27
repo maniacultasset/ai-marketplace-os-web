@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerStep, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
+import { answerStep, approveOffAction, approveOffReason, noneLeftToAnswer, reviewApproveState } from './review-model'
 
 const on = { show: true, enabled: true } as const
 const off = { show: true, enabled: false, reason: 'You edited this version, so another reviewer must approve it.' } as const
@@ -71,5 +71,26 @@ describe('answerStep: where "answer" goes', () => {
   it('is given once every price asked for is on the product', () => {
     expect(answerStep(['s', 'm'], [selling, mrp], { mrp: '1999.00', selling_price: '999.00' })).toEqual({ given: true })
     expect(answerStep(['m', 'c'], [mrp, color], { mrp: '1999.00' })).toEqual({ given: false, taskId: 'c', price: null })
+  })
+})
+
+describe('noneLeftToAnswer: whether a question about the product still waits', () => {
+  const ask = (product_id: string, target_path: string) => ({ id: `${product_id}-${target_path}`, kind: 'missing_fact' as const, product_id, target_path, question: 'Add it on the product.' })
+  const other = ask('p2', 'facts.attributes.color')
+  const color = ask('p1', 'facts.attributes.color')
+  const mrp = ask('p1', 'facts.mrp')
+  const priced = { mrp: '1999.00' }
+
+  it('looks at the questions of this product only', () => {
+    expect(noneLeftToAnswer([], 'p1', {})).toBe(true)
+    expect(noneLeftToAnswer([other], 'p1', {})).toBe(true)
+    expect(noneLeftToAnswer([other, color], 'p1', {})).toBe(false)
+  })
+
+  it('counts a price already on the product, and nothing else beside it', () => {
+    expect(noneLeftToAnswer([mrp], 'p1', {})).toBe(false)
+    expect(noneLeftToAnswer([mrp], 'p1', undefined)).toBe(false)
+    expect(noneLeftToAnswer([mrp, other], 'p1', priced)).toBe(true)
+    expect(noneLeftToAnswer([mrp, color], 'p1', priced)).toBe(false)
   })
 })

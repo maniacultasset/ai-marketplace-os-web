@@ -13,6 +13,7 @@ import { describeError } from '@/api/errors'
 import { startWork } from '@/api/work'
 import { approveItems, publishItems, summarizeBatch, type ActionState, type BatchAccepted, type BatchResult, type Listing, type ListingDetail } from '@/features/listings/model'
 import { OWN_EDIT_COPY } from '@/features/team-account/approver'
+import { needsYourInfo, onlyWaitsForFormat, waitingLine } from '@/lib/listing-chip'
 import { wasSent, type Resolution } from './resolution-model'
 
 export type ResendView =
@@ -98,16 +99,59 @@ export async function approveThenPublish(listing: Row, calls: ResendCalls): Prom
 }
 
 /**
+ * What a saved edit says instead of who approves it, while nobody can approve the version the
+ * server answered with (`saved`); null when it can be approved. `before` is the listing the edit
+ * was made on, `approve` the page's own Approve for `saved`. "Blocked" is said only of a blocked
+ * status, where Approve is off too. A status that is not blocked can still hold something for the
+ * seller (a photo problem the checks opened): Approve is on then and the server refuses it, so the
+ * message says only that something needs them.
+ */
+export function savedHeldLine({
+  saved,
+  before,
+  approve,
+  ownApproval,
+}: {
+  saved: Pick<Listing, 'marketplace' | 'status' | 'status_reason'> & Partial<Pick<Listing, 'display_state' | 'needs_you_count' | 'publish_state'>>
+  before: Pick<Listing, 'status'> & Partial<Pick<Listing, 'display_state'>>
+  approve: ActionState
+  ownApproval: boolean
+}): string | null {
+  if (onlyWaitsForFormat(saved)) return waitingLine(saved.marketplace)
+  const wasBlocked = before.status === 'blocked'
+  if (saved.status === 'blocked') return `The checks ran again and the listing is ${wasBlocked ? 'still' : 'now'} blocked. What to do next is on this page.`
+  if (needsYourInfo(saved)) return `The checks ran again. Something ${wasBlocked || needsYourInfo(before) ? 'still needs' : 'needs'} you before it can be approved.`
+  // An owner who may approve their own edit still can't while a check is missing, for example.
+  return ownApproval && !approve.enabled && approve.reason ? `The checks ran again. ${approve.reason}` : null
+}
+
+interface SavedToast {
+  ownApproval: boolean
+  resendEdit: boolean
+  mp: string
+  /** savedHeldLine(): said instead of who approves. */
+  held: string | null
+}
+
+/**
  * The toast after one section's inline save (client feedback 16 and item 17). With owner approval
  * on, the owner is told they may approve it themselves (as the full edit dialog says), never that
- * a teammate must; on a resend, that approving sends it again.
+ * a teammate must; on a resend, that approving sends it again. A version nobody can approve yet
+ * says that instead.
  */
-export function sectionSavedToast(
-  label: string,
-  { ownApproval, resendEdit, mp }: { ownApproval: boolean; resendEdit: boolean; mp: string },
-): { title: string; description: string } {
+export function sectionSavedToast(label: string, { ownApproval, resendEdit, mp, held }: SavedToast): { title: string; description: string } {
+  if (held) return { title: `${label} saved`, description: `Kept as your edit and locked. ${held}` }
   if (ownApproval)
     return { title: `${label} saved`, description: `Kept as your edit and locked. ${resendEdit ? OWN_EDIT_COPY.toastResend(mp) : OWN_EDIT_COPY.toast}` }
   if (resendEdit) return { title: TEAMMATE_TEXT, description: `Saved as a new version. A teammate approves it and sends it to ${mp} again.` }
   return { title: `${label} saved`, description: 'Kept as your edit and locked. The checks ran again. Someone else approves it.' }
+}
+
+/** The same after the full edit dialog. */
+export function editSavedToast({ ownApproval, resendEdit, mp, held }: SavedToast): { title: string; description: string } {
+  const title = 'Saved as a new version'
+  if (held) return { title, description: held }
+  if (ownApproval) return { title, description: resendEdit ? OWN_EDIT_COPY.toastResend(mp) : OWN_EDIT_COPY.toast }
+  if (resendEdit) return { title: TEAMMATE_TEXT, description: `Saved as a new version. A teammate approves it and sends it to ${mp} again.` }
+  return { title, description: 'The checks ran again. Someone else approves your edit.' }
 }

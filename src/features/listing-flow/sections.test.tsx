@@ -265,8 +265,9 @@ describe('Section cards', () => {
       content: { title: 'Blue cotton kurta set', bullets: ['Soft cotton', 'Straight fit'], description: 'A cotton kurta set.' },
     })
     expect(save.mock.calls[0]![0].etag).toBe('"v1"')
-    save.mock.calls[0]![1].onSuccess()
-    expect(onSaved).toHaveBeenCalledWith('title')
+    const saved = listing({ status: 'blocked' })
+    save.mock.calls[0]![1].onSuccess({ data: saved, etag: '"v2"' })
+    expect(onSaved).toHaveBeenCalledWith('title', saved)
   })
 
   it('points a blank title at the field and does not save', async () => {
