@@ -28,7 +28,14 @@ Element.prototype.scrollIntoView ??= () => {}
 const { routeTree } = await import('@/routeTree.gen')
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 9, 9, minute)).toISOString()
-const page = (data: unknown[], more = false) => ({ data, page: { has_more: more, limit: 50, next_cursor: more ? 'c2' : null } })
+const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
+/** One page of `rows` as GET /tasks cuts it: by `limit`, from the row the cursor names. */
+const cut = (rows: unknown[], query: string) => {
+  const q = new URLSearchParams(query)
+  const [from, limit] = [Number(q.get('cursor') ?? 0), Number(q.get('limit') ?? 50)]
+  const more = from + limit < rows.length
+  return { data: rows.slice(from, from + limit), page: { has_more: more, limit, next_cursor: more ? String(from + limit) : null } }
+}
 const answer = (minute: number, over: Record<string, unknown> = {}) => ({
   id: `q${minute}`,
   kind: 'missing_fact',
@@ -63,7 +70,8 @@ const SECTION_LOCK = { title: 'content.title', bullets: 'content.bullets', descr
 function server(state: Record<string, unknown> = BLOCKED, { namesSections = true } = {}) {
   const versions: Record<string, unknown>[] = []
   const answers: Record<string, unknown>[] = []
-  const questions = { rows: [] as Record<string, unknown>[], more: false }
+  /** The brand's open questions, newest first. */
+  const questions: Record<string, unknown>[] = []
   const row: Record<string, unknown> = {
     id: 'l1',
     product_id: 'p1',
@@ -133,7 +141,7 @@ function open(s: ReturnType<typeof server>, routes: Record<string, Handler> = {}
       json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp: null, selling_price: null, created_at: at(0), updated_at: at(0) }, { ETag: 'W/"1"' }),
     'GET /rules': () => json(200, page([])),
     'GET /issues': () => json(200, page([])),
-    'GET /tasks': (c) => json(200, c.query.includes('status=applied') ? page(s.answers) : page(s.questions.rows, s.questions.more)),
+    'GET /tasks': (c) => json(200, c.query.includes('status=applied') ? page(s.answers) : cut(s.questions, c.query)),
     ...routes,
   })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/listings/l1/review'] }), context: { queryClient } })
@@ -232,52 +240,181 @@ it('keeps it after two edits when the server names no sections', async () => {
 }, 20_000)
 
 describe('blocked on a question, with more open questions in the brand than one page', () => {
-  const others = Array.from({ length: 50 }, (_, i) => answer(0, { id: `o${i}`, status: 'open', answered_at: null, product_id: `other${i}` }))
-  const asked = (more: boolean) => {
-    const s = server(ASKED)
+  const ask = (id: string, over: Record<string, unknown> = {}) => answer(0, { id, status: 'open', answered_at: null, ...over })
+  const others = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ask(`o${from + i}`, { product_id: `other${from + i}` }))
+  const color = ask('color', { target_path: 'facts.attributes.color', question: 'Which colour is it?' })
+  const mrp = ask('mrp', { target_path: 'facts.mrp', question: 'Add the mrp on the product.' })
+  /** The listing waits on a question; `questions` are what is open in the brand now, newest first. */
+  const asked = (questions: Record<string, unknown>[], state: Record<string, unknown> = ASKED) => {
+    const s = server(state)
     s.write(1)
-    Object.assign(s.questions, { rows: others, more })
+    s.questions.push(...questions)
     return s
   }
+  const withPrice = (price: () => string | null): Record<string, Handler> => ({
+    'GET /products/p1': () =>
+      json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp: price(), selling_price: null, created_at: at(0), updated_at: at(0) }, { ETag: 'W/"1"' }),
+  })
+  const reads = (api: ReturnType<typeof open>) => api.calls.filter((c) => c.path === '/tasks' && !c.query.includes('status=applied'))
 
-  it('says nothing of answers while nothing was answered, before or after an edit', async () => {
-    const s = asked(true)
-    open(s, patches(s, { minute: 10, next: BLOCKED }))
+  it('says they are saved for a value typed on the product page, which closes the question', async () => {
+    // The fabric was asked for further down; typing it on the product page cancels the question.
+    const s = asked([...others(60), ask('fabric')])
+    open(s)
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    s.questions.pop()
+    await readAgain()
+    expect(bannerText()).toContain('Your answers are saved.')
+    expect(bannerText()).toContain('Until then it stays blocked.')
+  }, 20_000)
+
+  it('counts a price added on the product, whose question is past the first page', async () => {
+    let price: string | null = null
+    open(asked([...others(60), mrp, ...others(200, 60)]), withPrice(() => price))
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    price = '1999.00'
+    await readAgain()
+    expect(bannerText()).toContain('Your answers are saved.')
+  }, 20_000)
+
+  it('says nothing for a price added while a colour question of the same product is open on page 2', async () => {
+    const s = asked([mrp, ...others(59), color])
+    open(s, withPrice(() => '1999.00'))
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    s.questions.pop()
+    await readAgain()
+    expect(bannerText()).toContain('Your answers are saved.')
+  }, 20_000)
+
+  it('says nothing while nothing was answered, before or after an edit', async () => {
+    const s = asked([...others(60), color])
+    open(s, patches(s, { minute: 10, next: ASKED }, { minute: 12, next: BLOCKED }))
     await settled()
     expect(bannerText()).toBe('no banner')
     await saveTitle('Blue cotton kurta set')
     expect(bannerText()).toBe('no banner')
+    await saveTitle('Navy cotton kurta set')
+    expect(bannerText()).toBe('no banner')
   }, 20_000)
 
-  it('says they are saved once every open question is read and none is for this product', async () => {
-    open(asked(false))
-    expect((await seen()).textContent).toContain('Until then it stays blocked.')
+  it('claims nothing while the pages are read, the first time or again', async () => {
+    const s = asked(others(260))
+    let hold: Promise<void> | null = null
+    let release = () => {}
+    const pause = () => (hold = new Promise((r) => (release = r)))
+    pause()
+    const api = open(s, {
+      'GET /tasks': async (c) => {
+        if (c.query.includes('status=applied')) return json(200, page([]))
+        const answered = json(200, cut(s.questions, c.query))
+        if (c.query.includes('cursor=')) await hold
+        return answered
+      },
+    })
+    const further = () => reads(api).filter((c) => c.query.includes('cursor='))
+    await vi.waitFor(() => expect(further()).toHaveLength(1), wait)
+    await screen.findByTestId('section-title-edit', {}, wait)
+    expect(bannerText()).toBe('no banner')
+    await act(async () => release())
+    await seen()
+    await settled()
+    // A new question opens: what was read before proves nothing until the pages are read again.
+    s.questions.push(color)
+    pause()
+    void queryClient.invalidateQueries()
+    await vi.waitFor(() => expect(further()).toHaveLength(2), wait)
+    await vi.waitFor(() => expect(bannerText()).toBe('no banner'), wait)
+    await act(async () => release())
+    await settled()
+    expect(bannerText()).toBe('no banner')
   }, 20_000)
 
-  it('keeps a real answer on screen, before and after an edit', async () => {
-    const s = asked(true)
+  it('stops after a few pages, and then claims nothing', async () => {
+    const api = open(asked(others(5000)))
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    expect(reads(api).length).toBeLessThanOrEqual(6)
+  }, 20_000)
+
+  it('claims nothing when a page cannot be read', async () => {
+    const s = asked(others(260))
+    open(s, {
+      'GET /tasks': (c) => (c.query.includes('cursor=') ? json(403, { error: { code: 'FORBIDDEN', message: 'No.' } }) : json(200, c.query.includes('status=applied') ? page([]) : cut(s.questions, c.query))),
+    })
+    await settled()
+    expect(bannerText()).toBe('no banner')
+  }, 20_000)
+
+  it('keeps a real answer on screen, before and after an edit, and reads no more pages for it', async () => {
+    const s = asked(others(60))
     s.answers.push(answer(5))
-    open(s, patches(s, { minute: 10, next: BLOCKED }))
+    const api = open(s, patches(s, { minute: 10, next: BLOCKED }))
     expect((await seen()).textContent).toContain(ALL)
+    await settled()
+    expect(reads(api)).toHaveLength(1)
     await saveTitle('Blue cotton kurta set')
     expect(bannerText()).toContain(UNLOCKED)
   }, 20_000)
 
-  it('still counts a price added on the product, whose own question it can see', async () => {
-    const s = asked(true)
-    s.questions.rows = [answer(0, { id: 'mrp', status: 'open', answered_at: null, target_path: 'facts.mrp', question: 'Add the mrp on the product.' }), ...others.slice(1)]
-    let mrp: string | null = null
-    open(s, {
-      'GET /products/p1': () =>
-        json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp, selling_price: null, created_at: at(0), updated_at: at(0) }, { ETag: 'W/"1"' }),
-    })
+  it('reads no more pages when the first one already holds an open question of the product', async () => {
+    const api = open(asked([color, ...others(60)]))
     await settled()
     expect(bannerText()).toBe('no banner')
-    mrp = '1999.00'
-    await readAgain()
-    expect(bannerText()).toContain('Your answers are saved.')
+    expect(reads(api)).toHaveLength(1)
+  }, 20_000)
+
+  it.each([
+    ['is blocked by the checks', BLOCKED],
+    ['is ready to approve', READY],
+  ])('reads no open questions for a listing that %s', async (_, state) => {
+    const api = open(asked(others(60), state))
+    await settled()
+    expect(reads(api)).toHaveLength(0)
+  }, 20_000)
+
+  it('reads only the first page for a next step that names a question', async () => {
+    const api = open(asked(others(60), BLOCKED), {
+      'GET /listings/l1/resolution': () => json(200, resolution({ attempts: [], next_step: { kind: 'answer', task_ids: ['color'], text: 'Answer.' } })),
+    })
+    await settled()
+    expect(reads(api)).toHaveLength(1)
   }, 20_000)
 })
+
+it('says they are saved, with one page of open questions and none for this product, in one read', async () => {
+  const s = server(ASKED)
+  s.write(1)
+  s.questions.push(answer(0, { id: 'other', status: 'open', answered_at: null, product_id: 'p2' }))
+  const api = open(s)
+  expect((await seen()).textContent).toContain('Until then it stays blocked.')
+  await settled()
+  expect(api.calls.filter((c) => c.path === '/tasks' && !c.query.includes('status=applied'))).toHaveLength(1)
+}, 20_000)
+
+it('claims nothing while that one page is read again', async () => {
+  const s = server(ASKED)
+  s.write(1)
+  let hold: Promise<void> | null = null
+  let release = () => {}
+  open(s, {
+    'GET /tasks': async (c) => {
+      if (c.query.includes('status=applied')) return json(200, page([]))
+      await hold
+      return json(200, cut(s.questions, c.query))
+    },
+  })
+  await seen()
+  s.questions.push(answer(0, { id: 'new', status: 'open', answered_at: null }))
+  hold = new Promise((r) => (release = r))
+  void queryClient.invalidateQueries()
+  await vi.waitFor(() => expect(bannerText()).toBe('no banner'), wait)
+  await act(async () => release())
+  await settled()
+  expect(bannerText()).toBe('no banner')
+}, 20_000)
 
 it('shows it for an answer given after an edit, and nothing before there is one', async () => {
   const s = server()

@@ -141,19 +141,13 @@ export function answeredAfter(
 }
 
 /**
- * Whether a listing blocked on a question has none left to answer. `open` are the loaded open
- * questions of the whole brand, newest first, and `all` says there are no more pages. Until all are
- * read, one of this product's may be further down: only a price question that is loaded and has its
- * price on the product counts then (the server closes it when the listing is written again).
+ * Whether none of `open` still waits for an answer about this product. It proves that a listing
+ * blocked on a question has none left only when `open` is every open question of the brand. A price
+ * that is on the product counts as answered: the server closes its question when the listing is
+ * written again.
  */
-export function questionsAnswered(
-  open: readonly QuestionRow[],
-  all: boolean,
-  productId: string,
-  product: Parameters<typeof priceGiven>[1],
-): boolean {
-  const own = open.filter((t) => t.product_id === productId)
-  return own.every((t) => priceGiven(t, product)) && (all || own.length > 0)
+export function noneLeftToAnswer(open: readonly QuestionRow[], productId: string, product: Parameters<typeof priceGiven>[1]): boolean {
+  return open.every((t) => t.product_id !== productId || priceGiven(t, product))
 }
 
 /**

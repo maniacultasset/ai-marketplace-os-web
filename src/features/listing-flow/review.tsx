@@ -51,7 +51,7 @@ import { NotFound } from '@/components/states/not-found'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
-import { useTasksList } from '@/features/inbox/api'
+import { useAllOpenTasks, useTasksList } from '@/features/inbox/api'
 import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
 import {
@@ -95,7 +95,7 @@ import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
-import { answeredAfter, questionsAnswered, textWrittenAt } from './review-model'
+import { answeredAfter, noneLeftToAnswer, textWrittenAt } from './review-model'
 import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
@@ -221,6 +221,19 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const mp = mpName(listing.marketplace)
   const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
+  // Client feedback 14: the sections the answered facts feed (the server's dependency map).
+  const affected: Section[] = listing.affected_sections ?? []
+  // Whether the question the listing waits on is answered. The first page of the brand's open
+  // questions settles it when it shows one of this product's, or when it is the only page. Else the
+  // rest is read too. Nothing is claimed while either is read, or when the read stops before the end.
+  const noneOnFirst = onQuestion && !!openTasks.data && noneLeftToAnswer(openTasks.rows, listing.product_id, product)
+  const allOpen = useAllOpenTasks({ enabled: noneOnFirst && openTasks.hasNextPage && !affected.length })
+  const allRead = allOpen.isSuccess && !allOpen.isFetching && allOpen.data.complete
+  const questionAnswered =
+    noneOnFirst &&
+    openTasks.isSuccess &&
+    !openTasks.isFetching &&
+    (!openTasks.hasNextPage || (allRead && noneLeftToAnswer(allOpen.data.rows, listing.product_id, product)))
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
   // The sections with an unsaved edit: approving now would leave that text out.
@@ -439,15 +452,12 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
   const answered =
-    // Only the brand's newest open questions are read: with more, not seeing one proves nothing.
-    (onQuestion && !!openTasks.data && questionsAnswered(openTasks.rows, !openTasks.hasNextPage, listing.product_id, product)) ||
+    questionAnswered ||
     // An edit by hand uses no answer, so the text counts from the last version that is not one.
     answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
-  // Client feedback 14: the sections the answered facts feed (the server's dependency map).
-  const affected: Section[] = listing.affected_sections ?? []
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
   /** The one next step: a button on "What Kuinn did", and the same as a text link beside why Approve is off. */
   const nextStep = (given: ResolutionAction, inline = false) => {

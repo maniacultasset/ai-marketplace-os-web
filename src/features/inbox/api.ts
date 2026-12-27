@@ -5,7 +5,7 @@
  *                                   409 INVALID_STATUS_TRANSITION unless an open warning; 404 unknown id)
  *   GET  /tasks                     routers/tasks.py tasks_list     (tenant:read; status default 'open')
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
@@ -31,8 +31,8 @@ export function fetchIssuesPage(f: IssuesFilters, cursor: string | undefined) {
   )
 }
 
-export function fetchTasksPage(status: TaskStatus, cursor: string | undefined) {
-  return unwrap(api.GET('/tasks', { params: { query: { limit: PAGE_SIZE, cursor, status } } }))
+export function fetchTasksPage(status: TaskStatus, cursor: string | undefined, limit = PAGE_SIZE) {
+  return unwrap(api.GET('/tasks', { params: { query: { limit, cursor, status } } }))
 }
 
 /** GET /home/summary's cache entry (under `listings.lists()`, so listing mutations refresh it). Its
@@ -57,6 +57,36 @@ export function useTasksList(status: TaskStatus, opts: { enabled?: boolean; refe
     fetchPage: (cursor) => fetchTasksPage(status, cursor),
     enabled: opts.enabled,
     refetchInterval: opts.refetchInterval,
+  })
+}
+
+/** The most open questions `useAllOpenTasks` reads: 5 pages of the API's largest size, 1,000 in all. */
+const ALL_OPEN = { pages: 5, limit: 200 }
+
+/**
+ * Every open question of the brand in one read, for a claim that none is left (GET /tasks has no
+ * product filter). `complete` is false when the page limit was reached first: a question not among
+ * `rows` may still be open then. An entry of its own under `tasks.all()`, so whatever refreshes the
+ * questions refreshes it, and the Inbox list keeps its own pages.
+ */
+export function useAllOpenTasks({ enabled }: { enabled: boolean }) {
+  const keys = useKeys()
+  return useQuery({
+    queryKey: [...keys.tasks.all(), 'all-open'] as const,
+    enabled,
+    meta: { toast: false },
+    queryFn: async (): Promise<{ rows: Task[]; complete: boolean }> => {
+      const rows: Task[] = []
+      let cursor: string | undefined
+      for (let i = 0; i < ALL_OPEN.pages; i++) {
+        const { data, page } = await fetchTasksPage('open', cursor, ALL_OPEN.limit)
+        rows.push(...data)
+        if (!page.has_more) return { rows, complete: true }
+        if (!page.next_cursor) break
+        cursor = page.next_cursor
+      }
+      return { rows, complete: false }
+    },
   })
 }
 
