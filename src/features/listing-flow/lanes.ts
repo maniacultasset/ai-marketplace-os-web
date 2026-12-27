@@ -4,7 +4,7 @@
  * detail and the "What Kuinn did" timeline.
  *
  * Four groups the seller sees:
- *   Fixed for you   Kuinn's own lanes (a value-format repair, a text fix, an AI rewrite, a retry);
+ *   Fixed for you   Kuinn's own lanes (a value-format repair, a text fix, an AI rewrite);
  *                   "Kuinn is fixing" while open. Once closed, "Fixed for you" only when Amazon
  *                   accepted the corrected version, or when the fix needed no resend (the listing
  *                   was never sent; a text fix also needs its approval). Otherwise a text fix reads
@@ -12,7 +12,8 @@
  *                   Amazon". Without the listing's attempts the chip says only "Kuinn changed this".
  *   Needs you       a fact only the seller knows, or a photo
  *   Marketplace     only the marketplace can approve it (brand or category approval)
- *   Needs a look    Kuinn can't fix it by itself: a person reads it, or asks support. It says nothing
+ *   Needs a look    Kuinn can't fix it by itself: a person reads it, or asks support. An open fault at
+ *                   the marketplace (`retry`) is here too: nothing sends it again. It says nothing
  *                   about our team, because nothing here proves that someone was told.
  * Truthful: only a value-format repair is sent again without a new approval; a text change waits
  * for a teammate who did not make it. A missing lane (an older API) returns null, and the caller
@@ -80,6 +81,10 @@ export interface LaneView {
 export const cantFixAlone = (marketplace: string | null) =>
   `Kuinn can’t fix this by itself. Read what ${marketplace ? mpName(marketplace) : 'the marketplace'} said, correct the product or the listing if you can, or ask support.`
 
+/** A fault at the marketplace. Kuinn does not send it again by itself, and the server refuses a plain second send. */
+export const faultAt = (marketplace: string) =>
+  `A fault at ${mpName(marketplace)}, not in your listing. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
+
 /** A lane we do not know yet (a newer API) needs a look: never reads as "fixed". */
 const known = (lane: string): lane is Lane => lane in LANE_GROUP
 
@@ -118,7 +123,7 @@ export function laneView(
     case 'ai_field':
       return v('working', 'Kuinn is rewriting', 'Kuinn is rewriting this field. A person approves the new text before it is sent.')
     case 'retry':
-      return v('working', 'Trying again', `A temporary problem at ${mp}. Kuinn sends the same listing again.`)
+      return { ...v('needs-you', 'Needs a look', faultAt(opts.marketplace)), group: 'staff' }
     case 'seller':
       return v('needs-you', 'Needs you', 'Needs your answer. Kuinn fixes the listing once you answer.')
     case 'marketplace':

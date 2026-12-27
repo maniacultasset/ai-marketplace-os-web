@@ -106,7 +106,7 @@ describe('IssuesAndFixesCard', () => {
   it("names Kuinn's own work, and what it can’t fix with the way on, without calling them fixed", () => {
     card(
       history({
-        issues: [issue({ id: 'k', handler: 'kuinn', lane: 'retry' }), issue({ id: 's', handler: 'staff', group: 'unknown', cause: 'Kuinn does not know this marketplace message yet.' })],
+        issues: [issue({ id: 'k', handler: 'kuinn', lane: 'auto_repair' }), issue({ id: 's', handler: 'staff', group: 'unknown', cause: 'Kuinn does not know this marketplace message yet.' })],
       }),
       { marketplace: 'flipkart' },
     )
@@ -120,6 +120,13 @@ describe('IssuesAndFixesCard', () => {
     expect(stuck.textContent).toContain(cantFixAlone('flipkart'))
     expect(stuck.textContent).not.toMatch(/team|nothing to do/i)
     expect(within(stuck).getByRole('link', { name: 'Ask support' }).getAttribute('href')).toMatch(/^mailto:/)
+  })
+
+  it('a fault at the marketplace is never called Kuinn’s work: nothing sends it again', () => {
+    card(history({ issues: [issue({ id: 'f', handler: 'kuinn', lane: 'retry' })] }))
+    expect(screen.queryByTestId('issues-fixing')).toBeNull()
+    expect(screen.getByTestId('issues-team').textContent).toContain('make a small change to the listing, approve it and send it')
+    expect(screen.getByTestId('issues-summary').textContent).toBe('1 needs a look.')
   })
 
   it('a refused fix says so on its line and in the summary', () => {

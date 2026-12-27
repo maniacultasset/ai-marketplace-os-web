@@ -173,7 +173,7 @@ describe('account task model', () => {
     // The task's own stored words say that only staff can act, so the page uses its own.
     const stored = { kind: 'marketplace_error_review', question: 'Review a marketplace error Kuinn routes to staff.', reason: 'The marketplace refused this listing with an error only staff can act on.' } as const
     expect(taskQuestion(stored)).toBe('A marketplace refused a listing, and Kuinn can’t fix it by itself')
-    expect(taskReason(stored)).toBe('The marketplace’s own words are below, for each listing.')
+    expect(taskReason(stored)).toBe('Kuinn could not settle this by itself, so a person needs to look at it.')
     expect(taskQuestion({ kind: 'missing_fact', question: 'What is the fabric?' })).toBe('What is the fabric?')
     // The listing page says the same sentence for the same problem.
     expect(accountTaskHelp('marketplace_error_review', 'amazon')).toContain(cantFixAlone('amazon'))

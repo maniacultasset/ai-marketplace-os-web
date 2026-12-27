@@ -18,6 +18,7 @@ import {
   issueLane,
   issueFixTrail,
   issueNextStep,
+  kuinnLane,
   issuePlainLabel,
   issueTrailLink,
   withAiRewrites,
@@ -658,7 +659,7 @@ describe('SI11 lanes: who settles an issue', () => {
       ['auto_repair', 'Kuinn is fixing', 'working'],
       ['auto_content', 'Kuinn is fixing', 'working'],
       ['ai_field', 'Kuinn is rewriting', 'working'],
-      ['retry', 'Trying again', 'working'],
+      ['retry', 'Needs a look', 'needs-you'],
       ['seller', 'Needs you', 'needs-you'],
       ['marketplace', 'Marketplace', 'paused'],
       ['staff', 'Needs a look', 'needs-you'],
@@ -671,6 +672,10 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep(open('seller'))).toMatch(/^Needs your answer/)
     expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
     expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
+    // A fault at Amazon: nothing sends it again, and the server refuses a plain second send.
+    expect(issueNextStep(open('retry'))).toBe('A fault at Amazon, not in your listing. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
+    expect(kuinnLane(open('retry'))).toBeNull()
+    expect(kuinnLane(open('auto_repair'))).toBeTruthy()
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
     expect(issueNextStep(open('auto_repair'))).toMatch(/only how this value is sent to Amazon/)
     // A published listing is not sent again by itself.

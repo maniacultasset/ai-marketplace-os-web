@@ -969,7 +969,7 @@ export function taskQuestion(task: Pick<Task, 'kind' | 'question'>): string {
 
 /** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */
 export function taskReason(task: Pick<Task, 'kind' | 'reason'>): string {
-  if (task.kind === 'marketplace_error_review') return 'The marketplace’s own words are below, for each listing.'
+  if (task.kind === 'marketplace_error_review') return 'Kuinn could not settle this by itself, so a person needs to look at it.'
   const reason = withAcronyms(task.reason ?? '')
   if (task.kind !== 'image_replacement') return reason
   const m = LEGACY_IMAGE_REASON.exec(reason.trim())
