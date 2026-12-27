@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 
 const uploadImage = vi.fn()
 vi.mock('./upload', async (orig) => ({ ...(await orig<typeof import('./upload')>()), uploadImage: (...a: unknown[]) => uploadImage(...a) }))
@@ -137,6 +138,18 @@ describe('ProductImagesCard photo tiles (SI12)', () => {
     await userEvent.upload(screen.getByLabelText('Front photo file'), file())
     await waitFor(() => expect(uploadImage).toHaveBeenCalled())
     expect(uploadImage.mock.calls[0]![0]).toMatchObject({ productId: P, slot: 'main', role: null, colourwayId: null })
+  })
+
+  it('sends no photo for another brand when the brand changed while the file was read', async () => {
+    vi.stubGlobal('createImageBitmap', async () => {
+      signInTo('t2')
+      return { width: 10, height: 10, close: () => {} }
+    })
+    setup({ ...product, colourways: [] })
+    await userEvent.upload(screen.getByLabelText('Front photo file'), file())
+    await new Promise((r) => setTimeout(r, 50))
+    vi.unstubAllGlobals()
+    expect(uploadImage).not.toHaveBeenCalled()
   })
 
   it('sends the Back and Close-up roles with the secondary slot', async () => {

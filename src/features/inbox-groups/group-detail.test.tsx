@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 import type { Action } from '@/lib/permissions'
 import type { GroupMember, InboxGroup } from './model'
 
@@ -257,6 +258,20 @@ describe('GroupDetail, one answer for many products', () => {
     fireEvent.click(screen.getByTestId('group-recheck'))
     await screen.findByTestId('group-recheck-result')
     expect(calls('/listings/validate')[0]!.body).toEqual({ listing_id: U(202), listing_version_id: null })
+  })
+
+  it('an answer that lands after the brand changed starts no writing there', async () => {
+    post.mockImplementation((path: string) => {
+      if (path !== '/inbox/groups/answer') return ok(job(false), 202)
+      signInTo('t2')
+      return ok({ applied: [{ task_id: U(1001), product_id: U(101) }], skipped: [], listings: [listing(1)] })
+    })
+    setup(group())
+    fireEvent.click(chip(/Men/))
+    fireEvent.click(screen.getByTestId('group-submit'))
+    await waitFor(() => expect(calls('/inbox/groups/answer')).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(calls('/listings/{listing_id}/regenerate')).toHaveLength(0)
   })
 
   it('reports busy, limited and failed redrafts, and redrafts the rest with the same keys', async () => {

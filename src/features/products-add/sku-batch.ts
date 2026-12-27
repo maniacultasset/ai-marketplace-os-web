@@ -18,6 +18,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { api, unwrap } from '@/api/client'
+import { startWork } from '@/api/work'
 import { SKU_PATTERN } from '@/features/products/schema'
 import { useKeys } from '@/lib/query-keys'
 import type { SkuAvailability } from './sku-check'
@@ -48,8 +49,9 @@ export function chunks<T>(xs: readonly T[], size = SKU_BATCH_MAX): T[][] {
 
 export async function fetchTakenSkus(skus: readonly string[]): Promise<TakenSkus> {
   const taken = new Map<string, SkuAvailability>()
+  const work = startWork()
   for (const part of chunks(checkable(skus))) {
-    const res = await unwrap(api.POST('/skus/availability-check', { body: { skus: part } }))
+    const res = await work.send(() => unwrap(api.POST('/skus/availability-check', { body: { skus: part } })))
     for (const t of res.taken) taken.set(t.sku, t)
   }
   return taken

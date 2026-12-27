@@ -12,6 +12,7 @@ import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
+import { startWork } from '@/api/work'
 import { toast } from '@/lib/toast'
 import { useKeys, type keysFor } from '@/lib/query-keys'
 import type { Walked } from '@/features/products-add/catalog'
@@ -69,12 +70,13 @@ async function deleteOne(id: string): Promise<DeleteOutcome> {
 /** POST /products/bulk-delete in chunks of 100; one key per chunk of this one user action. */
 async function deleteMany(ids: string[]): Promise<DeleteOutcome> {
   const out: DeleteOutcome = { deleted: [], refused: new Map() }
+  const work = startWork()
   for (let i = 0; i < ids.length; i += BULK_DELETE_MAX) {
     const chunk = ids.slice(i, i + BULK_DELETE_MAX)
     let res
     try {
-      res = await unwrap(
-        api.POST('/products/bulk-delete', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { product_ids: chunk } }),
+      res = await work.send(() =>
+        unwrap(api.POST('/products/bulk-delete', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { product_ids: chunk } })),
       )
     } catch (err) {
       // An earlier chunk was deleted already: report it truthfully and keep the rest, never "nothing was deleted".

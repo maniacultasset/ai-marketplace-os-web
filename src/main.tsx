@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { onSessionEnd } from '@/api/session'
 import { setEnrollmentHandler } from '@/api/step-up'
+import { onWorkStopped } from '@/api/work'
 import { Page } from '@/components/app/page-header'
 import { PANE_RESET_SELECTOR } from '@/components/app/split-layout'
 import { ErrorState } from '@/components/states/error-state'
@@ -53,6 +54,11 @@ onSessionEnd((reason) => {
     .navigate({ to: '/login', search: reason === 'expired' ? { redirect: here } : {}, replace: true })
     .then(() => queryClient.clear())
 })
+
+// A save was still running when the brand or person changed: its last steps were not sent.
+onWorkStopped(() =>
+  toast.info('A save did not finish', { id: 'work-stopped', description: 'The brand or account changed while it was running. Go back to that brand to check it.' }),
+)
 
 // 403 MFA_ENROLLMENT_REQUIRED (a sensitive action before login codes are set up): go set them up.
 setEnrollmentHandler(() => {

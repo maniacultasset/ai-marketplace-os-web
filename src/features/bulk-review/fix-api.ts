@@ -13,6 +13,7 @@ import { api, unwrap } from '@/api/client'
 import type { Versioned } from '@/api/etag'
 import { describeError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { useBrandProfile } from '@/features/brand/api'
 import type { TenantOut } from '@/features/brand/profile-model'
 import { calmRefusal, fixUnavailable } from '@/features/listing-health/model'
@@ -69,6 +70,7 @@ export function useFixSelected<T extends Row>() {
   const run = async (rows: readonly T[]) => {
     setResult(null)
     setUnavailable(false)
+    const work = startWork()
     let read = 0
     setRunning({ phase: 'reading', done: 0, total: rows.length })
     const scans = await latestScans(
@@ -98,14 +100,17 @@ export function useFixSelected<T extends Row>() {
       const scanToListing = new Map(part.map((p) => [p.scanId, p.listing.id]))
       try {
         // One key per call: a retry of this call is the same intent.
-        const out = await unwrap(
-          api.POST('/listing-health/fixes', {
-            params: { header: idempotencyHeader(newIdempotencyKey()) },
-            body: { items: part.map((p) => ({ scan_id: p.scanId })) },
-          }),
+        const out = await work.send(() =>
+          unwrap(
+            api.POST('/listing-health/fixes', {
+              params: { header: idempotencyHeader(newIdempotencyKey()) },
+              body: { items: part.map((p) => ({ scan_id: p.scanId })) },
+            }),
+          ),
         )
         calls.push({ ok: true, scanToListing, data: out.data })
       } catch (err) {
+        if (work.isOver()) return setRunning(null)
         if (fixUnavailable(err)) {
           // Off for one item is off for every item: nothing was written. Stop and hide the action.
           setRunning(null)

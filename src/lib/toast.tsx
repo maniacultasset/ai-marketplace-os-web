@@ -1,8 +1,9 @@
 import { toast } from 'sonner'
-import { describeError, isApiError, isNotImplemented } from '@/api/errors'
+import { describeError, isApiError, isNotImplemented, isSessionChanged } from '@/api/errors'
 
 /** Error toast with the X-Request-ID reference (copyable). 501s become a neutral info toast. */
 export function toastError(error: unknown, title?: string) {
+  if (isSessionChanged(error)) return // said once for the whole piece of work (main.tsx)
   const ref = isApiError(error) ? error.correlationId : null
   const message = describeError(error)
   if (isNotImplemented(error)) {

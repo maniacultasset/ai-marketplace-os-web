@@ -17,8 +17,9 @@
  * success here, never a failure or a retry.
  */
 import { api, unwrap } from '@/api/client'
-import { describeError, isApiError } from '@/api/errors'
+import { describeError, isApiError, isSessionChanged } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import type { Schema } from '@/api/types'
 import type { Listing, Marketplace, Product } from './catalog-model'
 import { AI_PAUSED_TEXT, isAiPausedError, markAiPaused } from '@/features/ai-credit/model'
@@ -124,7 +125,7 @@ export function generateOne(item: GenerateItem): Promise<JobAccepted> {
 /**
  * Send items with a small concurrency limit; one failure never stops the rest. A 429 (rate limit or
  * daily budget) stops sending the remaining items: they are reported as failed with the same reason,
- * ready to retry. A 202 waiting for a free slot is accepted like any other.
+ * ready to retry, and so does a brand or person that changed. A 202 waiting for a free slot is accepted like any other.
  */
 export async function generateMany(
   items: readonly GenerateItem[],
@@ -136,6 +137,7 @@ export async function generateMany(
   let next = 0
   let done = 0
   let stop: unknown = null
+  const work = startWork()
   const worker = async () => {
     while (next < items.length) {
       const i = next++
@@ -144,9 +146,9 @@ export async function generateMany(
         out[i] = { kind: 'failed', item, error: stop, message: generateErrorMessage(stop) }
       } else {
         try {
-          out[i] = { kind: 'accepted', item, accepted: await send(item) }
+          out[i] = { kind: 'accepted', item, accepted: await work.send(() => send(item)) }
         } catch (error) {
-          if (isApiError(error) && error.status === 429) stop = error
+          if (isApiError(error) && (error.status === 429 || isSessionChanged(error))) stop = error
           // AI drafting is paused for everyone: the rest would be refused the same way.
           if (isAiPausedError(error)) {
             stop = error
