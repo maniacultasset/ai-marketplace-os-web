@@ -246,6 +246,9 @@ export const APPROVE_HINT_COPY: Record<ApproveHint, string> = {
   not_approver: 'Your role doesn’t approve listings.',
 }
 
+/** The server says no and names no reason: the version was approved once, and no version is approved twice. */
+const APPROVED_BEFORE_TEXT = 'This version was approved before. Edit the text to make a new one.'
+
 const off = (reason?: string): ActionState => ({ show: true, enabled: false, reason })
 const on: ActionState = { show: true, enabled: true }
 const hidden: ActionState = { show: false, enabled: false }
@@ -306,7 +309,7 @@ export function listingActions({ listing, validation, can, maker, canApprove, ap
         ? 'Approval needs a passing check on this version. Run checks first.'
         : 'Approval needs a passing check on this version. Ask an operator or owner to run checks.',
     )
-  else if (canApprove === false) approve = off(APPROVE_HINT_COPY[approveHint ?? 'own_work'])
+  else if (canApprove === false) approve = off(approveHint ? APPROVE_HINT_COPY[approveHint] : APPROVED_BEFORE_TEXT)
   else if (canApprove === true) approve = on
   else if (maker)
     approve = off(

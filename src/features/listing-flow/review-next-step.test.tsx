@@ -389,3 +389,33 @@ describe('a price question goes straight to the field', () => {
     expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.')
   }, 20_000)
 })
+
+describe('the next step is an edit', () => {
+  const step = (text: string) => () => ({
+    'GET /listings/l1/resolution': () => json(200, resolution({ state: 'needs_you', attempts: [attempt({ outcome: 'rejected' })], next_step: { kind: 'edit_content', task_ids: [], text } })),
+  })
+
+  it('after a skipped question: no "Your answers are saved", no paid rewrite, and a button to edit', async () => {
+    const text = 'The question was skipped, so nothing changed. Edit the listing to go on. If the detail is still missing, the question comes back.'
+    open({ routes: step(text) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain(text)
+    expect(card.textContent).not.toContain('Kuinn needs an answer')
+    expect(within(card).getByTestId('resolution-edit').textContent).toBe('Edit the text')
+    expect(screen.queryByTestId('answered-regenerate')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Write again' })).toBeNull()
+    expect(screen.getByTestId('approve-off-link').textContent).toBe('Edit the text')
+  })
+
+  it('a version approved before: says so beside Approve, and never that a teammate approves it', async () => {
+    const text = 'This version was approved before, so it cannot be approved again. Edit the text and save it as a new version. Then a teammate approves it.'
+    open({ listing: { ...ready, status: 'needs_review', can_approve: false, approve_hint: null }, routes: step(text) })
+    expect((await screen.findByTestId('resolution', {}, wait)).textContent).toContain(text)
+    const off = screen.getByTestId('approve-off')
+    expect(off.textContent).toContain('This version was approved before. Edit the text to make a new one.')
+    expect(document.body.textContent).not.toContain('You made this version')
+    expect(document.body.textContent).not.toContain('Approving sends this version')
+    fireEvent.click(within(off).getByTestId('approve-off-link'))
+    expect(await screen.findByRole('textbox', { name: /title/i }, wait)).toBeTruthy()
+  })
+})

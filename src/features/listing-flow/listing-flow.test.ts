@@ -402,6 +402,8 @@ describe('approve gate (SI9, SI10)', () => {
     const own = listingActions({ ...base, canApprove: false, approveHint: 'own_work' }).approve
     expect(own).toMatchObject({ enabled: false, reason: 'You made this version, so a teammate approves it.' })
     expect(listingActions({ ...base, canApprove: false, approveHint: 'no_other_approver' }).approve.reason).toMatch(/Invite one in Team/)
+    // No reason sent: this version was approved once, and no version is approved twice.
+    expect(listingActions({ ...base, canApprove: false, approveHint: null }).approve.reason).toBe('This version was approved before. Edit the text to make a new one.')
   })
 
   it('tells an owner alone how to unblock: owner approval or a reviewer (ADR-0031)', () => {

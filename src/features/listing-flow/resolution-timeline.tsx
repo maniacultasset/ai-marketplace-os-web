@@ -226,6 +226,7 @@ export function ResolutionActionLink({
         </Button>
       )
     case 'change':
+    case 'edit_content':
       return (
         <Button size={size} variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>

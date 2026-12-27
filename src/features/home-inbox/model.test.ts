@@ -670,7 +670,7 @@ describe('SI11 lanes: who settles an issue', () => {
   it('the next step says who acts, in plain words', () => {
     expect(issueNextStep(open('ai_field'))).toBe('Kuinn is rewriting this field. A person approves the new text before it is sent.')
     expect(issueNextStep(open('seller'))).toMatch(/^Needs your answer/)
-    expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
+    expect(issueNextStep(open('marketplace'))).toBe('This needs a step outside Kuinn first. The task says what to do.')
     expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
     // A fault at Amazon: nothing sends it again, and the server refuses a plain second send.
     expect(issueNextStep(open('retry'))).toBe('A fault at Amazon. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
@@ -710,7 +710,7 @@ describe('SI11 lanes: who settles an issue', () => {
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected')]))).toEqual({ status: 'ready', label: 'Fix ready, needs approval' })
       expect(issueNextStep(text, ctx([]))).toMatch(/A teammate who did not make the change approves it/)
       // Item 17: an owner who may approve it is never sent to a teammate.
-      expect(issueNextStep(text, { ...ctx([]), ownApproval: true })).toBe('Kuinn changed the text. You can approve it, then it is sent.')
+      expect(issueNextStep(text, { ...ctx([]), ownApproval: true })).toBe('A new version is ready. You can approve it, then it is sent.')
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected'), send('2026-11-07T09:20:00Z', 'pending')], true)).label).toBe('Resent, waiting for Amazon')
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected'), send('2026-11-07T09:20:00Z', 'live')], true)).label).toBe('Fixed for you')
       // Never sent: approved is enough, no resend was needed.
@@ -749,8 +749,8 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueChip({ status: 'open', severity: 'error', lane: 'brand_new' as Lane, marketplace: 'amazon' }).label).toBe('Needs a look')
   })
 
-  it('never claims Flipkart publishing: the marketplace lane names who approves', () => {
-    expect(issueNextStep(open('marketplace', 'flipkart'))).toBe('Only Flipkart can approve this. Follow the step in the task, then resume.')
+  it('never claims Flipkart publishing: the marketplace lane points to the task', () => {
+    expect(issueNextStep(open('marketplace', 'flipkart'))).toBe('This needs a step outside Kuinn first. The task says what to do.')
   })
 
   it('cause in plain words', () => {

@@ -226,6 +226,8 @@ export function approveOffAction(
   action: ResolutionAction | undefined,
   questions: readonly { id: string }[],
 ): ResolutionAction | null {
+  // Approved once, so only a new text goes on: also while the version is up for review.
+  if (action?.kind === 'edit_content') return action
   if (status !== 'blocked' && status !== 'failed') return null
   if (action && action.kind !== 'none') return action
   return questions[0] ? { kind: 'answer', taskId: questions[0].id } : null

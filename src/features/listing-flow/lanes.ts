@@ -85,6 +85,9 @@ export const cantFixAlone = (marketplace: string | null) =>
 export const faultAt = (marketplace: string) =>
   `A fault at ${mpName(marketplace)}. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
 
+/** A step at the marketplace: an approval, a proof or a limit. Only the task knows which. */
+export const OUTSIDE_STEP = 'This needs a step outside Kuinn first. The task says what to do.'
+
 /** A lane we do not know yet (a newer API) needs a look: never reads as "fixed". */
 const known = (lane: string): lane is Lane => lane in LANE_GROUP
 
@@ -106,8 +109,8 @@ export function laneView(
           'ready',
           'Fix ready, needs approval',
           opts.ownApproval
-            ? 'Kuinn changed the text. You can approve it, then it is sent.'
-            : 'Kuinn changed the text. A teammate who did not make the change approves it, then it is sent.',
+            ? 'A new version is ready. You can approve it, then it is sent.'
+            : 'A new version is ready. A teammate who did not make the change approves it, then it is sent.',
         )
       case 'waiting':
         return v('working', `Resent, waiting for ${mp}`, `Kuinn sent the corrected listing to ${mp}. Waiting for ${mp} to accept it.`)
@@ -127,7 +130,7 @@ export function laneView(
     case 'seller':
       return v('needs-you', 'Needs you', 'Needs your answer. Kuinn fixes the listing once you answer.')
     case 'marketplace':
-      return v('paused', 'Marketplace', `Only ${mp} can approve this. Follow the step in the task, then resume.`)
+      return v('paused', 'Marketplace', OUTSIDE_STEP)
     case 'staff':
       return v('needs-you', 'Needs a look', cantFixAlone(opts.marketplace))
   }

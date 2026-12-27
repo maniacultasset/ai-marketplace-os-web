@@ -455,10 +455,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // Review offered Regenerate. A fact answered after this version was written shows it too.
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
+  // A skipped question leaves no answer to use: the server then asks for an edit, not for a paid rewrite.
+  const mustEdit = resolution?.next_step?.kind === 'edit_content'
   const answered =
-    questionAnswered ||
-    // An edit by hand uses no answer, so the text counts from the last version that is not one.
-    answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
+    !resolutionPending &&
+    !mustEdit &&
+    (questionAnswered ||
+      // An edit by hand uses no answer, so the text counts from the last version that is not one.
+      answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows)))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
@@ -472,6 +476,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       case 'none':
         return null
       case 'change':
+      case 'edit_content':
         return actions.edit.show && actions.edit.enabled ? (
           <Button size="sm" variant={inline ? 'link' : 'secondary'} onClick={() => setEdit(true)} data-testid={inline ? 'approve-off-link' : 'resolution-edit'}>
             Edit the text
@@ -759,7 +764,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 className="mb-0.5"
               />
               {/* No word on what approving does while nobody can approve. */}
-              {waiting ? null : publishingPaused ? (
+              {waiting || mustEdit ? null : publishingPaused ? (
                 <span data-testid="approve-bar-paused">
                   {resend.kind === 'teammate' ? <b className="text-ink">{TEAMMATE_TEXT}. </b> : null}
                   {AMAZON_PUBLISHING_PAUSED_TEXT}

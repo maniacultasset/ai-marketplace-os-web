@@ -12,6 +12,7 @@
 import type { Schema } from '@/api/types'
 import { NO_STOCK_SENT, sellerSite } from '@/lib/listing-chip'
 import { fieldLabel, mpName } from './format'
+import { OUTSIDE_STEP } from './lanes'
 
 export type Resolution = Schema<'ResolutionOut'>
 export type Attempt = Schema<'AttemptOut'>
@@ -39,6 +40,8 @@ export type ResolutionAction =
   | { kind: 'regenerate' }
   /** The marketplace refused the barcode or the GTIN exemption: back to the product's barcode choice. */
   | { kind: 'edit_identifier' }
+  /** Only a new text goes on: no answer to use, or a version that was approved once. */
+  | { kind: 'edit_content' }
 
 export interface ResolutionHeadline {
   state: ResolutionState
@@ -140,17 +143,19 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
         ? h('Fixed for you', `Kuinn changed how a value is sent, and ${mp} accepted it. Your product facts and text stayed the same.`, 'success', true)
         : h(`Sent again to ${mp}`, `Kuinn changed how a value is sent and sent it again. Your product facts and text stayed the same.`, 'working', true)
     case 'fix_ready': {
+      // The change may be Kuinn's text or the seller's own fact.
       const who = ctx.ownApproval ? 'You can approve it' : 'A teammate who did not make the change approves it'
       return ctx.publishingPaused
-        ? h('Fix ready to approve', `Kuinn changed the text. ${who}. Sending to Amazon is paused for now, so nothing is sent.`, 'attention')
-        : h('Fix ready: approve to send again', `Kuinn changed the text. ${who}, then it is sent again.`, 'attention')
+        ? h('Fix ready to approve', `A new version is ready. ${who}. Sending to Amazon is paused for now, so nothing is sent.`, 'attention')
+        : h('Fix ready: approve to send again', `A new version is ready. ${who}, then it is sent again.`, 'attention')
     }
     case 'needs_you':
       return ctx.canAnswer === false
         ? h('Needs an answer', 'Kuinn needs an answer from an operator or owner before it can fix the listing.', 'attention')
         : h('Needs you', 'Kuinn needs an answer from you before it can fix the listing.', 'attention')
     case 'needs_marketplace':
-      return h(`Needs ${mp} approval`, `${mp} must approve this brand or category first. Follow the step in the task, then resume.`, 'attention')
+      // An approval, a barcode proof or a weekly limit: the task says which.
+      return h('Needs a step outside Kuinn', OUTSIDE_STEP, 'attention')
     case 'stopped':
       return (r.cycles_used ?? 0) >= max
         ? h(`Stopped after ${max} tries`, 'Kuinn will not send it again on its own. Change the listing or answer the open question to try again.', 'danger')
@@ -267,17 +272,28 @@ export function resolutionAction(r: Pick<Resolution, 'state' | 'next_step'>): Re
       return { kind: 'regenerate' }
     case 'edit_identifier':
       return { kind: 'edit_identifier' }
+    case 'edit_content':
+      return { kind: 'edit_content' }
     default:
       return { kind: 'none' }
   }
 }
 
+/** The headline, with the server's own sentence where only the server knows why: an edit, or no step in Kuinn. */
+function headlineOf(r: Resolution, ctx: HeadlineContext): ResolutionHeadline {
+  const h = resolutionHeadline(r, ctx)
+  const text = r.next_step?.text?.trim()
+  if (r.next_step?.kind === 'edit_content' && r.state === 'needs_you') return { ...h, title: 'Needs an edit', line: text || 'Edit the text and save it as a new version.' }
+  if (r.next_step?.kind === 'none' && r.state === 'idle' && text) return { ...h, line: text }
+  return h
+}
+
 export function resolutionView(r: Resolution, ctx: HeadlineContext): ResolutionView {
   const action = resolutionAction(r)
   // "What needs you" only while a question is still open: an answered one is not work.
-  const open = action.kind === 'answer' || r.state === 'needs_you'
+  const open = action.kind === 'answer' || (r.state === 'needs_you' && action.kind !== 'edit_content')
   return {
-    headline: resolutionHeadline(r, ctx),
+    headline: headlineOf(r, ctx),
     triesText: triesText(r),
     steps: resolutionSteps(r.attempts ?? [], ctx.marketplace).map((st) => (open ? st : { ...st, needsYou: [] })),
     action,
