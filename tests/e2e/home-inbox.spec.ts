@@ -356,7 +356,7 @@ test.describe('inbox', () => {
       if (t.product_id && /^(variants\[[^\]]+\]\.)?facts\.identifier$/.test(t.target_path ?? '')) return 'identifier'
       if (t.product_id && t.kind === 'image_replacement') return t.kind
       if (t.product_id && (t.target_path === 'facts.mrp' || t.target_path === 'facts.selling_price')) return 'price'
-      return 'soon'
+      return 'elsewhere'
     }
     const byCard = new Map(tasks.map((t) => [cardOf(t), t]))
     // The three cards beforeAll's products open; the others are checked when the brand has one.
@@ -399,14 +399,13 @@ test.describe('inbox', () => {
           await expect(answer).toHaveCount(0)
         }
 
-        // "Coming soon" is only for a question no screen here can answer, and its button stays off.
-        if (card === 'soon') {
-          await expect(detail.getByTestId('answer-soon')).toContainText('Answering from here is coming soon.')
-          await expect(detail.getByTestId('task-confirm')).toHaveAttribute('aria-disabled', 'true')
+        // A question the Inbox cannot take names the place that can, with one link and no dead controls.
+        if (card === 'elsewhere') {
+          await expect(detail.getByTestId('fact-place')).not.toBeEmpty()
+          await expect(detail.getByRole('link')).toHaveCount(1)
+          await expect(detail.getByRole('radio')).toHaveCount(0)
           return
         }
-        await expect(detail.getByTestId('answer-soon')).toHaveCount(0)
-        await expect(detail.getByTestId('task-confirm')).toHaveCount(0)
         if (card === 'identifier') {
           await expect(detail.getByTestId('identifier-how')).toBeVisible()
           await expect(detail.getByTestId('task-add-barcode')).toHaveAttribute('href', new RegExp(`/products/${task.product_id}`))
