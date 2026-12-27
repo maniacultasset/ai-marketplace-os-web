@@ -345,7 +345,9 @@ const SELLER_PORTAL: Record<Issue['marketplace'], string> = {
  * What the person does about an account task, in plain words. `publishingPaused`: Amazon publishing
  * is switched off (publishGate), so the listing is not sent again yet.
  */
-export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['marketplace'] | null, publishingPaused = false): string {
+export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['marketplace'] | null, publishingPaused = false, target?: string | null): string | null {
+  // A barcode proof or a weekly limit is no category approval: the task's own words say what to do.
+  if (kind === 'permission_decision' && target && !target.startsWith('account.category_approvals')) return null
   const mp = marketplace ? MARKETPLACE_LABEL[marketplace] : 'The marketplace'
   if (kind === 'permission_decision')
     return `${mp} needs an approval on your seller account for this category. Ask for it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. ${

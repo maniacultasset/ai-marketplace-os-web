@@ -398,7 +398,7 @@ function WhatKuinnDid({ listing, marketplaceState }: { listing: ListingDetail; m
   if (q.isPending) return <ResolutionSkeleton />
   if (!q.data || !hasResolution(q.data)) return null
   // The same (fresher) state the hero uses, so the two cards never disagree after a status check.
-  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, needsYou: needsYourInfo(listing), publishingPaused: paused, ownApproval })
+  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, needsYou: needsYourInfo(listing), canEdit: can('listing:edit'), publishingPaused: paused, ownApproval })
   return (
     <ResolutionCard
       view={view}

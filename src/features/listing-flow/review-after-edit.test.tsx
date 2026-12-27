@@ -118,7 +118,8 @@ function server(state: Record<string, unknown> = BLOCKED, { namesSections = true
     versions,
     answers,
     questions,
-    body: () => ({ ...row, affected_sections: affected() }),
+    // A server that names no sections leaves the field out; an empty list says no answer waits.
+    body: () => (namesSections ? { ...row, affected_sections: affected() } : { ...row }),
     write: (minute: number, next: Record<string, unknown> = {}) => add(versions.length ? 'regeneration' : 'generation', minute, 'Cotton kurta set', next),
     edit: (minute: number, next: Record<string, unknown> = {}, title = 'Blue cotton kurta set') =>
       add('edit', minute, title, { locked_paths: ['content.title'], ...next }),

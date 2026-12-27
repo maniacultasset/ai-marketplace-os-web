@@ -10,6 +10,7 @@
  *   - Nothing is invented: every step, change and question is one row the API returned.
  */
 import type { Schema } from '@/api/types'
+import { ASK_FOR_EDIT } from '@/features/listings/model'
 import { NO_STOCK_SENT, sellerSite } from '@/lib/listing-chip'
 import { fieldLabel, mpName } from './format'
 import { OUTSIDE_STEP } from './lanes'
@@ -122,6 +123,8 @@ export interface HeadlineContext {
   needsYou?: boolean
   /** Whether the viewer may answer questions (product:import). Reviewers may not. */
   canAnswer?: boolean
+  /** Whether the viewer may edit the text (listing:edit). Reviewers may not. */
+  canEdit?: boolean
   /** Amazon publishing is switched off: approving a fix sends nothing (publishGate). */
   publishingPaused?: boolean
   /** Item 17: the viewer may approve it themselves (useOwnerMayApproveOwn): never ask for a teammate. */
@@ -279,19 +282,31 @@ export function resolutionAction(r: Pick<Resolution, 'state' | 'next_step'>): Re
   }
 }
 
-/** The headline, with the server's own sentence where only the server knows why: an edit, or no step in Kuinn. */
+/** The headline, with the server's own sentence where only the server knows why. Only an open question asks for an answer. */
 function headlineOf(r: Resolution, ctx: HeadlineContext): ResolutionHeadline {
   const h = resolutionHeadline(r, ctx)
   const text = r.next_step?.text?.trim()
-  if (r.next_step?.kind === 'edit_content' && r.state === 'needs_you') return { ...h, title: 'Needs an edit', line: text || 'Edit the text and save it as a new version.' }
+  if (r.state === 'needs_you')
+    switch (r.next_step?.kind) {
+      case 'edit_content':
+        return { ...h, title: 'Needs an edit', line: ctx.canEdit === false ? ASK_FOR_EDIT : text || 'Edit the text and save it as a new version.' }
+      case 'edit_identifier':
+      case 'recategorize':
+        return { ...h, title: 'Needs a change', line: text || 'Change the product, then write the listing again.' }
+      case 'regenerate':
+        return { ...h, title: 'Needs a new version', line: ctx.canEdit === false ? 'Ask an operator or owner to write the listing again.' : 'No question is open. Write the listing again to go on.' }
+    }
   if (r.next_step?.kind === 'none' && r.state === 'idle' && text) return { ...h, line: text }
   return h
 }
 
+/** Next steps the person does without answering a question. */
+const NOT_A_QUESTION: ReadonlySet<string> = new Set(['edit_content', 'edit_identifier', 'recategorize', 'regenerate'])
+
 export function resolutionView(r: Resolution, ctx: HeadlineContext): ResolutionView {
   const action = resolutionAction(r)
   // "What needs you" only while a question is still open: an answered one is not work.
-  const open = action.kind === 'answer' || (r.state === 'needs_you' && action.kind !== 'edit_content')
+  const open = action.kind === 'answer' || (r.state === 'needs_you' && !NOT_A_QUESTION.has(r.next_step?.kind ?? ''))
   return {
     headline: headlineOf(r, ctx),
     triesText: triesText(r),

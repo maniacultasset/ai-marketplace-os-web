@@ -298,7 +298,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       ownApproval,
       approve: listingActions({ listing: saved, validation: saved.validation, can, canApprove: saved.can_approve, approveHint: saved.approve_hint, publishBuilt }).approve,
     })
-  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
+  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), canEdit: can('listing:edit'), publishingPaused, ownApproval }) : null
   // "Approve all" approves the other marketplaces' fixes too: read them, and name them in the footer.
   const others = allTargets.filter((l) => l.id !== listing.id)
   const otherFixes = useFixCounts(others)
@@ -435,7 +435,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // A role that cannot approve learns why nothing here is for them (operators, admins).
   // Nobody can approve it yet: the footer's reason says so, and here it is said to those with no footer.
   const waiting = waitsForFormat(listing)
-  const waitingForReviewer = !waiting && !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
+  const mustEdit = resolution?.next_step?.kind === 'edit_content'
+  // No, with no reason named: this version was approved once, so no reviewer can approve it.
+  const approvedBefore = listing.can_approve === false && !listing.approve_hint
+  const waitingForReviewer = !waiting && !mustEdit && !approvedBefore && !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
   const approvalBanner = waiting ? (
     can('listing:approve') ? null : (
       <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4" data-testid="waiting-for-format">
@@ -455,14 +458,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // Review offered Regenerate. A fact answered after this version was written shows it too.
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
-  // A skipped question leaves no answer to use: the server then asks for an edit, not for a paid rewrite.
-  const mustEdit = resolution?.next_step?.kind === 'edit_content'
+  // A skipped question leaves no answer to use: the server then asks for an edit, not for a paid
+  // rewrite, and after that edit it names no section an answer feeds.
   const answered =
     !resolutionPending &&
     !mustEdit &&
     (questionAnswered ||
       // An edit by hand uses no answer, so the text counts from the last version that is not one.
-      answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows)))
+      answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows), listing.affected_sections))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
