@@ -177,6 +177,25 @@ describe('CompetitorsPage', () => {
     expect(screen.getByTestId('own-item').textContent).toContain('did not return your own item')
   })
 
+  it('a place with no own item shows the place and range, and never "No price" beside it', async () => {
+    setup({ 'GET /competitors/listings/l1': () => json(200, withSet({ anchor_asin: null, own: null })) })
+    const card = await screen.findByTestId('price-position')
+    expect(within(card).getByTestId('own-position').textContent).toBe('Within the others’ range')
+    expect(within(card).getByTestId('position-min').textContent).toBe('₹799')
+    expect(within(card).getByTestId('position-max').textContent).toBe('₹999')
+    expect(within(card).queryByTestId('own-price')).toBeNull()
+    expect(card.textContent).not.toContain('No price')
+    expect(within(card).queryByText('Your price')).toBeNull()
+  })
+
+  it('no own item and no place, as an older server sends it: the card says so, with no price row', async () => {
+    setup({ 'GET /competitors/listings/l1': () => json(200, withSet({ anchor_asin: null, own: null, price_position: null, cannot_measure: ['price'] })) })
+    const card = await screen.findByTestId('price-position')
+    expect(within(card).getByTestId('no-position').textContent).toContain('could not place your price')
+    expect(card.textContent).not.toContain('No price')
+    expect(within(card).queryByTestId('own-position')).toBeNull()
+  })
+
   it('a partial set says some prices are missing; catalog access pending is worded', async () => {
     setup({ 'GET /competitors/listings/l1': () => json(200, withSet({ partial: true, pricing: 'partial', cannot_measure: ['marketplace_access_pending'], items: [] })) })
     expect((await screen.findByTestId('pricing-note')).textContent).toContain('without a price')
