@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { readUnfinished, writeDraft } from './guided-draft'
 import { emptySizeRow } from '@/features/products/intake-model'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -138,6 +139,7 @@ const answer = (path: string, init: Init) => {
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   s.navigate.mockReset()
   rows = []
   listings = []
@@ -330,7 +332,7 @@ describe('which sizes', () => {
   it('a draft of the form before with a size chart: its sizes are ticked, listed and saved', async () => {
     const chart = { ...emptyGuided().sizeChart, rows: ['30', '32'].map((size) => ({ ...emptySizeRow(size), waist: size })) }
     const { sizes: _, ...before } = { ...emptyGuided(), ...JEANS, sizeChart: chart }
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: before, savedAt: '2026-12-24T10:00:00Z' }))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: before, savedAt: '2026-12-24T10:00:00Z' }))
     open('check')
     expect(screen.getByTestId('check-rows').textContent).toContain('30, 32')
     await userEvent.click(send())

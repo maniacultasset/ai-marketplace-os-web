@@ -1,5 +1,6 @@
 /** Keeps the draft of the add form while it is typed (./guided-draft.ts): a moment after the last change, and at once when the page goes away. */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getSession } from '@/api/session'
 import { readDraft, writeDraft, type GuidedDraft, type SaveAttempt } from './guided-draft'
 import { emptyGuided, isEmptyGuided, type GuidedValues } from './guided-model'
 import type { KeptPhotos } from './kept-photos'
@@ -30,16 +31,18 @@ export function useGuidedDraft({
   const attempts = useRef<SaveAttempt[]>(initial?.attempts ?? [])
   const now = useRef({ values, photos: names })
   const open = useRef(true)
+  // Someone else may be signed in by the time this form closes: these answers are kept for this person, or not at all.
+  const [person] = useState(() => getSession().userId)
   const kept = useRef(JSON.stringify([initial?.values ?? emptyGuided(), initial?.photos ?? [], initial?.attempts ?? []]))
 
   /** Returns when it was kept, or null. */
   const store = useCallback(
     (draft: Parameters<typeof writeDraft>[1]) => {
-      const at = writeDraft(tenantId, draft)
-      photos.noteDraft(readDraft(tenantId)?.id === photos.draftId)
+      const at = writeDraft(tenantId, draft, person)
+      photos.noteDraft(readDraft(tenantId, person)?.id === photos.draftId)
       return at
     },
-    [tenantId, photos],
+    [tenantId, person, photos],
   )
 
   const keep = useCallback(() => {

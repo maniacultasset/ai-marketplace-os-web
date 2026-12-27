@@ -55,7 +55,7 @@ const urls = new Set<string>()
 
 const JEANS: Partial<GuidedValues> = { title: 'Blue kurta', sku: 'BK-1', category: 'ethnic_wear_kurta_sets' }
 /** A draft of the form before, which had no id. */
-const keepDraft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: '2026-12-26T10:00:00Z' }))
+const keepDraft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: '2026-12-26T10:00:00Z' }))
 
 /** Open the form with the photos first, as the route does. The returned function leaves it, like any link would. */
 function open(step?: StepId) {
@@ -282,7 +282,7 @@ describe('leaving the add form and coming back in the same tab', () => {
     // A switch while the form is open: the next brand gets a form of its own.
     signIn('t2')
     expect(preview('front')).toBeNull()
-    expect(localStorage.getItem('la.guided-draft.t2')).toBeNull()
+    expect(localStorage.getItem('la.guided-draft.t2.u1')).toBeNull()
     leave()
     signIn('t1')
     open()
@@ -325,7 +325,7 @@ describe('leaving the add form and coming back in the same tab', () => {
     const leave = open()
     await add('Front', 'front.jpg')
     leave()
-    localStorage.removeItem('la.guided-draft.t1')
+    localStorage.removeItem('la.guided-draft.t1.u1')
     const again = open()
     expect(preview('front')).toBeNull()
     expect(urls.size).toBe(0)
@@ -374,7 +374,7 @@ describe('leaving the add form and coming back in the same tab', () => {
     expect(asksToLeave()).toBe(false)
     expect(screen.queryByTestId('photos-again')).toBeNull()
     again()
-    expect(localStorage.getItem('la.guided-draft.t1')).toBeNull()
+    expect(localStorage.getItem('la.guided-draft.t1.u1')).toBeNull()
     open()
     expect(preview('front')).toBeNull()
     expect(screen.queryByTestId('unfinished-draft')).toBeNull()
@@ -483,7 +483,7 @@ describe('leaving the add form and coming back in the same tab', () => {
       expect(title()).toBe('Add your photos')
       expect(preview('front')).toBeNull()
       expect(urls.size).toBe(0)
-      expect(localStorage.getItem('la.guided-draft.t1')).toBeNull()
+      expect(localStorage.getItem('la.guided-draft.t1.u1')).toBeNull()
     })
 
     it('photos being checked: it never says that writing did not start', async () => {
@@ -523,7 +523,7 @@ describe('leaving the add form and coming back in the same tab', () => {
       expect([asked('/products').length, asked('/listings/generate').length, send.mock.calls.length]).toEqual([1, 0, 2])
       // The saved answers never come back as a draft.
       cleanup()
-      expect(localStorage.getItem('la.guided-draft.t1')).toBeNull()
+      expect(localStorage.getItem('la.guided-draft.t1.u1')).toBeNull()
     })
 
     it('the product is refused meanwhile: the reason shows, and the answers and photos are all there', async () => {
@@ -750,7 +750,7 @@ describe('leaving the add form and coming back in the same tab', () => {
     })
   })
 
-  it('a sign out while photos go up: only the ones the product does not have are asked for again', async () => {
+  it('the session runs out while photos go up: only the ones the product does not have are asked for again', async () => {
     keepDraft(JEANS)
     const leave = open()
     await add('Back', 'back.jpg')
@@ -764,8 +764,9 @@ describe('leaving the add form and coming back in the same tab', () => {
     send.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise((_, reject) => (stop = reject)))
     await press('guided-save-only')
     await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
-    act(() => clearSession('logout'))
+    act(() => clearSession('expired'))
     await act(async () => stop(new TypeError('Failed to fetch')))
+    signIn('t1')
     await waitFor(() => expect(readUnfinished('t1')!.photos.map((p) => p.name)).toEqual(['two.jpg']))
   })
 
@@ -773,9 +774,9 @@ describe('leaving the add form and coming back in the same tab', () => {
     const leave = open()
     await add('Front', 'front.jpg')
     leave()
-    const draft = JSON.parse(localStorage.getItem('la.guided-draft.t1')!)
+    const draft = JSON.parse(localStorage.getItem('la.guided-draft.t1.u1')!)
     draft.photos.push({ slot: 'secondary', role: 'back', name: 'back.jpg' })
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify(draft))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify(draft))
     open()
     expect(preview('front')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -800,9 +801,9 @@ describe('leaving the add form and coming back in the same tab', () => {
     page(there)
     await within(there).findByTestId('other-tab')
     // The first tab chooses a photo after the second one has read the draft. One page holds both here, so the second is told by the draft alone.
-    const draft = JSON.parse(localStorage.getItem('la.guided-draft.t1')!)
+    const draft = JSON.parse(localStorage.getItem('la.guided-draft.t1.u1')!)
     draft.photos = [{ slot: 'main', role: null, name: 'front.jpg' }]
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify(draft))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify(draft))
     await userEvent.click(within(there).getByRole('button', { name: 'Use this tab' }))
     expect((await within(there).findByTestId('photos-again')).textContent).toContain('You had chosen: Front.')
   })

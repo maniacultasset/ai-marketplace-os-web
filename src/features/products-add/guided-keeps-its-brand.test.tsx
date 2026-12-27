@@ -13,6 +13,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { envelope, json } from '@/test/fake-api'
 import { installBrands, signInTo, tokensFor, type Sent } from '@/test/two-brands'
 import { forgetPage } from '@/test/forget-page'
+import { logout } from '@/lib/auth'
 import { readUnfinished, writeDraft } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
@@ -35,7 +36,7 @@ vi.mock('@/features/assist/flags', async (orig) => ({
 
 const { GuidedForm } = await import('./guided-form')
 
-const DRAFT = 'la.guided-draft.t1'
+const DRAFT = 'la.guided-draft.t1.u1'
 const jpg = (name: string) => new File([name], name, { type: 'image/jpeg', lastModified: 1 })
 const product = { id: 'p1', sku: 'BK-1', title: 'Blue kurta', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:01:00Z', attributes: {}, image_details: [{ compliance_status: 'passed' }] }
 
@@ -109,12 +110,12 @@ const keepDraft = (over: Partial<GuidedValues> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  signInTo('t1')
   keepDraft()
   let n = 0
   URL.createObjectURL = () => `blob:${++n}`
   URL.revokeObjectURL = () => {}
   Element.prototype.scrollIntoView ??= () => {}
-  signInTo('t1')
 })
 afterEach(() => {
   cleanup()
@@ -140,7 +141,7 @@ describe('a save that waits for the front photo', () => {
     await settle()
     expect(log.lines()).toEqual(['/images/upload-url as t1/u1'])
     saysNothing()
-    expect(localStorage.getItem('la.guided-draft.t2')).toBeNull()
+    expect(localStorage.getItem('la.guided-draft.t2.u1')).toBeNull()
     expect(draftTitle()).toBe('Blue kurta')
     act(() => signInTo('t1'))
     await page.at('photos')
@@ -427,4 +428,21 @@ it('a switch and straight back while the product is being made: the old save sto
   await userEvent.click(screen.getByTestId('guided-send'))
   await waitFor(() => expect(log.lines().at(-1)).toBe('/listings/generate as t1/u1'))
   expect(log.lines().slice(3)).toEqual(['/images/upload-url', '/images/upload', '/products/bulk', '/listings/generate'].map((p) => `${p} as t1/u1`))
+})
+
+it('a sign-out in the middle of typing or saving leaves nothing of the product in this browser', async () => {
+  const kept = () => Object.keys({ ...localStorage }).filter((k) => k.startsWith('la.guided'))
+  let made = () => {}
+  const held = new Promise<Response>((resolve) => (made = () => resolve(json(201, product))))
+  const log = holdFront(({ method, path }) => (method === 'POST' && path === '/products' ? held : path === '/auth/logout' ? new Response(null, { status: 204 }) : undefined))
+  await saveWithPhotos(log)
+  await log.arrive()
+  await waitFor(() => expect(log.lines()).toContain('/products as t1/u1'))
+  expect(kept()).not.toEqual([])
+  await act(() => logout())
+  // The save is answered, and the form closes, after the sign-out.
+  await act(async () => made())
+  cleanup()
+  await settle()
+  expect(kept()).toEqual([])
 })

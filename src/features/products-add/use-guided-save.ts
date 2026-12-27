@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { api, unwrap } from '@/api/client'
 import { isApiError, isNotFound } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
+import { getSession } from '@/api/session'
 import { startWork, type Work } from '@/api/work'
 import { fetchListingsPage, invalidateListingWork } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
@@ -203,11 +204,14 @@ export function useGuidedSave({
     }
   }, [])
 
+  /** The note is this person's, also when the save ends after their session. */
+  const [person] = useState(() => getSession().userId)
+
   /** The person moves on: what is left is not asked for again here, and nothing of this product is written from here any more. */
   const letGo = () => {
     const id = savedRef.current?.product.id
     if (!id) return
-    if (mine) letGoUnfinished(tenantId, id)
+    if (mine) letGoUnfinished(tenantId, id, person)
     letGoRunning(tenantId, id)
   }
 
@@ -232,12 +236,12 @@ export function useGuidedSave({
   /** The product exists now: its note begins. */
   const begin = (note: UnfinishedSave) => {
     remember(note)
-    if (mine) writeUnfinished(tenantId, note)
+    if (mine) writeUnfinished(tenantId, note, person)
   }
   /** Change these fields of the note. Another page may have changed the rest, so what is stored counts, and this form remembers that. */
   const change = (to: NoteChange) => {
     const was = savedRef.current!
-    remember((mine && changeUnfinished(tenantId, was.product.id, to)) || { ...was, ...to(was) })
+    remember((mine && changeUnfinished(tenantId, was.product.id, to, person)) || { ...was, ...to(was) })
   }
 
   const photoPhase = (done: number, total: number) => show({ kind: 'images', done, total })

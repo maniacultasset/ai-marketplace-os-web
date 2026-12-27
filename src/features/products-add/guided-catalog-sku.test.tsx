@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { emptyGuided } from './guided-model'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -58,7 +59,7 @@ const CATALOG = {
 }
 
 function draft(values: Partial<ReturnType<typeof emptyGuided>>) {
-  localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: new Date().toISOString() }))
+  localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: new Date().toISOString() }))
 }
 
 function setup(step: 'what' | 'check') {
@@ -74,6 +75,7 @@ function setup(step: 'what' | 'check') {
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   get.mockReset()
   post.mockReset()
   post.mockImplementation(never)

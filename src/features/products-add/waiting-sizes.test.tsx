@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { signInAs } from '@/test/forget-page'
 import { readUnfinished, writeUnfinished, type SizesLeft } from './guided-draft'
 import { emptyGuided } from './guided-model'
 import { openPhotos } from './kept-photos'
@@ -35,6 +36,7 @@ const note = () => screen.queryByTestId('waiting-sizes')
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   s.mayAdd = true
 })
 afterEach(cleanup)

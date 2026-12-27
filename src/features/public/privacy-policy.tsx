@@ -438,8 +438,8 @@ export const POLICY_SECTIONS: PolicySection[] = [
           </li>
           <li>
             Local and session storage also keep small conveniences on your device, such as whether the sidebar is collapsed,
-            your recent imports and the last job you started, and a product form you have not saved yet, until you save or
-            discard it.
+            your recent imports and the last job you started, and a product form you have not finished yet, until you finish
+            it, discard it or sign out.
           </li>
           <li>Fonts are served from our own domain, so loading a page does not contact a font provider.</li>
         </ul>

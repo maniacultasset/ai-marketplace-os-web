@@ -1,10 +1,11 @@
 /**
- * What the add form keeps in this browser, per brand. Two records, never mixed:
+ * What the add form keeps in this browser, for one person in one brand (@/lib/kept-forms says when it goes).
+ * With nobody signed in nothing is read or kept. Two records, never mixed:
  *
- * - The draft (`la.guided-draft.<brand>`): the answers of a product that is not saved yet. Its key and
+ * - The draft (`la.guided-draft.<brand>.<person>`): the answers of a product that is not saved yet. Its
  *   `{ values, savedAt }` never change, so a draft from an older or newer form always opens. Newer facts sit
  *   beside `values`, where an older form does not look. Its `id` ties the photos in this tab's memory to it.
- * - The unfinished saves (`la.guided-saved.<brand>`): the product exists, but photos, sizes or its listing do not
+ * - The unfinished saves (`la.guided-saved.<brand>.<person>`): the product exists, but photos, sizes or its listing do not
  *   yet. One note per product, written the moment the server answers, before anything else is sent, so a reload
  *   never makes a second product. It keeps the request key of each listing asked for, so asking again is not
  *   paid twice.
@@ -16,15 +17,25 @@
  * Photos are files and cannot be kept here (./kept-photos.ts holds them while the page is open): only their
  * places and names are, to ask for them again.
  */
+import { getSession } from '@/api/session'
+import { keptDraftKey, keptSavesKey, oldDraftKey } from '@/lib/kept-forms'
 import { OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
 import type { Marketplace, Product } from './catalog-model'
-import { isEmptyGuided, reviveGuided, toProductCreate, type GuidedValues } from './guided-model'
+import { emptyGuided, isEmptyGuided, reviveGuided, toProductCreate, type GuidedValues } from './guided-model'
 import type { PhotoRef } from './new-images-model'
 
-const DRAFT_PREFIX = 'la.guided-draft.'
-const SAVED_PREFIX = 'la.guided-saved.'
-export const draftKey = (tenantId: string | null) => `${DRAFT_PREFIX}${tenantId ?? 'none'}`
-export const unfinishedKey = (tenantId: string | null) => `${SAVED_PREFIX}${tenantId ?? 'none'}`
+type KeyOf = (tenantId: string, userId: string) => string
+type Person = string | null
+const now = (): Person => getSession().userId
+/** A form or a save that ends late still keeps things for the person who began it, unless they signed out or another person is here. */
+const mayKeep = (person: Person) => {
+  const s = getSession()
+  return s.userId === person || (s.userId === null && s.endReason === 'expired')
+}
+const keyFor = (tenantId: string | null, person: Person, keyOf: KeyOf) => (tenantId && person && mayKeep(person) ? keyOf(tenantId, person) : null)
+/** `person`: who it is for, when a form or save began with them. Null when nothing may be read or kept. */
+export const draftKey = (tenantId: string | null, person = now()) => keyFor(tenantId, person, keptDraftKey)
+export const unfinishedKey = (tenantId: string | null, person = now()) => keyFor(tenantId, person, keptSavesKey)
 
 /** One try to create the product, noted before it is sent: its answer may never come back. */
 export interface SaveAttempt {
@@ -93,7 +104,8 @@ export interface UnfinishedSave {
 /** The change one step makes to the note as it is now. */
 export type NoteChange = (now: UnfinishedSave) => Partial<Omit<UnfinishedSave, 'letGo'>>
 
-function read(key: string): unknown {
+function read(key: string | null): unknown {
+  if (!key) return null
   try {
     return JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
@@ -101,8 +113,9 @@ function read(key: string): unknown {
   }
 }
 
-/** False when the browser keeps nothing (blocked or full storage). */
-function write(key: string, value: object | null): boolean {
+/** False when the browser keeps nothing (blocked or full storage), or nobody is signed in. */
+function write(key: string | null, value: object | null): boolean {
+  if (!key) return false
   try {
     if (value) localStorage.setItem(key, JSON.stringify(value))
     else localStorage.removeItem(key)
@@ -121,8 +134,17 @@ const answers = (v: unknown): GuidedValues | null => {
   }
 }
 
-export function readDraft(tenantId: string | null): GuidedDraft | null {
-  const d = read(draftKey(tenantId)) as Partial<Record<keyof GuidedDraft, unknown>> | null
+/** A draft from before drafts named their person goes to the one who opens the form first, once. */
+function takeOldDraft(tenantId: string | null, key: string | null): void {
+  const old = tenantId && read(oldDraftKey(tenantId))
+  if (!key || !old) return
+  if (read(key) || write(key, old)) write(oldDraftKey(tenantId), null)
+}
+
+export function readDraft(tenantId: string | null, person = now()): GuidedDraft | null {
+  const key = draftKey(tenantId, person)
+  takeOldDraft(tenantId, key)
+  const d = read(key) as Partial<Record<keyof GuidedDraft, unknown>> | null
   const values = answers(d?.values)
   if (!d || !values || typeof d.savedAt !== 'string' || !d.savedAt) return null
   // A draft from before it had an id goes by the time it was kept.
@@ -130,8 +152,8 @@ export function readDraft(tenantId: string | null): GuidedDraft | null {
 }
 
 /** Keep the draft, or remove it when it holds nothing. Returns when it was kept, or null. */
-export function writeDraft(tenantId: string | null, draft: Omit<GuidedDraft, 'savedAt'> | null): string | null {
-  const key = draftKey(tenantId)
+export function writeDraft(tenantId: string | null, draft: Omit<GuidedDraft, 'savedAt'> | null, person = now()): string | null {
+  const key = draftKey(tenantId, person)
   if (!draft || (isEmptyGuided(draft.values) && !draft.photos.length)) {
     write(key, null)
     return null
@@ -150,17 +172,20 @@ function sizesLeft(raw: unknown): SizesLeft | null {
 const somethingLeft = (n: UnfinishedSave) => n.photos.length > 0 || n.writes.length > 0 || !!n.sizes?.left.length
 
 /** Every note of the brand, the newest last. */
-const readNotes = (tenantId: string | null): UnfinishedSave[] =>
-  list<Partial<Record<keyof UnfinishedSave, unknown>> | null>(read(unfinishedKey(tenantId))).flatMap((d) => {
+const readNotes = (tenantId: string | null, person = now()): UnfinishedSave[] =>
+  list<Partial<Record<keyof UnfinishedSave, unknown>> | null>(read(unfinishedKey(tenantId, person))).flatMap((d) => {
     const values = answers(d?.values)
     const product = d?.product as SavedProduct | undefined
     if (!d || !values || typeof product?.id !== 'string') return []
     return [{ product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes), sizes: sizesLeft(d.sizes), ...(d.letGo === true ? { letGo: true as const } : {}) }]
   })
 
-const writeNotes = (tenantId: string | null, notes: readonly UnfinishedSave[]) => {
-  const kept = notes.filter((n) => !n.letGo || somethingLeft(n))
-  write(unfinishedKey(tenantId), kept.length ? kept : null)
+const writeNotes = (tenantId: string | null, notes: readonly UnfinishedSave[], person = now()) => {
+  const key = unfinishedKey(tenantId, person)
+  // When each note began: it is stored with the note and is nobody's business but `dropOldKeptForms`.
+  const began = new Map(list<{ product?: { id?: unknown }; at?: unknown } | null>(read(key)).map((n) => [n?.product?.id, n?.at]))
+  const kept = notes.filter((n) => !n.letGo || somethingLeft(n)).map((n) => ({ ...n, at: began.get(n.product.id) ?? Date.now() }))
+  write(key, kept.length ? kept : null)
 }
 
 /** What is left to do for this product; with no product named, for the one the form goes on with. */
@@ -172,25 +197,37 @@ export function readUnfinished(tenantId: string | null, productId?: string): Unf
 const MOST_NOTES = 50
 
 /** The product was just saved: its note begins, also when nothing is left yet. Older notes that are done go. */
-export function writeUnfinished(tenantId: string | null, save: UnfinishedSave): void {
-  writeNotes(tenantId, [...readNotes(tenantId).filter((n) => somethingLeft(n) && n.product.id !== save.product.id), save].slice(-MOST_NOTES))
+export function writeUnfinished(tenantId: string | null, save: UnfinishedSave, person = now()): void {
+  writeNotes(tenantId, [...readNotes(tenantId, person).filter((n) => somethingLeft(n) && n.product.id !== save.product.id), save].slice(-MOST_NOTES), person)
 }
 
 /** Change the note of this product as it is stored now. Null, and nothing is written: it was let go, or was never kept. */
-export function changeUnfinished(tenantId: string | null, productId: string, change: NoteChange): UnfinishedSave | null {
-  const notes = readNotes(tenantId)
-  const now = notes.find((n) => n.product.id === productId && !n.letGo)
-  if (!now) return null
-  const next = { ...now, ...change(now) }
-  writeNotes(tenantId, notes.map((n) => (n === now ? next : n)))
+export function changeUnfinished(tenantId: string | null, productId: string, change: NoteChange, person = now()): UnfinishedSave | null {
+  const notes = readNotes(tenantId, person)
+  const note = notes.find((n) => n.product.id === productId && !n.letGo)
+  if (!note) return null
+  const next = { ...note, ...change(note) }
+  writeNotes(tenantId, notes.map((n) => (n === note ? next : n)), person)
   return next
 }
 
+/** Of the answers, what the page for sizes needs (./sizes-model.ts `asVariants`): no price, no maker, no text. */
+const forSizes = ({ sku, title, category, productType, sizes, barcode }: GuidedValues): GuidedValues => ({
+  ...emptyGuided(),
+  sku,
+  title,
+  category,
+  productType,
+  sizes,
+  barcode: { ...barcode, value: '' },
+})
+
 /** The person moves on. Sizes that were ticked and not added stay known, for the product's own pages. */
-export function letGoUnfinished(tenantId: string | null, productId: string): void {
+export function letGoUnfinished(tenantId: string | null, productId: string, person = now()): void {
   writeNotes(
     tenantId,
-    readNotes(tenantId).flatMap((n) => (n.product.id !== productId ? [n] : n.sizes && !n.sizes.closed ? [{ ...n, photos: [], writes: [], letGo: true as const }] : [])),
+    readNotes(tenantId, person).flatMap((n) => (n.product.id !== productId ? [n] : n.sizes && !n.sizes.closed ? [{ ...n, values: forSizes(n.values), photos: [], writes: [], letGo: true as const }] : [])),
+    person,
   )
 }
 

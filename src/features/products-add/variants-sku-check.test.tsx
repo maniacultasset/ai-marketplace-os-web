@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { signInTo } from '@/test/two-brands'
+import { signInAs } from '@/test/forget-page'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
@@ -116,6 +117,7 @@ describe('Sizes ticked on the add form (F09)', () => {
     })
   beforeEach(() => {
     localStorage.clear()
+    signInAs('t1')
     post.mockImplementation((path: string) => (path === '/skus/availability-check' ? ok({ checked: 2, taken: [] }) : ok({ import_id: 'i1', job_id: 'j1', status: 'queued' }, 202)))
   })
 

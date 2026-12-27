@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import type { Marketplace } from './catalog-model'
 import { emptyGuided, toProductCreate, type GuidedValues } from './guided-model'
 import { MOVE_ON_MS } from './use-move-on'
@@ -78,7 +79,7 @@ Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
 const req = (over: Partial<Requirements> = {}) => ({ category: 'tshirts', amazon: [], flipkart: [], photo_views: [], levels: { amazon: {}, flipkart: {} }, ...over }) as unknown as Requirements
 const KEPT: Partial<GuidedValues> = { title: 'Blue tee', sku: 'T-1', category: 'tshirts' }
-const keep = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: '2026-12-24T10:00:00Z' }))
+const keep = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: '2026-12-24T10:00:00Z' }))
 
 /** The address, as the route keeps it. */
 let address: (string | undefined)[] = []
@@ -135,6 +136,7 @@ const jpg = (name: string) => new File([name], name, { type: 'image/jpeg', lastM
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   Object.assign(s, { mayWrite: true, aiPaused: false, suggestOn: false, requestsOn: false })
   s.navigate.mockReset()
   requirements = null
@@ -212,7 +214,7 @@ describe('the screens', () => {
     for (let i = 0; i < 8 && title() !== 'Check and finish'; i++) await next()
     expect(title()).toBe('Check and finish')
     window.dispatchEvent(new Event('pagehide'))
-    expect(JSON.parse(localStorage.getItem('la.guided-draft.t1')!).values).toEqual(FULL)
+    expect(JSON.parse(localStorage.getItem('la.guided-draft.t1.u1')!).values).toEqual(FULL)
     await press('guided-send')
     await waitFor(() => expect(calls('/products')).toHaveLength(1))
     const { id: _id, ...body } = calls('/products')[0]![1].body as Record<string, unknown> & { id?: string }
@@ -385,7 +387,7 @@ describe('the type', () => {
     open()
     await chooseType('Jeans')
     window.dispatchEvent(new Event('pagehide'))
-    const kept = () => JSON.parse(localStorage.getItem('la.guided-draft.t1')!).values as GuidedValues
+    const kept = () => JSON.parse(localStorage.getItem('la.guided-draft.t1.u1')!).values as GuidedValues
     expect(kept()).toMatchObject({ hsn: '6203', hsnSuggested: true, sku: 'T-1', attrs: { wash_care: 'Cold wash' } })
     cleanup()
     keep({ ...KEPT, hsn: '620342' })

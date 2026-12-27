@@ -15,6 +15,7 @@ import {
 } from '@/api/session'
 import type { LoginResult, Me, TokenResponse } from '@/api/types'
 import { readDeviceToken, rememberDevice } from '@/features/mfa/trusted-device'
+import { forgetKeptForms } from '@/lib/kept-forms'
 import { queryClient } from '@/lib/query-client'
 import { toast } from '@/lib/toast'
 
@@ -77,7 +78,10 @@ export async function logout() {
       new Promise((r) => setTimeout(r, 3000)),
     ])
   }
+  const { userId } = getSession()
   clearSession('logout', { broadcast: true })
+  // After the session is over, so a form that closes now keeps nothing anew.
+  forgetKeptForms(userId)
 }
 
 /**

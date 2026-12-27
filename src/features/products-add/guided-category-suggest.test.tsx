@@ -7,6 +7,7 @@ import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { emptyGuided, type GuidedValues } from './guided-model'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
@@ -79,7 +80,7 @@ const { QUIET_MS } = await import('./use-late-press')
 // No person is this fast: guided-press.test.tsx has the real times.
 Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
-const draft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), title: 'Tee', sku: 'T-1', ...values }, savedAt: '2026-12-24T10:00:00Z' }))
+const draft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), title: 'Tee', sku: 'T-1', ...values }, savedAt: '2026-12-24T10:00:00Z' }))
 
 function setup(listOn: ('amazon' | 'flipkart')[] = [], step?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -94,6 +95,7 @@ function setup(listOn: ('amazon' | 'flipkart')[] = [], step?: string) {
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   suggestOn = false
   aiPaused = false
   lampsOn = false
@@ -314,7 +316,7 @@ describe('the seller’s own words in the add form', () => {
         ? ok({ suggestion_id: 's1', status: 'suggested', not_listed: true, looks_like: null, candidates: [{ category: 'tshirts', label: 'T-shirts', confidence: 0.4, rationale: 'Cotton top.', unsure: true }] })
         : new Promise(() => {}),
     )
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top' }, savedAt: '2026-12-01T09:00:00Z' }))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top' }, savedAt: '2026-12-01T09:00:00Z' }))
     setup()
     await userEvent.click(screen.getByTestId('category-suggest-ask'))
     const doubt = await screen.findByTestId('category-suggest-doubt')
@@ -327,7 +329,7 @@ describe('the seller’s own words in the add form', () => {
     ['off', CATALOG_OFF],
   ])('a kept draft with "My category isn’t here" (%s)', async (state, items) => {
     withCatalog(items)
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top', category: '', notListed: true }, savedAt: '2026-12-01T09:00:00Z' }))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top', category: '', notListed: true }, savedAt: '2026-12-01T09:00:00Z' }))
     setup()
     const trigger = screen.getByTestId('g-category-trigger')
     await userEvent.click(trigger)

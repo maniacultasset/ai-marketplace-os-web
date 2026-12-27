@@ -8,6 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { UploadInput } from '@/features/analytics-images/images/upload'
 import { fakeLocks } from '@/test/fake-locks'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { readDraft, readUnfinished, writeDraft, writeUnfinished, type SaveAttempt, type UnfinishedSave } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
@@ -79,6 +80,7 @@ const keysSent = () => sent('/listings/generate').map((i) => i.params!.header!['
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   Object.assign(s, { tenant: 't1', aiPaused: false })
   s.navigate.mockReset()
   rows = []
@@ -162,12 +164,12 @@ describe('the answers are kept while they are typed', () => {
   })
 
   it('opening a draft changes nothing in it', async () => {
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), title: 'Old one', kuinnSuggests: true }, savedAt: '2026-12-24T10:00:00Z' }))
-    const before = localStorage.getItem('la.guided-draft.t1')
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), title: 'Old one', kuinnSuggests: true }, savedAt: '2026-12-24T10:00:00Z' }))
+    const before = localStorage.getItem('la.guided-draft.t1.u1')
     open()
     expect(nameBox().value).toBe('Old one')
     window.dispatchEvent(new Event('pagehide'))
-    expect(localStorage.getItem('la.guided-draft.t1')).toBe(before)
+    expect(localStorage.getItem('la.guided-draft.t1.u1')).toBe(before)
   })
 
   it('a brand switch with the form open keeps each brand’s draft its own', async () => {
@@ -220,7 +222,7 @@ describe('the answers are kept while they are typed', () => {
     await userEvent.click(await inSecond.findByRole('button', { name: 'Use this tab' }))
     await inFirst.findByTestId('other-tab')
     // What the other tab does with the one draft of this brand: here it empties it.
-    localStorage.removeItem('la.guided-draft.t1')
+    localStorage.removeItem('la.guided-draft.t1.u1')
     await userEvent.click(inFirst.getByRole('button', { name: 'Use this tab' }))
     await waitFor(() => expect(inFirst.queryByTestId('other-tab')).toBeNull())
     await waitFor(() => expect(readDraft('t1')?.values.title).toBe('First tab'), { timeout: 2000 })
@@ -431,7 +433,7 @@ describe('while it is saved', () => {
 
 describe('an unfinished product from before', () => {
   const asks = () => screen.queryByTestId('unfinished-draft')
-  const old = () => localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...JEANS, mrp: '999' }, savedAt: '2026-12-24T10:00:00Z' }))
+  const old = () => localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), ...JEANS, mrp: '999' }, savedAt: '2026-12-24T10:00:00Z' }))
 
   it('is asked about on the first screen, by name and day; "Continue" keeps every answer', async () => {
     old()

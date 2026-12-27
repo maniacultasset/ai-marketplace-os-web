@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { writeDraft } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
@@ -51,6 +52,7 @@ const { GuidedForm } = await import('./guided-form')
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   post.mockReset().mockImplementation((path, init) => {
     if (path === '/products') return ok({ id: 'p1', created_at: new Date().toISOString(), image_details: [], parent_product_id: null, ...init.body })
     if (path === '/listings/generate') return ok({ job_id: 'j1', listing_id: 'l1', poll_url: '/x', status: 'queued', estimated_duration_seconds: 30, waiting_for_slot: false })

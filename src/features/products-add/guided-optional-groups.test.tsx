@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Requirements } from '@/features/products/needs'
 import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { emptyGuided, formAttrFields, isOwnField, moreDetailsText, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -50,7 +51,7 @@ Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 const req = (over: Partial<Requirements>): Requirements => ({ category: 'tshirts', amazon: [], flipkart: [], ...over }) as Requirements
 
 function setup(step: StepId, draft: Partial<GuidedValues> = {}) {
-  localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), title: 'Kurta', sku: 'L-1', category: 'tshirts', ...draft }, savedAt: '2026-12-23T10:00:00Z' }))
+  localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), title: 'Kurta', sku: 'L-1', category: 'tshirts', ...draft }, savedAt: '2026-12-23T10:00:00Z' }))
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
@@ -65,6 +66,7 @@ const box = (id: string) => document.getElementById(id) as HTMLInputElement | nu
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   requirements = null
   skuFree = false
   post.mockClear()
