@@ -10,6 +10,7 @@
  */
 import type { Action } from '@/lib/permissions'
 import { describeError } from '@/api/errors'
+import { startWork } from '@/api/work'
 import { approveItems, publishItems, summarizeBatch, type ActionState, type BatchAccepted, type BatchResult, type Listing, type ListingDetail } from '@/features/listings/model'
 import { OWN_EDIT_COPY } from '@/features/team-account/approver'
 import { needsYourInfo, onlyWaitsForFormat, waitingLine } from '@/lib/listing-chip'
@@ -69,6 +70,7 @@ const refId = (e: unknown): string | null =>
 
 /** Approve, then publish, once each. A refused approval never publishes. */
 export async function approveThenPublish(listing: Row, calls: ResendCalls): Promise<ResendOutcome> {
+  const work = startWork()
   let approved: BatchResult
   try {
     approved = await calls.approve(approveItems([listing]))
@@ -85,7 +87,7 @@ export async function approveThenPublish(listing: Row, calls: ResendCalls): Prom
   let sent: BatchAccepted
   try {
     // The approved version is the current one: publish exactly that.
-    sent = await calls.publish(publishItems([listing]))
+    sent = await work.send(() => calls.publish(publishItems([listing])))
   } catch (e) {
     return { step: 'publish_failed', message: describeError(e), requestId: refId(e) }
   }

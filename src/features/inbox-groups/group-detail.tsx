@@ -20,6 +20,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
+import { startWork } from '@/api/work'
 import { Banner } from '@/components/la/banner'
 import { LaCard } from '@/components/la/cards'
 import { Icon } from '@/components/la/icons'
@@ -243,8 +244,11 @@ function ManyAnswer({
       return
     }
     setFieldError(null)
+    const work = startWork()
     try {
       const out = await answer.mutateAsync({ group: group.key, taskIds: targets.map((m) => m.task_id!), value })
+      // The next step may write the listings again: not for another brand.
+      if (work.isOver()) return
       const rows = new Map<string, string>()
       for (const a of out.result.applied) rows.set(a.task_id, exemption ? 'Marked as exempt' : 'Saved')
       for (const s of out.result.skipped) rows.set(s.task_id, SKIP_COPY[s.reason])

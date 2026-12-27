@@ -56,6 +56,8 @@ const endListeners = new Set<(reason: EndReason) => void>()
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
 let inflight: Promise<string | null> | null = null
 let refreshCount = 0
+/** Counts the sessions of this tab: a new number for another brand, another person or no one. */
+let sessionNo = 0
 
 // ---------- storage ----------
 function readRt(): string | null {
@@ -90,7 +92,9 @@ function decodeJwt(token: string): Access | null {
 
 // ---------- state ----------
 function setState(next: Partial<SessionState>) {
+  const before = state
   state = { ...state, ...next }
+  if (state.tenantId !== before.tenantId || state.userId !== before.userId) sessionNo++
   listeners.forEach((l) => l())
 }
 
@@ -99,6 +103,8 @@ export function subscribeSession(listener: () => void) {
   return () => listeners.delete(listener)
 }
 export const getSession = () => state
+/** Which session of this tab this is. A new token for the same brand and person keeps the number. */
+export const getSessionNo = () => sessionNo
 export const getAccessToken = () => access?.token ?? null
 export const hasRefreshToken = () => readRt() !== null
 /**

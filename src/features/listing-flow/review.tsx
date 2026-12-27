@@ -35,6 +35,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Page } from '@/components/app/page-header'
 import {
   Banner,
@@ -372,11 +373,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   async function approveAndResend() {
     setSettling('approve')
     setApprovedHere(listing.current_version_id ?? null)
+    const work = startWork()
     try {
       const out = await approveThenPublish(listing, {
         approve: (items) => keyed(approveKey, review.mutateAsync({ items, key: approveKey.get() })),
         publish: (items) => keyed(publishKey, publish.mutateAsync({ items, key: publishKey.get() })),
       })
+      // The page is for another brand now: its messages and links are not for this listing.
+      if (work.isOver()) return
       const ref = (id: string | null) => (id ? ` Reference: ${id}` : '')
       if (out.step === 'sent') {
         if (out.jobId) {

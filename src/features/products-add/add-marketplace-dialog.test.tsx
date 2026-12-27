@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { envelope } from '@/test/fake-api'
+import { signInTo } from '@/test/two-brands'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
@@ -21,11 +23,15 @@ vi.mock('@/features/marketplaces/api', () => ({
 }))
 
 // B19: the first 10 drafts start, the rest are accepted and wait for a free slot (still a 202).
-const sent = vi.hoisted(() => ({ n: 0 }))
+const sent = vi.hoisted(() => ({ n: 0, run: null as null | (() => Response) }))
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   api: {
-    POST: async () => {
+    POST: async (path: string) => {
+      if (sent.run && path === '/listings/generate/batch') {
+        const response = sent.run()
+        return { error: await response.clone().json(), response }
+      }
       const n = ++sent.n
       const data = { job_id: `j${n}`, listing_id: `l${n}`, poll_url: `/api/v1/jobs/j${n}`, status: 'queued', estimated_duration_seconds: 30, waiting_for_slot: n > 10 }
       return { data, response: new Response(null, { status: 202 }) }
@@ -74,6 +80,29 @@ describe('AddMarketplaceDialog', () => {
     expect(screen.getAllByText(/Waiting for a free slot/)).toHaveLength(24)
     expect(results.textContent).not.toMatch(/not started|too many requests/i)
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
+  })
+
+  it.each([
+    ['the same brand', 2, () => {}],
+    ['another brand', 0, () => signInTo('t2')],
+  ])('when the one run is off, the products go one by one, in %s: %i sent', async (_name, count, change) => {
+    sent.n = 0
+    sent.run = () => {
+      change()
+      return envelope(501, 'NOT_IMPLEMENTED')
+    }
+    const products = ['a', 'b'].map((id) => ({ id, sku: id, title: 'Kurta', parent_product_id: null }))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <AddMarketplaceDialog open onOpenChange={vi.fn()} products={products} listingsOf={() => ({})} initial={['amazon']} onBatchStarted={vi.fn()} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+    await userEvent.click(screen.getByTestId('start-generate'))
+    await new Promise((r) => setTimeout(r, 50))
+    sent.run = null
+    expect(sent.n).toBe(count)
   })
 
   it('keeps Flipkart chosen once it is connected', () => {

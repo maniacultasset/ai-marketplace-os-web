@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
 import { isStaleVersion } from '@/api/etag'
+import { startWork } from '@/api/work'
 import { fetchProduct, patchProduct, productQuery, type ProductDetail } from '@/features/products/api'
 import { useKeys } from '@/lib/query-keys'
 import type { PendingOp, PhotoFact } from './model'
@@ -64,6 +65,8 @@ export function usePhotoFactActions(product: ProductDetail) {
       // brought in, or a reject could delete their value (useUpdateProduct follows the same rule).
       const clickedOver = qc.getQueryData(query.queryKey)?.etag
       const drop = () => setOps((o) => omit(o, key))
+      // From the click on: an earlier save in the queue can take a while.
+      const work = startWork()
       const task = async () => {
         try {
           // An earlier save in the queue may have brought a newer product: act only while the
@@ -71,13 +74,13 @@ export function usePhotoFactActions(product: ProductDetail) {
           if (!still(qc.getQueryData(query.queryKey))) return drop()
           let next: ProductDetail
           try {
-            next = await patchProduct(productId, body, clickedOver)
+            next = await work.send(() => patchProduct(productId, body, clickedOver))
           } catch (err) {
             if (!isStaleVersion(err)) throw err
             const fresh = await fetchProduct(productId)
             qc.setQueryData(query.queryKey, fresh)
             if (!still(fresh)) return drop()
-            next = await patchProduct(productId, body, fresh.etag)
+            next = await work.send(() => patchProduct(productId, body, fresh.etag))
           }
           const over = qc.getQueryData(query.queryKey)
           setOps((o) => (o[key] ? { ...o, [key]: { op, over } } : o))
