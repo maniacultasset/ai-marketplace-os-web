@@ -21,7 +21,7 @@ import { toast, toastError } from '@/lib/toast'
 import { useApplyFixes, useIssueHistory } from './api'
 import { supportMailto } from '@/lib/support'
 import { clock, mpName } from './format'
-import { cantFixAlone } from './lanes'
+import { cantFixAlone, faultAt } from './lanes'
 import { addOnProductLink } from './recommended'
 import { fixKindLabel, hasIssueHistory, issueHistoryView, productAttrKey, type FixLine, type HistoryStep, type IssueHistoryView, type IssueLine, type Tone } from './issue-history-model'
 
@@ -146,7 +146,7 @@ export function IssuesAndFixesCard({
           }
         >
           {view.team.map((i) => (
-            <IssueItem key={i.id} issue={i} marketplace={marketplace} />
+            <IssueItem key={i.id} issue={i} marketplace={marketplace} note={i.fault ? faultAt(marketplace) : undefined} />
           ))}
         </Group>
       ) : null}

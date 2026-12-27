@@ -644,7 +644,9 @@ export function issueLane(i: Pick<Issue, 'status'> & LaneFields, ctx?: FixContex
 }
 
 /** "A product fact", "The listing text": why it failed, when the API says. */
-export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace'>>): string | null {
+export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace' | 'lane'>>): string | null {
+  // A fault at the marketplace: the API's cause names a part of the listing, and none is wrong.
+  if (i.lane === 'retry') return null
   return causeLabel(i.cause, i.marketplace ?? 'amazon')
 }
 
@@ -780,7 +782,7 @@ export function rawMarketplaceText(i: Pick<Issue, 'marketplace_code' | 'raw_mess
  * guessing"): those name internal paths and stay hidden. Only while the issue is open.
  */
 export function showSuggestion(i: Pick<Issue, 'suggestion' | 'status'> & LaneFields): boolean {
-  return !!i.suggestion && i.status === 'open' && issueLane(i)?.lane !== 'staff' && !isAgentText(i.suggestion)
+  return !!i.suggestion && i.status === 'open' && !['staff', 'retry'].includes(issueLane(i)?.lane ?? '') && !isAgentText(i.suggestion)
 }
 
 
@@ -969,7 +971,7 @@ export function taskQuestion(task: Pick<Task, 'kind' | 'question'>): string {
 
 /** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */
 export function taskReason(task: Pick<Task, 'kind' | 'reason'>): string {
-  if (task.kind === 'marketplace_error_review') return 'The marketplace’s own words are below, for each listing.'
+  if (task.kind === 'marketplace_error_review') return 'Kuinn could not settle this by itself, so a person needs to look at it.'
   const reason = withAcronyms(task.reason ?? '')
   if (task.kind !== 'image_replacement') return reason
   const m = LEGACY_IMAGE_REASON.exec(reason.trim())

@@ -18,6 +18,7 @@ import {
   issueLane,
   issueFixTrail,
   issueNextStep,
+  kuinnLane,
   issuePlainLabel,
   issueTrailLink,
   withAiRewrites,
@@ -658,7 +659,7 @@ describe('SI11 lanes: who settles an issue', () => {
       ['auto_repair', 'Kuinn is fixing', 'working'],
       ['auto_content', 'Kuinn is fixing', 'working'],
       ['ai_field', 'Kuinn is rewriting', 'working'],
-      ['retry', 'Trying again', 'working'],
+      ['retry', 'Needs a look', 'needs-you'],
       ['seller', 'Needs you', 'needs-you'],
       ['marketplace', 'Marketplace', 'paused'],
       ['staff', 'Needs a look', 'needs-you'],
@@ -671,6 +672,10 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep(open('seller'))).toMatch(/^Needs your answer/)
     expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
     expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
+    // A fault at Amazon: nothing sends it again, and the server refuses a plain second send.
+    expect(issueNextStep(open('retry'))).toBe('A fault at Amazon. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
+    expect(kuinnLane(open('retry'))).toBeNull()
+    expect(kuinnLane(open('auto_repair'))).toBeTruthy()
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
     expect(issueNextStep(open('auto_repair'))).toMatch(/only how this value is sent to Amazon/)
     // A published listing is not sent again by itself.
@@ -752,6 +757,8 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueCause({ cause: 'seller_fact', marketplace: 'amazon' })).toBe('A product fact')
     expect(issueCause({ cause: 'mapping', marketplace: 'amazon' })).toBe('How the value is sent to Amazon')
     expect(issueCause({ cause: null })).toBeNull()
+    // A fault at Amazon: which part of the listing played a role, if any, is not known.
+    expect(issueCause({ cause: 'mapping', marketplace: 'amazon', lane: 'retry' })).toBeNull()
   })
 })
 
@@ -816,6 +823,9 @@ describe('QA 2026-11-09: one problem, one item', () => {
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'resolved' })).toBe(false)
     // Kuinn can't settle it: a stored text may still promise a check by the team.
     expect(showSuggestion({ suggestion: 'Kuinn\'s team checks the original SKU.', status: 'open', lane: 'staff' })).toBe(false)
+    // The next step already says it, so the page says it once.
+    expect(showSuggestion({ suggestion: 'Send it again.', status: 'open', lane: 'retry' })).toBe(false)
+    expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'open', lane: 'auto_content' })).toBe(true)
   })
 
   it('a barcode question is answered on the product', () => {

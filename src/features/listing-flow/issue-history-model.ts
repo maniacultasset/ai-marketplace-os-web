@@ -7,7 +7,7 @@
  *   - "Kuinn's fixes" lists only a fix the API returned, with its before and after values. Its
  *     outcome says what the marketplace did with it; "accepted" (and "fixed" in the summary) only
  *     when the marketplace accepted the send that carried it. A refused or unsent fix says so.
- *   - "Kuinn is fixing" lists Kuinn's open work with no fix yet (a repair or resend under way).
+ *   - "Kuinn is fixing" lists Kuinn's open work with no fix yet (a repair under way).
  *   - "Needs you" lists open issues the seller settles in Kuinn; "On the marketplace side" lists
  *     open issues settled outside Kuinn (a marketplace approval, a Seller Hub setting, an outage).
  *   - Kuinn's own open work and its team's checks are said as such, never as fixed.
@@ -66,6 +66,8 @@ export interface IssueLine {
   open: boolean
   occurrences: number
   lastSeen: string
+  /** A fault at the marketplace itself (lane `retry`): nothing in the listing is wrong. */
+  fault: boolean
 }
 
 export interface FixLine {
@@ -133,6 +135,7 @@ const line = (i: HistoryIssue): IssueLine => ({
   open: i.status === 'open',
   occurrences: i.occurrences,
   lastSeen: i.last_seen_at,
+  fault: i.lane === 'retry',
 })
 
 const ATTEMPT_OUTCOME: Record<string, (mp: string) => { label: string; tone: Tone }> = {
@@ -205,7 +208,7 @@ export function issueHistoryView(h: IssueHistory, marketplace: string): IssueHis
   const by = (handler: Handler) => open.filter((i) => i.handler === handler).map(line)
   const fixedIssueIds = new Set(fixed.map((f) => f.issue?.id).filter(Boolean))
   // An open Kuinn row that already has a fix shows under its fix, not twice.
-  const fixing = by('kuinn').filter((i) => !fixedIssueIds.has(i.id))
+  const fixing = by('kuinn').filter((i) => !i.fault && !fixedIssueIds.has(i.id))
   const fixesById = new Map(fixed.map((f) => [f.id, f]))
   const steps: HistoryStep[] = [...(h.attempts ?? [])].reverse().map((a) => {
     const byKuinn = a.kind === 'submission' && a.actor === 'system'
@@ -232,7 +235,8 @@ export function issueHistoryView(h: IssueHistory, marketplace: string): IssueHis
     // an issue with a suggested fix shows under its suggestion, not twice
     needsYou: by('you').filter((i) => !waiting.has(i.id)),
     marketplace: by('marketplace'),
-    team: by('staff'),
+    // a fault at the marketplace is Kuinn's by name only: nothing sends it again by itself
+    team: open.filter((i) => i.handler === 'staff' || (i.handler === 'kuinn' && i.lane === 'retry')).map(line),
     steps,
   }
   return {
