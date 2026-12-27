@@ -505,7 +505,7 @@ test.describe('add products (p08-p11)', () => {
     const asked: string[] = []
     page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/v1/listings/generate') && asked.push(r.url()))
     let slow = 0
-    await page.route('**/api/v1/products/*/images', async (route) => {
+    await page.route('**/api/v1/images/upload', async (route) => {
       if (route.request().method() === 'POST') {
         slow += 1
         await new Promise((r) => setTimeout(r, 4000))
@@ -524,8 +524,6 @@ test.describe('add products (p08-p11)', () => {
     })
     const photo = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(jpg, 'base64') })
     await page.getByLabel('Front photo file').setInputFiles(photo('front.jpg'))
-    await expect(title(page)).toHaveText('What is it?')
-    await page.goBack()
     await page.getByLabel('Back photo file').setInputFiles(photo('back.jpg'))
     await page.getByTestId('more-photos-toggle').click()
     await page.getByLabel('Photo files').setInputFiles(photo('more.jpg'))
@@ -539,9 +537,9 @@ test.describe('add products (p08-p11)', () => {
     await expect(page.getByTestId('guided-status')).toContainText('Uploading photos')
     // Away and back by the menu, so the page is never loaded again.
     const menu = page.getByRole('navigation', { name: 'Main navigation' })
-    await menu.getByRole('link', { name: 'Home' }).click()
+    await menu.getByRole('link', { name: 'Home', exact: true }).click()
     await expect(page).toHaveURL(/\/home/)
-    await menu.getByRole('link', { name: 'Add products' }).click()
+    await menu.getByRole('link', { name: 'Add products', exact: true }).click()
     await page.getByTestId('add-continue').click()
     await expect(page.getByTestId('guided-status')).toContainText('Uploading photos')
     await expect(page.getByText(/photos? again|did not start|not added yet/)).toHaveCount(0)
@@ -556,10 +554,13 @@ test.describe('add products (p08-p11)', () => {
   })
 
   test('sizes that wait for a type: the messages followed word for word add them before the listing', async ({ page }) => {
+    const types = page.waitForResponse('**/api/v1/catalog/categories*')
     const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
     const auth = { Authorization: `Bearer ${tokens.access_token}` }
-    const suggests = page.getByText('I am not sure', { exact: true })
-    await expect(page.getByTestId('g-category-trigger')).toBeVisible()
+    const suggests = page.getByTestId('g-not-sure')
+    // Whether it is offered is known once the types are read.
+    await types
+    await page.waitForTimeout(300)
     test.skip(!(await suggests.isVisible()), 'the switch for suggested types is off here')
     const sku = `PW-W-${RUN}`
     await page.getByLabel('Name', { exact: true }).fill('PW waiting cotton kurta')
@@ -579,7 +580,7 @@ test.describe('add products (p08-p11)', () => {
     await expect(said).not.toContainText('ask for the listing')
     await page.getByTestId('guided-send').click()
     const note = page.getByTestId('waiting-sizes')
-    await expect(note).toContainText('2 sizes wait for a type: M and L')
+    await expect(note).toContainText('2 sizes wait for a category: M and L')
     const id = new URL(page.url()).pathname.split('/').at(-1)!
     // Which type Kuinn suggests is not the point here, so the choice is made on the server.
     const now = await page.request.get(`/api/v1/products/${id}`, { headers: auth })

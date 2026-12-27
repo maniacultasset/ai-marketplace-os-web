@@ -1,6 +1,7 @@
 /**
  * On a product's own page: the sizes ticked on the add form that it does not have yet (./guided-draft.ts
- * `SizesLeft`). The page can ask for a listing, and one written first leaves the sizes out, so it says so.
+ * `SizesLeft`). The page can ask for a listing, and one written first leaves the sizes out, so it says so. In this page's
+ * word: what the add form calls a type is a category here.
  */
 import { Link } from '@tanstack/react-router'
 import { Banner } from '@/components/la'
@@ -26,8 +27,8 @@ export function WaitingSizes({ product, listed }: { product: Pick<Product, 'id' 
   const count = one ? '1 size' : `${left.length} sizes`
   if (!product.category)
     return (
-      <Banner tone="attention" role="status" title={`${count} ${one ? 'waits' : 'wait'} for a type: ${sizeList(left)}`} className="mb-4" data-testid="waiting-sizes">
-        Choose the type here, then add the {one ? 'size' : 'sizes'}. Ask for the listing after that.
+      <Banner tone="attention" role="status" title={`${count} ${one ? 'waits' : 'wait'} for a category: ${sizeList(left)}`} className="mb-4" data-testid="waiting-sizes">
+        Choose the category here, then add the {one ? 'size' : 'sizes'}. Ask for the listing after that.
       </Banner>
     )
   return (

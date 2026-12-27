@@ -39,15 +39,15 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('sizes that wait, on the product page', () => {
-  it('no type yet: the type comes first, then the sizes', () => {
+  it('no category yet: the category comes first, then the sizes', () => {
     keep()
     render(<WaitingSizes product={product(null)} listed={false} />)
-    expect(note()!.textContent).toContain('2 sizes wait for a type: M and L')
-    expect(note()!.textContent).toContain('Choose the type here, then add the sizes. Ask for the listing after that.')
+    expect(note()!.textContent).toContain('2 sizes wait for a category: M and L')
+    expect(note()!.textContent).toContain('Choose the category here, then add the sizes. Ask for the listing after that.')
     expect(screen.queryByRole('link')).toBeNull()
   })
 
-  it('with a type: add them before the listing, with the way back to the form', () => {
+  it('with a category: add them before the listing, with the way back to the form', () => {
     keep()
     render(<WaitingSizes product={product('tshirts')} listed={false} />)
     expect(note()!.textContent).toContain('2 sizes are not added yet: M and L')
