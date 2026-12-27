@@ -112,7 +112,7 @@ export function laneView(
   }
   switch (l) {
     case 'auto_repair':
-      return v('working', 'Kuinn is fixing', `Kuinn changes only how this value is sent to ${mp}, then sends it again. Your product facts stay the same.`)
+      return v('working', 'Kuinn is fixing', `Kuinn changes only how this value is sent to ${mp}. If the listing is already published, the change goes out with your next update. Your product facts stay the same.`)
     case 'auto_content':
       return v('working', 'Kuinn is fixing', 'Kuinn is fixing the text. A person approves the change before it is sent.')
     case 'ai_field':

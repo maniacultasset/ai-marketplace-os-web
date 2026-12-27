@@ -284,7 +284,7 @@ describe('photo questions on Home (never blocking)', () => {
     // What Kuinn has is not the seller's to do, and a hidden listing is not optional.
     expect(rowHeadings(['blocks', 'kuinn', 'live', 'improves', 'done'])).toEqual([
       first,
-      'Kuinn is working on these: nothing to do yet',
+      'Kuinn is working on these',
       'Look at these next: a listing has a serious problem',
       optional,
       'Done just now',
@@ -673,6 +673,8 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
     expect(issueNextStep(open('auto_repair'))).toMatch(/only how this value is sent to Amazon/)
+    // A published listing is not sent again by itself.
+    expect(issueNextStep(open('auto_repair'))).toMatch(/already published, the change goes out with your next update/)
     expect(issueNextStep(open('auto_content'))).toMatch(/A person approves the change before it is sent/)
   })
 
@@ -812,6 +814,8 @@ describe('QA 2026-11-09: one problem, one item', () => {
     expect(showSuggestion({ suggestion: agent, status: 'open' })).toBe(false)
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'open' })).toBe(true)
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'resolved' })).toBe(false)
+    // Kuinn can't settle it: a stored text may still promise a check by the team.
+    expect(showSuggestion({ suggestion: 'Kuinn\'s team checks the original SKU.', status: 'open', lane: 'staff' })).toBe(false)
   })
 
   it('a barcode question is answered on the product', () => {

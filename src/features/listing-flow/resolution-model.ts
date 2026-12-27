@@ -157,7 +157,7 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
     case 'live':
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
       if (ctx.marketplaceState === 'inactive' && ctx.needsYou)
-        return h('Needs you', `${mp} is not selling it because of an open problem. Correct it, then send the listing again.`, 'attention')
+        return h('Needs you', `${mp} is not selling it because of an open problem. Open the problem to see what to do.`, 'attention')
       if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':

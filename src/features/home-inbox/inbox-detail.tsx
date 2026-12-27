@@ -59,6 +59,7 @@ import {
   isMarketplaceResponse,
   rawMarketplaceText,
   sentenceCase,
+  taskQuestion,
   taskReason,
   showSuggestion,
   positionLabel,
@@ -69,7 +70,7 @@ import { answerApprovalLine, useOwnerMayApproveOwn } from '@/features/team-accou
 import { AccountTask } from './account-task'
 import { useListingIssues, useProductsById, type ProductsById, type ProductSummary } from './api'
 import { Ago, CodeBlock, FixTrail, KeyValues } from './parts'
-import { withAcronyms, withoutApiText } from '@/lib/seller-text'
+import { withoutApiText } from '@/lib/seller-text'
 
 /** The sentence the brief asks for, shown next to the disabled answer controls. */
 export const ANSWER_SOON = 'Answering from here is coming soon.'
@@ -354,7 +355,7 @@ function TaskDetail({
         {position ? <span className="text-caption text-ink-3">{position}</span> : null}
         <div className="mt-0.5 flex flex-wrap items-start gap-x-3 gap-y-1">
           <h2 className="font-display text-[22px] leading-7 font-bold text-ink lg:text-[28px] lg:leading-[34px]" data-testid="task-question">
-            {withAcronyms(task.question)}
+            {taskQuestion(task)}
           </h2>
           {!open && outcome?.kind !== 'closed' ? (
             <StatusChip status={shown.status === 'cancelled' ? 'not-listed' : 'live'}>{outcome ? 'Answered' : TASK_STATUS_LABEL[shown.status]}</StatusChip>

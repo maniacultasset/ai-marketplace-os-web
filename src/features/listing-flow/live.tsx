@@ -34,7 +34,7 @@ import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type 
 import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
-import { needsYourInfo, NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
+import { isStoppedByProblem, needsYourInfo, NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -205,7 +205,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
               </Link>
             </Button>
           ) : null}
-          {(proof.state === 'live' || proof.state === 'not-buyable') && proof.liveUrl ? (
+          {(proof.state === 'live' || proof.state === 'not-buyable' || (proof.state === 'problem' && isStoppedByProblem(listing))) && proof.liveUrl ? (
             <Button variant="secondary" asChild>
               <a href={proof.liveUrl} target="_blank" rel="noreferrer noopener" data-testid="view-live">
                 {proof.state === 'live' ? 'View live listing' : `Open on ${mp}`}

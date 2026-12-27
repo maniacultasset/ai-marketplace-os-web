@@ -239,7 +239,7 @@ describe('QA 2026-11-09: truthful resolution copy', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive', needsYou: true })
     expect(h.title).toBe('Needs you')
     expect(h.tone).toBe('attention')
-    expect(h.line).toBe('Amazon is not selling it because of an open problem. Correct it, then send the listing again.')
+    expect(h.line).toBe('Amazon is not selling it because of an open problem. Open the problem to see what to do.')
   })
   it('a reviewer is not told the answer is theirs to give', () => {
     expect(resolutionHeadline(resolution({ state: 'needs_you' }), { marketplace: 'amazon', canAnswer: false }).line).toContain('operator or owner')

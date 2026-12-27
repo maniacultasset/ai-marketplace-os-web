@@ -19,6 +19,7 @@ vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/
 vi.mock('@/features/inbox/dismiss-issue', () => ({ DismissIssueButton: () => <button type="button">Dismiss</button> }))
 
 const { InboxDetail } = await import('./inbox-detail')
+const { taskQuestion, taskReason } = await import('./model')
 const { keysFor } = await import('@/lib/query-keys')
 const { listingDetailQuery } = await import('@/features/listings/api')
 const { productQuery } = await import('@/features/products/api')
@@ -169,6 +170,11 @@ describe('account task model', () => {
     const older = { ...issue, id: 'a', last_seen_at: '2026-11-06T09:00:00Z' }
     expect(linkedIssues(TASK, [older, issue, { ...issue, id: 'b', human_task_id: null }]).map((i) => i.id)).toEqual([issue.id, 'a'])
     expect(accountTaskHelp('marketplace_error_review', null)).toContain('the marketplace said')
+    // The task's own stored words say that only staff can act, so the page uses its own.
+    const stored = { kind: 'marketplace_error_review', question: 'Review a marketplace error Kuinn routes to staff.', reason: 'The marketplace refused this listing with an error only staff can act on.' } as const
+    expect(taskQuestion(stored)).toBe('A marketplace refused a listing, and Kuinn can’t fix it by itself')
+    expect(taskReason(stored)).toBe('The marketplace’s own words are below, for each listing.')
+    expect(taskQuestion({ kind: 'missing_fact', question: 'What is the fabric?' })).toBe('What is the fabric?')
     // The listing page says the same sentence for the same problem.
     expect(accountTaskHelp('marketplace_error_review', 'amazon')).toContain(cantFixAlone('amazon'))
     const groups = issuesByListing([issue, { ...issue, id: 'c', listing_id: LISTING2 }, older])

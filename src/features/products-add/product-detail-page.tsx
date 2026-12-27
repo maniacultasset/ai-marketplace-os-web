@@ -895,7 +895,7 @@ function MarketplaceCard({
       ) : null}
       {stopped ? (
         <p className="mt-3 text-small text-pretty text-ink-2" data-testid={`stopped-${id}`}>
-          {m.name} is not selling it because of an open problem. Correct it, then send the listing again.
+          {m.name} is not selling it because of an open problem. Open the problem to see what to do.
         </p>
       ) : null}
       {busy ? (
