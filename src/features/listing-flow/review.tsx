@@ -75,7 +75,7 @@ import { SavedPhoto } from '@/components/la/saved-photo'
 import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, waitingLine, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { withAcronyms } from '@/lib/seller-text'
@@ -276,7 +276,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // While publishing is paused an edit is saved as a plain new version: nothing is resent.
   const resendEdit = amazon && isResend(resolution) && !publishingPaused
   const ownApproval = useOwnerMayApproveOwn()
-  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
+  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
   // "Approve all" approves the other marketplaces' fixes too: read them, and name them in the footer.
   const others = allTargets.filter((l) => l.id !== listing.id)
   const otherFixes = useFixCounts(others)

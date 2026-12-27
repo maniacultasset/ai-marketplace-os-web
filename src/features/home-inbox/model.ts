@@ -75,7 +75,7 @@ export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> &
   if (ms === 'partially_live') return 'partly'
   if (ms === 'rejected') return 'problem'
   // Open blocking issues: nothing to approve yet. The issues themselves are counted (Inbox).
-  if (l.display_state === 'needs_you' && l.status !== 'published') return 'problem'
+  if (l.display_state === 'needs_you' && (l.status !== 'published' || ms === 'inactive')) return 'problem'
   if (onlyWaitsForFormat(l)) return 'idle'
   switch (l.status) {
     case 'generating':

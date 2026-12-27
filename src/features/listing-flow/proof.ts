@@ -13,6 +13,7 @@
  */
 import type { Schema } from '@/api/types'
 import type { Listing, Submission } from '@/features/listings/model'
+import { needsYourInfo } from '@/lib/listing-chip'
 
 export type ListingStatusOut = Schema<'ListingStatusOut'>
 
@@ -49,7 +50,7 @@ export function maskId(id: string): string {
 }
 
 export function liveProof(
-  listing: Pick<Listing, 'status' | 'marketplace_state' | 'live_url'> & { external_id?: string | null },
+  listing: Pick<Listing, 'status' | 'marketplace_state' | 'live_url'> & Partial<Pick<Listing, 'display_state'>> & { external_id?: string | null },
   status: Pick<ListingStatusOut, 'status' | 'marketplace_state'> | null | undefined,
   submissionsNewestFirst: readonly Submission[],
 ): Proof {
@@ -77,8 +78,9 @@ export function liveProof(
   if (!missing.length) state = 'live'
   else if (marketplaceState === 'live') state = 'unconfirmed'
   else if (marketplaceState === 'partially_live') state = 'partial'
-  // SI9: published + inactive is on the marketplace with its ID, but not buyable yet.
-  else if (marketplaceState === 'inactive' && listingStatus === 'published') state = 'not-buyable'
+  // SI9: published + inactive is on the marketplace with its ID, but not buyable yet. With an open
+  // problem it does not clear by itself: that is a problem, below.
+  else if (marketplaceState === 'inactive' && listingStatus === 'published' && !needsYourInfo(listing)) state = 'not-buyable'
   else if (marketplaceState === 'rejected' || marketplaceState === 'removed' || marketplaceState === 'inactive' || listingStatus === 'failed' || refused)
     state = 'problem'
   else if (listingStatus === 'published' || listingStatus === 'publishing' || latest) state = 'waiting'

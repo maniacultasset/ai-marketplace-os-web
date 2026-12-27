@@ -114,6 +114,8 @@ export interface HeadlineContext {
   marketplace: string
   /** The listing's own marketplace state: "Live" needs the marketplace to say so. */
   marketplaceState?: string | null
+  /** The server says an open problem waits for the seller (`needsYourInfo`). */
+  needsYou?: boolean
   /** Whether the viewer may answer questions (product:import). Reviewers may not. */
   canAnswer?: boolean
   /** Amazon publishing is switched off: approving a fix sends nothing (publishGate). */
@@ -154,6 +156,8 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
         : h('Kuinn stopped', 'Kuinn could not fix this on its own. Change the listing, or write it again.', 'danger')
     case 'live':
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
+      if (ctx.marketplaceState === 'inactive' && ctx.needsYou)
+        return h('Needs you', `${mp} is not selling it because of an open problem. Correct it, then send the listing again.`, 'attention')
       if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':

@@ -34,7 +34,7 @@ import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type 
 import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
-import { NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
+import { needsYourInfo, NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -397,7 +397,7 @@ function WhatKuinnDid({ listing, marketplaceState }: { listing: ListingDetail; m
   if (q.isPending) return <ResolutionSkeleton />
   if (!q.data || !hasResolution(q.data)) return null
   // The same (fresher) state the hero uses, so the two cards never disagree after a status check.
-  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, publishingPaused: paused, ownApproval })
+  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, needsYou: needsYourInfo(listing), publishingPaused: paused, ownApproval })
   return (
     <ResolutionCard
       view={view}

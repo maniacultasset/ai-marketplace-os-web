@@ -65,9 +65,13 @@ const BY_STATUS: Record<Exclude<ListingStatus, 'published'>, ChipView> = {
   failed: { status: 'error', label: STATUS_WORD.failed },
 }
 
-/** SI9: on the marketplace (it has its ID) but not buyable yet. */
-export const isNotBuyable = (l: { status: ListingStatus; marketplace_state: MarketplaceState }) =>
-  l.status === 'published' && l.marketplace_state === 'inactive'
+type Published = { status: ListingStatus; marketplace_state: MarketplaceState } & DisplayFields
+
+/** Published, and the marketplace does not sell it because of an open problem the seller must correct. */
+export const isStoppedByProblem = (l: Published) => l.status === 'published' && l.marketplace_state === 'inactive' && needsYourInfo(l)
+
+/** SI9: on the marketplace (it has its ID) but not buyable yet, with nothing for the seller to correct. */
+export const isNotBuyable = (l: Published) => l.status === 'published' && l.marketplace_state === 'inactive' && !needsYourInfo(l)
 
 /** The one next step for "Live but cannot be bought". */
 export const NOT_BUYABLE_NEXT =
@@ -145,7 +149,7 @@ export const isApprovedPaused = (l: Pick<ChipInput, 'status' | 'marketplace'>, c
   !!ctx?.amazonPublishingPaused && l.marketplace === 'amazon' && l.status === 'approved'
 
 export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
-  if (l.status === 'published') {
+  if (l.status === 'published' && !isStoppedByProblem(l)) {
     const state = l.marketplace_state
     if (state === 'not_submitted' || state === 'processing') return { status: 'working', label: waitingFor(l.marketplace) }
     return BY_MARKETPLACE[state]
@@ -153,7 +157,7 @@ export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
   if (needsYourInfo(l)) return { status: 'needs-you', label: needsYourInfoLabel(l) }
   if (onlyWaitsForFormat(l)) return { status: 'draft', label: STATUS_WORD.draft }
   if (isApprovedPaused(l, ctx)) return { status: 'paused', label: APPROVED_PAUSED_LABEL }
-  return BY_STATUS[l.status]
+  return BY_STATUS[l.status as Exclude<ListingStatus, 'published'>]
 }
 
 /** Listing statuses where Kuinn is actively working (drives the sidebar card). */

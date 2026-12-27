@@ -137,6 +137,8 @@ describe('listingBucket', () => {
     // open blocking issues: not "to approve" (prod QA 9 Nov: Home said 1 to approve)
     expect(listingBucket({ status: 'validated', marketplace_state: 'not_submitted', display_state: 'needs_you' })).toBe('problem')
     expect(listingBucket({ status: 'validated', marketplace_state: 'not_submitted', display_state: 'ready_to_approve' })).toBe('approve')
+    // not sold because of an open problem (the server's Home counts it so too)
+    expect(listingBucket({ status: 'published', marketplace_state: 'inactive', display_state: 'needs_you' })).toBe('problem')
     expect(listingBucket({ status: 'published', marketplace_state: 'processing' })).toBe('working')
     expect(listingBucket({ status: 'published', marketplace_state: 'pending_review' })).toBe('working')
     expect(listingBucket({ status: 'published', marketplace_state: 'partially_live' })).toBe('partly')

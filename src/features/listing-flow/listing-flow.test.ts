@@ -362,6 +362,8 @@ describe('live proof', () => {
     expect(p.externalId).toBe('B0C9X12345')
     // Without SI9 the ID still comes from the link.
     expect(liveProof({ ...l, external_id: undefined, live_url: 'https://www.amazon.in/dp/B0AAAAAAAA' }, null, []).externalId).toBe('B0AAAAAAAA')
+    // An open problem is why it is not sold: a problem, not something that clears by itself.
+    expect(liveProof({ ...l, display_state: 'needs_you' }, null, []).state).toBe('problem')
     // Inactive while blocked is still a problem.
     expect(liveProof({ ...l, status: 'blocked' }, null, []).state).toBe('problem')
   })

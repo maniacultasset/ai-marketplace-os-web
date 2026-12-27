@@ -16,7 +16,7 @@ import {
 import { at, attempt, resolution } from '@/test/resolution-fixtures'
 
 const ctx = { marketplace: 'amazon' }
-const headline = (over: Partial<Resolution>, c: { marketplace: string; marketplaceState?: string | null } = ctx) => resolutionHeadline(resolution(over), c)
+const headline = (over: Partial<Resolution>, c: { marketplace: string; marketplaceState?: string | null; needsYou?: boolean } = ctx) => resolutionHeadline(resolution(over), c)
 
 describe('resolutionHeadline: one calm line per state', () => {
   it('checking', () => {
@@ -234,6 +234,12 @@ describe('QA 2026-11-09: truthful resolution copy', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive' })
     expect(h.title).toBe('On Amazon, but cannot be bought yet')
     expect(h.line).not.toContain('Waiting')
+  })
+  it('an inactive listing with an open problem is the seller’s to fix, not "done"', () => {
+    const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive', needsYou: true })
+    expect(h.title).toBe('Needs you')
+    expect(h.tone).toBe('attention')
+    expect(h.line).toBe('Amazon is not selling it because of an open problem. Correct it, then send the listing again.')
   })
   it('a reviewer is not told the answer is theirs to give', () => {
     expect(resolutionHeadline(resolution({ state: 'needs_you' }), { marketplace: 'amazon', canAnswer: false }).line).toContain('operator or owner')
