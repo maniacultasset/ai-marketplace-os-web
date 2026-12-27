@@ -1,8 +1,9 @@
 import createClient from 'openapi-fetch'
-import { asApiError, networkError, toApiError } from './errors'
-import { API_BASE, API_ORIGIN, clearSession, getAccessToken, getSession, refreshOnce } from './session'
+import { asApiError, networkError, sessionChangedError, toApiError } from './errors'
+import { API_BASE, API_ORIGIN, clearSession, getAccessToken, getSession, getSessionNo, refreshOnce } from './session'
 import { isStepUpRoute, notifyEnrollmentRequired, requestStepUp, stepUpModeFor } from './step-up'
 import type { V1Paths } from './types'
+import { stopWork } from './work'
 
 /**
  * Ops that never carry a bearer token and whose 401 never triggers a refresh, matched exactly
@@ -93,6 +94,10 @@ async function errorType(res: Response): Promise<string | null> {
  * A 403 `MFA_STEP_UP_REQUIRED` opens the step-up dialog; after a code the request is replayed
  * once with the new access token (step-up.ts). A 403 `MFA_ENROLLMENT_REQUIRED` routes to
  * enrolment. Either way the caller gets the final response.
+ *
+ * The request and its replays belong to one brand and person. The stored refresh token is shared by
+ * all tabs, so a refresh can answer for the brand another tab switched to: the request is then not
+ * sent (SESSION_CHANGED). Work of several requests: work.ts.
  */
 export async function authFetch(input: Request): Promise<Response> {
   if (isPublicPath(input.url)) return send(input, null)
@@ -101,6 +106,11 @@ export async function authFetch(input: Request): Promise<Response> {
   const template = input.clone()
   let token = getAccessToken()
   if (!token && getSession().status !== 'anonymous') token = await refreshOnce(null)
+  const began = getSessionNo()
+  const replay = (withToken: string | null) => {
+    if (getSessionNo() !== began) throw input.method === 'GET' ? sessionChangedError() : stopWork()
+    return send(template.clone(), withToken)
+  }
   let res = await send(input, token)
   /** The access token the current `res` was sent with. */
   let sent = token
@@ -109,7 +119,7 @@ export async function authFetch(input: Request): Promise<Response> {
     const fresh = await refreshOnce(token)
     if (!fresh) return res
     sent = fresh
-    res = await send(template.clone(), fresh)
+    res = await replay(fresh)
     if (res.status === 401) {
       clearSession('expired', { broadcast: true })
       return res
@@ -128,9 +138,9 @@ export async function authFetch(input: Request): Promise<Response> {
   // The token changed while this request was in flight (a step-up done for a parallel request, or
   // another tab's): replay once with it before asking for another code.
   const now = getAccessToken()
-  if (now && now !== sent) return send(template.clone(), now)
+  if (now && now !== sent) return replay(now)
   if (!(await requestStepUp(stepUpModeFor(input.method, path)))) return res
-  return send(template.clone(), getAccessToken())
+  return replay(getAccessToken())
 }
 
 /** Typed API client. Paths are relative to `/api/v1`: `api.GET('/auth/me')`. */

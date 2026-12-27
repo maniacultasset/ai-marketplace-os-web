@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { isApiError, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Banner } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -106,6 +107,7 @@ export function AddMarketplaceDialog({
   const startRun = () => {
     if (asking.current || tooMany) return
     asking.current = true
+    const work = startWork()
     draft.mutate(
       { productIds, marketplaces: draftable, key: intent.get() },
       {
@@ -118,7 +120,7 @@ export function AddMarketplaceDialog({
           if (isApiError(e) && e.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
           if (isNotImplemented(e)) {
             setServerOff(true)
-            void run(planGenerate(products, draftable, listingsOf).send)
+            void work.send(() => run(planGenerate(products, draftable, listingsOf).send)).catch(() => undefined)
           }
         },
         onSettled: () => {

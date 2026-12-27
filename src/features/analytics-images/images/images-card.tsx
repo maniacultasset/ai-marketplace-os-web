@@ -4,6 +4,7 @@ import { useDropzone, type FileRejection } from 'react-dropzone'
 import { api, unwrap } from '@/api/client'
 import { describeError, isApiError, isNotFound } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Icon, type IconName } from '@/components/la/icons'
 import { MarketplaceTile } from '@/components/la/marketplace'
 import { ErrorState } from '@/components/states/error-state'
@@ -282,9 +283,13 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
       }
     })
     setUploads((list) => [...created, ...list])
+    const work = startWork()
     // Decode first: a file that is not a photo is refused here, before it reaches the store.
     for (const u of created.filter((x) => x.stage.kind === 'uploading'))
-      void checkImageReadable(u.file).then((problem) => (problem ? patch(u.localId, { stage: { kind: 'invalid', message: problem } }) : start(u)))
+      void checkImageReadable(u.file).then((problem) => {
+        if (problem) patch(u.localId, { stage: { kind: 'invalid', message: problem } })
+        else void work.send(async () => start(u)).catch(() => undefined)
+      })
   }
 
   // Each image's report, shared with the rows below (same key), so a tile can say "warning".

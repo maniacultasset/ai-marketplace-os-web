@@ -25,6 +25,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useRef, useState } from 'react'
 import { isApiError, type ApiError } from '@/api/errors'
 import { isStaleVersion, type Versioned } from '@/api/etag'
+import { startWork, type Work } from '@/api/work'
 import { useSoloExit } from '@/components/app/solo-exit'
 import { Banner } from '@/components/la/banner'
 import { LaCard } from '@/components/la/cards'
@@ -141,7 +142,7 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
     setBase(v)
   }
 
-  const doSave = useCallback(async (source: SaveSource): Promise<boolean> => {
+  const doSave = useCallback(async (source: SaveSource, work: Work): Promise<boolean> => {
     if (!canEdit) return true
     // Unresolved conflict: the person must look before it is sent, so a blur does not save it.
     if (source === 'blur' && staleRef.current?.conflicts.length) return false
@@ -163,7 +164,7 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
     }
     setState({ kind: 'saving' })
     try {
-      const next = await save.mutateAsync({ body, etag: baseRef.current.etag })
+      const next = await work.send(() => save.mutateAsync({ body, etag: baseRef.current.etag }))
       setBaseBoth(next)
       setErrors({})
       setStaleBoth(null)
@@ -203,8 +204,10 @@ function BrandStepForm({ initial }: { initial: Versioned<TenantOut> }) {
       // finds a conflict, this press came before the person could see it: it must not decide it. It
       // takes them to the banner instead.
       const seen = staleRef.current
+      // From the press or blur on: it waits for the save ahead of it.
+      const work = startWork()
       const run = async () => {
-        if (staleRef.current === seen || !staleRef.current?.conflicts.length) return doSave(source)
+        if (staleRef.current === seen || !staleRef.current?.conflicts.length) return doSave(source, work)
         if (source === 'explicit') showStale()
         return false
       }

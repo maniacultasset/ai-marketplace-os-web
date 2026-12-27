@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
+import { startWork, type Work } from '@/api/work'
 import {
   Banner,
   CONCEPT_ICON,
@@ -341,6 +342,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
     // Decode each file before it is staged or uploaded: a file that is not a photo never reads
     // "Ready". The check sits in `staging`, so a save waits for it like for a staged photo.
     const toUpload: PendingImage[] = []
+    const work = startWork()
     const checks = queued.map((a) => {
       const run = checkImageReadable(a.file).then(async (problem) => {
         if (problem) {
@@ -348,8 +350,8 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
           return
         }
         if (created) toUpload.push(a)
-        // The form closed meanwhile: it waits, and goes up after the save like the others.
-        else if (a.slot === 'main' && photos.isShown()) {
+        // The form closed or the brand changed meanwhile: it waits, and goes up after the save like the others.
+        else if (a.slot === 'main' && photos.isShown() && !work.isOver()) {
           stage(a)
           await staging.get(a.localId)
         }
@@ -363,7 +365,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
     // Already saved (for example "Continue with it"): photos go straight to the product.
     if (created)
       void Promise.all(checks).then(() => {
-        if (toUpload.length) void uploadAfterSave(created.id, toUpload).finally(() => setPhase(null))
+        if (toUpload.length) void uploadAfterSave(created.id, toUpload, work).finally(() => setPhase(null))
       })
   }
   const removeImage = (localId: string) => photos.update((list) => list.filter((i) => i.localId !== localId))
@@ -376,15 +378,15 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
   }
 
   /** Upload the photos that wait for the product, one by one. Returns how many failed. */
-  const uploadAfterSave = (productId: string, list: readonly PendingImage[]) => photos.during(uploadAll(productId, list))
-  const uploadAll = async (productId: string, list: readonly PendingImage[]): Promise<number> => {
+  const uploadAfterSave = (productId: string, list: readonly PendingImage[], work = startWork()) => photos.during(uploadAll(productId, list, work))
+  const uploadAll = async (productId: string, list: readonly PendingImage[], work: Work): Promise<number> => {
     let failed = 0
     let done = 0
     for (const img of list) {
       setPhase({ kind: 'images', done, total: list.length })
       patchImage(img.localId, { stage: { kind: 'uploading' } })
       try {
-        await uploadImage({ file: img.file, productId, slot: img.slot, role: img.role, multipartKey: img.multipartKey })
+        await work.send(() => uploadImage({ file: img.file, productId, slot: img.slot, role: img.role, multipartKey: img.multipartKey }))
         patchImage(img.localId, { stage: { kind: 'done' } })
       } catch (error) {
         failed++
@@ -587,15 +589,19 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
   }
 
   /** After the product exists: photos that were not attached by the create go up now. */
-  const afterCreate = async (p: Product): Promise<number> => {
+  const afterCreate = async (p: Product, work: Work): Promise<number> => {
     const list = photos.read().images
     for (const i of list) if (i.stage.kind === 'staged' && i.stage.productId === p.id) patchImage(i.localId, { stage: { kind: 'done' } })
     const rest = photos.read().images.filter((i) => i.stage.kind === 'queued' || i.stage.kind === 'staged' || i.stage.kind === 'failed')
-    return uploadAfterSave(p.id, rest)
+    return uploadAfterSave(p.id, rest, work)
   }
 
-  /** Validate and create the product once; later actions reuse it. */
-  const ensureCreated = async (): Promise<Product | null> => {
+  /**
+   * Validate and create the product once; later actions reuse it. All of it belongs to the brand and
+   * person of `work`: when they change on the way nothing more is sent, and a product that was not
+   * made keeps its draft.
+   */
+  const ensureCreated = async (work: Work): Promise<Product | null> => {
     if (created) return created
     setFormError(null)
     setSubmitCount((n) => n + 1)
@@ -627,7 +633,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
       stagedMain && stagedMain.stage.kind === 'staged'
         ? { id: stagedMain.stage.productId, images: [{ storage_key: stagedMain.stage.storageKey, slot: stagedMain.slot }] }
         : undefined
-    const attempt = async (withUploads: boolean): Promise<Product> => create.mutateAsync(toProductCreate(values, withUploads ? uploads : undefined))
+    const attempt = async (withUploads: boolean): Promise<Product> => work.send(() => create.mutateAsync(toProductCreate(values, withUploads ? uploads : undefined)))
     const startedAt = Date.now()
     try {
       let p: Product
@@ -645,8 +651,8 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
       photos.saved()
       writeDraft(draftKey, null)
       setSavedAt(null)
-      const failed = await afterCreate(p)
-      if (failed)
+      const failed = await afterCreate(p, work)
+      if (failed && !work.isOver())
         toast.error(`Saved, but ${failed === 1 ? 'one photo' : `${failed} photos`} did not upload`, {
           description: 'Retry them here, or add them on the product’s Photos tab.',
         })
@@ -675,9 +681,10 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
 
   const onNext = async () => {
     setBusy('next')
-    const p = await ensureCreated()
+    const work = startWork()
+    const p = await ensureCreated(work)
     setBusy(null)
-    if (!p) return
+    if (!p || work.isOver()) return
     toast.success('Product saved', { description: `${p.sku} is in your catalog. Add its variants next.` })
     const on = serializeListOn(listOn)
     void navigate({ to: '/add/variants', search: { product: p.id, ...(on ? { on } : {}) } })
@@ -685,16 +692,20 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
 
   const onSend = async () => {
     setBusy('send')
-    const p = await ensureCreated()
+    const work = startWork()
+    const p = await ensureCreated(work)
     if (!p) {
       setBusy(null)
       setPhase(null)
       return
     }
+    const asksForListings = !!p.category && listOn.length > 0 && can('listing:generate') && !aiPaused
+    // Saved, but the page is for another brand now: no message or link of this product there.
+    if (work.isOver() && !asksForListings) return
     if (!p.category) {
       // SI14: no category yet, so no draft can start. Kuinn's suggestion waits on the product page.
       toast.success('Product saved', { description: 'Kuinn is suggesting a category. Choose it on the product page, then ask for the listing.' })
-    } else if (listOn.length && can('listing:generate') && !aiPaused) {
+    } else if (asksForListings) {
       // The agent reads photos once their check has prepared them: wait for that (briefly), so
       // the first draft already has the photos.
       if (photos.read().images.some((i) => i.stage.kind === 'done')) {
@@ -704,7 +715,8 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
       const plan = planGenerate([p], listOn, () => ({}))
       const total = plan.send.length
       setPhase({ kind: 'drafts', done: 0, total })
-      const out = await generateMany(plan.send, (done) => setPhase({ kind: 'drafts', done, total }))
+      const out = await work.send(() => generateMany(plan.send, (done) => setPhase({ kind: 'drafts', done, total }))).catch(() => [])
+      if (work.isOver()) return
       const ok = out.filter((o) => o.kind === 'accepted')
       invalidateListingWork(qc, keys, ok.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
       const failed = out.filter((o) => o.kind === 'failed')
