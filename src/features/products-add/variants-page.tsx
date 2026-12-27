@@ -15,6 +15,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { api, unwrap } from '@/api/client'
 import { describeError, isApiError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey, useIntentKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, DashedCard, fieldHintId, FooterBar, Icon, IconTile, LaCard, LaField, RequiredMark, StatusChip, VariantCell } from '@/components/la'
 import { EmptyState } from '@/components/states/empty-state'
@@ -297,9 +298,13 @@ function useImageUploads(productId: string) {
       return { id: newIdempotencyKey(), file, preview, slot: slotFor(i), colourwayId, state: problem ? { kind: 'invalid', message: problem } : { kind: 'uploading' } }
     })
     setUploads((l) => [...l, ...created])
+    const work = startWork()
     // Decode first: a file that is not a photo is refused here, before it is sent.
     for (const u of created.filter((x) => x.state.kind === 'uploading'))
-      void checkImageReadable(u.file).then((problem) => (problem ? patch(u.id, { kind: 'invalid', message: problem }) : send(u)))
+      void checkImageReadable(u.file).then((problem) => {
+        if (problem) patch(u.id, { kind: 'invalid', message: problem })
+        else void work.send(async () => send(u)).catch(() => undefined)
+      })
   }
   return { uploads, add, retry: (u: Upload) => send(u) }
 }
@@ -706,6 +711,10 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
     setFocusTick((n) => n + 1)
     return false
   }
+  const save = async () => {
+    const work = startWork()
+    if (await validate()) await work.send(async () => upload.mutate(csv())).catch(() => undefined)
+  }
   // Blank variant prices inherit the style's (backend CP14): shown, never copied in.
   const plainMoney = (v: string | null | undefined) => {
     const c = v ? cleanMoney(v) : null
@@ -998,7 +1007,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
           <Icon name="download" size={16} />
           Download spreadsheet
         </Button>
-        <Button disabled={upload.isPending || checking} onClick={() => void validate().then((ok) => ok && upload.mutate(csv()))} data-testid="variants-save">
+        <Button disabled={upload.isPending || checking} onClick={() => void save()} data-testid="variants-save">
           {upload.isPending || checking ? <Spinner data-icon="inline-start" /> : null}
           Save {rows.length || ''} {rows.length === 1 ? 'variant' : 'variants'}
         </Button>

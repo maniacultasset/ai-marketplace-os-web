@@ -9,11 +9,13 @@
  *   and so does one whose form was closed before it was read.
  * - After the save (`join`) every photo that is not attached goes up, one by one, each with a time limit.
  *   What fails stays in `images`, with its reason and a retry.
+ * - They go up for the brand and person they were added by (`Work`, @/api/work): after a switch none is sent.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
+import { startWork, type Work } from '@/api/work'
 import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
 import { useKeys } from '@/lib/query-keys'
@@ -62,7 +64,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
 
   /** How a photo goes to the saved product on its own (added again, or its Try again). ./use-guided-save.ts notes it as a save. */
   const alone = useRef<SendAlone>((work) => work())
-  const sendAlone = (id: string, list: readonly PendingImage[]) => void alone.current((onProgress) => send(id, list, onProgress))
+  const sendAlone = (id: string, list: readonly PendingImage[], work = startWork()) => void alone.current((onProgress) => send(id, list, work, onProgress))
 
   const stageOf = (localId: string) => current().find((i) => i.localId === localId)?.stage.kind
 
@@ -83,14 +85,14 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   }
 
   /** Send photos to the saved product, one by one, also when the form closes meanwhile. Returns how many failed. */
-  const send = (id: string, photos: readonly PendingImage[], onProgress?: SendProgress) => kept.during(sendAll(id, photos, onProgress))
-  const sendAll = async (id: string, photos: readonly PendingImage[], onProgress?: SendProgress): Promise<number> => {
+  const send = (id: string, photos: readonly PendingImage[], work: Work, onProgress?: SendProgress) => kept.during(sendAll(id, photos, work, onProgress))
+  const sendAll = async (id: string, photos: readonly PendingImage[], work: Work, onProgress?: SendProgress): Promise<number> => {
     let failed = 0
     for (const [done, img] of photos.entries()) {
       onProgress?.(done, photos.length)
       patch(img.localId, { stage: { kind: 'uploading' } })
       try {
-        await sendPhoto(img, id)
+        await work.send(() => sendPhoto(img, id))
         patch(img.localId, { stage: { kind: 'done' } })
       } catch (error) {
         failed++
@@ -105,6 +107,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     const place = { slot, role: slot === 'secondary' ? role : null }
     setReading((n) => n + 1)
     const pick = newIdempotencyKey()
+    const work = startWork()
     const run = picks.current
       .then(async () => {
         const { take, left } = sortFiles(current(), files, place)
@@ -121,9 +124,9 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
         const added = good.map((f) => newPendingImage(f, place.slot, place.role))
         kept.update((l) => placePending(l, added).next)
         // Already saved: they go straight to the product.
-        if (productId.current) sendAlone(productId.current, added)
-        // The form closed meanwhile: it waits, and goes up after the save like the others.
-        else if (kept.isShown()) for (const a of added) if (a.slot === 'main') stage(a)
+        if (productId.current) sendAlone(productId.current, added, work)
+        // The form closed or the brand changed meanwhile: it waits, and goes up after the save like the others.
+        else if (kept.isShown() && !work.isOver()) for (const a of added) if (a.slot === 'main') stage(a)
       })
       .finally(() => {
         setReading((n) => n - 1)
@@ -177,12 +180,12 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   }
 
   /** The product exists: what the create attached is done, the rest goes up now. Returns how many failed. */
-  const join = (id: string, { keepFront = false, onProgress }: { keepFront?: boolean; onProgress?: SendProgress } = {}): Promise<number> => {
+  const join = (id: string, work: Work, { keepFront = false, onProgress }: { keepFront?: boolean; onProgress?: SendProgress } = {}): Promise<number> => {
     belongTo(id)
     for (const i of current()) if (i.stage.kind === 'staged' && i.stage.productId === id) patch(i.localId, { stage: { kind: 'done' } })
     // The product has a Front already: "Continue with it" fills gaps, it never replaces.
     if (keepFront) for (const i of current().filter((x) => x.slot === 'main' && x.stage.kind !== 'done')) remove(i.localId)
-    return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), onProgress)
+    return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), work, onProgress)
   }
 
   return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join, alone }

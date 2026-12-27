@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { BUILT } from '@/api/capabilities'
 import { describeError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { columnHelper, DataTable, selectionColumn } from '@/components/data-table'
 import { BandChip, Banner, BulkBar, LaCard, ProgressBar, ProvisionalTag, Segmented, StatusChip } from '@/components/la'
@@ -340,6 +341,7 @@ export function BulkReviewPage({
     const e = action === 'approve' ? approveE : publishE
     const calls: Parameters<typeof foldResult<ReviewRow>>[2] = []
     let done = 0
+    const work = startWork()
     setResult(null)
     fix.clear()
     scan.clear()
@@ -349,10 +351,11 @@ export function BulkReviewPage({
         // One key per call: a retry of this call is the same intent.
         const out =
           action === 'approve'
-            ? await review.mutateAsync({ items: approveItems(part), key: newIdempotencyKey() })
-            : await publish.mutateAsync({ items: publishItems(part), key: newIdempotencyKey() })
+            ? await work.send(() => review.mutateAsync({ items: approveItems(part), key: newIdempotencyKey() }))
+            : await work.send(() => publish.mutateAsync({ items: publishItems(part), key: newIdempotencyKey() }))
         calls.push({ ok: true, outcome: summarizeBatch(out) })
       } catch (err) {
+        if (work.isOver()) return setRunning(null)
         calls.push({ ok: false, ids: part.map((p) => p.id), message: describeError(err) })
       }
       done += part.length

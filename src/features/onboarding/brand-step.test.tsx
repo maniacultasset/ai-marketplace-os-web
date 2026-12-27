@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
@@ -90,6 +91,21 @@ describe('setup step 1', () => {
     pressContinue(box)
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
     expect(save.mock.calls[1]![0]).toEqual({ body: { tone: 'Warm' }, etag: '"t2"' })
+  })
+
+  it('a save that waits for the one before it is not sent for another brand', async () => {
+    newer({ name: 'Loomline India' })
+    latest.mockImplementation(async () => {
+      signInTo('t2')
+      return { data: { ...profile.data, name: 'Loomline India' }, etag: '"t2"' }
+    })
+    show(<BrandStep />)
+    const box = screen.getByRole('textbox', { name: LABEL })
+    fireEvent.change(box, { target: { value: 'Warm' } })
+    pressContinue(box)
+    await waitFor(() => expect(latest).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(save).toHaveBeenCalledTimes(1)
   })
 
   it('one press never decides a conflict the person has not seen yet', async () => {

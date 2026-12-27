@@ -12,6 +12,7 @@
 import { useMemo, useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
 import { isApiError } from '@/api/errors'
+import { startWork } from '@/api/work'
 import { fetchProduct, useUpdateProduct, type ProductDetail } from '@/features/products/api'
 import { styleBarcode, type BarcodeHolder } from '@/features/products/barcode'
 import {
@@ -128,6 +129,7 @@ export function useProductEditSession(
       return 'unchanged'
     }
     setSaving(true)
+    const work = startWork()
     try {
       let on = base
       if (!on.etag) {
@@ -140,7 +142,7 @@ export function useProductEditSession(
         setBase(fresh)
       }
       const sent = buildPatch(draftOf(on), d, isVariant, barcodeLevel)
-      const after = await update.mutateAsync({ body: sent, etag: on.etag })
+      const after = await work.send(() => update.mutateAsync({ body: sent, etag: on.etag }))
       if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
       else toast.info('Nothing changed', { description: 'The product already had these values.' })
       stop()

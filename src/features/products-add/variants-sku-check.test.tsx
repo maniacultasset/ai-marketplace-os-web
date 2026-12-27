@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
@@ -152,6 +153,44 @@ describe('Sizes ticked on the add form (F09)', () => {
     await waitFor(() => expect(bulk()).toHaveLength(1))
     expect(await ((bulk()[0]![1] as { body: FormData }).body.get('file') as File).text()).toContain('KS-1-XL')
     expect(readUnfinished('t1')?.sizes?.left).toEqual(['M', '3XL'])
+  })
+})
+
+describe('the brand changes in the middle', () => {
+  it('during the SKU check: the sizes are not sent for the next brand', async () => {
+    let answer = () => {}
+    const checked = new Promise<void>((resolve) => (answer = resolve))
+    post.mockImplementation(async (path: string) => {
+      if (path !== '/skus/availability-check') return ok({ import_id: 'i1', job_id: 'j1', status: 'queued' }, 202)
+      await checked
+      return ok({ checked: 4, taken: [] })
+    })
+    open()
+    await userEvent.click(screen.getByTestId('variants-save'))
+    expect(bulk()).toHaveLength(0)
+    signInTo('t2')
+    answer()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(bulk()).toHaveLength(0)
+  })
+
+  it('while a photo is read: it is not sent for the next brand', async () => {
+    photosOn = true
+    uploadImage.mockReset()
+    URL.createObjectURL ??= () => 'blob:x'
+    URL.revokeObjectURL ??= () => {}
+    vi.stubGlobal('createImageBitmap', async () => {
+      signInTo('t3')
+      return { width: 10, height: 10, close: () => {} }
+    })
+    post.mockImplementation(() => ok({ checked: 4, taken: [] }))
+    open()
+    const card = screen.getByRole('heading', { name: 'Size chart' }).parentElement!
+    fireEvent.change(card.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'chart', { type: 'image/jpeg' })] } })
+    await new Promise((r) => setTimeout(r, 50))
+    vi.unstubAllGlobals()
+    photosOn = false
+    expect(uploadImage).not.toHaveBeenCalled()
   })
 })
 

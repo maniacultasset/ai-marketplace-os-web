@@ -3,8 +3,9 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
+import { startWork } from '@/api/work'
 import type { UploadInput } from '@/features/analytics-images/images/upload'
-import { forgetPage } from '@/test/forget-page'
+import { forgetPage, signInAs } from '@/test/forget-page'
 
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<object>()), useSession: () => ({ tenantId: 't1', userId: 'u1' }) }))
 const upload = vi.hoisted(() => ({
@@ -110,7 +111,7 @@ describe('photos of the add form', () => {
     await waitFor(() => expect(names(r)).toEqual(['front.jpg:staged', 'back.jpg:queued']))
     upload.send.mockRejectedValueOnce(new ApiError({ status: 429, type: 'RATE_LIMITED' as never, message: 'x' }))
     let failed = 0
-    await act(async () => void (failed = await r.current.join('minted')))
+    await act(async () => void (failed = await r.current.join('minted', startWork())))
     expect(failed).toBe(1)
     expect(names(r)).toEqual(['front.jpg:done', 'back.jpg:failed'])
     const back = r.current.images[1]!
@@ -128,7 +129,7 @@ describe('photos of the add form', () => {
     await act(() => r.current.add([jpg('extra.jpg')], 'secondary'))
     vi.useFakeTimers()
     await act(async () => {
-      void r.current.join('p1')
+      void r.current.join('p1', startWork())
       await vi.advanceTimersByTimeAsync(PHOTO_SEND_LIMIT_MS)
     })
     expect(names(r)).toEqual(['back.jpg:failed', 'extra.jpg:done'])
@@ -140,7 +141,7 @@ describe('photos of the add form', () => {
     const r = setup()
     await act(() => r.current.add([jpg('front.jpg')], 'main'))
     await act(() => r.current.add([jpg('back.jpg')], 'secondary', 'back'))
-    await act(async () => void (await r.current.join('p1', { keepFront: true })))
+    await act(async () => void (await r.current.join('p1', startWork(), { keepFront: true })))
     expect(upload.send.mock.calls.map(([i]) => i.role)).toEqual(['back'])
   })
 
@@ -173,8 +174,21 @@ describe('photos of the add form', () => {
     expect(upload.stage).not.toHaveBeenCalled()
     const again = setup()
     expect(names(again)).toEqual(['front.jpg:queued'])
-    await act(async () => void (await again.current.join('p1')))
+    await act(async () => void (await again.current.join('p1', startWork())))
     expect(upload.send.mock.calls.map(([i]) => i.file.name)).toEqual(['front.jpg'])
+  })
+
+  it('a brand switch while a photo is read: it is not sent to the store there, and waits for the save', async () => {
+    let read: () => void = () => {}
+    vi.stubGlobal('createImageBitmap', () => new Promise((res) => (read = () => res({ width: 10, height: 10, close() {} }))))
+    const r = setup()
+    act(() => void r.current.add([jpg('front.jpg')], 'main'))
+    await waitFor(() => expect(r.current.reading).toBe(true))
+    // The form is still on screen for a moment after the session changed.
+    signInAs('t2')
+    await act(async () => read())
+    expect(upload.stage).not.toHaveBeenCalled()
+    expect(names(r)).toEqual(['front.jpg:queued'])
   })
 
   it('a sign out while a photo is read holds on to nothing', async () => {

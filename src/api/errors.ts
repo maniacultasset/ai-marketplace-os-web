@@ -1,8 +1,11 @@
 import type { FieldPath, FieldValues, UseFormSetError } from 'react-hook-form'
 import type { ErrorCode, ErrorDetail, ErrorReport } from './types'
 
-/** `NETWORK` is synthesized client-side (status 0) when the server could not be reached or replied with a non-envelope body. */
-export type ApiErrorType = ErrorCode | 'NETWORK'
+/**
+ * `NETWORK` is synthesized client-side (status 0) when the server could not be reached or replied with a non-envelope body.
+ * `SESSION_CHANGED` too (status 499): the request was not sent, see work.ts.
+ */
+export type ApiErrorType = ErrorCode | 'NETWORK' | 'SESSION_CHANGED'
 
 /**
  * Normalized error for every failed API call. Branch on `type`, never on `message`.
@@ -98,6 +101,12 @@ export function networkError(cause?: unknown): ApiError {
   if (cause) (err as { cause?: unknown }).cause = cause
   return err
 }
+
+/** The brand or person changed since this work began, so the request was held back (work.ts). */
+export const sessionChangedError = () =>
+  new ApiError({ type: 'SESSION_CHANGED', status: 499, message: 'The brand or account changed, so this stopped. Go back to that brand and try again.' })
+
+export const isSessionChanged = (e: unknown) => isApiError(e) && e.type === 'SESSION_CHANGED'
 
 export function asApiError(e: unknown): ApiError {
   if (e instanceof ApiError) return e

@@ -16,6 +16,7 @@
 import { api, unwrap } from '@/api/client'
 import { isApiError, isNetworkError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import type { Schema } from '@/api/types'
 import { isImageContentType, type ImageRole, type ImageSlot } from './report'
 
@@ -96,6 +97,7 @@ function uploadMultipart({ file, productId, slot, role, colourwayId, multipartKe
 
 export async function uploadImage(input: UploadInput): Promise<ImageAccepted> {
   const { file, productId, slot, signal } = input
+  const work = startWork()
   const colourwayId = input.colourwayId ?? null
   if (!signedUnavailable && isImageContentType(file.type)) {
     let minted: Schema<'UploadUrlOut'> | null = null
@@ -122,9 +124,10 @@ export async function uploadImage(input: UploadInput): Promise<ImageAccepted> {
       }
     }
     // A fresh signed key is a fresh body, so it gets its own Idempotency-Key.
-    if (minted) return registerKey(productId, slot, input.role ?? null, colourwayId, minted.storage_key, newIdempotencyKey(), signal)
+    const stored = minted
+    if (stored) return work.send(() => registerKey(productId, slot, input.role ?? null, colourwayId, stored.storage_key, newIdempotencyKey(), signal))
   }
-  return uploadMultipart(input)
+  return work.send(() => uploadMultipart(input))
 }
 
 /** The signed step is not served here: upload this file the usual way once the product exists. */
