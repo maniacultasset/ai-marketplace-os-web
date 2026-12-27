@@ -158,10 +158,23 @@ export type MonitoringSearch = z.infer<typeof monitoringSearchSchema>
 /**
  * The Home row's words for the open alert count. `more`: the list has more pages, so `n` is a
  * lower bound (the API has no total). Open includes the alerts marked as seen, as on /monitoring.
+ * `notWatching` (`notWatchingLine`): Kuinn is not reading the listings, so a count is an old one
+ * and no count means nothing.
  */
-export function openAlertsView(c: { n: number; more: boolean }): { value: string | null; caption: string; attention: boolean } {
-  if (c.n === 0 && !c.more) return { value: null, caption: 'No open alerts', attention: false }
+export function openAlertsView(c: { n: number; more: boolean; notWatching?: string | null }): { value: string | null; caption: string; attention: boolean } {
+  if (c.n === 0 && !c.more) return { value: null, caption: c.notWatching ?? 'No open alerts', attention: false }
   const value = `${c.n.toLocaleString('en-IN')}${c.more ? '+' : ''}`
   const words = c.n === 1 && !c.more ? 'open alert' : 'open alerts'
-  return { value, caption: `${words} on your live listings, including ones marked as seen`, attention: true }
+  return { value, caption: c.notWatching ? `${words} from the last read. ${c.notWatching}` : `${words} on your live listings, including ones marked as seen`, attention: true }
+}
+
+/** The Home row's line while Kuinn is not reading the listings: what to do, or who can do it. */
+export function notWatchingLine(state: 'none' | 'reconnect', canConnect: boolean): string {
+  if (state === 'none')
+    return canConnect
+      ? 'Connect Amazon so Kuinn can watch your listings.'
+      : 'No Amazon account is connected, so Kuinn is not watching your listings. An owner or admin can connect it.'
+  return canConnect
+    ? 'Connect Amazon again so Kuinn can watch your listings.'
+    : 'Amazon has to be connected again, so Kuinn is not watching your listings. An owner or admin can reconnect it.'
 }

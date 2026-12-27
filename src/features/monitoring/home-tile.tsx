@@ -2,7 +2,8 @@
  * The Monitoring row on Home (V2 Week 2): how many alerts are still open on the live listings,
  * with a link to /monitoring. Shown only while `capabilities.monitoring_enabled` is on and the
  * caller may read the tenant. Renders nothing while monitoring is off and nothing on a 501, so
- * Home ships before the backend does.
+ * Home ships before the backend does. With no Amazon account, or one to connect again, it says
+ * that Kuinn is not watching, never "No open alerts".
  *
  *   GET /monitoring/alerts?state=open   the same first page /monitoring reads (shared cache).
  *
@@ -16,8 +17,8 @@ import { ErrorState } from '@/components/states/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCan } from '@/lib/permissions'
-import { useMonitoringAlerts, useMonitoringEnabled } from './api'
-import { openAlertsView } from './model'
+import { useAmazonWatch, useMonitoringAlerts, useMonitoringEnabled } from './api'
+import { notWatchingLine, openAlertsView } from './model'
 
 export function MonitoringHomeTile() {
   const can = useCan()
@@ -28,11 +29,15 @@ export function MonitoringHomeTile() {
 
 function MonitoringHomeTileBody() {
   const list = useMonitoringAlerts({ state: 'open' })
+  const watch = useAmazonWatch()
+  const canConnect = useCan()('marketplace:connect')
   if (isNotImplemented(list.error)) return null
 
-  const loading = list.isPending || list.isPlaceholderData
+  // The count waits for the account: with none connected, it says something else.
+  const loading = list.isPending || list.isPlaceholderData || (watch.state === 'reading' && !list.error)
   const failed = !loading && !!list.error && !list.rows.length
-  const view = openAlertsView({ n: list.rows.length, more: !!list.hasNextPage })
+  const notWatching = watch.state === 'none' || watch.state === 'reconnect' ? notWatchingLine(watch.state, canConnect) : null
+  const view = openAlertsView({ n: list.rows.length, more: !!list.hasNextPage, notWatching })
 
   return (
     <LaCard pad="sm" className="mt-4" data-testid="home-monitoring" aria-busy={loading || undefined}>

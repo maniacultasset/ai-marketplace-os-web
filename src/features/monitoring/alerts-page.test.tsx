@@ -25,9 +25,10 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/components/app/page-header', () => ({
   Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-  PageHeader: ({ title }: { title: ReactNode }) => (
+  PageHeader: ({ title, description }: { title: ReactNode; description?: ReactNode }) => (
     <header>
       <h1>{title}</h1>
+      <p>{description}</p>
     </header>
   ),
 }))
@@ -57,6 +58,18 @@ const alert = (id: string, over: Partial<Schema<'MonitoringAlertOut'>> = {}): Sc
   seller_sku: 'KURTA-01',
   ...over,
 })
+const account = (over: Partial<Schema<'MarketplaceAccountOut'>> = {}): Schema<'MarketplaceAccountOut'> => ({
+  id: 'acc1',
+  marketplace: 'amazon',
+  seller_id: 'SELLER1',
+  publishing_enabled: true,
+  region: 'IN',
+  status: 'active',
+  needs_reconnect_since: null,
+  expires_at: null,
+  created_at: '2026-12-01T09:00:00Z',
+  ...over,
+})
 const page = (data: unknown[], next: string | null = null) => ({ data, page: { has_more: !!next, limit: 50, next_cursor: next } })
 
 function Harness({ initial }: { initial: Search }) {
@@ -69,10 +82,11 @@ function Harness({ initial }: { initial: Search }) {
   )
 }
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; search?: Search } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; search?: Search; role?: 'owner' | 'admin' | 'operator' | 'reviewer' } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
-    'GET /auth/me': () => json(200, me),
+    'GET /auth/me': () => json(200, { ...me, role: opts.role ?? 'reviewer' }),
+    'GET /marketplaces/accounts': () => json(200, page([account()])),
     'GET /tenants/me': () => json(200, tenant(opts.on ?? true), { ETag: 'W/"1"' }),
     'GET /monitoring/alerts': () => json(200, page([alert('a1'), alert('a2', { lifecycle: 'acknowledged', acknowledged_at: '2026-12-10T08:30:00Z', severity: 'warning' })])),
     ...routes,
@@ -142,6 +156,91 @@ describe('AlertsPage', () => {
   it('says calmly when nothing needs a look', async () => {
     setup({ 'GET /monitoring/alerts': () => json(200, page([])) })
     expect((await screen.findByTestId('alerts-empty')).textContent).toContain('Nothing needs a look')
+    expect(screen.queryByTestId('amazon-connection')).toBeNull()
+  })
+
+  describe('the Amazon account behind the alerts', () => {
+    const none = { 'GET /monitoring/alerts': () => json(200, page([])) }
+    const noAccount = { 'GET /marketplaces/accounts': () => json(200, page([account({ status: 'revoked' }), account({ id: 'acc2', marketplace: 'flipkart' })])) }
+    const reconnect = (since: string | null = '2026-12-01T09:00:00Z') => ({ 'GET /marketplaces/accounts': () => json(200, page([account({ status: 'needs_reconnect', needs_reconnect_since: since })])) })
+    const text = () => document.body.textContent ?? ''
+    const untrue = /Nothing needs a look|keeps reading|Kuinn watches/
+
+    it.each(['open', 'all'] as const)('with no Amazon account it says so and never says that Kuinn keeps reading (%s)', async (state) => {
+      setup({ ...none, ...noAccount }, { role: 'owner', search: { state } })
+      expect(await screen.findByText('Connect Amazon so Kuinn can watch your listings')).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Connect Amazon' }).getAttribute('href')).toBe('/marketplaces')
+      expect(text()).not.toMatch(untrue)
+      expect(text()).not.toContain('has not raised an alert')
+    })
+
+    it.each(['reviewer', 'operator'] as const)('with no account, a person who may not connect one reads who can, with no link (%s)', async (role) => {
+      setup({ ...none, ...noAccount }, { role })
+      expect((await screen.findByTestId('alerts-empty')).textContent).toBe(
+        'No Amazon account is connectedKuinn can’t watch your listings until one is. An owner or admin can connect it.',
+      )
+      expect(screen.queryByRole('link')).toBeNull()
+      expect(text()).not.toMatch(untrue)
+    })
+
+    it('with no account and old alerts, the list stays under a line that says how old it is', async () => {
+      setup(noAccount, { role: 'admin' })
+      const banner = await screen.findByTestId('amazon-connection')
+      expect(banner.textContent).toContain('No Amazon account is connected')
+      expect(banner.textContent).toContain('These alerts are from the last read.')
+      expect((await within(banner).findByRole('link', { name: 'Connect Amazon' })).getAttribute('href')).toBe('/marketplaces')
+      expect(screen.getAllByTestId('alert-row')).toHaveLength(2)
+      expect(text()).not.toMatch(untrue)
+    })
+
+    it('an account that has to be connected again says since when, and never that Kuinn keeps reading', async () => {
+      setup({ ...none, ...reconnect() }, { role: 'owner' })
+      const banner = await screen.findByTestId('amazon-connection')
+      await within(banner).findByText('Connect Amazon again')
+      expect(banner.textContent).toMatch(/has not accepted the connection since 1 Dec, \d\d:\d\d, so Kuinn can’t read your listings\./)
+      expect(within(banner).getByRole('link', { name: 'Reconnect Amazon' }).getAttribute('href')).toBe('/marketplaces')
+      expect(screen.getByTestId('alerts-empty').textContent).toContain('Kuinn has not read your listings since the connection stopped.')
+      expect(text()).not.toMatch(untrue)
+    })
+
+    it('connect again, for a person who may not, with alerts and no known time', async () => {
+      setup(reconnect(null))
+      const banner = await screen.findByTestId('amazon-connection')
+      expect(banner.textContent).toBe(
+        'Amazon has to be connected againAmazon no longer accepts the connection, so Kuinn can’t read your listings. These alerts are from the last read. An owner or admin can reconnect it.',
+      )
+      expect(within(banner).queryByRole('link')).toBeNull()
+      expect(screen.getAllByTestId('alert-row')).toHaveLength(2)
+    })
+
+    it('a failed accounts read makes no claim about the account, and can be tried again', async () => {
+      const { user } = setup({ ...none, 'GET /marketplaces/accounts': [() => envelope(400, 'BAD_REQUEST'), () => json(200, page([account()]))] }, { role: 'owner' })
+      const empty = await screen.findByTestId('alerts-empty')
+      expect(empty.textContent).toContain('No open alerts')
+      expect(empty.textContent).toContain('couldn’t check the Amazon connection')
+      expect(text()).not.toMatch(untrue)
+      expect(text()).not.toMatch(/No Amazon account|Connect Amazon/)
+      await user.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText('Nothing needs a look')).toBeTruthy()
+    })
+
+    it('says nothing about an empty list until the account is known', async () => {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const { calls } = setup({
+        ...none,
+        'GET /marketplaces/accounts': async () => {
+          await gate
+          return noAccount['GET /marketplaces/accounts']()
+        },
+      })
+      await waitFor(() => expect(calls.some((c) => c.path === '/monitoring/alerts')).toBe(true))
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.queryByTestId('alerts-empty')).toBeNull()
+      expect(text()).not.toMatch(untrue)
+      release()
+      expect((await screen.findByTestId('alerts-empty')).textContent).toContain('No Amazon account is connected')
+    })
   })
 
   it('opens an alert, shows how far it got and marks it as seen', async () => {

@@ -8,12 +8,14 @@
  *   POST /monitoring/alerts/{alert_id}/acknowledge      idempotent on the server (no key): a second
  *                                                       call answers the alert as it is
  *   GET  /monitoring/listings/{listing_id}/timeline     the listing's change events, newest first
+ *   GET  /marketplaces/accounts                         is there an Amazon account to watch (shared cache)
  *
  * Every list is shown in the server's order, paged with its cursor.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { useBrandProfile } from '@/features/brand/api'
+import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { PAGE_SIZE, useCursorList } from '@/hooks/use-cursor-list'
 import { useKeys, type MonitoringAlertsFilters } from '@/lib/query-keys'
 import type { MonitoringAlert, MonitoringEvent } from './model'
@@ -79,4 +81,15 @@ export function useListingTimeline(listingId: string) {
         }),
       ),
   })
+}
+
+/**
+ * The brand's Amazon account, as far as watching goes (the server watches active Amazon accounts
+ * only). `reading` until the accounts read lands; `unknown` when it failed: nothing is claimed then.
+ */
+export function useAmazonWatch(): { state: 'reading' | 'unknown' | 'none' | 'reconnect' | 'active'; since: string | null; retry: () => void } {
+  const accounts = useCurrentMarketplaceAccounts()
+  const amazon = accounts.data?.live.amazon
+  const state = !accounts.data ? (accounts.isPending ? 'reading' : 'unknown') : !amazon ? 'none' : amazon.status === 'needs_reconnect' ? 'reconnect' : 'active'
+  return { state, since: amazon?.needs_reconnect_since ?? null, retry: () => void accounts.refetch() }
 }
