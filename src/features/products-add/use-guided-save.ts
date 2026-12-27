@@ -432,7 +432,7 @@ export function useGuidedSave({
     if (restored || follow || !sku || !draft.attemptsFor(sku).length) return
     let off = false
     void whoHas(sku).then((found) => {
-      if (!off && found?.mine) say({ conflict: found })
+      if (!off && found?.mine) say({ conflict: found, formError: null })
     })
     return () => {
       off = true

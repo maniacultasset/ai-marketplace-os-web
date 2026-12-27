@@ -527,6 +527,7 @@ describe('leaving the add form and coming back in the same tab', () => {
     })
 
     it('the product is refused meanwhile: the reason shows, and the answers and photos are all there', async () => {
+      const warned = vi.spyOn(console, 'error')
       const leave = await ready()
       const made = held()
       const answerPost = post.getMockImplementation()!
@@ -546,6 +547,9 @@ describe('leaving the add form and coming back in the same tab', () => {
       await press('guided-send')
       await waitFor(() => expect(title()).toBe('Kuinn is writing your listing'))
       expect(asked('/products').at(-1)![1].body.title).toBe('Blue kurta two')
+      // The form that waited takes the photos over; it does not open them a second time while it is drawn.
+      expect(warned.mock.calls.map(([m]) => String(m)).filter((m) => m.includes('Cannot update a component'))).toEqual([])
+      warned.mockRestore()
       expect(send.mock.calls.map(([i]) => i.file.name)).toEqual(['back.jpg', 'one.jpg'])
     })
 

@@ -531,15 +531,32 @@ describe('the answer to the save is lost', () => {
       await wait(25_000)
       expect(send().disabled).toBe(true)
       await wait(10_000)
-      expect(screen.getByText(/Can’t reach the server\. Your draft is kept/)).toBeTruthy()
       expect(send().disabled).toBe(false)
       expect(screen.getByTestId('check-rows').textContent).toContain('Blue jeans')
       expect(readDraft('t1')!.values.title).toBe('Blue jeans')
-      // Opened again, it looks for the product by itself.
-      fireEvent.click(await screen.findByRole('button', { name: 'Continue with it' }))
+      // It looks for the product by itself, and does not say that it was not saved once it is found.
+      const go = await screen.findByRole('button', { name: 'Continue with it' })
+      expect(document.body.textContent).not.toMatch(/Couldn’t save|Can’t reach/)
+      fireEvent.click(go)
       await waitFor(() => expect(title().textContent).toBe('Your product is saved'))
       expect(rows).toHaveLength(1)
       expect(sent('/products')).toHaveLength(1)
+    })
+
+    it('it was not made: the form says so, and keeps the draft', async () => {
+      post.mockImplementationOnce(never)
+      keepDraft(JEANS)
+      open('check')
+      fireEvent.click(send())
+      await waitFor(() => expect(sent('/products')).toHaveLength(1))
+      cleanup()
+      open('check')
+      await wait(35_000)
+      expect(screen.getByText(/Can’t reach the server\. Your draft is kept/)).toBeTruthy()
+      expect(screen.queryByTestId('sku-conflict')).toBeNull()
+      fireEvent.click(send())
+      await waitFor(() => expect(title().textContent).toBe('Kuinn is writing your listing'))
+      expect(rows).toHaveLength(1)
     })
 
     it('a create that has not gone out when the time is up never goes out', async () => {

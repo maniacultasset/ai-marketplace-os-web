@@ -263,7 +263,7 @@ function GuidedFields({
   /* ----------------------------------------------------------------------------- Images */
 
   const { userId } = useSession()
-  const photos = useGuidedPhotos({ tenantId, userId, draft: initial, savedWithout: restored?.photos, held: follow?.photos ?? (end?.saved ? end.photos : undefined) })
+  const photos = useGuidedPhotos({ tenantId, userId, draft: initial, savedWithout: restored?.photos, held: follow?.photos ?? end?.photos })
   /** `lost`: chosen before a reload. The files are gone, so they are asked for again by name. */
   const { images, lost } = photos
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
