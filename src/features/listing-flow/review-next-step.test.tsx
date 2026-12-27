@@ -508,6 +508,17 @@ describe('a step that is not a question', () => {
 })
 
 describe('the only question was skipped, and the server asks for a new version', () => {
+  it('an answer about one size, for which the server names no section, still reads as saved', async () => {
+    const size = question('q1', { status: 'applied', answered_at: '2026-12-09T09:05:00Z', target_path: 'variants[KS-1-M].facts.size' })
+    open({
+      listing: { status: 'blocked', status_reason: 'human_task_open', affected_sections: [] },
+      versions: [{ id: 'v1', version: 1, origin: 'generation', written_by: 'kuinn', created_at: AT }],
+      routes: () => ({ 'GET /tasks': (c) => json(200, page(c.query.includes('status=applied') ? [size] : [])) }),
+    })
+    await waitFor(() => expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.'), wait)
+    expect(screen.getByTestId('answered-regenerate').textContent).not.toContain('skipped')
+  })
+
   it('says no answer is saved, that the question comes back, and what to do instead', async () => {
     open({ listing: { status: 'blocked', status_reason: 'human_task_open', affected_sections: [] }, tasks: [] })
     const banner = await screen.findByTestId('answered-regenerate', {}, wait)

@@ -17,6 +17,7 @@ describe('recategorizeState', () => {
 
 it('stays open for a listing the marketplace refused, which is when the category must change', () => {
   expect(recategorizeState([{ status: 'failed', marketplace_state: 'rejected' }])).toEqual({ kind: 'open' })
+  expect(recategorizeState([{ status: 'failed', marketplace_state: 'rejected', live_url: 'https://www.amazon.in/dp/B0TEST0001' }]).kind).toBe('refused')
 })
 
 describe('recategorizeRefusal', () => {

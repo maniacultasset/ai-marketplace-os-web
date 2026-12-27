@@ -277,7 +277,7 @@ describe('blocked on a question, with more open questions in the brand than one 
     expect(bannerText()).toBe('no banner')
     price = '1999.00'
     await readAgain()
-    expect(bannerText()).toContain('No question is open.')
+    expect(bannerText()).toContain('Your answers are saved.')
   }, 20_000)
 
   it('says nothing for a price added while a colour question of the same product is open on page 2', async () => {
@@ -287,7 +287,7 @@ describe('blocked on a question, with more open questions in the brand than one 
     expect(bannerText()).toBe('no banner')
     s.questions.pop()
     await readAgain()
-    expect(bannerText()).toContain('No question is open.')
+    expect(bannerText()).toContain('Your answers are saved.')
   }, 20_000)
 
   it('says nothing while nothing was answered, before or after an edit', async () => {
