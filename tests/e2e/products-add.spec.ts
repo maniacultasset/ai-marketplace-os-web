@@ -45,6 +45,54 @@ async function whatIsIt(page: Page, { sku, name }: { sku: string; name: string }
   await skuField(page).fill(sku)
 }
 
+/** A photo that Kuinn takes. */
+async function jpegOf(page: Page) {
+  const data = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 1200
+    const g = c.getContext('2d')!
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, 1200, 1200)
+    g.fillStyle = '#245'
+    g.fillRect(300, 200, 600, 800)
+    return c.toDataURL('image/jpeg').split(',')[1]!
+  })
+  return Buffer.from(data, 'base64')
+}
+/** A product saved with the sizes M and L ticked and no type yet, so the sizes wait. Skips where suggested types are off. */
+async function savedWithWaitingSizes(page: Page, sku: string) {
+  const types = page.waitForResponse('**/api/v1/catalog/categories*')
+  const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
+  const auth = { Authorization: `Bearer ${tokens.access_token}` }
+  const suggests = page.getByTestId('g-not-sure')
+  // Whether it is offered is known once the types are read.
+  await types
+  await page.waitForTimeout(300)
+  test.skip(!(await suggests.isVisible()), 'the switch for suggested types is off here')
+  await page.getByLabel('Name', { exact: true }).fill('PW waiting cotton kurta')
+  await suggests.click()
+  await page.getByTestId('sku-change').click()
+  await skuField(page).fill(sku)
+  await goOn(page)
+  for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
+    await goOn(page, 'guided-skip')
+    await expect(title(page)).toHaveText(next)
+  }
+  for (const size of ['M', 'L']) await page.getByTestId('size-taps').getByRole('button', { name: size, exact: true }).click()
+  await goOn(page, 'guided-skip-rest')
+  await pressWhenSettled(page, 'guided-send')
+  const said = page.getByTestId('saved-status')
+  await expect(said).toContainText('2 sizes wait for a type: M and L. Choose the type on the product page, then come back here to add them.')
+  await expect(said).not.toContainText('ask for the listing')
+  return { tokens, auth }
+}
+/** The type of a saved product, chosen on the server: which one Kuinn suggests is not the point here. */
+async function chooseType(page: Page, auth: Record<string, string>, id: string, category: string) {
+  const now = await page.request.get(`/api/v1/products/${id}`, { headers: auth })
+  const chosen = await page.request.patch(`/api/v1/products/${id}`, { headers: { ...auth, 'If-Match': now.headers().etag! }, data: { category } })
+  expect(chosen.status(), await chosen.text()).toBe(200)
+}
+
 /** The bulk upload's file input, once the page has read the brand's switches: it takes Excel too with listing health on. */
 const bulkFile = (page: Page, caps: Record<string, boolean>) =>
   page.getByLabel(caps.listing_health_enabled ? 'CSV or Excel file' : 'CSV file', { exact: true })
@@ -512,17 +560,8 @@ test.describe('add products (p08-p11)', () => {
       }
       await route.continue()
     })
-    const jpg = await page.evaluate(() => {
-      const c = document.createElement('canvas')
-      c.width = c.height = 1200
-      const g = c.getContext('2d')!
-      g.fillStyle = '#fff'
-      g.fillRect(0, 0, 1200, 1200)
-      g.fillStyle = '#245'
-      g.fillRect(300, 200, 600, 800)
-      return c.toDataURL('image/jpeg').split(',')[1]!
-    })
-    const photo = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(jpg, 'base64') })
+    const jpg = await jpegOf(page)
+    const photo = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: jpg })
     await page.getByLabel('Front photo file').setInputFiles(photo('front.jpg'))
     await page.getByLabel('Back photo file').setInputFiles(photo('back.jpg'))
     await page.getByTestId('more-photos-toggle').click()
@@ -554,38 +593,13 @@ test.describe('add products (p08-p11)', () => {
   })
 
   test('sizes that wait for a type: the messages followed word for word add them before the listing', async ({ page }) => {
-    const types = page.waitForResponse('**/api/v1/catalog/categories*')
-    const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
-    const auth = { Authorization: `Bearer ${tokens.access_token}` }
-    const suggests = page.getByTestId('g-not-sure')
-    // Whether it is offered is known once the types are read.
-    await types
-    await page.waitForTimeout(300)
-    test.skip(!(await suggests.isVisible()), 'the switch for suggested types is off here')
     const sku = `PW-W-${RUN}`
-    await page.getByLabel('Name', { exact: true }).fill('PW waiting cotton kurta')
-    await suggests.click()
-    await page.getByTestId('sku-change').click()
-    await skuField(page).fill(sku)
-    await goOn(page)
-    for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
-      await goOn(page, 'guided-skip')
-      await expect(title(page)).toHaveText(next)
-    }
-    for (const size of ['M', 'L']) await page.getByTestId('size-taps').getByRole('button', { name: size, exact: true }).click()
-    await goOn(page, 'guided-skip-rest')
-    await pressWhenSettled(page, 'guided-send')
-    const said = page.getByTestId('saved-status')
-    await expect(said).toContainText('2 sizes wait for a type: M and L. Choose the type on the product page, then come back here to add them.')
-    await expect(said).not.toContainText('ask for the listing')
+    const { tokens, auth } = await savedWithWaitingSizes(page, sku)
     await page.getByTestId('guided-send').click()
     const note = page.getByTestId('waiting-sizes')
     await expect(note).toContainText('2 sizes wait for a category: M and L')
     const id = new URL(page.url()).pathname.split('/').at(-1)!
-    // Which type Kuinn suggests is not the point here, so the choice is made on the server.
-    const now = await page.request.get(`/api/v1/products/${id}`, { headers: auth })
-    const chosen = await page.request.patch(`/api/v1/products/${id}`, { headers: { ...auth, 'If-Match': now.headers().etag! }, data: { category: 'tshirts' } })
-    expect(chosen.status(), await chosen.text()).toBe(200)
+    await chooseType(page, auth, id, 'tshirts')
     await page.reload()
     await expect(note).toContainText('Add them before you ask for the listing.')
     await note.getByRole('link', { name: 'Add the sizes' }).click()
@@ -601,6 +615,63 @@ test.describe('add products (p08-p11)', () => {
     await pressWhenSettled(page, 'guided-send')
     await generated
     await expect(title(page)).toHaveText('Kuinn is writing your listing')
+  })
+
+  test('"Add another" with sizes that wait: the next product starts empty, and the first one still asks for its sizes', async ({ page }) => {
+    const sku = `PW-K-${RUN}`
+    const { tokens, auth } = await savedWithWaitingSizes(page, sku)
+    await page.getByTestId('start-new-product').click()
+    await expect(title(page)).toHaveText('What is it?')
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('')
+    const all = () => walk<ProductOut>(page.request, tokens.access_token, '/products')
+    const { id } = (await all()).find((p) => p.sku === sku)!
+    await chooseType(page, auth, id, 'tshirts')
+    await page.goto(`/products/${id}`)
+    const note = page.getByTestId('waiting-sizes')
+    await expect(note).toContainText('2 sizes are not added yet: M and L')
+    await note.getByRole('link', { name: 'Add the sizes' }).click()
+    await expect(page).toHaveURL(new RegExp(`/add/variants\\?product=${id}`))
+    await page.getByTestId('variants-save').click()
+    await expect(page).toHaveURL(/\/add\/bulk\?import=/)
+    await expect.poll(async () => (await all()).filter((p) => p.parent_product_id === id).map((p) => p.sku).sort(), { timeout: 30_000 }).toEqual([`${sku}-L`, `${sku}-M`])
+    await page.goto(`/products/${id}`)
+    await expect(page.getByTestId('product-title')).toBeVisible()
+    await expect(page.getByTestId('header-list-on')).toBeVisible()
+    await expect(note).toHaveCount(0)
+  })
+
+  test('a photo that is still going up does not bring its product back after "Add another"', async ({ page }) => {
+    await loginAs(page, USERS.acme.operator, '/add/guided?start=photos&on=amazon')
+    let n = 0
+    await page.route('**/api/v1/images/upload', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      n += 1
+      if (n === 1) return route.abort()
+      await new Promise((r) => setTimeout(r, 5000))
+      await route.continue()
+    })
+    const jpg = await jpegOf(page)
+    await page.getByLabel('Back photo file').setInputFiles({ name: 'back.jpg', mimeType: 'image/jpeg', buffer: jpg })
+    await goOn(page)
+    await whatIsIt(page, { sku: `PW-P-${RUN}`, name: 'PW first kurta' })
+    await goOn(page)
+    await goOn(page, 'guided-skip-rest')
+    await pressWhenSettled(page, 'guided-save-only')
+    await expect(page.getByTestId('saved-status')).toContainText('This photo is not added yet: Back.')
+    await page.getByRole('button', { name: 'Go to photos' }).click()
+    const sent = page.waitForResponse((r) => r.url().endsWith('/api/v1/images/upload') && r.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.goBack()
+    await page.getByTestId('start-new-product').click()
+    await expect(title(page)).toHaveText('Add your photos')
+    await goOn(page)
+    await page.getByLabel('Name', { exact: true }).fill('PW second kurta')
+    expect((await sent).ok()).toBe(true)
+    await page.waitForTimeout(1000)
+    await page.goto('/add/guided?start=photos&on=amazon')
+    await expect(page.getByTestId('unfinished-draft')).toContainText('PW second kurta')
+    await expect(page.getByText(/PW first kurta|photos? again/)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Start new' }).click()
   })
 
   test('on a phone a tap meant for Next never saves or pays on the last screen', async ({ browser }) => {
