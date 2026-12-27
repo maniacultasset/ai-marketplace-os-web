@@ -29,7 +29,7 @@ export const LIFECYCLE_META: Record<AlertLifecycle, { label: string; glyph: stri
     tone: 'brand',
     line: 'Someone marked it as seen. It stays until a fresh read of the marketplace shows it is fixed.',
   },
-  resolved: { label: 'Resolved', glyph: '●', tone: 'success', line: 'A fresh read of the marketplace showed it is fixed.' },
+  resolved: { label: 'Resolved', glyph: '●', tone: 'success', line: 'Closed after a new check of the marketplace.' },
   dismissed: { label: 'Dismissed', glyph: '–', tone: 'neutral', line: 'This alert was set aside and needs nothing more.' },
 }
 

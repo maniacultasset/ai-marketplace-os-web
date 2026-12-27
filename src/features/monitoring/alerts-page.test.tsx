@@ -299,7 +299,7 @@ describe('AlertsPage', () => {
   it('a resolved alert offers no Mark as seen', async () => {
     setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1', { lifecycle: 'resolved', status: 'resolved', resolved_at: '2026-12-10T10:00:00Z' })) }, { search: { alert: 'a1' } })
     const detail = await screen.findByTestId('alert-detail')
-    expect(detail.textContent).toContain('A fresh read of the marketplace showed it is fixed.')
+    expect(detail.textContent).toContain('Closed after a new check of the marketplace.')
     expect(within(detail).queryByTestId('acknowledge')).toBeNull()
   })
 

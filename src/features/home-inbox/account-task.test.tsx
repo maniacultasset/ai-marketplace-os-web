@@ -175,6 +175,10 @@ describe('account task model', () => {
     expect(taskQuestion(stored)).toBe('A marketplace refused a listing, and Kuinn can’t fix it by itself')
     expect(taskReason(stored)).toBe('Kuinn could not settle this by itself, so a person needs to look at it.')
     expect(taskQuestion({ kind: 'missing_fact', question: 'What is the fabric?' })).toBe('What is the fabric?')
+    // A question stored under the page's old name reads the new one; one that has it stays as it is.
+    const named = 'Add the manufacturer. Set it once for the brand in Settings > Legal details, or on this product.'
+    expect(taskQuestion({ kind: 'missing_fact', question: named.replace('Legal details', 'Compliance') })).toBe(named)
+    expect(taskQuestion({ kind: 'missing_fact', question: named })).toBe(named)
     // Only a category approval is asked for in the seller account; for any other limit the task's own words are the step.
     expect(accountTaskHelp('permission_decision', 'amazon', false, 'account.category_approvals.KURTA')).toContain('Ask for it in')
     expect(accountTaskHelp('permission_decision', 'amazon', false, 'account.error_review')).toBeNull()

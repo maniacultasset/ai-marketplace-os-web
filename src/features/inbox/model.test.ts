@@ -58,6 +58,9 @@ describe('enums match the contract', () => {
     expect(sorted(Object.keys(TASK_KIND_LABEL))).toEqual(sorted(propEnum('TaskOut', 'kind')))
     expect(sorted(Object.keys(RESOLUTION_LABEL))).toEqual(sorted(propEnum('IssueOut', 'resolution')))
   })
+  it('an issue closed by a newer check never says it passed: another may have replaced it', () => {
+    expect(RESOLUTION_LABEL.revalidated_clean).toBe('Closed after a new check')
+  })
 })
 
 describe('inboxSearchSchema', () => {

@@ -83,7 +83,7 @@ export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   human_answer: 'Answered by a person',
   human_edit: 'Fixed by an edit',
   regenerated: 'Cleared by writing the listing again',
-  revalidated_clean: 'Passed a re-check',
+  revalidated_clean: 'Closed after a new check',
   marketplace_cleared: 'Cleared by the marketplace',
   accepted_warning: 'Warning accepted',
 }
