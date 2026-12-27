@@ -644,7 +644,9 @@ export function issueLane(i: Pick<Issue, 'status'> & LaneFields, ctx?: FixContex
 }
 
 /** "A product fact", "The listing text": why it failed, when the API says. */
-export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace'>>): string | null {
+export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace' | 'lane'>>): string | null {
+  // A fault at the marketplace: the API's cause names a part of the listing, and none is wrong.
+  if (i.lane === 'retry') return null
   return causeLabel(i.cause, i.marketplace ?? 'amazon')
 }
 
@@ -780,7 +782,7 @@ export function rawMarketplaceText(i: Pick<Issue, 'marketplace_code' | 'raw_mess
  * guessing"): those name internal paths and stay hidden. Only while the issue is open.
  */
 export function showSuggestion(i: Pick<Issue, 'suggestion' | 'status'> & LaneFields): boolean {
-  return !!i.suggestion && i.status === 'open' && issueLane(i)?.lane !== 'staff' && !isAgentText(i.suggestion)
+  return !!i.suggestion && i.status === 'open' && !['staff', 'retry'].includes(issueLane(i)?.lane ?? '') && !isAgentText(i.suggestion)
 }
 
 

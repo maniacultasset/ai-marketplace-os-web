@@ -81,7 +81,7 @@ export interface LaneView {
 export const cantFixAlone = (marketplace: string | null) =>
   `Kuinn can’t fix this by itself. Read what ${marketplace ? mpName(marketplace) : 'the marketplace'} said, correct the product or the listing if you can, or ask support.`
 
-/** A fault at the marketplace. Kuinn does not send it again by itself, and the server refuses a plain second send. */
+/** A fault at the marketplace. Kuinn does not send it again by itself. A plain second send is refused for some codes; a changed, approved version is always taken. */
 export const faultAt = (marketplace: string) =>
   `A fault at ${mpName(marketplace)}, not in your listing. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
 

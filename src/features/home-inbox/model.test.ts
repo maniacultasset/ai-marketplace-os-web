@@ -757,6 +757,8 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueCause({ cause: 'seller_fact', marketplace: 'amazon' })).toBe('A product fact')
     expect(issueCause({ cause: 'mapping', marketplace: 'amazon' })).toBe('How the value is sent to Amazon')
     expect(issueCause({ cause: null })).toBeNull()
+    // A fault at Amazon: no part of the listing caused it.
+    expect(issueCause({ cause: 'mapping', marketplace: 'amazon', lane: 'retry' })).toBeNull()
   })
 })
 
@@ -821,6 +823,9 @@ describe('QA 2026-11-09: one problem, one item', () => {
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'resolved' })).toBe(false)
     // Kuinn can't settle it: a stored text may still promise a check by the team.
     expect(showSuggestion({ suggestion: 'Kuinn\'s team checks the original SKU.', status: 'open', lane: 'staff' })).toBe(false)
+    // The next step already says it, so the page says it once.
+    expect(showSuggestion({ suggestion: 'Send it again.', status: 'open', lane: 'retry' })).toBe(false)
+    expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'open', lane: 'auto_content' })).toBe(true)
   })
 
   it('a barcode question is answered on the product', () => {
