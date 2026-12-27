@@ -3,7 +3,7 @@ import { ApiError } from '@/api/errors'
 import type { ActionState, BatchAccepted, BatchResult } from '@/features/listings/model'
 import type { Action } from '@/lib/permissions'
 import { attempt, resolution } from '@/test/resolution-fixtures'
-import { approveThenPublish, isResend, resendView, sectionSavedToast, type ResendInput } from './resend'
+import { approveThenPublish, editSavedToast, isResend, resendView, savedHeldLine, sectionSavedToast, type ResendInput } from './resend'
 
 const on: ActionState = { show: true, enabled: true }
 const all = () => true
@@ -124,16 +124,73 @@ describe('approveThenPublish', () => {
 
 describe('section save toast (item 17)', () => {
   it('never says a teammate approves while owner approval is on', () => {
-    const own = sectionSavedToast('Title', { ownApproval: true, resendEdit: false, mp: 'Amazon' })
+    const own = sectionSavedToast('Title', { ownApproval: true, resendEdit: false, mp: 'Amazon', held: null })
     expect(own).toEqual({ title: 'Title saved', description: 'Kept as your edit and locked. The checks ran again. You can approve it yourself.' })
     expect(own.description).not.toMatch(/teammate|Someone else/)
-    const ownResend = sectionSavedToast('Title', { ownApproval: true, resendEdit: true, mp: 'Amazon' })
+    const ownResend = sectionSavedToast('Title', { ownApproval: true, resendEdit: true, mp: 'Amazon', held: null })
     expect(ownResend.title).toBe('Title saved')
     expect(ownResend.description).toContain('You can approve it yourself and send it to Amazon again.')
   })
 
   it('names the teammate or someone else when owner approval is off', () => {
-    expect(sectionSavedToast('Title', { ownApproval: false, resendEdit: true, mp: 'Amazon' }).title).toBe('Sent to a teammate for approval')
-    expect(sectionSavedToast('Key features', { ownApproval: false, resendEdit: false, mp: 'Amazon' }).description).toContain('Someone else approves it.')
+    expect(sectionSavedToast('Title', { ownApproval: false, resendEdit: true, mp: 'Amazon', held: null }).title).toBe('Sent to a teammate for approval')
+    expect(sectionSavedToast('Key features', { ownApproval: false, resendEdit: false, mp: 'Amazon', held: null }).description).toContain('Someone else approves it.')
+  })
+})
+
+describe('the saved message of a version nobody can approve yet', () => {
+  const on: ActionState = { show: true, enabled: true }
+  const off: ActionState = { show: true, enabled: false, reason: 'Approval needs a passing check on this version. Run checks first.' }
+  const blocked = { marketplace: 'amazon' as const, status: 'blocked' as const, status_reason: 'validation_errors' }
+  const ready = { marketplace: 'amazon' as const, status: 'validated' as const, status_reason: null }
+  const held = (saved: Parameters<typeof savedHeldLine>[0]['saved'], before: Parameters<typeof savedHeldLine>[0]['before'], approve = off, ownApproval = true) =>
+    savedHeldLine({ saved, before, approve, ownApproval })
+
+  it('says it is blocked, still or now, for everyone who edits', () => {
+    for (const own of [true, false]) {
+      expect(held(blocked, blocked, off, own)).toBe('The checks ran again and the listing is still blocked. What to do next is on this page.')
+      expect(held(blocked, ready, off, own)).toContain('is now blocked')
+    }
+  })
+
+  it('says something needs you, never blocked, while the status is not blocked: Approve can be on', () => {
+    const photo = { ...ready, display_state: 'needs_you' as const, needs_you_count: 1 }
+    for (const approve of [on, off])
+      for (const own of [true, false]) {
+        expect(held(photo, photo, approve, own)).toBe('The checks ran again. Something still needs you before it can be approved.')
+        expect(held(photo, blocked, approve, own)).toBe('The checks ran again. Something still needs you before it can be approved.')
+        expect(held(photo, ready, approve, own)).toBe('The checks ran again. Something needs you before it can be approved.')
+      }
+  })
+
+  it('says a draft that only waits for the marketplace is ready, not blocked', () => {
+    const waiting = { ...blocked, publish_state: 'waiting_for_format' as const, display_state: 'draft' as const, needs_you_count: 0 }
+    expect(held(waiting, waiting)).toBe('Your draft is ready. Sending to Amazon is not open for this type yet.')
+    // With something to fix as well, it is blocked.
+    const both = { ...waiting, display_state: 'needs_you' as const, needs_you_count: 1 }
+    expect(held(both, both)).toContain('is still blocked')
+  })
+
+  it('gives an owner the reason Approve is off, and nothing once it is on', () => {
+    expect(held(ready, blocked)).toBe(`The checks ran again. ${off.reason}`)
+    expect(held(ready, blocked, on)).toBeNull()
+    expect(held(ready, blocked, off, false)).toBeNull() // someone else approves it, as before
+  })
+
+  it('never names an approver in either message while it is held, also on a resend', () => {
+    for (const ownApproval of [true, false])
+      for (const resendEdit of [true, false]) {
+        const o = { ownApproval, resendEdit, mp: 'Amazon', held: held(blocked, blocked) }
+        expect(sectionSavedToast('Title', o)).toEqual({ title: 'Title saved', description: `Kept as your edit and locked. ${o.held}` })
+        expect(editSavedToast(o)).toEqual({ title: 'Saved as a new version', description: o.held })
+      }
+  })
+
+  it('keeps the edit dialog message of a version that can be approved', () => {
+    const say = (ownApproval: boolean, resendEdit: boolean) => editSavedToast({ ownApproval, resendEdit, mp: 'Amazon', held: null })
+    expect(say(true, false)).toEqual({ title: 'Saved as a new version', description: 'The checks ran again. You can approve it yourself.' })
+    expect(say(true, true).description).toBe('The checks ran again. You can approve it yourself and send it to Amazon again.')
+    expect(say(false, false).description).toBe('The checks ran again. Someone else approves your edit.')
+    expect(say(false, true)).toEqual({ title: 'Sent to a teammate for approval', description: 'Saved as a new version. A teammate approves it and sends it to Amazon again.' })
   })
 })
