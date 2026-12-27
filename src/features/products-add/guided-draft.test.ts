@@ -189,19 +189,9 @@ describe('who it is kept for', () => {
     expect(Object.keys({ ...localStorage }).filter((k) => k.startsWith('la.'))).toEqual([])
   })
 
-  it('a draft from before drafts named their person opens once, for who comes first', () => {
-    const old = JSON.stringify({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z' })
-    localStorage.setItem('la.guided-draft.' + 't1', old)
-    expect(readDraft('t1')?.values).toEqual(FULL)
-    expect(localStorage.getItem('la.guided-draft.' + 't1')).toBeNull()
-    signInAs('t1', 'u2')
+  it('a draft that names no person is shown to nobody: it may be someone else’s', () => {
+    localStorage.setItem('la.guided-draft.' + 't1', JSON.stringify({ values: FULL, savedAt: '2026-12-24T10:00:00.000Z' }))
     expect(readDraft('t1')).toBeNull()
-  })
-
-  it('a newer draft of this person is not lost to an old one', () => {
-    writeDraft('t1', draft)
-    localStorage.setItem('la.guided-draft.' + 't1', JSON.stringify({ values: { ...FULL, title: 'Old' }, savedAt: '2026-12-24T10:00:00.000Z' }))
-    expect(readDraft('t1')?.values.title).toBe(FULL.title)
   })
 })
 

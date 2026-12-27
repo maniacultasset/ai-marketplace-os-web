@@ -8,11 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
-import { clearSession } from '@/api/session'
+import { clearSession, getSession } from '@/api/session'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { envelope, json } from '@/test/fake-api'
 import { installBrands, signInTo, tokensFor, type Sent } from '@/test/two-brands'
 import { forgetPage } from '@/test/forget-page'
+import { api } from '@/api/client'
 import { logout } from '@/lib/auth'
 import { readUnfinished, writeDraft } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
@@ -445,4 +446,34 @@ it('a sign-out in the middle of typing or saving leaves nothing of the product i
   cleanup()
   await settle()
   expect(kept()).toEqual([])
+})
+
+it('a session that is found over while the sign-out waits for the server still leaves nothing', async () => {
+  let done = () => {}
+  const held = new Promise<Response>((resolve) => (done = () => resolve(new Response(null, { status: 204 }))))
+  installBrands((r) => (r.path === '/auth/logout' ? held : envelope(401, 'UNAUTHENTICATED')))
+  const out = logout()
+  await api.GET('/auth/me').catch(() => undefined)
+  expect(getSession().endReason).toBe('expired')
+  done()
+  await act(() => out)
+  expect(Object.keys({ ...localStorage }).filter((k) => k.startsWith('la.guided'))).toEqual([])
+})
+
+it('a session another tab finds expired keeps the last words typed, and the token of a newer sign-in', async () => {
+  installBrands((r) => usual(r))
+  const page = form()
+  await page.at('what')
+  const box = screen.getAllByRole('textbox').find((b) => (b as HTMLInputElement).value === 'Blue kurta')!
+  await userEvent.type(box, ' with long sleeves')
+  localStorage.setItem('mkos.rt', 'newer')
+  const otherTab = new BroadcastChannel('mkos-auth')
+  await act(async () => {
+    otherTab.postMessage({ type: 'logout', expired: true })
+    await vi.waitFor(() => expect(getSession().endReason).toBe('expired'))
+  })
+  otherTab.close()
+  cleanup()
+  expect(draftTitle()).toBe('Blue kurta with long sleeves')
+  expect(localStorage.getItem('mkos.rt')).toBe('newer')
 })

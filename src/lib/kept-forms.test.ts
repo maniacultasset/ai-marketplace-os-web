@@ -24,6 +24,13 @@ describe('when Kuinn opens', () => {
     expect(keys()).toEqual(['la.guided-draft.t1.u1', 'la.imports.t1'])
   })
 
+  it('a draft that names no person goes, however new it is', () => {
+    put('la.guided-draft.t1', { savedAt: new Date(NOW).toISOString() })
+    put('la.guided-draft.t1.u1', { savedAt: new Date(NOW).toISOString() })
+    dropOldKeptForms(NOW)
+    expect(keys()).toEqual(['la.guided-draft.t1.u1'])
+  })
+
   it('of the saved products only the old ones go', () => {
     put('la.guided-saved.t1.u1', [{ id: 'old', at: daysAgo(20) }, { id: 'new', at: daysAgo(1) }])
     put('la.guided-saved.t1.u2', [{ id: 'old', at: daysAgo(20) }])

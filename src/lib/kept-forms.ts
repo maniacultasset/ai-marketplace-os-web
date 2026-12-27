@@ -16,9 +16,8 @@ const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000
 
 export const keptDraftKey = (tenantId: string, userId: string) => `${DRAFT}${tenantId}.${userId}`
 export const keptSavesKey = (tenantId: string, userId: string) => `${SAVED}${tenantId}.${userId}`
-/** Until 27 December 2026 a draft had the brand's name only, and no person. */
-export const oldDraftKey = (tenantId: string) => `${DRAFT}${tenantId}`
 
+/** Until 27 December 2026 a draft had the brand's name only. Nobody can tell whose it is, so it is never shown again. */
 const hasNoPerson = (key: string) => !key.slice(DRAFT.length).includes('.')
 
 function keptKeys(): string[] {
@@ -41,10 +40,14 @@ const isOld = (at: unknown, now: number) => {
   return !(now - ms < KEEP_MS)
 }
 
-/** Kuinn opens: what is older than `KEEP_DAYS` goes, whoever kept it. */
+/** Kuinn opens: what is older than `KEEP_DAYS` goes, whoever kept it, and any draft that names no person. */
 export function dropOldKeptForms(now = Date.now()): void {
   try {
     for (const key of keptKeys()) {
+      if (hasNoPerson(key)) {
+        localStorage.removeItem(key)
+        continue
+      }
       let value: unknown
       try {
         value = JSON.parse(localStorage.getItem(key) ?? 'null')

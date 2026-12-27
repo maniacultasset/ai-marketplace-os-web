@@ -71,6 +71,8 @@ export async function finishSignIn(tokens: TokenResponse): Promise<Me> {
 
 /** POST /auth/logout (always 204), then drop tokens + cache everywhere. */
 export async function logout() {
+  // Read before the wait: another request can find the session over in the meantime.
+  const { userId } = getSession()
   const rt = currentRefreshToken()
   if (rt) {
     await Promise.race([
@@ -78,7 +80,6 @@ export async function logout() {
       new Promise((r) => setTimeout(r, 3000)),
     ])
   }
-  const { userId } = getSession()
   clearSession('logout', { broadcast: true })
   // After the session is over, so a form that closes now keeps nothing anew.
   forgetKeptForms(userId)

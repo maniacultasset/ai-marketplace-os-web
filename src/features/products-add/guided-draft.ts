@@ -18,7 +18,7 @@
  * places and names are, to ask for them again.
  */
 import { getSession } from '@/api/session'
-import { keptDraftKey, keptSavesKey, oldDraftKey } from '@/lib/kept-forms'
+import { keptDraftKey, keptSavesKey } from '@/lib/kept-forms'
 import { OTHER_CLOTHING, shortForm } from '@/features/products/own-words'
 import type { Marketplace, Product } from './catalog-model'
 import { emptyGuided, isEmptyGuided, reviveGuided, toProductCreate, type GuidedValues } from './guided-model'
@@ -134,17 +134,8 @@ const answers = (v: unknown): GuidedValues | null => {
   }
 }
 
-/** A draft from before drafts named their person goes to the one who opens the form first, once. */
-function takeOldDraft(tenantId: string | null, key: string | null): void {
-  const old = tenantId && read(oldDraftKey(tenantId))
-  if (!key || !old) return
-  if (read(key) || write(key, old)) write(oldDraftKey(tenantId), null)
-}
-
 export function readDraft(tenantId: string | null, person = now()): GuidedDraft | null {
-  const key = draftKey(tenantId, person)
-  takeOldDraft(tenantId, key)
-  const d = read(key) as Partial<Record<keyof GuidedDraft, unknown>> | null
+  const d = read(draftKey(tenantId, person)) as Partial<Record<keyof GuidedDraft, unknown>> | null
   const values = answers(d?.values)
   if (!d || !values || typeof d.savedAt !== 'string' || !d.savedAt) return null
   // A draft from before it had an id goes by the time it was kept.
