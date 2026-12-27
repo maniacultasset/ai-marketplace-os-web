@@ -25,6 +25,7 @@ import { useCallback, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { isAiPausedError, markAiPaused } from '@/features/ai-credit/model'
 import { fetchTasksPage, homeSummaryKey } from '@/features/inbox/api'
 import type { Task } from '@/features/inbox/model'
@@ -76,17 +77,20 @@ export function useAnswerGroup() {
     meta: { toast: false },
     mutationFn: async ({ group, taskIds, value }: GroupAnswerVars): Promise<GroupAnswerRun> => {
       const parts: GroupAnswerOut[] = []
+      const work = startWork()
       for (const ids of chunks(taskIds)) {
         const print = JSON.stringify([group, value, ids])
         const key = sent.current.get(print) ?? newIdempotencyKey()
         sent.current.set(print, key)
         try {
           parts.push(
-            await unwrap(
-              api.POST('/inbox/groups/answer', {
-                params: { header: idempotencyHeader(key) },
-                body: { group, task_ids: ids, value },
-              }),
+            await work.send(() =>
+              unwrap(
+                api.POST('/inbox/groups/answer', {
+                  params: { header: idempotencyHeader(key) },
+                  body: { group, task_ids: ids, value },
+                }),
+              ),
             ),
           )
           sent.current.delete(print)
@@ -157,13 +161,14 @@ export async function redraftMany(
   onProgress?: (done: number) => void,
 ): Promise<RedraftResult[]> {
   let stop: RedraftOutcome | null = null
+  const work = startWork()
   let done = 0
   return pool(targets, async ({ listingId, sections }) => {
     let outcome: RedraftOutcome
     if (stop) outcome = stop
     else
       try {
-        const job = await send(listingId, keyFor(listingId), sections)
+        const job = await work.send(() => send(listingId, keyFor(listingId), sections))
         outcome = isWaitingForSlot(job) ? 'waiting' : 'accepted'
       } catch (error) {
         const r = redraftOutcome(error)
@@ -216,10 +221,11 @@ export function useRecheck() {
       const summaryKey = homeSummaryKey(keys)
       const openItems = () => qc.getQueryData<{ inbox?: { open_items: number } }>(summaryKey)?.inbox?.open_items
       const before = openItems()
+      const work = startWork()
       try {
         const results = await pool(listingIds, async (listing_id) => {
           try {
-            await unwrap(api.POST('/listings/validate', { body: { listing_id, listing_version_id: null } }))
+            await work.send(() => unwrap(api.POST('/listings/validate', { body: { listing_id, listing_version_id: null } })))
             return true
           } catch {
             return false

@@ -31,6 +31,7 @@ import { api, unwrap } from '@/api/client'
 import { describeError, isApiError, isNotFound } from '@/api/errors'
 import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
+import { startWork } from '@/api/work'
 import { Fold } from '@/components/app/fold'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, FooterBar, Icon, IconTile, LaCard, ProgressBar, StatusChip, Stepper, UnavailableButton } from '@/components/la'
@@ -209,6 +210,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
   const upload = useMutation({
     meta: { toast: false },
     mutationFn: async (f: File) => {
+      const work = startWork()
       let used: ColumnMap | null = null
       if (map) {
         used = map.status === 'confirmed' ? map : await confirmMap.mutateAsync({ id: map.id, body: confirmBody(map, answers), key: confirmIntent.get() })
@@ -219,7 +221,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
       fd.append('file', f, f.name)
       if (used) fd.append('column_map_id', used.id)
       if (isXlsx(f) && sheet) fd.append('sheet', sheet)
-      const res = await unwrap(api.POST('/products/bulk', { params: { header: idempotencyHeader(intent.get()) }, body: fd as never }))
+      const res = await work.send(() => unwrap(api.POST('/products/bulk', { params: { header: idempotencyHeader(intent.get()) }, body: fd as never })))
       return { res, used }
     },
     onSuccess: ({ res, used }, f) => {
@@ -251,6 +253,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
 
   /** Reads the file (an XLSX through the server, one sheet), then matches its columns. */
   const load = async (f: File, sheetName?: string) => {
+    const work = startWork()
     let raw: string
     if (isXlsx(f)) {
       try {
@@ -280,7 +283,7 @@ function UploadSteps({ listOn }: { listOn: Marketplace[] | null }) {
     setAnalysis(next)
     setText(raw)
     const headers = next.columns.map((c) => c.raw)
-    if (mappableHeaders(headers)) {
+    if (mappableHeaders(headers) && !work.isOver()) {
       // A refusal (an older backend, a header it rejects), or a map of exact names only, keeps the
       // read-only table below.
       setMatching(true)

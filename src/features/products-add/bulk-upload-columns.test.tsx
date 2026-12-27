@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 
 const navigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
@@ -117,6 +118,36 @@ describe('Bulk upload column review (SI14)', () => {
     const fd = post.mock.calls.find((c) => c[0] === '/products/bulk')![1].body as FormData
     expect(fd.get('column_map_id')).toBe(MAP)
   }, 15_000)
+
+  it.each([
+    ['the columns were confirmed', '/imports/column-maps/{map_id}/confirm'],
+    ['the file was read', null],
+  ])('the brand changed after %s: nothing more is sent', async (_name, at) => {
+    post.mockImplementation((path: string) => {
+      if (path === at) signInTo(`t-${at}`)
+      if (path === '/imports/column-maps') return ok(map, 201)
+      if (path === '/skus/availability-check') return ok({ checked: 0, taken: [] })
+      return ok({ ...map, status: 'confirmed', needs_review_count: 0 })
+    })
+    setup()
+    const file = csv()
+    if (!at)
+      file.text = async () => {
+        signInTo('t-file')
+        return 'seller_sku,product_name,category,colour shade\nKS-1,Kurta,ethnic_wear_kurta_sets,Red\n'
+      }
+    await chooseFile(file)
+    if (at) {
+      await screen.findByTestId('column-map-review')
+      await userEvent.click(screen.getAllByTestId('map-use-4')[0]!)
+      await waitFor(() => expect((screen.getByTestId('bulk-upload') as HTMLButtonElement).disabled).toBe(false))
+      await userEvent.click(screen.getByTestId('bulk-upload'))
+      await waitFor(() => expect(post.mock.calls.some((c) => c[0] === at)).toBe(true))
+    }
+    await new Promise((r) => setTimeout(r, 50))
+    // The SKU check only reads.
+    expect(post.mock.calls.map((c) => c[0]).filter((p) => p !== '/skus/availability-check')).toEqual(at ? ['/imports/column-maps', at] : [])
+  })
 
   it('keeps today’s read-only matching while Kuinn is not asked about the columns (switch off)', async () => {
     post.mockImplementation((path: string) => (path === '/imports/column-maps' ? ok(plainMap, 201) : ok({ import_id: 'i1', job_id: 'j1', status: 'queued' }, 202)))

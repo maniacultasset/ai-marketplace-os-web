@@ -35,6 +35,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
+import { startWork } from '@/api/work'
 import { Page } from '@/components/app/page-header'
 import {
   Banner,
@@ -51,7 +52,7 @@ import { NotFound } from '@/components/states/not-found'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
-import { useTasksList } from '@/features/inbox/api'
+import { useAllOpenTasks, useTasksList } from '@/features/inbox/api'
 import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
 import {
@@ -85,7 +86,7 @@ import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { AMAZON_PUBLISHING_PAUSED_TEXT } from '@/features/brand/api'
-import { approverNoticeFor, OWN_EDIT_COPY, useApproverState, useOwnerMayApproveOwn } from '@/features/team-account/approver'
+import { approverNoticeFor, useApproverState, useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { ApproverNotice, SelfApprovalNote } from '@/features/team-account/approver-notice'
 import { AutoFixedChip, FixedForYouCard } from './auto-fix'
 import { autoFixTrail, FIXED_FOR_YOU_HASH, siblingFixes, versionRef } from './auto-fix-model'
@@ -95,7 +96,7 @@ import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
-import { answeredAfter } from './review-model'
+import { answeredAfter, noneLeftToAnswer, textWrittenAt } from './review-model'
 import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
@@ -104,7 +105,7 @@ import { AnswersBanner, RegenerateButton } from './answers-banner'
 import { ListOnButton } from './list-on'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
-import { approveThenPublish, isResend, resendView, sectionSavedToast, TEAMMATE_TEXT } from './resend'
+import { approveThenPublish, editSavedToast, isResend, resendView, savedHeldLine, sectionSavedToast, TEAMMATE_TEXT } from './resend'
 import { hasResolution, nothingToTell, resolutionView, type ResolutionAction } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { PublishNote } from './publish-note-line'
@@ -222,6 +223,18 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const stockLine = stockToAdd([listing])
   const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
+  // Client feedback 14: the sections the answered facts feed (the server's dependency map).
+  const affected: Section[] = listing.affected_sections ?? []
+  // Whether the question the listing waits on is answered. The first page of the brand's open
+  // questions settles it when it shows one of this product's, or when it is the only page. Else the
+  // rest is read too. Nothing is claimed while either is read, or when the read stops before the end.
+  const noneOnFirst = onQuestion && !!openTasks.data && noneLeftToAnswer(openTasks.rows, listing.product_id, product)
+  const allOpen = useAllOpenTasks({ enabled: noneOnFirst && openTasks.hasNextPage && !affected.length })
+  /** No question read so far is one of this product's. It proves nothing until all are read. */
+  const noneSeen = noneOnFirst && (!openTasks.hasNextPage || noneLeftToAnswer(allOpen.data?.rows ?? [], listing.product_id, product))
+  const allRead =
+    openTasks.isSuccess && !openTasks.isFetching && (!openTasks.hasNextPage || (allOpen.isSuccess && !allOpen.isFetching && allOpen.data.complete))
+  const questionAnswered = noneSeen && allRead
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
   // The sections with an unsaved edit: approving now would leave that text out.
@@ -277,6 +290,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // While publishing is paused an edit is saved as a plain new version: nothing is resent.
   const resendEdit = amazon && isResend(resolution) && !publishingPaused
   const ownApproval = useOwnerMayApproveOwn()
+  /** After an edit is saved: why the version the server answered with cannot be approved, if it can't. */
+  const heldAfter = (saved: ListingDetail) =>
+    savedHeldLine({
+      saved,
+      before: listing,
+      ownApproval,
+      approve: listingActions({ listing: saved, validation: saved.validation, can, canApprove: saved.can_approve, approveHint: saved.approve_hint, publishBuilt }).approve,
+    })
   const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
   // "Approve all" approves the other marketplaces' fixes too: read them, and name them in the footer.
   const others = allTargets.filter((l) => l.id !== listing.id)
@@ -353,11 +374,14 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   async function approveAndResend() {
     setSettling('approve')
     setApprovedHere(listing.current_version_id ?? null)
+    const work = startWork()
     try {
       const out = await approveThenPublish(listing, {
         approve: (items) => keyed(approveKey, review.mutateAsync({ items, key: approveKey.get() })),
         publish: (items) => keyed(publishKey, publish.mutateAsync({ items, key: publishKey.get() })),
       })
+      // The page is for another brand now: its messages and links are not for this listing.
+      if (work.isOver()) return
       const ref = (id: string | null) => (id ? ` Reference: ${id}` : '')
       if (out.step === 'sent') {
         if (out.jobId) {
@@ -432,13 +456,12 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
   const answered =
-    (onQuestion && !!openTasks.data && !openTasks.rows.some((t) => t.product_id === listing.product_id && !priceGiven(t, product))) ||
-    answeredAfter(appliedTasks.rows, listing.product_id, listing.content?.created_at)
+    questionAnswered ||
+    // An edit by hand uses no answer, so the text counts from the last version that is not one.
+    answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
-  // Client feedback 14: the sections the answered facts feed (the server's dependency map).
-  const affected: Section[] = listing.affected_sections ?? []
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
   /** The one next step: a button on "What Kuinn did", and the same as a text link beside why Approve is off. */
   const nextStep = (given: ResolutionAction, inline = false) => {
@@ -536,7 +559,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : 'This page updates on its own.'}
           </Banner>
         ) : null}
-        {(answered || affected.length > 0) && !busy ? <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} /> : null}
+        {/* Mounted, not shown, while the questions are read again: a start made on it goes on. */}
+        {(noneSeen || answered || affected.length > 0) && !busy ? (
+          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} />
+        ) : null}
         {listing.status === 'approved' ? (
           <Banner
             tone="success"
@@ -606,9 +632,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 regenerateState={actions.regenerate}
                 requirements={requirements}
                 onEditing={onEditing}
-                onSaved={(section) => {
+                onSaved={(section, saved) => {
                   // Item 17: with owner approval on, the owner approves their own edit (as EditDialog says).
-                  const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp })
+                  const t = sectionSavedToast(SECTION_LABEL[section], { ownApproval, resendEdit, mp, held: heldAfter(saved) })
                   toast.success(t.title, { description: t.description })
                 }}
               />
@@ -806,12 +832,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           listing={listing}
           etag={checks.etag}
           resend={resendEdit}
-          onSaved={() => {
+          onSaved={({ data: saved }) => {
             setEdit(false)
-            if (ownApproval)
-              toast.success('Saved as a new version', { description: resendEdit ? OWN_EDIT_COPY.toastResend(mp) : OWN_EDIT_COPY.toast })
-            else if (resendEdit) toast.success(TEAMMATE_TEXT, { description: `Saved as a new version. A teammate approves it and sends it to ${mp} again.` })
-            else toast.success('Saved as a new version', { description: 'The checks ran again. Someone else approves your edit.' })
+            const t = editSavedToast({ ownApproval, resendEdit, mp, held: heldAfter(saved) })
+            toast.success(t.title, { description: t.description })
           }}
         />
       ) : null}

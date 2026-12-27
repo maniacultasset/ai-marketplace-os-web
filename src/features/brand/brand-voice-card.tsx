@@ -19,6 +19,7 @@
  */
 import { useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
+import { startWork } from '@/api/work'
 import { Banner, CardHead, LaCard } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -71,6 +72,7 @@ export function BrandVoiceCard({ canEdit, variant = 'section' }: { canEdit: bool
     const sendVoice = stale === 'voice' || voiceChanged(draft, saved)
     const sendTone = stale === 'tone' || toneChanged(draft, saved)
     let part: 'voice' | 'tone' = 'voice'
+    const work = startWork()
     try {
       if (sendVoice) {
         const next = await save.mutateAsync({ body: toVoiceBody(draft), etag })
@@ -78,7 +80,7 @@ export function BrandVoiceCard({ canEdit, variant = 'section' }: { canEdit: bool
       }
       part = 'tone'
       if (sendTone) {
-        const next = await saveTone.mutateAsync({ body: { tone: toneBody(draft) }, etag: toneEtag })
+        const next = await work.send(() => saveTone.mutateAsync({ body: { tone: toneBody(draft) }, etag: toneEtag }))
         setToneEtag(next.etag)
       }
       setOpen(false)
@@ -86,6 +88,8 @@ export function BrandVoiceCard({ canEdit, variant = 'section' }: { canEdit: bool
       setLater(false)
       toast.success('Brand answers saved', { description: 'Product facts always win.' })
     } catch (err) {
+      // These answers are the first brand's: never offered to the next one.
+      if (work.isOver()) return setOpen(false)
       if (isStaleVersion(err)) {
         const fresh = part === 'voice' ? await q.refetch() : await tenant.refetch()
         if (!fresh.data) {

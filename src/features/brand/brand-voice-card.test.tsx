@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
+import { signInTo } from '@/test/two-brands'
 
 type Profile = { default_manufacturer: null; brand_description: string | null; brand_voice: Record<string, unknown> | null; updated_at: null }
 const empty: Profile = { default_manufacturer: null, brand_description: null, brand_voice: null, updated_at: null }
@@ -133,6 +134,25 @@ describe('BrandVoiceCard', () => {
     await waitFor(() => expect(saveTone).toHaveBeenCalledTimes(1))
     expect(saveTone.mock.calls[0]![0]).toEqual({ body: { tone: 'Warm, Calm' }, etag: '"t1"' })
     expect(mutateAsync).not.toHaveBeenCalled() // only the tone changed
+  })
+
+  it('the tone is not saved to another brand after the answers', async () => {
+    mutateAsync.mockImplementation(async () => {
+      signInTo('t2')
+      return { data: empty, etag: '"v2"' }
+    })
+    render(<BrandVoiceCard canEdit />)
+    fireEvent.click(screen.getByTestId('voice-start'))
+    fireEvent.change(screen.getByLabelText('About your brand'), { target: { value: 'Cotton wear.' } })
+    next()
+    next()
+    next()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Warm' }))
+    fireEvent.click(within(dialog()).getByTestId('voice-to-summary'))
+    fireEvent.click(within(dialog()).getByTestId('voice-save'))
+    await waitFor(() => expect(screen.queryByTestId('voice-dialog')).toBeNull())
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(saveTone).not.toHaveBeenCalled()
   })
 
   it('reads the saved tone back and keeps a stale tone save', async () => {

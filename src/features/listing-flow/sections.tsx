@@ -75,7 +75,8 @@ interface Shared {
   findings: readonly ErrorItem[]
   editState: ActionState
   regenerateState: ActionState
-  onSaved: (section: Section) => void
+  /** `saved` is the listing as the server answered the save. */
+  onSaved: (section: Section, saved: ListingDetail) => void
   /** GET /listings/{id}/requirements: undefined while it loads, null when it is not available. */
   requirements?: ListingRequirements | null
   /** Tells the page which sections hold an open, unsaved edit. Must be a stable function. */
@@ -133,9 +134,9 @@ function useSectionActions(section: Section, { listing, etag, onSaved }: Pick<Sh
       save.mutate(
         { body, etag },
         {
-          onSuccess: () => {
+          onSuccess: ({ data: saved }) => {
             done()
-            onSaved(section)
+            onSaved(section, saved)
           },
           onError,
         },

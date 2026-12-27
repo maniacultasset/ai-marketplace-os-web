@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { isStaleVersion } from '@/api/etag'
 import { isApiError } from '@/api/errors'
+import { startWork } from '@/api/work'
 import { Banner, CardHead, LaCard, SourceBadge } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
@@ -154,8 +155,11 @@ export function BrandPartyCard({
 
   const submit = async (value: ReturnType<typeof toPartyIn> | null) => {
     setError(null)
+    const work = startWork()
     try {
       const out = await save.mutateAsync({ body: { [bodyKey]: value }, etag })
+      // What follows the save (`onSaved` can start rewrites) belongs to the brand it was made in.
+      if (work.isOver()) return stop()
       toast.success(value ? `${copy.title} saved` : `${copy.title} removed`, {
         description: value ? 'Every product uses it unless it sets its own.' : copy.removed,
       })
@@ -163,6 +167,7 @@ export function BrandPartyCard({
       if (!inDialog) stop()
       onSaved?.(!!value, out.data.affected_listings ?? undefined)
     } catch (err) {
+      if (work.isOver()) return stop()
       if (isStaleVersion(err)) {
         // Only here does the base move: to the version someone else saved.
         const fresh = await q.refetch()

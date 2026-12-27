@@ -4,7 +4,7 @@ import { clock, fieldLabel, findingText, isProductField, plainMessage, sellerFin
 import { applicableRules, claimFindings, dedupeFindings, currentFindings, fieldGate, findingGate, gateCounts, issueFindings, rollUpGates, ruleGate, type ErrorItem } from './gates'
 import { mappingRows, payloadField } from './mapping'
 import { externalIdFromUrl, liveProof, maskId } from './proof'
-import { answeredAfter, approveAllTargets, approveBlockers, editToContent, sendBackItem, titleLimitWarning, validateEdit, validateSendBack } from './review-model'
+import { answeredAfter, approveAllTargets, approveBlockers, editToContent, sendBackItem, textWrittenAt, titleLimitWarning, validateEdit, validateSendBack } from './review-model'
 import { runIsActive, runSteps } from './run-steps'
 import { contentAuthor, listingActions, type AuditEvent, type Listing, type Submission, type ValidationSummary } from '@/features/listings/model'
 
@@ -183,6 +183,26 @@ describe('gates', () => {
     expect(answeredAfter([t({ kind: 'image_replacement' })], 'p1', '2026-11-09T09:00:00Z')).toBe(false)
     expect(answeredAfter([t({ answered_at: null })], 'p1', '2026-11-09T09:00:00Z')).toBe(false)
     expect(answeredAfter([t({})], 'p1', null)).toBe(false)
+  })
+
+  it('counts the text from the last version that is not a hand edit', () => {
+    const v = (id: string, origin: 'generation' | 'regeneration' | 'edit' | 'import', created_at: string) => ({ id, origin, created_at })
+    const [t1, t2, t3] = ['2026-11-09T09:00:00Z', '2026-11-09T10:00:00Z', '2026-11-09T11:00:00Z'] as const
+    const at = (current: string, created_at: string | null = null) => ({ current_version_id: current, content: { created_at } })
+    const edited = [v('v2', 'edit', t2), v('v1', 'generation', t1)]
+    expect(textWrittenAt(at('v2'), edited)).toBe(t1)
+    expect(textWrittenAt(at('v2', t2), edited)).toBe(t1)
+    expect(textWrittenAt(at('v3'), [v('v3', 'edit', t3), ...edited])).toBe(t1)
+    expect(textWrittenAt(at('v3', t3), [v('v3', 'regeneration', t3), ...edited])).toBe(t3)
+    expect(textWrittenAt(at('v2'), [v('v2', 'edit', t2), v('v1', 'import', t1)])).toBe(t1)
+    // The list is behind the listing: a new text by Kuinn brings its time, a new edit brings none.
+    expect(textWrittenAt(at('v3', t3), edited)).toBe(t3)
+    expect(textWrittenAt(at('v3'), edited)).toBe(t1)
+    // Only edits loaded: no answer counts as unused unless it is newer than all of them began.
+    expect(textWrittenAt(at('v9'), [v('v9', 'edit', t3), v('v8', 'edit', t2)])).toBe(t2)
+    // No list to read: the listing's own time, as before.
+    expect(textWrittenAt(at('v1', t1), [])).toBe(t1)
+    expect(textWrittenAt(at('v2'), [])).toBeNull()
   })
 
   it('passes media only on a vision check of the current version', () => {

@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signInTo } from '@/test/two-brands'
 
 const s = vi.hoisted(() => ({
   on: true,
@@ -165,6 +166,22 @@ describe('BulkReviewPage', () => {
     await waitFor(() => expect(s.review).toHaveBeenCalledTimes(2))
     expect(s.review.mock.calls.map((c) => (c[0] as { items: unknown[] }).items.length)).toEqual([200, 50])
     expect((await screen.findByTestId('bulk-result')).textContent).toContain('250 approved')
+  })
+
+  it('sends no second call for another brand', { timeout: 20_000 }, async () => {
+    s.rows = Array.from({ length: 250 }, (_, i) => listing(`l${i}`))
+    s.review.mockImplementation(({ items }: { items: { listing_id: string }[] }) => {
+      signInTo('t2')
+      return Promise.resolve({ batch_id: 'b', items: items.map((i) => ({ listing_id: i.listing_id, http_status: 200 })) })
+    })
+    renderPage()
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-approve'))
+    await waitFor(() => expect(s.review).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(s.review).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('bulk-result')).toBeNull()
   })
 
   it('hides Approve from a role that can’t approve and Publish from one that can’t publish', async () => {
