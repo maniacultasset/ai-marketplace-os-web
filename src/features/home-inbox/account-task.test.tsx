@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Issue, Task } from '@/features/inbox/model'
+import { cantFixAlone } from '@/features/listing-flow/lanes'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, params, children, ...rest }: { to: string; params?: Record<string, string>; children: ReactNode }) => (
@@ -168,6 +169,8 @@ describe('account task model', () => {
     const older = { ...issue, id: 'a', last_seen_at: '2026-11-06T09:00:00Z' }
     expect(linkedIssues(TASK, [older, issue, { ...issue, id: 'b', human_task_id: null }]).map((i) => i.id)).toEqual([issue.id, 'a'])
     expect(accountTaskHelp('marketplace_error_review', null)).toContain('the marketplace said')
+    // The listing page says the same sentence for the same problem.
+    expect(accountTaskHelp('marketplace_error_review', 'amazon')).toContain(cantFixAlone('amazon'))
     const groups = issuesByListing([issue, { ...issue, id: 'c', listing_id: LISTING2 }, older])
     expect(groups.map((g) => [g.listingId, g.issues.map((i) => i.id)])).toEqual([
       [LISTING, [issue.id, 'a']],

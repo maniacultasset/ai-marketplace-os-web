@@ -12,7 +12,8 @@
  *                   Amazon". Without the listing's attempts the chip says only "Kuinn changed this".
  *   Needs you       a fact only the seller knows, or a photo
  *   Marketplace     only the marketplace can approve it (brand or category approval)
- *   Kuinn team      our team checks it
+ *   Needs a look    Kuinn can't fix it by itself: a person reads it, or asks support. It says nothing
+ *                   about our team, because nothing here proves that someone was told.
  * Truthful: only a value-format repair is sent again without a new approval; a text change waits
  * for a teammate who did not make it. A missing lane (an older API) returns null, and the caller
  * keeps today's label.
@@ -75,7 +76,11 @@ export interface LaneView {
   next: string
 }
 
-/** A lane we do not know yet (a newer API) is read as our team's: never as "fixed". */
+/** The one sentence for a problem Kuinn can't settle: the same on the listing and in the Inbox. */
+export const cantFixAlone = (marketplace: string | null) =>
+  `Kuinn can’t fix this by itself. Read what ${marketplace ? mpName(marketplace) : 'the marketplace'} said, correct the product or the listing if you can, or ask support.`
+
+/** A lane we do not know yet (a newer API) needs a look: never reads as "fixed". */
 const known = (lane: string): lane is Lane => lane in LANE_GROUP
 
 export function laneView(
@@ -119,7 +124,7 @@ export function laneView(
     case 'marketplace':
       return v('paused', 'Marketplace', `Only ${mp} can approve this. Follow the step in the task, then resume.`)
     case 'staff':
-      return v('working', 'Kuinn team', 'Our team is checking this. Nothing is needed from you yet.')
+      return v('needs-you', 'Needs a look', cantFixAlone(opts.marketplace))
   }
 }
 

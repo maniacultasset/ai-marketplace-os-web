@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fix, history, issue } from '@/test/issue-history-fixtures'
 import { issueHistoryView, type IssueHistory } from './issue-history-model'
+import { cantFixAlone } from './lanes'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, params, children, ...rest }: { to: string; params?: Record<string, string>; children: ReactNode }) => {
@@ -102,7 +103,7 @@ describe('IssuesAndFixesCard', () => {
     expect(within(you).getAllByTestId('issue-line')).toHaveLength(5)
   })
 
-  it("names Kuinn's own work and its team's checks without calling them fixed", () => {
+  it("names Kuinn's own work, and what it can’t fix with the way on, without calling them fixed", () => {
     card(
       history({
         issues: [issue({ id: 'k', handler: 'kuinn', lane: 'retry' }), issue({ id: 's', handler: 'staff', group: 'unknown', cause: 'Kuinn does not know this marketplace message yet.' })],
@@ -113,7 +114,12 @@ describe('IssuesAndFixesCard', () => {
     expect(within(fixing).getByRole('heading').textContent).toContain('Kuinn is fixing')
     expect(within(fixing).getByText('Kuinn is working on this.')).toBeTruthy()
     expect(screen.queryByTestId('issues-fixed')).toBeNull() // open work is never listed as a fix
-    expect(within(screen.getByTestId('issues-team')).getByText('Not known yet')).toBeTruthy()
+    const stuck = screen.getByTestId('issues-team')
+    expect(within(stuck).getByText('Not known yet')).toBeTruthy()
+    // The same sentence as the Inbox, and no claim that someone was told.
+    expect(stuck.textContent).toContain(cantFixAlone('flipkart'))
+    expect(stuck.textContent).not.toMatch(/team|nothing to do/i)
+    expect(within(stuck).getByRole('link', { name: 'Ask support' }).getAttribute('href')).toMatch(/^mailto:/)
   })
 
   it('a refused fix says so on its line and in the summary', () => {
@@ -199,7 +205,7 @@ describe('IssuesAndFixesCard: a missing product detail (18 Nov, Amazon "Style")'
     ],
   })
 
-  it('links "Add on the product" to the product editor on that field, never to Kuinn’s team', () => {
+  it('links "Add on the product" to the product editor on that field, and never says Kuinn can’t fix it', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <IssuesAndFixesCard view={issueHistoryView(styleIssue, 'amazon')} marketplace="amazon" listingId="L1" linkFields={false} productId="P1" />
@@ -211,7 +217,7 @@ describe('IssuesAndFixesCard: a missing product detail (18 Nov, Amazon "Style")'
     expect(add.textContent).toBe('Add on the product')
     expect(add.getAttribute('href')).toBe('/products/P1')
     expect(screen.queryByTestId('issues-team')).toBeNull()
-    expect(screen.queryByText(/Kuinn's team/)).toBeNull()
+    expect(screen.queryByText(/Needs a look|can’t fix/)).toBeNull()
   })
 
   it('shows no product link without a product (a viewer who cannot edit products)', () => {

@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { isApiError, isNotFound } from '@/api/errors'
 import type { ErrorCode, Schema } from '@/api/types'
+import { cantFixAlone } from '@/features/listing-flow/lanes'
 import type { IssuesFilters, IssueStatus, Marketplace, TaskStatus } from '@/lib/query-keys'
 import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
@@ -350,7 +351,7 @@ export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['mar
     return `${mp} needs an approval on your seller account for this category. Ask for it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. ${
       publishingPaused ? `Sending to ${mp} is paused for now, so the listing waits after that.` : 'Once it is approved, open the listing to send it again.'
     }`
-  return `Kuinn doesn’t know this ${marketplace ? `${mp} ` : ''}error yet, so it can’t fix it on its own. Read what ${marketplace ? mp : 'the marketplace'} said, change the product or the listing, then write the listing again.`
+  return `${cantFixAlone(marketplace)} After a change, write the listing again.`
 }
 
 /**

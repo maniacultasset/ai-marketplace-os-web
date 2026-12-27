@@ -298,10 +298,10 @@ describe('photo questions on Home (never blocking)', () => {
     expect(blockingComeFirst(['blocks', 'done'])).toBe(false)
   })
 
-  it('an error Kuinn or our team has comes after the ones the seller can act on', () => {
+  it('an error Kuinn is fixing comes after the ones a person must look at', () => {
     const issue = (n: number, over: Partial<Issue>) => ({ id: U(n), status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', last_seen_at: `2026-10-0${n}T09:30:00Z`, ...over }) as Issue
     const rows = mergeInbox([], [issue(5, { severity: 'warning' }), issue(4, { source: 'monitor' }), issue(3, { lane: 'ai_field' }), issue(2, { lane: 'staff' }), issue(1, { lane: 'seller' })])
-    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'kuinn', 'kuinn', 'live', 'improves'])
+    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'blocks', 'kuinn', 'live', 'improves'])
   })
 
   it('the Inbox lists photo questions after errors and before warnings', () => {
@@ -659,7 +659,7 @@ describe('SI11 lanes: who settles an issue', () => {
       ['retry', 'Trying again', 'working'],
       ['seller', 'Needs you', 'needs-you'],
       ['marketplace', 'Marketplace', 'paused'],
-      ['staff', 'Kuinn team', 'working'],
+      ['staff', 'Needs a look', 'needs-you'],
     ]
     for (const [lane, label, status] of cases) expect(issueChip(open(lane)), lane).toEqual({ status, label })
   })
@@ -668,7 +668,7 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep(open('ai_field'))).toBe('Kuinn is rewriting this field. A person approves the new text before it is sent.')
     expect(issueNextStep(open('seller'))).toMatch(/^Needs your answer/)
     expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
-    expect(issueNextStep(open('staff'))).toBe('Our team is checking this. Nothing is needed from you yet.')
+    expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
     expect(issueNextStep(open('auto_repair'))).toMatch(/only how this value is sent to Amazon/)
     expect(issueNextStep(open('auto_content'))).toMatch(/A person approves the change before it is sent/)
@@ -736,8 +736,8 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueNextStep({ ...unsellable, status: 'resolved' })).toBe('Nothing. This is resolved.')
   })
 
-  it('an unknown future lane reads as our team, never as fixed', () => {
-    expect(issueChip({ status: 'open', severity: 'error', lane: 'brand_new' as Lane, marketplace: 'amazon' }).label).toBe('Kuinn team')
+  it('an unknown future lane needs a look, never reads as fixed', () => {
+    expect(issueChip({ status: 'open', severity: 'error', lane: 'brand_new' as Lane, marketplace: 'amazon' }).label).toBe('Needs a look')
   })
 
   it('never claims Flipkart publishing: the marketplace lane names who approves', () => {

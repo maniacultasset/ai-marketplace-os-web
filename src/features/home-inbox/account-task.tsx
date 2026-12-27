@@ -31,6 +31,7 @@ import { listingDetailQuery } from '@/features/listings/api'
 import { RegenerateAction } from '@/features/listings/regenerate-action'
 import type { ListingDetail } from '@/features/listings/model'
 import { useKeys } from '@/lib/query-keys'
+import { supportMailto } from '@/lib/support'
 import { useProductsById, useTaskIssues, type ProductSummary } from './api'
 import { CloseTaskActions } from './close-task'
 import { supportsClose } from './close-task-api'
@@ -165,6 +166,9 @@ function ListingBlock({
           <Link to="/issues/$issueId" params={{ issueId: first.id }} search={{ listing: first.listing_id }}>
             Open issue details
           </Link>
+        </Button>
+        <Button asChild variant="ghost" data-testid="task-ask-support">
+          <a href={supportMailto(`Help with ${first.error_code}`, `Issue ${first.id} on listing ${first.listing_id}.\n\n`)}>Ask support</a>
         </Button>
       </div>
     </LaCard>

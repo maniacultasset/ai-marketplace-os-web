@@ -1,7 +1,7 @@
 /**
  * "Issues and fixes" (client feedback item 20): every marketplace issue of one listing and each fix
  * Kuinn made, on the review and live screens. Three calm groups (Kuinn's fixes, Needs you, On the
- * marketplace side), plus Kuinn's own open work and its team's checks when there are any. A fix's
+ * marketplace side), plus Kuinn's own open work and what it can't fix by itself when there are any. A fix's
  * outcome sits on its line, so a refused or unsent fix never reads as done. Each line
  * shows the plain cause; the marketplace's code and words open on demand. The tries sit behind one
  * "Show history" toggle. Worded by issue-history-model.ts; shown only from the read, so a backend
@@ -19,7 +19,9 @@ import { cn } from '@/lib/utils'
 import { useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { useApplyFixes, useIssueHistory } from './api'
+import { supportMailto } from '@/lib/support'
 import { clock, mpName } from './format'
+import { cantFixAlone } from './lanes'
 import { addOnProductLink } from './recommended'
 import { fixKindLabel, hasIssueHistory, issueHistoryView, productAttrKey, type FixLine, type HistoryStep, type IssueHistoryView, type IssueLine, type Tone } from './issue-history-model'
 
@@ -132,9 +134,19 @@ export function IssuesAndFixesCard({
         </Group>
       ) : null}
       {view.team.length ? (
-        <Group title="Kuinn's team is checking" testId="issues-team" count={view.team.length}>
+        <Group
+          title="Needs a look"
+          testId="issues-team"
+          count={view.team.length}
+          hint={cantFixAlone(marketplace)}
+          footer={
+            <Button asChild variant="secondary" size="sm" className="mt-3">
+              <a href={supportMailto('Help with a marketplace error', `Listing ${listingId}.\n\n`)}>Ask support</a>
+            </Button>
+          }
+        >
           {view.team.map((i) => (
-            <IssueItem key={i.id} issue={i} marketplace={marketplace} note="Nothing to do yet. Kuinn's team looks at this and tells you if you need to act." />
+            <IssueItem key={i.id} issue={i} marketplace={marketplace} />
           ))}
         </Group>
       ) : null}

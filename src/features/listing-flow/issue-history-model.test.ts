@@ -75,7 +75,7 @@ describe('words', () => {
       "1 needs you · 1 on Amazon's side · 2 fixed by Kuinn.",
     )
     expect(summaryLine({ fixed: [ok], fixing: [one], needsYou: [one, one], marketplace: [], team: [one] }, 'flipkart')).toBe(
-      "2 need you · 1 Kuinn is fixing · 1 with Kuinn's team · 1 fixed by Kuinn.",
+      "2 need you · 1 Kuinn is fixing · 1 needs a look · 1 fixed by Kuinn.",
     )
   })
 

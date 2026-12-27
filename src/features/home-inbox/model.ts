@@ -298,15 +298,15 @@ export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []):
   return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
 }
 
-/** An open issue's lane when Kuinn or our team has it, so nothing is asked of the seller yet; else null. */
+/** An open issue's lane when Kuinn is working on it, so nothing is asked of the seller yet; else null. */
 export function kuinnLane(i: Pick<Issue, 'status'> & LaneFields): LaneView | null {
   const lane = i.status === 'open' ? issueLane(i) : null
-  return lane && lane.group !== 'seller' && lane.group !== 'marketplace' ? lane : null
+  return lane?.group === 'kuinn' ? lane : null
 }
 
 /**
- * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn or our team
- * has. That one still holds a listing back, but it is not the seller's to do.
+ * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn is working
+ * on. That one still holds a listing back, but it is not the seller's to do.
  */
 export type RowKind = Stake | 'kuinn'
 

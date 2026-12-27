@@ -111,7 +111,7 @@ export interface IssueHistoryView {
   fixing: IssueLine[]
   needsYou: IssueLine[]
   marketplace: IssueLine[]
-  /** Open issues Kuinn's team is checking. */
+  /** Open issues Kuinn can't fix by itself (the staff lane). */
   team: IssueLine[]
   /** Every attempt, oldest first, with the issues it raised and the fixes made after it. */
   steps: HistoryStep[]
@@ -171,7 +171,7 @@ export function summaryLine(
   if (v.needsYou.length) parts.push(`${plural(v.needsYou.length, 'needs', 'need')} you`)
   if (v.marketplace.length) parts.push(`${v.marketplace.length} on ${mp}'s side`)
   if (v.fixing.length) parts.push(`${v.fixing.length} Kuinn is fixing`)
-  if (v.team.length) parts.push(`${v.team.length} with Kuinn's team`)
+  if (v.team.length) parts.push(`${plural(v.team.length, 'needs', 'need')} a look`)
   if (accepted) parts.push(`${accepted} fixed by Kuinn`)
   if (refused) parts.push(`${plural(refused, 'Kuinn fix', 'Kuinn fixes')} refused`)
   if (unconfirmed) parts.push(`${plural(unconfirmed, 'Kuinn fix', 'Kuinn fixes')} not confirmed yet`)
