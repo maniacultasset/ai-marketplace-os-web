@@ -41,6 +41,8 @@ export type ResolutionAction =
   | { kind: 'regenerate' }
   /** The marketplace refused the barcode or the GTIN exemption: back to the product's barcode choice. */
   | { kind: 'edit_identifier' }
+  /** The marketplace files the product under another category: change it on the product, then write again. */
+  | { kind: 'recategorize' }
   /** Only a new text goes on: no answer to use, or a version that was approved once. */
   | { kind: 'edit_content' }
 
@@ -275,6 +277,8 @@ export function resolutionAction(r: Pick<Resolution, 'state' | 'next_step'>): Re
       return { kind: 'regenerate' }
     case 'edit_identifier':
       return { kind: 'edit_identifier' }
+    case 'recategorize':
+      return { kind: 'recategorize' }
     case 'edit_content':
       return { kind: 'edit_content' }
     default:
@@ -292,13 +296,16 @@ function headlineOf(r: Resolution, ctx: HeadlineContext): ResolutionHeadline {
         return { ...h, title: 'Needs an edit', line: ctx.canEdit === false ? ASK_FOR_EDIT : text || 'Edit the text and save it as a new version.' }
       case 'edit_identifier':
       case 'recategorize':
-        return { ...h, title: 'Needs a change', line: text || 'Change the product, then write the listing again.' }
+        return { ...h, title: 'Needs a change', line: ctx.canAnswer === false ? 'Ask an operator or owner to change the product.' : text || 'Change the product, then write the listing again.' }
       case 'regenerate':
-        return { ...h, title: 'Needs a new version', line: ctx.canEdit === false ? 'Ask an operator or owner to write the listing again.' : 'No question is open. Write the listing again to go on.' }
+        return { ...h, title: 'Needs a new version', line: ctx.canEdit === false ? 'No question is open. Write the listing again to go on.' : `No question is open. Write the listing again to go on. ${SKIPPED_COMES_BACK}` }
     }
   if (r.next_step?.kind === 'none' && r.state === 'idle' && text) return { ...h, line: text }
   return h
 }
+
+/** The server asks for a new version after a skipped question too, and that version asks it again. */
+export const SKIPPED_COMES_BACK = 'A question you skipped comes back. You can edit the text instead.'
 
 /** Next steps the person does without answering a question. */
 const NOT_A_QUESTION: ReadonlySet<string> = new Set(['edit_content', 'edit_identifier', 'recategorize', 'regenerate'])

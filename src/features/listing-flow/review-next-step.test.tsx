@@ -4,7 +4,7 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
@@ -429,7 +429,7 @@ describe('the next step is an edit', () => {
 
   it('a version approved before, with no card to say so (Flipkart): no wait for a reviewer either', async () => {
     open({ role: 'operator', listing: { ...approvedBefore, marketplace: 'flipkart' } })
-    await screen.findAllByText('Cotton kurta set', {}, wait)
+    await waitFor(() => expect(screen.getByTestId('review-product').textContent).toContain('KS-1'), wait)
     expect(screen.queryByTestId('waiting-for-reviewer')).toBeNull()
   })
 
@@ -479,5 +479,40 @@ describe('a step that is not a question', () => {
     expect(card.textContent).toContain(said)
     expect(card.textContent).not.toContain('needs an answer')
     expect(card.textContent).not.toContain('Answer the question')
+  })
+
+  it.each(['operator', 'owner'] as const)('refused for its category, the %s gets both halves of the step: change it, then write again', async (role) => {
+    open({ role, routes: at('recategorize', 'Choose the matching category, then regenerate the listing.') })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect((await within(card).findByTestId('resolution-recategorize', {}, wait)).getAttribute('href')).toBe('/products/p1')
+    expect(within(card).getByTestId('resolution-regenerate').textContent).toBe('Write again')
+  })
+
+  it.each([
+    ['edit_identifier', 'Check the barcode on the product.'],
+    ['recategorize', 'Choose the matching category, then regenerate the listing.'],
+  ])('%s: a reviewer, who may not change the product, is told who can', async (kind, text) => {
+    open({ role: 'reviewer', routes: at(kind, text) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain('Ask an operator or owner to change the product.')
+    expect(card.textContent).not.toContain(text)
+    expect(within(card).queryByRole('link', { name: /category|barcode/i })).toBeNull()
+  })
+
+  it('regenerate: a reviewer may write it again, and is not sent to someone else', async () => {
+    open({ role: 'reviewer', routes: at('regenerate', 'Your answers are saved. Generate the listing again to use them.') })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain('No question is open. Write the listing again to go on.')
+    expect(card.textContent).not.toContain('Ask an operator')
+  })
+})
+
+describe('the only question was skipped, and the server asks for a new version', () => {
+  it('says no answer is saved, that the question comes back, and what to do instead', async () => {
+    open({ listing: { status: 'blocked', status_reason: 'human_task_open', affected_sections: [] }, tasks: [] })
+    const banner = await screen.findByTestId('answered-regenerate', {}, wait)
+    expect(banner.textContent).toContain('No question is open.')
+    expect(banner.textContent).toContain('A question you skipped comes back. You can edit the text instead.')
+    expect(banner.textContent).not.toContain('Your answers are saved')
   })
 })

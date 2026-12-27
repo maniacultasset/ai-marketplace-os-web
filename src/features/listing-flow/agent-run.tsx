@@ -206,7 +206,7 @@ function RunBody({
   const next = needsSeller && resolution.data ? resolutionAction(resolution.data) : null
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
   // Only a step with a link of its own leads: an answer is an operator's, the barcode needs the product.
-  const step = !next || next.kind === 'none' || (next.kind === 'answer' && !can('product:import')) || (next.kind === 'edit_identifier' && !canEditProduct) ? null : next
+  const step = !next || next.kind === 'none' || (next.kind === 'answer' && !can('product:import')) || ((next.kind === 'edit_identifier' || next.kind === 'recategorize') && !canEditProduct) ? null : next
   const sub = [
     p?.sku,
     mpName(listing.marketplace),

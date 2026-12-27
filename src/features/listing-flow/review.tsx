@@ -466,6 +466,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
     (questionAnswered ||
       // An edit by hand uses no answer, so the text counts from the last version that is not one.
       answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows), listing.affected_sections))
+  // The server names what unused answers feed. When it names nothing, the question may have been skipped, or closed by a value typed on the product.
+  const answersKnown = listing.affected_sections?.length !== 0
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
@@ -496,6 +498,17 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         )
       case 'answer':
         if (!can('product:import')) return null
+        break
+      case 'recategorize':
+        if (!canEditProduct) return null
+        // Its line names both halves, and this page has no other whole "Write again" for it.
+        if (!inline)
+          return (
+            <span className="flex flex-wrap gap-2">
+              <ResolutionActionLink action={action} listingId={listing.id} marketplace={listing.marketplace} productId={listing.product_id} />
+              <RegenerateButton listing={listing} state={actions.regenerate} variant="secondary" testId="resolution-regenerate" />
+            </span>
+          )
     }
     return (
       <ResolutionActionLink
@@ -569,7 +582,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         ) : null}
         {/* Mounted, not shown, while the questions are read again: a start made on it goes on. */}
         {(noneSeen || answered || affected.length > 0) && !busy ? (
-          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} />
+          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} answers={answersKnown} />
         ) : null}
         {listing.status === 'approved' ? (
           <Banner

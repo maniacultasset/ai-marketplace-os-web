@@ -10,8 +10,13 @@ describe('recategorizeState', () => {
   it('refuses once a listing reached a marketplace, or while drafting', () => {
     expect(recategorizeState([{ status: 'published', marketplace_state: 'inactive' }])).toEqual({ kind: 'refused', reason: SENT_REASON })
     expect(recategorizeState([{ status: 'blocked', marketplace_state: 'rejected' }])).toEqual({ kind: 'refused', reason: SENT_REASON })
+    expect(recategorizeState([{ status: 'failed', marketplace_state: 'rejected' }, { status: 'published', marketplace_state: 'active' as never }]).kind).toBe('refused')
     expect(recategorizeState([{ status: 'generating', marketplace_state: 'not_submitted' }]).kind).toBe('refused')
   })
+})
+
+it('stays open for a listing the marketplace refused, which is when the category must change', () => {
+  expect(recategorizeState([{ status: 'failed', marketplace_state: 'rejected' }])).toEqual({ kind: 'open' })
 })
 
 describe('recategorizeRefusal', () => {
