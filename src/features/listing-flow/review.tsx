@@ -460,14 +460,13 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // generated again (the server closes it then), so it counts as answered here.
   // A skipped question leaves no answer to use: the server then asks for an edit, not for a paid
   // rewrite, and after that edit it names no section an answer feeds.
-  const answered =
-    !resolutionPending &&
-    !mustEdit &&
-    (questionAnswered ||
-      // An edit by hand uses no answer, so the text counts from the last version that is not one.
-      answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows), listing.affected_sections))
-  // The server names what unused answers feed. When it names nothing, the question may have been skipped, or closed by a value typed on the product.
-  const answersKnown = listing.affected_sections?.length !== 0
+  // An edit by hand uses no answer, so the text counts from the last version that is not one.
+  const answerWaits = answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows), listing.affected_sections)
+  const answered = !resolutionPending && !mustEdit && (questionAnswered || answerWaits)
+  // An answer is known when the server names what it feeds, when it is a size's own (named by none), or when a
+  // price asked for is on the product. Else the question may have been skipped, or closed by a value typed there.
+  const priceAdded = [...openTasks.rows, ...(allOpen.data?.rows ?? [])].some((q) => q.product_id === listing.product_id && priceGiven(q, product))
+  const answersKnown = listing.affected_sections?.length !== 0 || answerWaits || priceAdded
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))

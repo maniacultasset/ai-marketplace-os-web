@@ -14,7 +14,7 @@ import { describeError, isApiError } from '@/api/errors'
 import type { Schema } from '@/api/types'
 import { useKeys } from '@/lib/query-keys'
 
-type Listing = Pick<Schema<'ListingOut'>, 'status' | 'marketplace_state'>
+type Listing = Pick<Schema<'ListingOut'>, 'status' | 'marketplace_state'> & Partial<Pick<Schema<'ListingOut'>, 'live_url'>>
 
 export type RecategorizeState =
   /** No listing yet: change it in Edit. */
@@ -27,8 +27,9 @@ export const SENT_REASON = 'A listing of this product was already sent to a mark
 /** Whether "Change category" can work, from what the page already read. */
 export function recategorizeState(listings: readonly Listing[]): RecategorizeState {
   if (!listings.length) return { kind: 'none' }
-  // A refused listing that was never live may change it (the server knows, and says so when it may not).
-  const sent = listings.some((l) => l.status !== 'failed' && (l.status === 'publishing' || l.status === 'published' || l.marketplace_state !== 'not_submitted'))
+  // A refused listing that was never live may change it when its category was the reason. Only the server knows the
+  // reason: it refuses the others, and `recategorizeRefusal` says what to do then.
+  const sent = listings.some((l) => !(l.status === 'failed' && !l.live_url) && (l.status === 'publishing' || l.status === 'published' || l.marketplace_state !== 'not_submitted'))
   if (sent) return { kind: 'refused', reason: SENT_REASON }
   if (listings.some((l) => l.status === 'generating')) return { kind: 'refused', reason: 'Kuinn is writing a listing for it. Try again when it finishes.' }
   return { kind: 'open' }
