@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerStep, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
+import { answerStep, approveOffAction, approveOffReason, questionsAnswered, reviewApproveState } from './review-model'
 
 const on = { show: true, enabled: true } as const
 const off = { show: true, enabled: false, reason: 'You edited this version, so another reviewer must approve it.' } as const
@@ -71,5 +71,28 @@ describe('answerStep: where "answer" goes', () => {
   it('is given once every price asked for is on the product', () => {
     expect(answerStep(['s', 'm'], [selling, mrp], { mrp: '1999.00', selling_price: '999.00' })).toEqual({ given: true })
     expect(answerStep(['m', 'c'], [mrp, color], { mrp: '1999.00' })).toEqual({ given: false, taskId: 'c', price: null })
+  })
+})
+
+describe('questionsAnswered: whether a listing blocked on a question has none left', () => {
+  const ask = (product_id: string, target_path: string) => ({ id: `${product_id}-${target_path}`, kind: 'missing_fact' as const, product_id, target_path, question: 'Add it on the product.' })
+  const other = ask('p2', 'facts.attributes.color')
+  const color = ask('p1', 'facts.attributes.color')
+  const mrp = ask('p1', 'facts.mrp')
+  const priced = { mrp: '1999.00' }
+
+  it('needs the whole open list before a missing question means answered', () => {
+    expect(questionsAnswered([other], true, 'p1', {})).toBe(true)
+    expect(questionsAnswered([other], false, 'p1', {})).toBe(false)
+    expect(questionsAnswered([], false, 'p1', priced)).toBe(false)
+  })
+
+  it('is false while one of its questions is open, and counts a price already on the product', () => {
+    for (const all of [true, false]) {
+      expect(questionsAnswered([color], all, 'p1', priced)).toBe(false)
+      expect(questionsAnswered([mrp], all, 'p1', {})).toBe(false)
+      expect(questionsAnswered([mrp, color], all, 'p1', priced)).toBe(false)
+      expect(questionsAnswered([mrp, other], all, 'p1', priced)).toBe(true)
+    }
   })
 })

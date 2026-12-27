@@ -1,14 +1,15 @@
 /**
  * Review after a hand edit: the saved answers are still not used, so the banner stays until Kuinn
- * writes again, and the saved message never offers an approval the listing cannot get. The real
- * route tree over a small fake server that keeps versions the way the API does: a hand edit is a
- * version of its own, and its content carries no `created_at`.
+ * writes again; a question nobody answered never reads as answered; and the saved message never
+ * offers an approval the listing cannot get. The real route tree over a small fake server that keeps
+ * versions the way the API does: a hand edit is a version of its own, its content carries no
+ * `created_at`, it locks the text it changed, and every read and save names `affected_sections`.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
 import { installFetch, json, jwt, type Handler } from '@/test/fake-api'
@@ -27,7 +28,7 @@ Element.prototype.scrollIntoView ??= () => {}
 const { routeTree } = await import('@/routeTree.gen')
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 9, 9, minute)).toISOString()
-const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
+const page = (data: unknown[], more = false) => ({ data, page: { has_more: more, limit: 50, next_cursor: more ? 'c2' : null } })
 const answer = (minute: number, over: Record<string, unknown> = {}) => ({
   id: `q${minute}`,
   kind: 'missing_fact',
@@ -47,14 +48,22 @@ const answer = (minute: number, over: Record<string, unknown> = {}) => ({
 })
 const person = { user_id: 'u1', name: 'Owner' }
 const BLOCKED = { status: 'blocked', status_reason: 'validation_errors', display_state: 'needs_you', needs_you_count: 1, can_approve: null }
+const ASKED = { ...BLOCKED, status_reason: 'human_task_open' }
 const READY = { status: 'validated', status_reason: null, display_state: 'ready_to_approve', needs_you_count: 0, can_approve: true }
 
 type Origin = 'generation' | 'regeneration' | 'edit'
 
-/** The fake server's listing: `write` and `edit` add a version, as Kuinn and the PATCH do. */
-function server(state: Record<string, unknown> = BLOCKED) {
+/** The path that locks each section whole; one locked attribute never locks them all. */
+const SECTION_LOCK = { title: 'content.title', bullets: 'content.bullets', description: 'content.description', keywords: 'keywords.search_terms', attributes: null }
+
+/**
+ * The fake server's listing: `write` and `edit` add a version, as Kuinn and the PATCH do. `body` is
+ * what a read or a save answers. `namesSections: false` is a server that names no sections.
+ */
+function server(state: Record<string, unknown> = BLOCKED, { namesSections = true } = {}) {
   const versions: Record<string, unknown>[] = []
   const answers: Record<string, unknown>[] = []
+  const questions = { rows: [] as Record<string, unknown>[], more: false }
   const row: Record<string, unknown> = {
     id: 'l1',
     product_id: 'p1',
@@ -63,7 +72,6 @@ function server(state: Record<string, unknown> = BLOCKED) {
     approved_version_id: null,
     category: 'kurtas',
     locked_paths: [],
-    affected_sections: [],
     created_at: at(0),
     updated_at: at(0),
     status_changed_at: at(0),
@@ -89,12 +97,23 @@ function server(state: Record<string, unknown> = BLOCKED) {
     })
     row.validation = { passed: row.status !== 'blocked', listing_version_id: `v${version}`, blocking_count: 0, warning_count: 0, stages: [] }
   }
+  // Backend sections.stale_sections: an answer newer than the last text Kuinn wrote feeds every
+  // section (the fabric does), less the locked ones.
+  const affected = () => {
+    const written = String(versions.find((v) => v.origin !== 'edit')?.created_at)
+    const unused = answers.some((a) => a.product_id === row.product_id && String(a.answered_at) > written)
+    const locked = row.locked_paths as string[]
+    return namesSections && unused ? Object.entries(SECTION_LOCK).flatMap(([name, path]) => (path && locked.includes(path) ? [] : [name])) : []
+  }
   return {
     row,
     versions,
     answers,
+    questions,
+    body: () => ({ ...row, affected_sections: affected() }),
     write: (minute: number, next: Record<string, unknown> = {}) => add(versions.length ? 'regeneration' : 'generation', minute, 'Cotton kurta set', next),
-    edit: (minute: number, next: Record<string, unknown> = {}, title = 'Blue cotton kurta set') => add('edit', minute, title, next),
+    edit: (minute: number, next: Record<string, unknown> = {}, title = 'Blue cotton kurta set') =>
+      add('edit', minute, title, { locked_paths: ['content.title'], ...next }),
   }
 }
 
@@ -104,7 +123,7 @@ function open(s: ReturnType<typeof server>, routes: Record<string, Handler> = {}
   const api = installFetch({
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', owner_self_approval: ownApproval, capabilities: {} }, { ETag: 'W/"1"' }),
-    'GET /listings/l1': () => json(200, s.row, { ETag: `"${String(s.row.current_version_id)}"` }),
+    'GET /listings/l1': () => json(200, s.body(), { ETag: `"${String(s.row.current_version_id)}"` }),
     'GET /listings': () => json(200, page([s.row])),
     'GET /listings/l1/history': () => json(200, page([])),
     'GET /listings/l1/versions': () => json(200, page(s.versions)),
@@ -114,7 +133,7 @@ function open(s: ReturnType<typeof server>, routes: Record<string, Handler> = {}
       json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp: null, selling_price: null, created_at: at(0), updated_at: at(0) }, { ETag: 'W/"1"' }),
     'GET /rules': () => json(200, page([])),
     'GET /issues': () => json(200, page([])),
-    'GET /tasks': (c) => json(200, page(c.query.includes('status=applied') ? s.answers : [])),
+    'GET /tasks': (c) => json(200, c.query.includes('status=applied') ? page(s.answers) : page(s.questions.rows, s.questions.more)),
     ...routes,
   })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/listings/l1/review'] }), context: { queryClient } })
@@ -133,7 +152,7 @@ function patches(s: ReturnType<typeof server>, ...edits: { minute: number; next?
     'PATCH /listings/l1/content': (c) => {
       const e = edits[n++]!
       s.edit(e.minute, e.next, (c.body as { content: { title: string } }).content.title)
-      return json(200, s.row, { ETag: `"${String(s.row.current_version_id)}"` })
+      return json(200, s.body(), { ETag: `"${String(s.row.current_version_id)}"` })
     },
   }
 }
@@ -181,29 +200,84 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('keeps the banner when the seller answers, then edits a text by hand', async () => {
-  const s = server()
-  s.write(1)
-  s.answers.push(answer(5))
-  open(s, patches(s, { minute: 10 }))
-  expect((await seen()).textContent).toContain('Until then it stays blocked.')
-  await saveTitle('Blue cotton kurta set')
-  expect(s.versions[0]).toMatchObject({ id: 'v2', origin: 'edit' })
-  expect(bannerText()).toContain('Your answers are saved.')
-  expect(screen.getByTestId('answered-regenerate-button').textContent).toContain('Write again')
-}, 20_000)
+const ALL = 'They affect: Title, Key features, Description, Search terms and Attributes.'
+const UNLOCKED = 'They affect: Key features, Description, Search terms and Attributes.'
 
-it('keeps it after a second edit', async () => {
+it('keeps the banner when the seller answers, then edits a text by hand, less the locked section', async () => {
   const s = server()
   s.write(1)
   s.answers.push(answer(5))
   open(s, patches(s, { minute: 10 }, { minute: 12 }))
-  await seen()
+  expect((await seen()).textContent).toContain(ALL)
   await saveTitle('Blue cotton kurta set')
+  expect(s.versions[0]).toMatchObject({ id: 'v2', origin: 'edit' })
+  expect(bannerText()).toContain('Your answers are saved.')
+  expect(bannerText()).toContain(UNLOCKED)
+  await saveTitle('Navy cotton kurta set')
+  expect(bannerText()).toContain(UNLOCKED)
+}, 20_000)
+
+it('keeps it after two edits when the server names no sections', async () => {
+  const s = server(BLOCKED, { namesSections: false })
+  s.write(1)
+  s.answers.push(answer(5))
+  open(s, patches(s, { minute: 10 }, { minute: 12 }))
+  expect((await seen()).textContent).toContain('Until then it stays blocked.')
+  await saveTitle('Blue cotton kurta set')
+  expect(bannerText()).toContain('Your answers are saved.')
   await saveTitle('Navy cotton kurta set')
   expect(s.versions.map((v) => v.origin)).toEqual(['edit', 'edit', 'generation'])
-  expect(banner()).toBeTruthy()
+  expect(bannerText()).toContain('Write the listing again to use them.')
+  expect(screen.getByTestId('answered-regenerate-button').textContent).toContain('Write again')
 }, 20_000)
+
+describe('blocked on a question, with more open questions in the brand than one page', () => {
+  const others = Array.from({ length: 50 }, (_, i) => answer(0, { id: `o${i}`, status: 'open', answered_at: null, product_id: `other${i}` }))
+  const asked = (more: boolean) => {
+    const s = server(ASKED)
+    s.write(1)
+    Object.assign(s.questions, { rows: others, more })
+    return s
+  }
+
+  it('says nothing of answers while nothing was answered, before or after an edit', async () => {
+    const s = asked(true)
+    open(s, patches(s, { minute: 10, next: BLOCKED }))
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    await saveTitle('Blue cotton kurta set')
+    expect(bannerText()).toBe('no banner')
+  }, 20_000)
+
+  it('says they are saved once every open question is read and none is for this product', async () => {
+    open(asked(false))
+    expect((await seen()).textContent).toContain('Until then it stays blocked.')
+  }, 20_000)
+
+  it('keeps a real answer on screen, before and after an edit', async () => {
+    const s = asked(true)
+    s.answers.push(answer(5))
+    open(s, patches(s, { minute: 10, next: BLOCKED }))
+    expect((await seen()).textContent).toContain(ALL)
+    await saveTitle('Blue cotton kurta set')
+    expect(bannerText()).toContain(UNLOCKED)
+  }, 20_000)
+
+  it('still counts a price added on the product, whose own question it can see', async () => {
+    const s = asked(true)
+    s.questions.rows = [answer(0, { id: 'mrp', status: 'open', answered_at: null, target_path: 'facts.mrp', question: 'Add the mrp on the product.' }), ...others.slice(1)]
+    let mrp: string | null = null
+    open(s, {
+      'GET /products/p1': () =>
+        json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, mrp, selling_price: null, created_at: at(0), updated_at: at(0) }, { ETag: 'W/"1"' }),
+    })
+    await settled()
+    expect(bannerText()).toBe('no banner')
+    mrp = '1999.00'
+    await readAgain()
+    expect(bannerText()).toContain('Your answers are saved.')
+  }, 20_000)
+})
 
 it('shows it for an answer given after an edit, and nothing before there is one', async () => {
   const s = server()
@@ -255,19 +329,6 @@ it('does not flash it for a new text while the list of versions is still the old
   expect(banner()).toBeNull()
 }, 20_000)
 
-it('keeps it when the edit locked one field, with the sections the server names or without', async () => {
-  const s = server()
-  s.write(1)
-  s.answers.push(answer(5))
-  open(s, patches(s, { minute: 10, next: { locked_paths: ['content.title'] } }))
-  await seen()
-  await saveTitle('Blue cotton kurta set')
-  expect(bannerText()).toContain('Write the listing again to use them.')
-  s.row.affected_sections = ['bullets', 'description']
-  await readAgain()
-  expect(bannerText()).toContain('They affect: Key features and Description.')
-}, 20_000)
-
 it('says nothing of answers when there are none, or only for another product', async () => {
   const s = server()
   s.write(1)
@@ -294,6 +355,19 @@ it('says a section edit is saved and still blocked, and offers the approval only
   expect(lastSaid().description).toBe('Kept as your edit and locked. The checks ran again. You can approve it yourself.')
   await saveTitle('Best navy cotton kurta set')
   expect(lastSaid().description).toBe('Kept as your edit and locked. The checks ran again and the listing is now blocked. What to do next is on this page.')
+}, 20_000)
+
+it('never says blocked of a saved listing that is not, when something still needs the seller', async () => {
+  // A photo problem the checks opened: the status is ready, the server would refuse the approval.
+  const photo = { ...READY, display_state: 'needs_you', needs_you_count: 1 }
+  const s = server(READY)
+  s.write(1)
+  open(s, patches(s, { minute: 10, next: photo }))
+  await saveTitle('Blue cotton kurta set')
+  expect(lastSaid()).toEqual({
+    title: 'Title saved',
+    description: 'Kept as your edit and locked. The checks ran again. Something needs you before it can be approved.',
+  })
 }, 20_000)
 
 it.each([true, false])('says the same after the edit dialog, with owner approval %s', async (ownApproval) => {

@@ -99,7 +99,10 @@ export async function approveThenPublish(listing: Row, calls: ResendCalls): Prom
 /**
  * What a saved edit says instead of who approves it, while nobody can approve the version the
  * server answered with (`saved`); null when it can be approved. `before` is the listing the edit
- * was made on, `approve` the page's own Approve for `saved`, so the two never disagree.
+ * was made on, `approve` the page's own Approve for `saved`. "Blocked" is said only of a blocked
+ * status, where Approve is off too. A status that is not blocked can still hold something for the
+ * seller (a photo problem the checks opened): Approve is on then and the server refuses it, so the
+ * message says only that something needs them.
  */
 export function savedHeldLine({
   saved,
@@ -113,8 +116,9 @@ export function savedHeldLine({
   ownApproval: boolean
 }): string | null {
   if (onlyWaitsForFormat(saved)) return waitingLine(saved.marketplace)
-  const blocked = (l: typeof before) => l.status === 'blocked' || needsYourInfo(l)
-  if (blocked(saved)) return `The checks ran again and the listing is ${blocked(before) ? 'still' : 'now'} blocked. What to do next is on this page.`
+  const wasBlocked = before.status === 'blocked'
+  if (saved.status === 'blocked') return `The checks ran again and the listing is ${wasBlocked ? 'still' : 'now'} blocked. What to do next is on this page.`
+  if (needsYourInfo(saved)) return `The checks ran again. Something ${wasBlocked || needsYourInfo(before) ? 'still needs' : 'needs'} you before it can be approved.`
   // An owner who may approve their own edit still can't while a check is missing, for example.
   return ownApproval && !approve.enabled && approve.reason ? `The checks ran again. ${approve.reason}` : null
 }

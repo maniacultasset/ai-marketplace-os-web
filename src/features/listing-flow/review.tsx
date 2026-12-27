@@ -95,7 +95,7 @@ import { FindingBody, FindingsCard } from './findings-card'
 import { blockingQuestions, gateDetailsLabel, gateRowFindings, gateTotals, withoutAsked } from './gate-truth'
 import { CHECKS_TITLE, claimFindings, gateCounts, gatesSummary, gatesTally, groupRepeats, needsGates, plural, previewProblems, type ErrorItem, type GateResult } from './gates'
 import { IdentifierFix } from './identifier-fix'
-import { answeredAfter, textWrittenAt } from './review-model'
+import { answeredAfter, questionsAnswered, textWrittenAt } from './review-model'
 import { openRecommended } from './recommended'
 import { SectionCards } from './sections'
 import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './sections-model'
@@ -439,7 +439,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
   const answered =
-    (onQuestion && !!openTasks.data && !openTasks.rows.some((t) => t.product_id === listing.product_id && !priceGiven(t, product))) ||
+    // Only the brand's newest open questions are read: with more, not seeing one proves nothing.
+    (onQuestion && !!openTasks.data && questionsAnswered(openTasks.rows, !openTasks.hasNextPage, listing.product_id, product)) ||
     // An edit by hand uses no answer, so the text counts from the last version that is not one.
     answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null

@@ -150,8 +150,17 @@ describe('the saved message of a version nobody can approve yet', () => {
     for (const own of [true, false]) {
       expect(held(blocked, blocked, off, own)).toBe('The checks ran again and the listing is still blocked. What to do next is on this page.')
       expect(held(blocked, ready, off, own)).toContain('is now blocked')
-      expect(held({ ...ready, display_state: 'needs_you', needs_you_count: 1 }, ready, off, own)).toContain('is now blocked')
     }
+  })
+
+  it('says something needs you, never blocked, while the status is not blocked: Approve can be on', () => {
+    const photo = { ...ready, display_state: 'needs_you' as const, needs_you_count: 1 }
+    for (const approve of [on, off])
+      for (const own of [true, false]) {
+        expect(held(photo, photo, approve, own)).toBe('The checks ran again. Something still needs you before it can be approved.')
+        expect(held(photo, blocked, approve, own)).toBe('The checks ran again. Something still needs you before it can be approved.')
+        expect(held(photo, ready, approve, own)).toBe('The checks ran again. Something needs you before it can be approved.')
+      }
   })
 
   it('says a draft that only waits for the marketplace is ready, not blocked', () => {

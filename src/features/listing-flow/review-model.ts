@@ -141,11 +141,29 @@ export function answeredAfter(
 }
 
 /**
+ * Whether a listing blocked on a question has none left to answer. `open` are the loaded open
+ * questions of the whole brand, newest first, and `all` says there are no more pages. Until all are
+ * read, one of this product's may be further down: only a price question that is loaded and has its
+ * price on the product counts then (the server closes it when the listing is written again).
+ */
+export function questionsAnswered(
+  open: readonly QuestionRow[],
+  all: boolean,
+  productId: string,
+  product: Parameters<typeof priceGiven>[1],
+): boolean {
+  const own = open.filter((t) => t.product_id === productId)
+  return own.every((t) => priceGiven(t, product)) && (all || own.length > 0)
+}
+
+/**
  * When the text `answeredAfter` compares with was written: the newest version that is not a hand
- * edit. An edit uses no answer (its own content carries no time either), so it never moves this.
- * `versions` are the loaded rows of GET /listings/{id}/versions, newest first. While they do not
- * name the current version yet, a later time on the listing itself wins: Kuinn just wrote it. With
- * edits only, the oldest loaded one stands in, so an answer newer than it is unused for sure.
+ * edit. The server names the sections an unused answer feeds (`affected_sections`), which shows the
+ * banner by itself; this is for a server that names none. An edit uses no answer (its own content
+ * carries no time either), so it never moves this. `versions` are the loaded rows of
+ * GET /listings/{id}/versions, newest first. While they do not name the current version yet, a later
+ * time on the listing itself wins: Kuinn just wrote it. With edits only, the oldest loaded one
+ * stands in, so an answer newer than it is unused for sure.
  */
 export function textWrittenAt(
   listing: Pick<Listing, 'current_version_id'> & { content?: { created_at?: string | null } | null },
