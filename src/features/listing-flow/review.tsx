@@ -228,12 +228,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // rest is read too. Nothing is claimed while either is read, or when the read stops before the end.
   const noneOnFirst = onQuestion && !!openTasks.data && noneLeftToAnswer(openTasks.rows, listing.product_id, product)
   const allOpen = useAllOpenTasks({ enabled: noneOnFirst && openTasks.hasNextPage && !affected.length })
-  const allRead = allOpen.isSuccess && !allOpen.isFetching && allOpen.data.complete
-  const questionAnswered =
-    noneOnFirst &&
-    openTasks.isSuccess &&
-    !openTasks.isFetching &&
-    (!openTasks.hasNextPage || (allRead && noneLeftToAnswer(allOpen.data.rows, listing.product_id, product)))
+  /** No question read so far is one of this product's. It proves nothing until all are read. */
+  const noneSeen = noneOnFirst && (!openTasks.hasNextPage || noneLeftToAnswer(allOpen.data?.rows ?? [], listing.product_id, product))
+  const allRead =
+    openTasks.isSuccess && !openTasks.isFetching && (!openTasks.hasNextPage || (allOpen.isSuccess && !allOpen.isFetching && allOpen.data.complete))
+  const questionAnswered = noneSeen && allRead
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
   const { paused: publishingPaused, publishBuilt } = usePublishGate(listing.marketplace)
   // The sections with an unsaved edit: approving now would leave that text out.
@@ -555,7 +554,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : 'This page updates on its own.'}
           </Banner>
         ) : null}
-        {(answered || affected.length > 0) && !busy ? <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} /> : null}
+        {/* Mounted, not shown, while the questions are read again: a start made on it goes on. */}
+        {(noneSeen || answered || affected.length > 0) && !busy ? (
+          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} />
+        ) : null}
         {listing.status === 'approved' ? (
           <Banner
             tone="success"

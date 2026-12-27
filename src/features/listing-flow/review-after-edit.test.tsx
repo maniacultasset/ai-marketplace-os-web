@@ -416,6 +416,125 @@ it('claims nothing while that one page is read again', async () => {
   expect(bannerText()).toBe('no banner')
 }, 20_000)
 
+describe('"Write again" on the banner, with the questions read again around the click', () => {
+  const ACCEPTED = () => json(202, { job_id: 'j1', listing_id: 'l1', status: 'queued' })
+  const other = (n: number) => answer(0, { id: `o${n}`, status: 'open', answered_at: null, product_id: `other${n}` })
+  /** Waits on a question that is answered. `holdReads` and `holdStart` keep those replies back until the function they return is called. */
+  const waiting = (start: Handler, brandQuestions = 1) => {
+    const s = server(ASKED)
+    s.write(1)
+    s.questions.push(...Array.from({ length: brandQuestions }, (_, n) => other(n)))
+    const gate = () => {
+      let held: Promise<void> | null = null
+      let release = () => {}
+      const hold = () => {
+        held = new Promise((r) => (release = r))
+        return release
+      }
+      return { wait: () => held, hold }
+    }
+    const [tasks, starts] = [gate(), gate()]
+    const api = open(s, {
+      'GET /tasks': async (c) => {
+        if (c.query.includes('status=applied')) return json(200, page([]))
+        await tasks.wait()
+        return json(200, cut(s.questions, c.query))
+      },
+      'POST /listings/l1/regenerate': async (c) => {
+        await starts.wait()
+        return start(c)
+      },
+    })
+    const keysSent = () =>
+      api.fetchMock.mock.calls.flatMap(([input]) => (input instanceof Request && input.url.endsWith('/listings/l1/regenerate') ? [input.headers.get('Idempotency-Key')] : []))
+    return { s, api, keysSent, holdReads: tasks.hold, holdStart: starts.hold }
+  }
+  const button = () => screen.findByTestId<HTMLButtonElement>('answered-regenerate-button', {}, wait)
+  /** The questions start being read again: the banner goes until they are in. */
+  const bannerGoes = async () => {
+    void queryClient.invalidateQueries()
+    await vi.waitFor(() => expect(bannerText()).toBe('no banner'), wait)
+  }
+  let refused: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    refused = vi.spyOn(toast, 'error')
+  })
+  afterEach(() => refused.mockRestore())
+
+  it('says so when the start is refused while they are read', async () => {
+    const { holdReads, holdStart } = waiting(() => json(409, { error: { type: 'CONFLICT', message: 'Busy.', status: 409 } }))
+    await button()
+    const answerStart = holdStart()
+    fireEvent.click(await button())
+    const readsLand = holdReads()
+    await bannerGoes()
+    await act(async () => answerStart())
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1), wait)
+    expect(refused.mock.calls[0]![0]).toBe('Kuinn couldn’t start writing')
+    await act(async () => readsLand())
+    expect((await button()).disabled).toBe(false)
+  }, 20_000)
+
+  it('opens the run when the start is accepted while they are read', async () => {
+    const { api, holdReads, holdStart } = waiting(ACCEPTED)
+    await button()
+    const answerStart = holdStart()
+    fireEvent.click(await button())
+    holdReads()
+    await bannerGoes()
+    await act(async () => answerStart())
+    await vi.waitFor(() => expect(api.calls.some((c) => c.path === '/jobs/j1')).toBe(true), wait)
+    await vi.waitFor(() => expect(screen.queryByTestId('section-title-edit')).toBeNull(), wait)
+  }, 20_000)
+
+  it('stays off while the start is running, when the banner comes back before it is answered', async () => {
+    const { keysSent, holdReads, holdStart } = waiting(ACCEPTED)
+    await button()
+    holdStart()
+    fireEvent.click(await button())
+    const readsLand = holdReads()
+    await bannerGoes()
+    await act(async () => readsLand())
+    expect((await button()).textContent).toContain('Starting…')
+    expect((await button()).disabled).toBe(true)
+    fireEvent.click(await button())
+    await act(async () => {})
+    expect(keysSent()).toHaveLength(1)
+  }, 20_000)
+
+  it.each([
+    ['one page', 1],
+    ['more than one page', 60],
+  ])('sends the same request after a network fault, with %s of open questions', async (_, brandQuestions) => {
+    const { keysSent, holdReads } = waiting(() => Promise.reject(new TypeError('Failed to fetch')), brandQuestions)
+    fireEvent.click(await button())
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1), wait)
+    const readsLand = holdReads()
+    await bannerGoes()
+    await act(async () => readsLand())
+    fireEvent.click(await button())
+    await vi.waitFor(() => expect(keysSent()).toHaveLength(2), wait)
+    expect(keysSent()[0]).toBeTruthy()
+    expect(keysSent()[1]).toBe(keysSent()[0])
+  }, 20_000)
+
+  it('sends a new request once another question was asked and answered in between', async () => {
+    // The first start got through after all: its run asked this question. The old key would only
+    // bring back that run.
+    const { s, keysSent } = waiting(() => Promise.reject(new TypeError('Failed to fetch')))
+    fireEvent.click(await button())
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1), wait)
+    s.questions.push(answer(0, { id: 'new', status: 'open', answered_at: null }))
+    await readAgain()
+    expect(bannerText()).toBe('no banner')
+    s.questions.pop()
+    await readAgain()
+    fireEvent.click(await button())
+    await vi.waitFor(() => expect(keysSent()).toHaveLength(2), wait)
+    expect(keysSent()[1]).not.toBe(keysSent()[0])
+  }, 20_000)
+})
+
 it('shows it for an answer given after an edit, and nothing before there is one', async () => {
   const s = server()
   s.write(1)

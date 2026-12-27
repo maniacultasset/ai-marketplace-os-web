@@ -17,8 +17,24 @@ import { toastError } from '@/lib/toast'
 import { sectionList, type Section } from './sections-model'
 import { ActionButton } from './ui'
 
-/** "Your answers are saved." with the sections they affect, when the server names any. */
-export function AnswersBanner({ listing, affected, state }: { listing: ListingDetail; affected: readonly Section[]; state: ActionState }) {
+/**
+ * "Your answers are saved." with the sections they affect, when the server names any. With `shown`
+ * off nothing is on screen, but a start made here goes on: its refusal is still said, its run still
+ * opens, and a retry sends the same key. So keep it mounted while the questions are read again.
+ */
+export function AnswersBanner({
+  listing,
+  affected,
+  state,
+  shown = true,
+}: {
+  listing: ListingDetail
+  affected: readonly Section[]
+  state: ActionState
+  shown?: boolean
+}) {
+  const writing = useStartWriting(listing.id)
+  if (!shown) return null
   return (
     <Banner
       tone="attention"
@@ -37,7 +53,7 @@ export function AnswersBanner({ listing, affected, state }: { listing: ListingDe
               variant="primary"
             />
           ) : null}
-          <RegenerateButton listing={listing} state={state} testId="answered-regenerate-button" />
+          <StartButton writing={writing} state={state} testId="answered-regenerate-button" />
         </span>
       }
     >
@@ -50,56 +66,59 @@ export function AnswersBanner({ listing, affected, state }: { listing: ListingDe
   )
 }
 
-/** "Write again" (POST /listings/{id}/regenerate) after a photo value was removed here. */
-export function RegenerateButton({
-  listing,
-  state: given,
-  testId = 'photo-regenerate',
-  sections,
-  label = 'Write again',
-  variant = 'secondary',
-}: {
-  listing: ListingDetail
+/** One start of Kuinn's writing (POST /listings/{id}/regenerate). It lives as long as the component that calls this. */
+function useStartWriting(listingId: string) {
+  const navigate = useNavigate()
+  const regenerate = useRegenerateListing(listingId)
+  const key = useIntentKey()
+  const start = (sections?: readonly Section[]) =>
+    regenerate.mutate(
+      { instructions: null, key: key.get(), ...(sections?.length ? { sections, forAnswers: true } : {}) },
+      {
+        onSuccess: (a) => {
+          key.reset()
+          rememberJob(listingId, a.job_id)
+          void navigate({ to: '/runs/$runId', params: { runId: a.job_id } })
+        },
+        onError: (e) => {
+          if (isApiError(e) && !e.isNetwork) key.reset()
+          // A pause shows in the app-wide banner instead.
+          if (isAiPausedError(e)) return
+          toastError(e, 'Kuinn couldn’t start writing')
+        },
+      },
+    )
+  return { start, isPending: regenerate.isPending }
+}
+
+interface StartButtonProps {
   state: ActionState
   testId?: string
   /** Client feedback 14: rewrite only these (the answers' sections, `for_answers`). */
   sections?: readonly Section[]
   label?: string
   variant?: 'primary' | 'secondary' | 'link'
-}) {
+}
+
+/** "Write again" after a photo value was removed here. */
+export function RegenerateButton({ listing, ...props }: { listing: ListingDetail } & StartButtonProps) {
+  return <StartButton writing={useStartWriting(listing.id)} {...props} />
+}
+
+function StartButton({
+  writing,
+  state: given,
+  testId = 'photo-regenerate',
+  sections,
+  label = 'Write again',
+  variant = 'secondary',
+}: { writing: ReturnType<typeof useStartWriting> } & StartButtonProps) {
   const paused = useAiPaused()
   const state: ActionState = paused && given.show ? { show: true, enabled: false, reason: AI_PAUSED_REASON } : given
-  const navigate = useNavigate()
-  const regenerate = useRegenerateListing(listing.id)
-  const key = useIntentKey()
   return (
-    <ActionButton
-      state={state}
-      size="sm"
-      variant={variant}
-      disabled={regenerate.isPending}
-      data-testid={testId}
-      onClick={() =>
-        regenerate.mutate(
-          { instructions: null, key: key.get(), ...(sections?.length ? { sections, forAnswers: true } : {}) },
-          {
-            onSuccess: (a) => {
-              key.reset()
-              rememberJob(listing.id, a.job_id)
-              void navigate({ to: '/runs/$runId', params: { runId: a.job_id } })
-            },
-            onError: (e) => {
-              if (isApiError(e) && !e.isNetwork) key.reset()
-              // A pause shows in the app-wide banner instead.
-              if (isAiPausedError(e)) return
-              toastError(e, 'Kuinn couldn’t start writing')
-            },
-          },
-        )
-      }
-    >
+    <ActionButton state={state} size="sm" variant={variant} disabled={writing.isPending} data-testid={testId} onClick={() => writing.start(sections)}>
       <Icon name="refresh" size={14} />
-      {regenerate.isPending ? 'Starting…' : label}
+      {writing.isPending ? 'Starting…' : label}
     </ActionButton>
   )
 }
