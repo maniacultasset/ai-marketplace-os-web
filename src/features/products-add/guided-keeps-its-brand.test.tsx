@@ -142,7 +142,7 @@ describe('a save that waits for the front photo', () => {
   })
 
   it('another tab switched the brand: the product is not made there', async () => {
-    // The old token is refused, and the stored refresh token is the other tab's by now.
+    // The refresh answers for another brand.
     const log = holdFront(({ method, path, as }) => {
       if (path === '/auth/refresh') return json(200, tokensFor('t2'))
       return method === 'POST' && path === '/products' && as === 't1/u1' ? envelope(401, 'UNAUTHENTICATED') : undefined

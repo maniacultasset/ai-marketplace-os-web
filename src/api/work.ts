@@ -1,10 +1,6 @@
 /**
- * A piece of work belongs to the brand and person it began with.
- *
- * The API client reads the session when it sends a request. Work that sends one after a wait (an
- * earlier request, a file, a queue) can outlive a brand switch or a new sign-in in this tab, and its
- * next request would go out for the other brand. So work with more than one step starts here and
- * sends its later steps through `send`:
+ * A piece of work belongs to the brand and person it began with. Work with more than one request
+ * starts here and sends its later steps through `send`:
  *
  *   const work = startWork()
  *   const product = await create(body)

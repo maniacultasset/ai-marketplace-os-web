@@ -65,7 +65,7 @@ describe('work of more than one request', () => {
 
 describe('one request and its replays', () => {
   it('is not sent again for the brand another tab switched to', async () => {
-    // Every tab shares the stored refresh token: here it is the other tab's, for t2.
+    // The refresh answers for another brand.
     const { lines } = installBrands(({ path }) => (path === '/auth/refresh' ? json(200, tokensFor('t2')) : envelope(401, 'UNAUTHENTICATED')))
     await expect(write()).rejects.toMatchObject({ type: 'SESSION_CHANGED' })
     expect(lines()).toEqual(['/products as t1/u1'])
