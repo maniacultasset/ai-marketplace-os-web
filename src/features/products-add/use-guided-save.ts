@@ -473,7 +473,7 @@ export function useGuidedSave({
       return null
     }
     const sizes = sizesOf(values)
-    const sizeTaken = await checkSizeSkus(sku, sizes)
+    const sizeTaken = await session.send(() => checkSizeSkus(sku, sizes))
     if (sizeTaken) {
       refuse({ 'sizes.sku': sizeTaken })
       return null

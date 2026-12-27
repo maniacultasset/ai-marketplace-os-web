@@ -380,6 +380,25 @@ describe('what follows the save is not asked for in the next brand', () => {
     expect(lists).toEqual([])
     expect(draftTitle()).toBe('Blue kurta')
   })
+
+  it('a switch while the SKU is checked: the SKUs of the sizes are not checked there', async () => {
+    keepDraft({ category: 'tshirts', sizes: { picked: ['M'], barcodes: {}, again: [] } })
+    let answer = () => {}
+    const held = new Promise<Response>((resolve) => (answer = () => resolve(json(200, { available: true }))))
+    let hold = false
+    const log = holdFront(({ path }) => (hold && path === '/skus/availability' ? held : undefined))
+    const page = form()
+    await page.at('check')
+    await settled()
+    hold = true
+    await userEvent.click(screen.getByTestId('guided-send'))
+    await waitFor(() => expect(screen.getByText('Saving product…')).toBeTruthy())
+    act(() => signInTo('t2'))
+    await act(async () => answer())
+    await settle()
+    expect(log.lines()).toEqual([])
+    expect(draftTitle()).toBe('Blue kurta')
+  })
 })
 
 it('a switch and straight back while the product is being made: the old save stops, and one press sends the rest once', async () => {
