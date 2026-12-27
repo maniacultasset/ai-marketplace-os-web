@@ -95,7 +95,7 @@ import { marketplaceLink } from '@/features/listings/external-link'
 import { recategorizeState } from '@/features/products/recategorize'
 import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { isNotBuyable, isStoppedByProblem, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
+import { isNotBuyable, isStoppedByProblem, needsYourInfo, needsYourInfoLabel, notBuyableNext, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
 import { WaitingLine } from '@/features/listing-flow/waiting-line'
 
 const TAB_LABEL: Record<DetailTab, string> = {
@@ -890,7 +890,7 @@ function MarketplaceCard({
       ) : null}
       {notBuyable && !busy ? (
         <p className="mt-3 text-small text-pretty text-ink-2" data-testid={`not-buyable-${id}`}>
-          {id === 'amazon' ? NOT_BUYABLE_NEXT : `${m.name} has the product page but is not selling it yet.`}
+          {notBuyableNext(id)}
         </p>
       ) : null}
       {stopped ? (

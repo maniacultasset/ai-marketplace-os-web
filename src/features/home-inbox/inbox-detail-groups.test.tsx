@@ -110,7 +110,7 @@ describe('Inbox detail, grouped', () => {
     const pane = screen.getByTestId('issue-pane').textContent
     expect(pane).toContain('KTEST-1 · Kurta 1 · The whole listing')
     expect(pane).not.toContain('The whole listing · Listing')
-    expect(pane).toContain('Check price, stock and listing issues in Seller Central.')
+    expect(pane).toContain('Check the stock in Seller Central first, then the price and listing issues.')
     expect(screen.getByTestId('issue-open-product')).toBeTruthy()
   })
   it('a group no longer listed says it is done', () => {

@@ -10,6 +10,7 @@
  *   - Nothing is invented: every step, change and question is one row the API returned.
  */
 import type { Schema } from '@/api/types'
+import { NO_STOCK_SENT, sellerSite } from '@/lib/listing-chip'
 import { fieldLabel, mpName } from './format'
 
 export type Resolution = Schema<'ResolutionOut'>
@@ -158,7 +159,7 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
       if (ctx.marketplaceState === 'inactive' && ctx.needsYou)
         return h('Needs you', `${mp} is not selling it because of an open problem. Open the problem to see what to do.`, 'attention')
-      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it yet. Kuinn's part is done.`, 'neutral')
+      if (ctx.marketplaceState === 'inactive') return h(`On ${mp}, but cannot be bought yet`, `${mp} has the product page but is not selling it. Kuinn’s part is done, but ${NO_STOCK_SENT} Check the quantity in ${sellerSite(ctx.marketplace)} first.`, 'neutral')
       return h(`Sent to ${mp}`, `Waiting for ${mp} to confirm. Live is shown only once ${mp} says so.`, 'neutral')
     case 'idle':
     default:

@@ -736,7 +736,7 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueChip({ status: 'auto_fixed', severity: 'error' }).label).toBe('Auto-fixed')
     expect(issueNextStep({ status: 'open', retry_class: 'user_action' })).toBe('Needs a person. Retrying alone will not fix it.')
     const unsellable = { retry_class: 'user_action', error_code: 'LISTING_NOT_BUYABLE' } as const
-    expect(issueNextStep({ ...unsellable, status: 'open' })).toBe('Check price, stock and listing issues in Seller Central.')
+    expect(issueNextStep({ ...unsellable, status: 'open' })).toBe('Check the stock in Seller Central first, then the price and listing issues.')
     expect(issueNextStep({ ...unsellable, status: 'resolved' })).toBe('Nothing. This is resolved.')
   })
 

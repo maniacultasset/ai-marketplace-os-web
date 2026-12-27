@@ -34,7 +34,7 @@ import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type 
 import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
-import { isStoppedByProblem, needsYourInfo, NOT_BUYABLE_NEXT, STATUS_WORD } from '@/lib/listing-chip'
+import { isStoppedByProblem, needsYourInfo, notBuyableNext, STATUS_WORD } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { toast, toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -92,7 +92,8 @@ const HERO: Record<Proof['state'], { tone: 'success' | 'danger' | 'neutral' }> =
 }
 
 /** `pause`: Amazon publishing is switched off (usePublishGate); see notSentHero. */
-function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean; approved: boolean }): { title: string; line: string } {
+function heroCopy(p: Proof, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean }): { title: string; line: string } {
+  const mp = mpName(marketplace)
   switch (p.state) {
     case 'live':
       return {
@@ -109,7 +110,7 @@ function heroCopy(p: Proof, title: string, mp: string, pause?: { paused: boolean
     case 'not-buyable':
       return {
         title: `${title} is on ${mp} but cannot be bought yet`,
-        line: mp === 'Amazon' ? NOT_BUYABLE_NEXT : `${mp} has the product page but is not selling it yet. Check its seller portal, then check status here.`,
+        line: `${notBuyableNext(marketplace)} Then check status here.`,
       }
     case 'waiting':
       return { title: `Waiting for ${mp} to confirm`, line: `Sent${p.sentAt ? ` at ${clock(p.sentAt)}` : ''}. ${mp} reports: ${MARKETPLACE_STATE_META[p.marketplaceState].label.toLowerCase()}.` }
@@ -147,7 +148,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
   const approvedPaused = paused && listing.status === 'approved'
-  const hero = heroCopy(proof, title, mp, { paused, approved: listing.status === 'approved' })
+  const hero = heroCopy(proof, title, listing.marketplace, { paused, approved: listing.status === 'approved' })
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 

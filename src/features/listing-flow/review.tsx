@@ -75,7 +75,7 @@ import { SavedPhoto } from '@/components/la/saved-photo'
 import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, waitingLine, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, stockToAdd, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { withAcronyms } from '@/lib/seller-text'
@@ -219,6 +219,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
   const mp = mpName(listing.marketplace)
+  const stockLine = stockToAdd([listing])
   const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
   // Amazon publishing switched off for this deployment: nothing here offers or promises a send.
@@ -547,6 +548,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : actions.publish.show
                 ? `Only ${mp} gets this listing.`
                 : `An operator or owner sends it to ${mp}.`}
+            {stockLine && actions.publish.show ? (
+              <span className="mt-1 block" data-testid="stock-to-add">
+                {stockLine}
+              </span>
+            ) : null}
             {/* W3C-42: a calm label only; it never changes what the send button offers. */}
             <PublishNote category={listing.category} marketplace={listing.marketplace} className="mt-1" />
           </Banner>

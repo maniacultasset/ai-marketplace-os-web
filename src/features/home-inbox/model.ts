@@ -677,7 +677,7 @@ export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
  */
 export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code'>> & LaneFields, ctx?: FixContext | null): string {
   // Settled on the marketplace, whatever lane the row carries: nothing in Kuinn makes it buyable.
-  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check price, stock and listing issues in Seller Central.'
+  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check the stock in Seller Central first, then the price and listing issues.'
   const lane = issueLane(i, ctx)
   if (lane) return lane.next
   if (isAutoFix({ status: i.status, resolution: i.resolution })) return 'Nothing. Kuinn fixed this on its own.'

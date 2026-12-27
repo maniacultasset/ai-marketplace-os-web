@@ -209,11 +209,21 @@ describe('BulkReviewPage', () => {
     await userEvent.click(screen.getByTestId('bulk-publish'))
     expect(s.publish).not.toHaveBeenCalled()
     expect(await screen.findByText('Send 2 listings to Amazon?')).toBeTruthy()
+    expect(screen.getByRole('alertdialog').textContent).toContain('Kuinn does not send stock. Once a new listing is on Amazon, add the quantity for each SKU in Seller Central.')
     await userEvent.click(screen.getByTestId('bulk-publish-confirm'))
     await waitFor(() => expect(s.publish).toHaveBeenCalledTimes(1))
     const result = await screen.findByTestId('bulk-result')
     // Focus moves to the result: the bulk bar that held the button is gone.
     await waitFor(() => expect(result.parentElement).toBe(document.activeElement))
+  })
+
+  it('does not ask for stock when every listing to send is on the marketplace already', async () => {
+    s.rows = [listing('a', { status: 'approved', approved_version_id: 'v-a', external_id: 'B0C9X12345' })]
+    renderPage('approved')
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-publish'))
+    expect((await screen.findByRole('alertdialog')).textContent).not.toContain('stock')
   })
 
   it('Cancel on the publish question sends nothing and returns focus to Publish', async () => {
