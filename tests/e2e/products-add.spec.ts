@@ -660,7 +660,7 @@ test.describe('add products (p08-p11)', () => {
     await expect(page.getByTestId('saved-status')).toContainText('This photo is not added yet: Back.')
     await page.getByRole('button', { name: 'Go to photos' }).click()
     const sent = page.waitForResponse((r) => r.url().endsWith('/api/v1/images/upload') && r.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.getByTestId('photo-problem-back').getByRole('button', { name: 'Try again' }).click()
     await page.goBack()
     await page.getByTestId('start-new-product').click()
     await expect(title(page)).toHaveText('Add your photos')
