@@ -32,6 +32,7 @@ const post = vi.fn<(path: string, init: Init) => Promise<unknown>>()
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), api: { GET: (p: string, i?: Init) => get(p, i), POST: (p: string, i: Init) => post(p, i) } }))
 
 const { GuidedForm } = await import('./guided-form')
+const { WaitingSizes } = await import('./waiting-sizes')
 const { QUIET_MS } = await import('./use-late-press')
 // No person is this fast: guided-press.test.tsx has the real times.
 Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
@@ -106,10 +107,10 @@ async function takeFile(init: Init) {
   return ok(body, 202)
 }
 
-const takeProduct = (init: Init) => {
+const takeProduct = (init: Init, id = 'p1') => {
   const b = init.body as { sku: string; title: string; category?: string }
   if (rows.some((r) => r.sku === b.sku)) return refuse(409, 'SKU_CONFLICT')
-  rows.push(row({ sku: b.sku, title: b.title, category: b.category ?? null }))
+  rows.push(row({ id, sku: b.sku, title: b.title, category: b.category ?? null }))
   story.push('product saved')
   return ok(rows.at(-1))
 }
@@ -196,6 +197,13 @@ const said = () => screen.getByTestId('saved-status').textContent
 const size = (name: string) => within(screen.getByTestId('size-taps')).getByRole('button', { name })
 const pressed = () => within(screen.getByTestId('size-taps')).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
 const title = () => screen.getByRole('heading', { level: 1 }).textContent
+/** What the product's own page says about its sizes. */
+const pageOf = (id: string) => {
+  cleanup()
+  const p = rows.find((r) => r.id === id)!
+  render(<WaitingSizes product={{ ...p, archived_at: null }} variants={rows.filter((r) => r.parent_product_id === id)} listed={false} />)
+  return screen.queryByTestId('waiting-sizes')?.textContent
+}
 const jeansSaved = (sizes = ticked('30', '32', '34', '36')) => {
   keepDraft({ ...JEANS, sizes })
   open('check')
@@ -513,6 +521,34 @@ describe('nothing is lost, doubled or paid twice', () => {
     }
   })
 
+  it.each([
+    ['the file is sent', '/products/bulk', '4 sizes are not added yet: 30, 32, 34 and 36. The connection dropped.'],
+    ['their job is read', '/jobs/{job_id}', '4 sizes are still being added'],
+    ['what became of them is read', '/imports/{import_id}/rows', '4 sizes are still being added'],
+  ])('no answer when %s: the person can go on, and nothing is sent twice', async (_when, silent, line) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const answerGet = get.getMockImplementation()!
+      post.mockImplementation((path, init) => (path === silent ? takeFile(init).then(never) : answer(path, init)))
+      get.mockImplementation((path, init) => (path === silent ? never() : answerGet(path, init)))
+      jeansSaved()
+      fireEvent.click(send())
+      await waitFor(() => expect(uploads).toHaveLength(1))
+      await act(() => vi.advanceTimersByTimeAsync(95_000))
+      expect(said()).toContain(line)
+      expect(send().disabled).toBe(false)
+      expect(sent('/listings/generate')).toHaveLength(0)
+      get.mockImplementation(answerGet)
+      post.mockImplementation(answer)
+      fireEvent.click(send())
+      await act(() => vi.advanceTimersByTimeAsync(3_000))
+      expect(send().textContent).toBe('See it')
+      expect([uploads.length, new Set(sizeKeys()).size, sent('/listings/generate').length]).toEqual([1, 1, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaving the page while the sizes are saved asks for no listing behind the person’s back', async () => {
     working = false
     jeansSaved()
@@ -566,6 +602,32 @@ describe('nothing is lost, doubled or paid twice', () => {
     expect(uploads[0]!.text).toContain('KS-1-S,KS-1,Blue jeans,tshirts,,S')
     // Not asked for, so not written and not paid.
     expect(sent('/listings/generate')).toHaveLength(0)
+  })
+
+  it('"Add another" keeps the sizes that wait: the product’s own page names them, and the next product has its own', async () => {
+    keepDraft({ ...JEANS, category: '', notListed: true, sizes: ticked('S', 'M') })
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('2 sizes wait for a type: S and M.'))
+    await press('start-new-product')
+    expect(screen.queryByTestId('saved-status')).toBeNull()
+    expect(pageOf('p1')).toContain('2 sizes wait for a category: S and M')
+    // The next product, whose sizes are refused, changes nothing in it. Nor is the first one opened again.
+    cleanup()
+    refused = { '36': 'the size is refused' }
+    keepDraft({ ...JEANS, sku: 'KS-2', title: 'Black jeans', sizes: ticked('34', '36') })
+    post.mockImplementation((path, init) => (path === '/products' ? takeProduct(init, 'p2') : answer(path, init)))
+    open('check')
+    await userEvent.click(send())
+    await waitFor(() => expect(said()).toContain('1 size is not added yet: 36.'))
+    rows[0]!.category = 'tshirts'
+    expect(pageOf('p2')).toContain('1 size is not added yet: 36')
+    expect(screen.getByRole('link', { name: 'Add the size' }).getAttribute('href')).toBe('/add/guided')
+    expect(pageOf('p1')).toContain('2 sizes are not added yet: S and M')
+    // The form goes on with the second one, so these are added on the page for sizes.
+    expect(screen.getByRole('link', { name: 'Add the sizes' }).getAttribute('href')).toBe('/add/variants?product=p1')
+    reload()
+    await waitFor(() => expect(said()).toContain('1 size is not added yet: 36.'))
   })
 
   /** Kuinn may suggest a type, as on the real catalog. */

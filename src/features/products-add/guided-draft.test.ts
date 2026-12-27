@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OTHER_CLOTHING } from '@/features/products/own-words'
-import { changedSince, draftKey, madeBy, newAttempt, readDraft, readUnfinished, unfinishedKey, writeDraft, writeUnfinished, type UnfinishedSave } from './guided-draft'
+import { changedSince, changeUnfinished, draftKey, dropSizesLeft, letGoUnfinished, madeBy, newAttempt, readDraft, readUnfinished, unfinishedKey, writeDraft, writeUnfinished, type SizesLeft, type UnfinishedSave } from './guided-draft'
 import { emptyGuided, isEmptyGuided, reviveGuided, type GuidedValues } from './guided-model'
 
 beforeEach(() => localStorage.clear())
@@ -99,10 +99,46 @@ describe('the unfinished save', () => {
     expect(readUnfinished('t2')).toBeNull()
     expect(readDraft('t1')).toBeNull()
   })
-  it('goes away once nothing is left', () => {
+  const other: UnfinishedSave = { ...save, product: { ...save.product, id: 'p2' }, writes: [{ marketplace: 'flipkart', key: 'k2' }] }
+  const sizes: SizesLeft = { left: ['S', 'M'], file: null, job: null, why: {}, reason: null, closed: false }
+  const photo = { slot: 'secondary' as const, role: null, name: 'one.jpg' }
+
+  it('is nothing to go on with once nothing is left, and gone with the next product', () => {
     writeUnfinished('t1', save)
-    writeUnfinished('t1', { ...save, writes: [] })
+    changeUnfinished('t1', 'p1', () => ({ writes: [] }))
+    expect(readUnfinished('t1')).toBeNull()
+    writeUnfinished('t1', other)
+    expect(changeUnfinished('t1', 'p1', () => ({ photos: [photo] }))).toBeNull()
+  })
+
+  it('a change touches only its own fields of what is stored now, and only that product', () => {
+    writeUnfinished('t1', { ...save, sizes })
+    writeUnfinished('t1', other)
+    dropSizesLeft('t1', 'p1')
+    expect(changeUnfinished('t1', 'p1', () => ({ photos: [photo] }))).toEqual({ ...save, photos: [photo] })
+    expect(readUnfinished('t1', 'p1')).toEqual({ ...save, photos: [photo] })
+    expect(readUnfinished('t1')).toEqual(other)
+    expect(changeUnfinished('t1', 'p3', () => ({ photos: [photo] }))).toBeNull()
+    expect(changeUnfinished('t2', 'p1', () => ({ photos: [photo] }))).toBeNull()
+  })
+
+  it('a product that was let go takes no change and is not gone on with; only its sizes wait', () => {
+    writeUnfinished('t1', { ...save, sizes, photos: [photo] })
+    letGoUnfinished('t1', 'p1')
+    expect(changeUnfinished('t1', 'p1', () => ({ photos: [photo], sizes: null }))).toBeNull()
+    expect(readUnfinished('t1')).toBeNull()
+    expect(readUnfinished('t1', 'p1')).toEqual({ ...save, sizes, photos: [], writes: [], letGo: true })
+    // The page for sizes has added them.
+    dropSizesLeft('t1', 'p1')
     expect(localStorage.getItem(unfinishedKey('t1'))).toBeNull()
+  })
+
+  it('let go with no sizes, or with sizes left out on purpose, nothing stays', () => {
+    for (const s of [null, { ...sizes, closed: true }]) {
+      writeUnfinished('t1', { ...save, sizes: s })
+      letGoUnfinished('t1', 'p1')
+      expect(localStorage.getItem(unfinishedKey('t1'))).toBeNull()
+    }
   })
 })
 

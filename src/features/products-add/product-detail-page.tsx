@@ -510,7 +510,7 @@ function LoadedDetail({
         </Banner>
       ) : null}
 
-      <WaitingSizes product={p} listed={data.listingsPending || data.listingsFailed || Object.values(data.listings).some((l) => l.status !== 'created')} />
+      <WaitingSizes product={p} variants={data.variantsPending || data.variantsError ? null : data.variants} listed={data.listingsPending || data.listingsFailed || Object.values(data.listings).some((l) => l.status !== 'created')} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList variant="line" aria-label="Product sections">

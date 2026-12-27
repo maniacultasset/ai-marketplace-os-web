@@ -128,6 +128,23 @@ describe('Sizes ticked on the add form (F09)', () => {
     await waitFor(() => expect(readUnfinished('t1')).toBeNull())
   })
 
+  it('a type chosen after the ticks gives the size system: waist sizes are numbers', async () => {
+    STYLE['category'] = 'jeans'
+    writeUnfinished('t1', {
+      product: { id: 'style-1', sku: 'KS-1', title: 'Blue jeans', category: null, created_at: '2026-12-26T10:00:00Z', parent_product_id: null },
+      values: { ...emptyGuided(), title: 'Blue jeans', sku: 'KS-1', sizes: { picked: ['30', '32'], barcodes: {}, again: [] } },
+      photos: [],
+      asked: false,
+      writes: [],
+      sizes: { left: ['30', '32'], file: null, job: null, why: {}, reason: null, closed: false },
+    })
+    open()
+    await userEvent.click(screen.getByTestId('variants-save'))
+    await waitFor(() => expect(bulk()).toHaveLength(1))
+    const file = await ((bulk()[0]![1] as { body: FormData }).body.get('file') as File).text()
+    expect(file.split('\r\n')[1]).toContain(',numeric,')
+  })
+
   it('of another product stay with that product', async () => {
     keep('style-2')
     open()

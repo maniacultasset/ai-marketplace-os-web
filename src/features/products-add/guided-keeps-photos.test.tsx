@@ -8,7 +8,7 @@ import { clearSession } from '@/api/session'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { fakeLocks } from '@/test/fake-locks'
 import { forgetPage, signInAs } from '@/test/forget-page'
-import { readUnfinished } from './guided-draft'
+import { dropSizesLeft, readUnfinished, writeUnfinished } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
 
@@ -439,8 +439,8 @@ describe('leaving the add form and coming back in the same tab', () => {
       })
     })
     /** Three photos chosen, and the last screen open. */
-    const ready = async () => {
-      keepDraft(JEANS)
+    const ready = async (values: Partial<GuidedValues> = {}) => {
+      keepDraft({ ...JEANS, ...values })
       const first = open()
       await add('Front', 'front.jpg')
       await add('Back', 'back.jpg')
@@ -611,6 +611,123 @@ describe('leaving the add form and coming back in the same tab', () => {
       expect(title()).toBe('Add your photos')
     })
 
+    /** Saved, but one.jpg did not go up (nor Back, if so). It is sent again on its own, and the test gives that answer. */
+    const sentAgain = async ({ backToo = false, values = {} }: { backToo?: boolean; values?: Partial<GuidedValues> } = {}) => {
+      const leave = await ready(values)
+      const sendNow = send.getMockImplementation()!
+      send.mockImplementationOnce((i) => (backToo ? Promise.reject(new TypeError('Failed to fetch')) : sendNow(i))).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await press('guided-save-only')
+      await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toMatch(/not added yet: .*one\.jpg/))
+      await userEvent.click(screen.getByRole('button', { name: 'Go to photos' }))
+      const one = held()
+      let works = true
+      send.mockImplementationOnce((i) => one.answer.then(() => (works ? sendNow(i) : Promise.reject(new TypeError('Failed to fetch')))))
+      await userEvent.click(within(more()[0]!).getByRole('button', { name: /try again|retry/i }))
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+      const end = async (ok = true) => {
+        works = ok
+        await one.give({})
+        // Whatever it writes, it has written by now.
+        await act(() => new Promise((r) => setTimeout(r, 50)))
+      }
+      return { leave, end }
+    }
+    /** From the photos of the saved product to the last screen, and on to the next product. */
+    const addAnother = async () => {
+      while (title() !== 'Your product is saved') await next()
+      await press('start-new-product')
+      expect(title()).toBe('Add your photos')
+      await next()
+      await userEvent.type(nameBox(), 'Second product')
+    }
+
+    describe('the person has gone on to another product while a photo still goes up', () => {
+      it.each([true, false])('the first one does not come back when that upload ends (it works: %s)', async (works) => {
+        const { leave, end } = await sentAgain()
+        await addAnother()
+        await end(works)
+        expect(readUnfinished('t1')).toBeNull()
+        expect(nameBox().value).toBe('Second product')
+        leave()
+        open()
+        expect(screen.getByTestId('unfinished-draft').textContent).toContain('Second product')
+        expect(document.body.textContent).not.toMatch(/Blue kurta|again: /)
+      })
+
+      it('nor in a form that is opened before it ends', async () => {
+        const { leave, end } = await sentAgain()
+        await addAnother()
+        leave()
+        open()
+        expect(screen.getByTestId('unfinished-draft').textContent).toContain('Second product')
+        await end()
+        expect(screen.getByTestId('unfinished-draft').textContent).toContain('Second product')
+        expect(document.body.textContent).not.toMatch(/Blue kurta|again: /)
+      })
+
+      it('what is left of the second one stays as it is, with the key of its listing', async () => {
+        const { leave, end } = await sentAgain()
+        await addAnother()
+        leave()
+        writeUnfinished('t1', { product: { ...SAVED, id: 'second', sku: 'BK-2' }, values: { ...emptyGuided(), ...JEANS, sku: 'BK-2' }, photos: [], asked: true, writes: [{ marketplace: 'amazon', key: 'k2' }], sizes: null })
+        await end()
+        expect(readUnfinished('t1')).toMatchObject({ product: { sku: 'BK-2' }, asked: true, writes: [{ marketplace: 'amazon', key: 'k2' }] })
+      })
+    })
+
+    it.each([
+      [true, ['back.jpg']],
+      [false, ['back.jpg', 'one.jpg']],
+    ])('the form is closed when a photo sent on its own ends (it works: %s): every photo that is missing is named', async (works, names) => {
+      const { leave, end } = await sentAgain({ backToo: true })
+      leave()
+      await end(works)
+      expect(readUnfinished('t1')?.photos.map((p) => p.name)).toEqual(names)
+    })
+
+    it('sizes that the sizes page added meanwhile are not left to do again', async () => {
+      const answerPost = post.getMockImplementation()!
+      post.mockImplementation((path: string) => (path === '/products/bulk' ? reply({ error: { type: 'RATE_LIMITED', status: 429, message: 'x', details: [] } }, 429) : path === '/skus/availability-check' ? reply({ checked: 2, taken: [] }) : answerPost(path)))
+      const { leave, end } = await sentAgain({ values: { sizes: { picked: ['S', 'M'], barcodes: {}, again: [] } } })
+      expect(readUnfinished('t1')!.sizes!.left).toEqual(['S', 'M'])
+      leave()
+      dropSizesLeft('t1', 'minted')
+      await end(false)
+      expect(readUnfinished('t1')).toMatchObject({ photos: [{ name: 'one.jpg' }], sizes: null })
+    })
+
+    it('a photo still going up on its own is followed also after a later save has ended', async () => {
+      const { leave, end } = await sentAgain()
+      while (title() !== 'Your product is saved') await next()
+      await press('guided-send')
+      await waitFor(() => expect(asked('/listings/generate')).toHaveLength(1))
+      await waitFor(() => expect(status()).toMatch(/^Saved \d/))
+      leave()
+      open()
+      expect(document.body.textContent).not.toMatch(/again: /)
+      await end()
+      await waitFor(() => expect(send_().textContent).toBe('See it'))
+      expect(document.body.textContent).not.toMatch(/again: |not added yet/)
+    })
+
+    it('the type was chosen on the product page while the save ran: the form that waited knows it', async () => {
+      const answerPost = post.getMockImplementation()!
+      post.mockImplementation((path: string) => (path === '/skus/availability-check' ? reply({ checked: 2, taken: [] }) : answerPost(path)))
+      product = { ...SAVED, category: null as never }
+      const leave = await ready({ category: '', notListed: true, sizes: { picked: ['S', 'M'], barcodes: {}, again: [] } })
+      const back_ = held()
+      send.mockImplementationOnce(() => back_.answer)
+      await press('guided-send')
+      await waitFor(() => expect(status()).toBe('Saved. Uploading photos 1/2…'))
+      leave()
+      open()
+      product = { ...product, category: 'tshirts' }
+      await back_.give({})
+      await waitFor(() => expect(send_().textContent).toBe('Add the sizes'))
+      expect(screen.getByTestId('saved-status').textContent).toContain('2 sizes are not added yet: S and M.')
+      expect(title()).toBe('Your product is saved')
+    })
+
     it('left again while waiting: nothing is lost or sent twice', async () => {
       const leave = await ready()
       const back_ = held()
@@ -627,6 +744,25 @@ describe('leaving the add form and coming back in the same tab', () => {
       expect(title()).toBe('Add your photos')
       expect(document.body.textContent).not.toMatch(wrong)
     })
+  })
+
+  it('a sign out while photos go up: only the ones the product does not have are asked for again', async () => {
+    keepDraft(JEANS)
+    const leave = open()
+    await add('Back', 'back.jpg')
+    await press('more-photos-toggle')
+    await userEvent.upload(screen.getByLabelText('Photo files'), [jpg('one.jpg'), jpg('two.jpg')])
+    await waitFor(() => expect(more()).toHaveLength(2))
+    leave()
+    open('check')
+    post.mockImplementation((path: string) => (path === '/products' ? reply({ id: 'p1', sku: 'BK-1', title: 'Blue kurta', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:01:00Z' }, 201) : never()))
+    let stop: (e: Error) => void = () => {}
+    send.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise((_, reject) => (stop = reject)))
+    await press('guided-save-only')
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+    act(() => clearSession('logout'))
+    await act(async () => stop(new TypeError('Failed to fetch')))
+    await waitFor(() => expect(readUnfinished('t1')!.photos.map((p) => p.name)).toEqual(['two.jpg']))
   })
 
   it('photos another tab added to the same product are named, not forgotten', async () => {

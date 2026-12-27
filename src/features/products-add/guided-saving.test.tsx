@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -509,6 +509,74 @@ describe('the answer to the save is lost', () => {
     await waitFor(() => expect(send().textContent).toBe('Write my listing'))
     await userEvent.click(send())
     await waitFor(() => expect(sent('/listings/generate')).toHaveLength(1))
+  })
+
+  describe('it never comes', () => {
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
+    afterEach(() => void vi.useRealTimers())
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    it('the form left and opened again is free after the time limit, with the answers, and finds the product that was made', async () => {
+      post.mockImplementationOnce((_, init) => {
+        void makeProduct(init)
+        return never()
+      })
+      keepDraft(JEANS)
+      open('check')
+      fireEvent.click(send())
+      await waitFor(() => expect(sent('/products')).toHaveLength(1))
+      cleanup()
+      open('check')
+      expect(screen.getByTestId('guided-status').textContent).toBe('Saving product…')
+      await wait(25_000)
+      expect(send().disabled).toBe(true)
+      await wait(10_000)
+      expect(screen.getByText(/Can’t reach the server\. Your draft is kept/)).toBeTruthy()
+      expect(send().disabled).toBe(false)
+      expect(screen.getByTestId('check-rows').textContent).toContain('Blue jeans')
+      expect(readDraft('t1')!.values.title).toBe('Blue jeans')
+      // Opened again, it looks for the product by itself.
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue with it' }))
+      await waitFor(() => expect(title().textContent).toBe('Your product is saved'))
+      expect(rows).toHaveLength(1)
+      expect(sent('/products')).toHaveLength(1)
+    })
+
+    it('a create that has not gone out when the time is up never goes out', async () => {
+      post.mockImplementationOnce(never)
+      keepDraft(JEANS)
+      open('check')
+      fireEvent.click(send())
+      await waitFor(() => expect(sent('/products')).toHaveLength(1))
+      const { signal } = sent('/products')[0] as { signal?: AbortSignal }
+      expect(signal?.aborted).toBe(false)
+      await wait(35_000)
+      expect(signal?.aborted).toBe(true)
+    })
+
+    it('for the listing: it can be asked for again, under the same key', async () => {
+      post.mockImplementation((path, init) => (path === '/products' ? makeProduct(init) : never()))
+      keepDraft(JEANS)
+      open('check')
+      fireEvent.click(send())
+      await waitFor(() => expect(keysSent()).toHaveLength(1))
+      await wait(35_000)
+      expect(screen.getByTestId('saved-status').textContent).toContain('Writing did not start for Amazon.')
+      post.mockImplementation(() => accept())
+      fireEvent.click(send())
+      await waitFor(() => expect(send().textContent).toBe('See it'))
+      expect(new Set(keysSent()).size).toBe(1)
+    })
+
+    it('for the reading of an unfinished save: the form does not stay on "Checking what is left"', async () => {
+      get.mockImplementation(never)
+      writeUnfinished('t1', { product: { ...row(), category: 'tshirts' }, values: { ...emptyGuided(), ...JEANS }, photos: [], asked: true, writes: [{ marketplace: 'amazon', key: 'k1' }], sizes: null })
+      open()
+      expect(screen.getByTestId('saved-status').textContent).toContain('Checking what is left to do.')
+      await wait(35_000)
+      expect(send().textContent).toBe('Try again')
+      expect(send().disabled).toBe(false)
+    })
   })
 
   it('someone else’s product with the same SKU is still refused', async () => {

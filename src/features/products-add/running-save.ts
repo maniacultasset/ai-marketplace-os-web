@@ -1,6 +1,6 @@
 /**
- * A save of the add form that is running in this tab, per brand and outside the form, as its photos already
- * are (./kept-photos.ts). Leaving the form does not stop the save. A form opened meanwhile must not start
+ * The saves of the add form that are running in this tab, outside the form, as their photos already are
+ * (./kept-photos.ts). Leaving the form does not stop the save. A form opened meanwhile must not start
  * from the half-written note of it (./guided-draft.ts `UnfinishedSave`): photos on their way would be asked
  * for again. So it shows the progress of this save, waits for its end, and goes on from what it left.
  */
@@ -41,13 +41,17 @@ export interface RunningSave {
   end: (end: Pick<SaveEnd, 'saved' | 'said' | 'out'>) => void
 }
 
-const byBrand = new Map<string, RunningSave & { userId: string | null }>()
-const brandKey = (tenantId: string | null) => tenantId ?? 'none'
+type Run = RunningSave & { tenantId: string | null }
+/** The newest last. A photo may still go up on its own beside a save. */
+const running = new Set<Run>()
 
-/** The save of this brand and person that is running now. */
-export function savingNow(tenantId: string | null, userId: string | null): RunningSave | null {
-  const run = byBrand.get(brandKey(tenantId))
-  return run?.userId === userId ? run : null
+/** The save of this brand and person that is running now, the newest one. */
+export const savingNow = (tenantId: string | null, userId: string | null): RunningSave | null =>
+  [...running].findLast((r) => r.tenantId === tenantId && r.photos.userId === userId) ?? null
+
+/** The person let this product go: what still runs for it is not shown to a form that opens. */
+export function letGoRunning(tenantId: string | null, productId: string): void {
+  for (const r of running) if (r.tenantId === tenantId && r.read().saved?.product.id === productId) running.delete(r)
 }
 
 export function startSave(tenantId: string | null, { saved, ...from }: Pick<RunningSave, 'kind' | 'photos' | 'values'> & { saved: UnfinishedSave | null }): RunningSave {
@@ -55,9 +59,9 @@ export function startSave(tenantId: string | null, { saved, ...from }: Pick<Runn
   let ended: SaveEnd | null = null
   const listeners = new Set<() => void>()
   const waiting = new Set<(end: SaveEnd) => void>()
-  const run: RunningSave & { userId: string | null } = {
+  const run: Run = {
     ...from,
-    userId: from.photos.userId,
+    tenantId,
     again: saved !== null,
     read: () => now,
     subscribe: (fn) => {
@@ -75,17 +79,17 @@ export function startSave(tenantId: string | null, { saved, ...from }: Pick<Runn
       listeners.forEach((fn) => fn())
     },
     end: (with_) => {
-      if (byBrand.get(brandKey(tenantId)) === run) byBrand.delete(brandKey(tenantId))
+      running.delete(run)
       ended = { ...with_, kind: from.kind, photos: from.photos }
       const told = [...waiting]
       waiting.clear()
       for (const fn of told) fn(ended)
     },
   }
-  byBrand.set(brandKey(tenantId), run)
+  running.add(run)
   return run
 }
 
 onSessionEnd((reason) => {
-  if (reason !== 'expired') byBrand.clear()
+  if (reason !== 'expired') running.clear()
 })

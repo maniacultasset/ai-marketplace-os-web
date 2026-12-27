@@ -604,11 +604,9 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
     const exempt = p?.identifier_exemption === true
     return { ...emptyVariants(), sizes, sizeSystem: startingSizeSystem(p?.category, sizes, p?.attributes?.['size_system']), exempt, noBarcodes: exempt }
   }, [p])
-  // Ticked on the add form and not added yet: they are the start here, with their barcodes.
-  const [ticked] = useState(() => {
-    const kept = readUnfinished(tenantId)
-    return kept?.product.id === productId && kept.sizes && !kept.sizes.closed ? asVariants(kept.sizes.left, kept.values, kept.product.category) : null
-  })
+  // Ticked on the add form and not added yet: they are the start here, with their barcodes. The type may be chosen since.
+  const [kept] = useState(() => readUnfinished(tenantId, productId))
+  const ticked = useMemo(() => (kept?.sizes && !kept.sizes.closed ? asVariants(kept.sizes.left, kept.values, p?.category) : null), [kept, p?.category])
   const start = useMemo(() => {
     if (!saved || !ticked || saved.colours.length) return saved ?? ticked ?? fresh
     // Some of them are added: the rest join them.

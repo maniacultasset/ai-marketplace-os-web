@@ -4,9 +4,14 @@
  * - The draft (`la.guided-draft.<brand>`): the answers of a product that is not saved yet. Its key and
  *   `{ values, savedAt }` never change, so a draft from an older or newer form always opens. Newer facts sit
  *   beside `values`, where an older form does not look. Its `id` ties the photos in this tab's memory to it.
- * - The unfinished save (`la.guided-saved.<brand>`): the product exists, but photos, sizes or its listing do not yet.
- *   It is written the moment the server answers, before anything else is sent, so a reload never makes a
- *   second product. It keeps the request key of each listing asked for, so asking again is not paid twice.
+ * - The unfinished saves (`la.guided-saved.<brand>`): the product exists, but photos, sizes or its listing do not
+ *   yet. One note per product, written the moment the server answers, before anything else is sent, so a reload
+ *   never makes a second product. It keeps the request key of each listing asked for, so asking again is not
+ *   paid twice.
+ *
+ * A note is changed in one way only: a writer names its product and the fields it changes, and they go into the
+ * note as it is stored at that moment (`changeUnfinished`). Nobody writes back a copy from memory: it may be
+ * old. A product the person let go (`letGoUnfinished`) takes no more changes from a form.
  *
  * Photos are files and cannot be kept here (./kept-photos.ts holds them while the page is open): only their
  * places and names are, to ask for them again.
@@ -81,12 +86,16 @@ export interface UnfinishedSave {
   writes: WriteLeft[]
   /** Null: none was ticked, or all are added. */
   sizes: SizesLeft | null
+  /** The person went on to another product. Only its sizes still wait, for the product's own pages. */
+  letGo?: true
 }
 
-function read(key: string): Record<string, unknown> | null {
+/** The change one step makes to the note as it is now. */
+export type NoteChange = (now: UnfinishedSave) => Partial<Omit<UnfinishedSave, 'letGo'>>
+
+function read(key: string): unknown {
   try {
-    const d: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return d && typeof d === 'object' ? (d as Record<string, unknown>) : null
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
     return null
   }
@@ -113,7 +122,7 @@ const answers = (v: unknown): GuidedValues | null => {
 }
 
 export function readDraft(tenantId: string | null): GuidedDraft | null {
-  const d = read(draftKey(tenantId))
+  const d = read(draftKey(tenantId)) as Partial<Record<keyof GuidedDraft, unknown>> | null
   const values = answers(d?.values)
   if (!d || !values || typeof d.savedAt !== 'string' || !d.savedAt) return null
   // A draft from before it had an id goes by the time it was kept.
@@ -138,17 +147,51 @@ function sizesLeft(raw: unknown): SizesLeft | null {
   return { left, file: s.file ?? null, job: s.job ?? null, why: s.why ?? {}, reason: s.reason ?? null, closed: s.closed === true }
 }
 
-export function readUnfinished(tenantId: string | null): UnfinishedSave | null {
-  const d = read(unfinishedKey(tenantId))
-  const values = answers(d?.values)
-  const product = d?.product as SavedProduct | undefined
-  if (!d || !values || typeof product?.id !== 'string') return null
-  return { product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes), sizes: sizesLeft(d.sizes) }
+const somethingLeft = (n: UnfinishedSave) => n.photos.length > 0 || n.writes.length > 0 || !!n.sizes?.left.length
+
+/** Every note of the brand, the newest last. */
+const readNotes = (tenantId: string | null): UnfinishedSave[] =>
+  list<Partial<Record<keyof UnfinishedSave, unknown>> | null>(read(unfinishedKey(tenantId))).flatMap((d) => {
+    const values = answers(d?.values)
+    const product = d?.product as SavedProduct | undefined
+    if (!d || !values || typeof product?.id !== 'string') return []
+    return [{ product, values, photos: list(d.photos), asked: d.asked === true, writes: list(d.writes), sizes: sizesLeft(d.sizes), ...(d.letGo === true ? { letGo: true as const } : {}) }]
+  })
+
+const writeNotes = (tenantId: string | null, notes: readonly UnfinishedSave[]) => {
+  const kept = notes.filter((n) => !n.letGo || somethingLeft(n))
+  write(unfinishedKey(tenantId), kept.length ? kept : null)
 }
 
-/** Keep what is left to do for a saved product. Nothing left: nothing is kept. */
-export function writeUnfinished(tenantId: string | null, save: UnfinishedSave | null): void {
-  write(unfinishedKey(tenantId), save && (save.photos.length || save.writes.length || save.sizes?.left.length) ? save : null)
+/** What is left to do for this product; with no product named, for the one the form goes on with. */
+export function readUnfinished(tenantId: string | null, productId?: string): UnfinishedSave | null {
+  return readNotes(tenantId).findLast((n) => (productId === undefined ? !n.letGo : n.product.id === productId) && somethingLeft(n)) ?? null
+}
+
+/** So the notes of products that were let go never fill the browser. */
+const MOST_NOTES = 50
+
+/** The product was just saved: its note begins, also when nothing is left yet. Older notes that are done go. */
+export function writeUnfinished(tenantId: string | null, save: UnfinishedSave): void {
+  writeNotes(tenantId, [...readNotes(tenantId).filter((n) => somethingLeft(n) && n.product.id !== save.product.id), save].slice(-MOST_NOTES))
+}
+
+/** Change the note of this product as it is stored now. Null, and nothing is written: it was let go, or was never kept. */
+export function changeUnfinished(tenantId: string | null, productId: string, change: NoteChange): UnfinishedSave | null {
+  const notes = readNotes(tenantId)
+  const now = notes.find((n) => n.product.id === productId && !n.letGo)
+  if (!now) return null
+  const next = { ...now, ...change(now) }
+  writeNotes(tenantId, notes.map((n) => (n === now ? next : n)))
+  return next
+}
+
+/** The person moves on. Sizes that were ticked and not added stay known, for the product's own pages. */
+export function letGoUnfinished(tenantId: string | null, productId: string): void {
+  writeNotes(
+    tenantId,
+    readNotes(tenantId).flatMap((n) => (n.product.id !== productId ? [n] : n.sizes && !n.sizes.closed ? [{ ...n, photos: [], writes: [], letGo: true as const }] : [])),
+  )
 }
 
 export function newAttempt(values: GuidedValues, { id, wasFree }: { id: string | null; wasFree: boolean }): SaveAttempt {
@@ -190,8 +233,7 @@ export function withType(values: GuidedValues, p: Pick<Product, 'category' | 'pr
 /** The answers changed after that try was sent, so the saved product does not have the changes. */
 export const changedSince = (attempt: SaveAttempt, values: GuidedValues) => attempt.sent !== JSON.stringify(toProductCreate(values))
 
-/** The page for sizes and colours has saved this product's sizes itself: they are not left to do here. */
+/** The page for sizes and colours has saved this product's sizes itself: they are not left to do any more. */
 export function dropSizesLeft(tenantId: string | null, productId: string): void {
-  const save = readUnfinished(tenantId)
-  if (save?.product.id === productId) writeUnfinished(tenantId, { ...save, sizes: null })
+  writeNotes(tenantId, readNotes(tenantId).map((n) => (n.product.id === productId ? { ...n, sizes: null } : n)))
 }

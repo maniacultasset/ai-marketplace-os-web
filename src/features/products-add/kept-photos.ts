@@ -135,11 +135,11 @@ function makePhotos(brand: string, userId: string | null, draft: DraftPhotos | n
         tidy()
       }
     },
-    // Their names stay, so the draft can still say which photos to add again.
+    // Their names stay, so the form can still say which photos to add again.
     drop: () => {
       isDropped = true
       leaveBrand()
-      set([], [...kept.lost, ...kept.images.map(photoRef)])
+      set([], [...kept.lost, ...kept.images.filter(unsaved).map(photoRef)])
     },
     isDropped: () => isDropped,
   }

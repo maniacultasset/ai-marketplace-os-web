@@ -11,8 +11,10 @@ import { describeError, isApiError, isNotFound } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import { plainRowError, rowProblems } from '@/features/imports/row-errors'
 import { isTerminalJob } from '@/hooks/use-job-polling'
+import type { Product } from './catalog-model'
 import type { SavedProduct, SizesLeft } from './guided-draft'
-import type { GuidedValues } from './guided-model'
+import { isHomeCategory, type GuidedValues } from './guided-model'
+import { inTime } from './in-time'
 import { buildSizesCsv, sizeRows } from './sizes-model'
 
 /** How long the page follows the job before it lets the person go; the job itself goes on. */
@@ -24,6 +26,13 @@ export const sizesOpen = (sizes: SizesLeft | null | undefined): sizes is SizesLe
 
 export const newSizesLeft = (sizes: readonly string[]): SizesLeft | null => (sizes.length ? { left: [...sizes], file: null, job: null, why: {}, reason: null, closed: false } : null)
 
+/** The sizes the product still lacks. None for a type without sizes, or once it has colours: its sizes are made on the other page then, one per colour. */
+export function sizesLacking(left: readonly string[], p: Pick<Product, 'sku' | 'category' | 'variation_theme'>, variants: readonly Pick<Product, 'sku'>[]): string[] {
+  if (isHomeCategory(p.category) || p.variation_theme === 'color' || p.variation_theme === 'size_color') return []
+  const has = new Set(variants.map((v) => v.sku))
+  return sizeRows(p.sku, left).flatMap((r) => (has.has(r.sku) ? [] : [r.size]))
+}
+
 /** What to send now, under a key: the one of the same file when it went out before. */
 export function sizesFile(product: SavedProduct, sizes: SizesLeft, values: GuidedValues): NonNullable<SizesLeft['file']> {
   const text = buildSizesCsv({ sku: product.sku, title: product.title, category: product.category ?? '' }, sizes.left, values)
@@ -33,7 +42,7 @@ export function sizesFile(product: SavedProduct, sizes: SizesLeft, values: Guide
 export async function sendSizesFile(sku: string, file: NonNullable<SizesLeft['file']>): Promise<NonNullable<SizesLeft['job']>> {
   const body = new FormData()
   body.append('file', new File([file.text], `${sku}-sizes.csv`, { type: 'text/csv' }))
-  const res = await unwrap(api.POST('/products/bulk', { params: { header: idempotencyHeader(file.key) }, body: body as never }))
+  const res = await inTime((signal) => unwrap(api.POST('/products/bulk', { params: { header: idempotencyHeader(file.key) }, body: body as never, signal })))
   return { importId: res.import_id, jobId: res.job_id }
 }
 
@@ -55,7 +64,7 @@ export async function waitForSizes(jobId: string, off: () => boolean): Promise<'
   const until = Date.now() + SIZES_WAIT_MS
   while (!off() && Date.now() < until) {
     try {
-      const job = await unwrap(api.GET('/jobs/{job_id}', { params: { path: { job_id: jobId } } }))
+      const job = await inTime(() => unwrap(api.GET('/jobs/{job_id}', { params: { path: { job_id: jobId } } })))
       if (isTerminalJob(job.status)) return 'ended'
     } catch (err) {
       if (isNotFound(err)) return 'unknown'
@@ -68,7 +77,7 @@ export async function waitForSizes(jobId: string, off: () => boolean): Promise<'
 
 /** What the ended job left: the sizes it did not add, each with its reason. Throws when the rows cannot be read. */
 export async function readSizesResult(product: SavedProduct, sizes: SizesLeft): Promise<SizesLeft | null> {
-  const { data } = await unwrap(api.GET('/imports/{import_id}/rows', { params: { path: { import_id: sizes.job!.importId }, query: { limit: 200 } } }))
+  const { data } = await inTime(() => unwrap(api.GET('/imports/{import_id}/rows', { params: { path: { import_id: sizes.job!.importId }, query: { limit: 200 } } })))
   const bySku = new Map(data.map((r) => [r.sku, r]))
   const reasonOf = (sku: string) => {
     const problem = rowProblems(bySku.get(sku)?.errors)[0]
