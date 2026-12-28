@@ -177,7 +177,10 @@ export function PhotoTile({
                 <span className="text-body font-semibold text-ink">
                   {dz.isDragActive ? 'Drop to add the front photo' : state.filled ? 'Front photo added' : (
                     <>
-                      Drop the front photo, or <span className="text-brand">choose</span>
+                      <span className="pointer-coarse:hidden">
+                        Drop the front photo, or <span className="text-brand">choose</span>
+                      </span>
+                      <span className="hidden pointer-coarse:inline">Add the front photo</span>
                     </>
                   )}
                 </span>
@@ -187,7 +190,7 @@ export function PhotoTile({
           </span>
         )}
         {/* On a small tile the level goes under the name, so the name is never cut. */}
-        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1">
+        <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 max-[359px]:left-1 max-[359px]:max-w-[calc(100%-0.5rem)]">
           <span data-testid="photo-slot-name" className="max-w-full truncate rounded-md border border-line bg-surface/95 px-1.5 py-0.5 text-caption font-semibold text-ink shadow-raised-sm">{def.label}</span>
           {wanted && neededText !== undefined ? (
             // A small tile has no room for the words: they sit under it instead.
