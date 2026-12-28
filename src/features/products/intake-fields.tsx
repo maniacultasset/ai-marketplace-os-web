@@ -454,7 +454,7 @@ export function CompositionEditor({
                   style={{ width: `${pct}%` }}
                 />
               </span>
-              <span className={cn('text-small font-semibold tabular-nums', tone === 'ok' ? 'text-success-ink' : tone === 'over' ? 'text-danger' : 'text-ink-2')}>
+              <span className={cn('text-small font-semibold whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-success-ink' : tone === 'over' ? 'text-danger' : 'text-ink-2')}>
                 {formatTenths(total)}% of 100%
               </span>
             </div>

@@ -54,7 +54,7 @@ export function answerRows(
   add('Look', 'attr.color', some(...look.map((f) => attr(f.key))))
   add('SKU', 'sku', some(v.sku))
   const [price, mrp] = [money(v.sellingPrice), money(v.mrp)]
-  add('Price', 'mrp', some(price && mrp ? `${price} (MRP ${mrp})` : price || (mrp && `MRP ${mrp}`)))
+  add('Price', 'mrp', some(price && mrp ? `${price} (MRP\u00a0${mrp})` : price || (mrp && `MRP ${mrp}`)))
   const fibres = compositionValue(v.composition) || some(...v.composition.map((r) => some(r.percent && `${r.percent}%`, r.fibre).join(' '))).join(', ')
   add('Label', 'attr.fabric_type', some(attr('fabric_type'), fibres, attr('wash_care'), attr('iron_care')))
   const sold = sizesOf(v)
