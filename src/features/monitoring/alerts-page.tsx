@@ -4,7 +4,7 @@
  * On top, one plain line per live listing (`ListingLines`): can be bought, needs the seller, or not read since.
  * Then the alerts monitoring raised on live listings, newest first as the server sends them, paged
  * with its cursor; an open/all filter and one by kind of problem; each alert's lifecycle (open, seen, resolved) in
- * words; the chosen alert's detail with Mark as seen. With room for two panes and no alert chosen,
+ * words; the chosen alert's detail with what changed (`AlertChanges`, read with the alert) and Mark as seen. With room for two panes and no alert chosen,
  * the first one shows (on one listing, the one behind its line's reason), without a new URL. With no Amazon account, or one to connect again, the page
  * says that Kuinn is not reading the listings, and who can connect it. Behind GET /tenants/me
  * `capabilities.monitoring_enabled`; a 501 hides the list. A backend without the listing answers and
@@ -36,6 +36,7 @@ import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
+import { AlertChanges } from './alert-changes'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
 import { ListingLines } from './listing-lines'
 import { ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
@@ -123,7 +124,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         {isNotFound(q.error) ? (
           <EmptyState compact icon="file" title="Alert not found" description="It may belong to another brand, or the link is wrong." actions={<Button variant="outline" size="sm" onClick={onClose}>Back to the list</Button>} />
         ) : (
-          <ErrorState compact error={q.error} title="Couldn’t load this alert" onRetry={() => void q.refetch()} />
+          <ErrorState compact error={q.error} title="Couldn’t load this alert" onRetry={() => void q.refetch()} className="max-sm:[&_button]:min-h-11!" />
         )}
       </LaCard>
     )
@@ -134,6 +135,8 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const firstFound = clock(a.first_seen_at)
   const lastFound = clock(a.last_seen_at)
   const once = firstFound === lastFound
+  // The changes name their own fields, in better words than the alert's one path.
+  const told = !!a.changes?.length
   return (
     <LaCard data-testid="alert-detail">
       <CardHead title={a.message} sub={[sev.label, kindLabel(a.kind), MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace].filter(Boolean).join(' · ')} />
@@ -142,9 +145,10 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         {life.line}
         {a.reraised ? ' It was raised again by a new change after someone marked it as seen.' : ''}
       </p>
+      <AlertChanges alert={a} className="mt-4" />
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
         {/* "Listing" names no field: the alert is about the whole listing. */}
-        {a.field_path && field !== 'Listing' ? (
+        {a.field_path && field !== 'Listing' && !told ? (
           <>
             <dt className="text-ink-3">Field</dt>
             <dd className="text-ink">{field}</dd>

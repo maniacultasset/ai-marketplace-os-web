@@ -40,6 +40,9 @@ const FIELD_NAME: Record<string, string> = {
   'facts.gender': 'Gender',
   'facts.brand_name': 'Brand name',
   mrp: 'MRP',
+  asin: 'Product number (ASIN)',
+  amazon_title: 'Title on Amazon',
+  amazon_main_image: 'Main image on Amazon',
 }
 
 /**

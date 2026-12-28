@@ -92,6 +92,10 @@ export type EventKind =
   | 'content_drift'
   | 'content_published'
   | 'content_changed'
+  | 'asin_changed'
+  | 'amazon_title_changed'
+  | 'amazon_image_changed'
+  | 'fact_lost'
   | 'price_change'
   | 'score_drop'
 
@@ -104,6 +108,10 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   content_drift: 'The content changed on the marketplace, not through Kuinn',
   content_published: 'Your change is now on the marketplace',
   content_changed: 'The content changed on the marketplace',
+  asin_changed: 'The product number (ASIN) changed',
+  amazon_title_changed: 'Amazon shows another title',
+  amazon_image_changed: 'Amazon shows another main image',
+  fact_lost: 'A detail is gone from the listing',
   price_change: 'Price changed',
   score_drop: 'The health score dropped',
 }
@@ -116,6 +124,16 @@ export const MARKETPLACE_STATUS_WORDS: Record<string, string> = {
   DISCOVERABLE: 'shows in search',
 }
 
+/** What a `fact_lost` event names in `detail.fact`; one this build does not know says nothing more. */
+const LOST_FACT: Record<string, string> = {
+  main_image: 'It no longer has a main photo.',
+  other_images: 'It has fewer extra photos than before.',
+  barcode: 'It no longer has a barcode or a barcode exemption.',
+  fabric: 'It no longer has a fabric or material.',
+  size: 'It no longer has a size.',
+  color: 'It no longer has a colour.',
+}
+
 const statusWords = (tokens: readonly string[]) => (tokens.length ? tokens.map((t) => MARKETPLACE_STATUS_WORDS[t] ?? 'a status Kuinn does not know yet').join(', ') : 'neither')
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null)
@@ -123,7 +141,7 @@ const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x)
 
 /**
  * The one line of facts an event's `detail` carries, as given (never computed): the statuses
- * before and after, the price before and after, how many fields changed, the scores. Null when
+ * before and after, the price or product number before and after, the lost detail, how many fields changed, the scores. Null when
  * the detail holds nothing this build can word.
  */
 export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string | null {
@@ -136,6 +154,13 @@ export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string
       const from = list(d.from)
       const to = list(d.to)
       return from.length || to.length ? `Before: ${statusWords(from)}. Now: ${statusWords(to)}.` : null
+    }
+    case 'fact_lost':
+      return lookup<string | null>(LOST_FACT, str(d.fact) ?? '', null)
+    case 'asin_changed': {
+      const from = str(d.from)
+      const to = str(d.to)
+      return from && to ? `Was ${from}, now ${to}.` : null
     }
     case 'price_change': {
       const from = str(d.from)

@@ -101,6 +101,25 @@ describe('TimelineCard', () => {
     expect(rows[3]!.textContent).toContain('Now 61.5, was 74.0.')
   })
 
+  it('names another title, image or product number and a lost detail in plain words', async () => {
+    setup({
+      [TIMELINE]: () =>
+        json(200, page([
+          event('amazon_title_changed', '2026-12-10T10:00:00Z', {}),
+          event('amazon_image_changed', '2026-12-10T09:00:00Z', {}),
+          event('asin_changed', '2026-12-10T08:00:00Z', { from: 'B0C9X12345', to: 'B0D1Y67890' }),
+          event('fact_lost', '2026-12-10T07:00:00Z', { fact: 'color' }),
+        ])),
+    })
+    const rows = (await screen.findAllByTestId('timeline-event')).map((r) => r.textContent)
+    expect(rows[0]).toContain('Amazon shows another title')
+    expect(rows[1]).toContain('Amazon shows another main image')
+    expect(rows[2]).toContain('The product number (ASIN) changed')
+    expect(rows[2]).toContain('Was B0C9X12345, now B0D1Y67890.')
+    expect(rows[3]).toContain('A detail is gone from the listing')
+    expect(rows[3]).toContain('It no longer has a colour.')
+  })
+
   it('a marketplace error says where to look, with its code kept for support', async () => {
     setup({ [TIMELINE]: () => json(200, page([event('marketplace_error', '2026-12-10T10:00:00Z', { raw_code: '8541' }, 'high')])) })
     const row = await screen.findByTestId('timeline-event')

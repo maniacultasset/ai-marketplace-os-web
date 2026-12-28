@@ -29,7 +29,7 @@ describe('monitoring model', () => {
   })
 
   it('has a plain label for every kind the backend emits, and a generic one for others', () => {
-    const kinds = ['suppressed', 'unsuppressed', 'buyable_lost', 'status_change', 'marketplace_error', 'content_drift', 'content_published', 'content_changed', 'price_change', 'score_drop']
+    const kinds = ['suppressed', 'unsuppressed', 'buyable_lost', 'status_change', 'marketplace_error', 'content_drift', 'content_published', 'content_changed', 'asin_changed', 'amazon_title_changed', 'amazon_image_changed', 'fact_lost', 'price_change', 'score_drop']
     expect(Object.keys(EVENT_LABEL).sort()).toEqual([...kinds].sort())
     for (const k of kinds) expect(eventLabel(k)).not.toBe(eventLabel('something_new'))
     expect(eventLabel('something_new')).toBe('Something changed on the marketplace')
@@ -49,6 +49,23 @@ describe('monitoring model', () => {
     expect(eventDetail({ kind: 'suppressed', detail: { first: true } })).toContain('first time')
     expect(eventDetail({ kind: 'price_change', detail: {} })).toBeNull()
     expect(eventDetail({ kind: 'mystery', detail: { a: 1 } })).toBeNull()
+  })
+
+  it('says which detail was lost and which product number changed, and nothing it does not know', () => {
+    expect(eventDetail({ kind: 'asin_changed', detail: { from: 'B0C9X12345', to: 'B0D1Y67890' } })).toBe('Was B0C9X12345, now B0D1Y67890.')
+    expect(eventDetail({ kind: 'asin_changed', detail: {} })).toBeNull()
+    const lost = (fact: unknown) => eventDetail({ kind: 'fact_lost', detail: { fact } })
+    expect(['main_image', 'other_images', 'barcode', 'fabric', 'size', 'color'].map(lost)).toEqual([
+      'It no longer has a main photo.',
+      'It has fewer extra photos than before.',
+      'It no longer has a barcode or a barcode exemption.',
+      'It no longer has a fabric or material.',
+      'It no longer has a size.',
+      'It no longer has a colour.',
+    ])
+    expect(lost('something_new')).toBeNull()
+    expect(lost(undefined)).toBeNull()
+    expect(eventDetail({ kind: 'amazon_title_changed', detail: {} })).toBeNull()
   })
 })
 
