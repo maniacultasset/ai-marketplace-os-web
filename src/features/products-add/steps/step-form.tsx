@@ -1,7 +1,8 @@
 /** What every screen of the add form gets from ../guided-form.tsx, and the pieces more than one of them uses. */
 import type { ComponentProps, ReactNode } from 'react'
+import { coloursFor, otherColour } from '@/features/products/colours'
+import { FABRIC_TYPES, otherFabric } from '@/features/products/fabrics'
 import { CompositionEditor, PickOrOtherField, TextField } from '@/features/products/intake-fields'
-import { COLOURS, FABRIC_TYPES } from '@/features/products/intake-model'
 import type { Requirements } from '@/features/products/needs'
 import { ATTRIBUTE_TEXT_MAX } from '@/features/products/schema'
 import { styleSuggestions } from '@/features/products/style'
@@ -61,8 +62,15 @@ export function AttrInput({ f, field }: { f: StepForm; field: AttrField }) {
     source: null,
     quiet: true,
   }
+  const { category } = f.values
+  const typed = field.pick === 'fabric' ? otherFabric(category) : otherColour(category)
   return field.pick ? (
-    <PickOrOtherField {...props} options={field.pick === 'fabric' ? FABRIC_TYPES : COLOURS} otherPlaceholder={field.pick === 'fabric' ? 'For example Cotton Flex' : 'For example Rani Pink'} />
+    <PickOrOtherField
+      {...props}
+      options={field.pick === 'fabric' ? FABRIC_TYPES : coloursFor(category)}
+      otherPlaceholder={typed.example && `For example ${typed.example}`}
+      otherHint={typed.hint}
+    />
   ) : (
     <TextField
       {...props}

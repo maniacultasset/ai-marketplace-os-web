@@ -421,9 +421,9 @@ export function CompliancePanel({
   marketplace?: string
   className?: string
 }) {
-  const line = complianceLine(compliance.state, { hasChecks: !!compliance.checks?.length, critical })
   const gates = new Set(hardGates.filter((g) => g.startsWith('C')))
   const byId = new Map(results.map((r) => [r.id, r]))
+  const line = complianceLine(compliance.state, { hasChecks: !!compliance.checks?.length, critical, noStatus: byId.get('C01')?.result === 'not_applicable' })
   const ids = compliance.checks ?? []
   const shown = ids.flatMap((id) => byId.get(id) ?? [])
   // A check with a problem stays in view; one that passed or did not run waits behind "See all checks".

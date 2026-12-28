@@ -57,7 +57,7 @@ const HELP: Readonly<Record<string, string>> = {
   style: 'The style Amazon files it under, like Round Neck, Polo or Slim Fit. Amazon needs it for clothing.',
   fit: 'How it sits on the body, like regular, relaxed or slim. Shoppers filter by it.',
   neckline: 'The neck style, like round neck or V-neck. Shoppers filter by it.',
-  sleeve_length: 'Short, three-quarter or full sleeves. Shoppers filter by it.',
+  sleeve_length: 'Short, full or sleeveless. Shoppers filter by it.',
   pattern: 'Solid, striped, printed and so on. It helps the listing show up in search.',
   kurta_type: 'The kurta style, like straight, A-line or anarkali. Shoppers filter by it.',
   lamp_type: 'The kind of lamp, like table, floor or bedside. Shoppers filter by it.',

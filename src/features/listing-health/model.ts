@@ -5,7 +5,7 @@
  */
 import { isApiError, type ApiError } from '@/api/errors'
 import type { Schema, V1Paths } from '@/api/types'
-import { fieldLabel, lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
+import { CRITICAL_REASON, fieldLabel, lookup, UNKNOWN_META, type UngradedReason } from '@/components/la/health-model'
 import { clock } from '@/features/listing-flow/format'
 import { AI_PAUSED_CODES, AI_PAUSED_NEXT, isAiPausedError } from '@/features/ai-credit/model'
 
@@ -52,12 +52,14 @@ export function scanForListing<T extends PickableScan>(scans: readonly T[], list
  * Review's sentence for a Critical score. The score is advice: the listing can still be approved, so
  * it never says "blocks". It names no actor, because a reviewer approves but may not edit. A problem
  * found on an earlier version may be gone, and a sent listing has no approval ahead of it. `approved`:
- * the current version has its approval, which it keeps when sending fails or stops.
+ * the current version has its approval, which it keeps when sending fails or stops. `chip`: the score
+ * card's own chip reads Critical, so the line says why, whatever the number.
  */
-export function criticalLine({ status, approved, earlier }: { status: ListingStatus; approved: boolean; earlier: boolean }): string {
-  if (earlier) return 'Kuinn found a serious problem in an earlier version. This version has no score yet.'
-  if (status === 'published' || status === 'publishing') return 'Kuinn found a serious problem.'
-  return `Kuinn found a serious problem. It should be fixed before ${approved || status === 'approved' ? 'this is sent' : 'approval'}.`
+export function criticalLine({ status, approved, earlier, chip }: { status: ListingStatus; approved: boolean; earlier: boolean; chip: boolean }): string {
+  if (earlier) return 'This score is from an earlier version, which had a serious problem. The current version has not been scored yet.'
+  const why = chip ? `${CRITICAL_REASON} ` : ''
+  if (status === 'published' || status === 'publishing') return `${why}Kuinn found a serious problem.`
+  return `${why}Kuinn found a serious problem. It should be fixed before ${approved || status === 'approved' ? 'this is sent' : 'approval'}.`
 }
 
 export const SCAN_REASON: Record<HealthScan['reason'], string> = {

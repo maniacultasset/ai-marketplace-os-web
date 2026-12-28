@@ -86,6 +86,7 @@ import { cn } from '@/lib/utils'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import { AMAZON_PUBLISHING_PAUSED_TEXT } from '@/features/brand/api'
+import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { approverNoticeFor, useApproverState, useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { ApproverNotice, SelfApprovalNote } from '@/features/team-account/approver-notice'
 import { AutoFixedChip, FixedForYouCard } from './auto-fix'
@@ -220,6 +221,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
   const mp = mpName(listing.marketplace)
+  // The server sends only through an account it can use. Nothing is claimed until the accounts are read.
+  const accounts = useCurrentMarketplaceAccounts()
+  const noAccount = !!accounts.data && accounts.data.live[listing.marketplace]?.status !== 'active'
   const stockLine = stockToAdd([listing])
   const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
@@ -797,6 +801,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                     <AutoFixedChip key={l.id} listingId={l.id} count={count} label={`${mpName(l.marketplace)}: ${count} fixed`} />
                   ))}
                 </span>
+              ) : noAccount ? (
+                `Approving does not send it. Sending needs a connected ${mp} account.`
               ) : actions.publish.show ? (
                 `Approving does not send it. After that you can send it to ${mp}.`
               ) : (

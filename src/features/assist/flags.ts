@@ -16,9 +16,9 @@ import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { useAllProducts } from '@/features/products-add/catalog'
 import { fetchProduct } from '@/features/products/api'
+import { LAMPS } from '@/features/products/categories'
 import { useKeys } from '@/lib/query-keys'
 
-export const LAMPS = 'home_decor_lamps'
 /** A slug no template will ever use: what "unknown category" answers look like. */
 const UNKNOWN_PROBE = 'zz_unknown_category'
 

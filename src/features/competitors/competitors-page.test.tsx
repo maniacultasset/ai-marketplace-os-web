@@ -111,6 +111,49 @@ describe('CompetitorsPage', () => {
     expect(screen.getByTestId('refresh-competitors')).toBeTruthy()
   })
 
+  describe('without a working Amazon connection the refresh can only fail', () => {
+    const none = { 'GET /competitors/listings/l1': () => json(200, { listing_id: 'l1', comparables: null, cannot_measure: [] }) }
+    const accounts = (...status: string[]) => ({
+      'GET /marketplaces/accounts': () =>
+        json(200, { data: status.map((s) => ({ id: 'a1', marketplace: 'amazon', marketplace_id: 'A21TJRUUN4KGV', region: 'India', seller_id: 'A1', status: s, created_at: '2026-12-09T09:00:00Z' })), page: { has_more: false, next_cursor: null, limit: 100 } }),
+    })
+
+    it.each([
+      ['no account', [], 'owner', 'Connect Amazon to see similar products', 'Connect Amazon'],
+      ['only a removed account', ['revoked'], 'owner', 'Connect Amazon to see similar products', 'Connect Amazon'],
+      ['a connection to renew', ['needs_reconnect'], 'owner', 'Connect Amazon again to see similar products', 'Reconnect Amazon'],
+      ['no account', [], 'operator', 'No Amazon account is connected', null],
+      ['a connection to renew', ['needs_reconnect'], 'operator', 'Amazon has to be connected again', null],
+      ['no account', [], 'reviewer', 'No Amazon account is connected', null],
+    ] as const)('%s (%s) as %s', async (_, status, role, title, button) => {
+      setup({ ...none, ...accounts(...status) }, { role })
+      const empty = await screen.findByTestId('competitors-empty')
+      await vi.waitFor(() => expect(empty.textContent).toContain(title))
+      expect(screen.queryByTestId('refresh-competitors')).toBeNull()
+      expect(within(empty).queryByRole('link')?.textContent ?? null).toBe(button)
+      if (!button) expect(empty.textContent).toMatch(/An owner or admin can (re)?connect it\./)
+    })
+
+    it('with a set on the page it keeps the set and says why it cannot be read again', async () => {
+      setup(accounts('needs_reconnect'))
+      const note = await screen.findByTestId('competitors-connection')
+      expect(note.textContent).toContain('Connect Amazon again')
+      expect(note.textContent).toContain('These products are from the last read.')
+      expect(screen.getAllByTestId('comparable').length).toBeGreaterThan(0)
+      expect(screen.queryByTestId('refresh-competitors')).toBeNull()
+    })
+
+    it.each([
+      ['a working account', accounts('active')],
+      ['accounts that could not be read', { 'GET /marketplaces/accounts': () => envelope(403, 'PERMISSION_DENIED') }],
+    ])('%s changes nothing', async (_, routes) => {
+      setup({ ...none, ...routes })
+      expect((await screen.findByTestId('competitors-empty')).textContent).toContain('No competitors read yet')
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.getByTestId('refresh-competitors')).toBeTruthy()
+    })
+  })
+
   it('a listing not on Amazon says Amazon only and hides the refresh', async () => {
     setup({ 'GET /competitors/listings/l1': () => json(200, { listing_id: 'l1', comparables: null, cannot_measure: ['marketplace_unsupported'] }) })
     expect((await screen.findByTestId('competitors-unsupported')).textContent).toContain('Amazon listings only')

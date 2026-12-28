@@ -436,10 +436,25 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
       showTask(mkTask({ target_path: `facts.${party}` }))
       noDeadControls()
       expect(screen.getByTestId('fact-place').textContent).toBe(
-        `The ${party} is set once for the brand, in Legal details${party === 'manufacturer' ? '' : ', under Other companies on the label'}.`,
+        `The ${party} is set once for the brand, in Legal details${party === 'manufacturer' ? '' : ', under Other companies on the label'}. An owner, operator or reviewer then writes the listing again.`,
       )
       expect(links()).toHaveLength(1)
       expect(screen.getByRole('link', { name: `Set the ${party}` }).getAttribute('href')).toBe('/settings/compliance')
+      // Only `settings:manage` here: no button for a role that may not write a listing.
+      expect(screen.queryByTestId('answer-regenerate')).toBeNull()
+    })
+
+    it.each(['manufacturer', 'packer'])('after the %s is set for the brand, the step that uses it is here too, second', (party) => {
+      only('settings:manage', 'listing:regenerate')
+      const { unmount } = showTask(mkTask({ target_path: `facts.${party}` }))
+      noDeadControls()
+      expect(screen.getByRole('link', { name: `Set the ${party}` }).getAttribute('href')).toBe('/settings/compliance')
+      expect(screen.getByTestId('task-resume').textContent).toContain('Write the listing again once this is done.')
+      expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
+      unmount()
+      // A question with no product has no listing to write.
+      showTask(mkTask({ target_path: `facts.${party}`, product_id: null }))
+      expect(screen.queryByTestId('answer-regenerate')).toBeNull()
     })
 
     it('an operator sets the manufacturer on the product, and reads who sets the importer', () => {

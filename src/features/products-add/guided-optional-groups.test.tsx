@@ -138,6 +138,59 @@ describe('Guided form: closed lines', () => {
   })
 })
 
+describe('Guided form: a colour the marketplaces may not take', () => {
+  const OWN_LIST = 'Marketplaces take one main colour from their own list. Kuinn will ask you if this one is not on it.'
+  const typed = () => box('g-attr-color-other')
+
+  it.each([
+    ['tshirts', 'Sky Blue', 'For example Rust'],
+    ['home_decor_lamps', 'Teal', 'For example Brass'],
+  ])('%s: %s is no longer in the list, stays as typed, and the field says there is a list', (category, value, example) => {
+    setup('look', { category, attrs: { color: value } })
+    expect(typed()!.value).toBe(value)
+    expect(typed()!.placeholder).toBe(example)
+    expect(document.getElementById(typed()!.getAttribute('aria-describedby')!)!.textContent).toContain(OWN_LIST)
+  })
+
+  it('a listed colour says nothing about a list', () => {
+    setup('look', { category: 'tshirts', attrs: { color: 'Teal' } })
+    expect(typed()).toBeNull()
+    expect(box('g-attr-color')!.textContent).toContain('Teal')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+
+  it('other clothing takes any colour, so nothing is said about a list', () => {
+    setup('look', { category: 'other_clothing', attrs: { color: 'Sky Blue' } })
+    expect(typed()!.value).toBe('Sky Blue')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+})
+
+describe('Guided form: a fabric the marketplaces may not take', () => {
+  const OWN_LIST = 'Marketplaces take one main fabric from their own list. Kuinn will ask you if this one is not on it.'
+  const typed = () => box('g-attr-fabric_type-other')
+
+  it.each(['Art Silk', 'Polyester Blend', 'Organza'])('%s is no longer in the list, stays as typed, and the field says there is a list', (fabric) => {
+    setup('label', { category: 'tshirts', attrs: { fabric_type: fabric } })
+    expect(typed()!.value).toBe(fabric)
+    expect(typed()!.placeholder).toBe('For example Satin')
+    expect(document.getElementById(typed()!.getAttribute('aria-describedby')!)!.textContent).toContain(OWN_LIST)
+  })
+
+  it('a listed fabric says nothing about a list', () => {
+    setup('label', { category: 'tshirts', attrs: { fabric_type: 'Rayon' } })
+    expect(typed()).toBeNull()
+    expect(box('g-attr-fabric_type')!.textContent).toContain('Rayon')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+
+  it('other clothing takes any fabric, so nothing is said about a list', () => {
+    setup('label', { category: 'other_clothing', attrs: { fabric_type: 'Art Silk' } })
+    expect(typed()!.value).toBe('Art Silk')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+})
+
 describe('Guided form: a home product (lamps)', () => {
   const LAMP = 'home_decor_lamps'
   const lampNeeds = (levels: object = {}) =>

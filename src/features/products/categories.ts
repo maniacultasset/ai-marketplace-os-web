@@ -33,6 +33,8 @@ export const APPAREL_CATEGORIES: readonly CategoryChoice[] = [
   { value: 'skirts', label: 'Skirts' },
 ]
 
+export const LAMPS = 'home_decor_lamps'
+
 const ALL_LABELS: Record<string, string> = {
   ...Object.fromEntries(APPAREL_CATEGORIES.map((c) => [c.value, c.label])),
   home_decor_lamps: 'Lamps',

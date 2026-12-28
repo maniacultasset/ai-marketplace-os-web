@@ -28,6 +28,7 @@ import { useBrandProfile } from '@/features/brand/api'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { clock, fieldLabel } from '@/features/listing-flow/format'
 import { useListing } from '@/features/listings/api'
+import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
 import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
@@ -206,17 +207,6 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
 }
 
 type AmazonWatch = ReturnType<typeof useAmazonWatch>
-
-/** The way to the account, only for a role that may connect it. */
-function ConnectAmazon({ label }: { label: string }) {
-  return (
-    <Button size="sm" asChild>
-      <Link to="/marketplaces" search={{ mp: 'amazon' }}>
-        {label}
-      </Link>
-    </Button>
-  )
-}
 
 /** Above the list: Kuinn is not reading the listings now, so any alert is from the last read. */
 function AmazonConnection({ watch, hasAlerts }: { watch: AmazonWatch; hasAlerts: boolean }) {
