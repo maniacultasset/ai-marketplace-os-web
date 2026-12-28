@@ -101,6 +101,8 @@ beforeEach(() => {
     return new Promise(() => {})
   })
   post.mockReset().mockImplementation((path) => {
+    // No check before the save here (./guided-photo-draft.test.tsx has it): these are about the one before the writing.
+    if (path === '/catalog/photo-checks') return reply({ check_id: null, status: 'unavailable', photo_match: null })
     if (path === '/products') made = true
     return path === '/products' ? reply(product) : path === '/listings/generate' ? accept() : path === KEEP ? keep() : new Promise(() => {})
   })

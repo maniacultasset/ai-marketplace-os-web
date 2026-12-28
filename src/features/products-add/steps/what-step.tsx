@@ -122,6 +122,7 @@ export function WhatStep({
           error={f.errors.category}
           submitCount={f.submitCount}
         />
+        {f.clash?.at === 'type' ? f.clash.card : null}
         {/* Help with the type goes once there is one. */}
         {v.category.trim() ? null : (
           <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
