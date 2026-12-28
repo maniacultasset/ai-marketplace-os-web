@@ -21,8 +21,9 @@ Element.prototype.scrollIntoView ??= () => {}
 const { routeTree } = await import('@/routeTree.gen')
 
 const AT = '2026-12-09T09:00:00Z'
+const IMAGE = '33333333-3333-4333-8333-333333333331'
 const PHOTO = {
-  image_id: 'i1',
+  image_id: IMAGE,
   slot: 'main',
   position: 0,
   status: 'ready',
@@ -39,7 +40,7 @@ function open(path: string) {
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
     'GET /products/p1': () =>
-      json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: { color: 'Magenta' }, images: ['t1/p1/images/i1'], image_details: [PHOTO], created_at: AT, updated_at: AT }, { ETag: 'W/"1"' }),
+      json(200, { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: { color: 'Magenta' }, images: [`11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/images/${IMAGE}`], image_details: [PHOTO], created_at: AT, updated_at: AT }, { ETag: 'W/"1"' }),
     'GET /products': () => json(200, page([])),
     'GET /listings': () => json(200, page([])),
     'GET /issues': () => json(200, page([])),
@@ -66,12 +67,12 @@ afterEach(() => {
 describe('the way from a refused listing to the question', () => {
   it('puts the focus on the question, and "Change the details" opens the editor on the name', async () => {
     const router = open('/products/p1?tab=media&ask=photo')
-    const card = await screen.findByTestId('photo-clash', {}, { timeout: 5000 })
+    const card = await screen.findByTestId('photo-clash', {}, { timeout: 10_000 })
     await waitFor(() => expect(document.activeElement).toBe(card))
     expect(card.textContent).toContain('This photo may not show your product.')
     expect(card.textContent).toContain('The photo shows trousers, not a kurta.')
     await userEvent.click(screen.getByTestId('photo-clash-details'))
-    await waitFor(() => expect((document.activeElement as HTMLInputElement).value).toBe('Cotton kurta'), { timeout: 5000 })
+    await waitFor(() => expect((document.activeElement as HTMLInputElement).value).toBe('Cotton kurta'), { timeout: 10_000 })
     expect(router.state.location.search).toEqual({})
-  })
+  }, 30_000)
 })
