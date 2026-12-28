@@ -15,6 +15,7 @@ import { Link } from '@tanstack/react-router'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollPane, SplitLayout } from '@/components/app/split-layout'
+import { Banner } from '@/components/la/banner'
 import { IconTile } from '@/components/la/icons'
 import { Segmented } from '@/components/la/tabs'
 import { ErrorState } from '@/components/states'
@@ -24,9 +25,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useIssuesList, useTasksList } from '@/features/inbox/api'
 import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
+import { useSession } from '@/lib/auth'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import { useInboxGroups } from '@/features/inbox-groups/api'
+import { useGroupNames, useInboxGroups } from '@/features/inbox-groups/api'
 import { GroupCard } from '@/features/inbox-groups/group-card'
 import { groupItemKey, groupKind, memberIndex, orderGroups, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
 import { useHomeSummary, useListingProductIds, useProductsById } from './api'
@@ -43,6 +45,7 @@ import {
   itemKind,
   itemLead,
   mergeInbox,
+  nextOpenItem,
   rowHeadings,
   visibleItems,
   withAiRewrites,
@@ -55,7 +58,18 @@ import { ItemTile } from './parts'
 
 export type OnInboxSearch = (patch: Partial<InboxSearch>, opts?: { replace?: boolean }) => void
 
-export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch: OnInboxSearch }) {
+type InboxPageProps = { search: InboxSearch; onSearch: OnInboxSearch }
+
+/**
+ * One Inbox per brand and person. What was answered here stays on screen as page state, so a switch
+ * while the page is open starts a new page: nothing answered in one brand shows in the next.
+ */
+export function InboxPage(props: InboxPageProps) {
+  const { tenantId, userId } = useSession()
+  return <BrandInbox key={`${tenantId}/${userId}`} {...props} />
+}
+
+function BrandInbox({ search, onSearch }: InboxPageProps) {
   const view: InboxView = search.view ?? 'all'
   const statuses = inboxStatuses(search)
   // Open lists always load: they list the items, and count them until the summary answers.
@@ -75,6 +89,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
   const showsIssues = view !== 'questions'
   const lists = [showsTasks && taskList, showsIssues && issueList, showsIssues && withRewrites && rewrites].filter((x) => !!x)
   const listsPending = lists.some((l) => l.isPending)
+  const listsRead = lists.every((l) => l.data)
   const error = lists.find((l) => l.error)?.error
   // A question answered here stays on screen with its result after the open list refreshes
   // without it, so the seller sees what was saved and can move on.
@@ -86,10 +101,16 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
 
   // G1: while the open items are shown, identical ones across products list as one group. A
   // group of one is the item itself; the old lists stay for closed statuses, a switched-off
-  // backend, or a failed groups read.
+  // backend, or a failed groups read (once they are read: until then the last good groups stay). A
+  // tab's groups hold the list only on their first read, not when a failed one is tried again.
   const openShown = view === 'all' || (view === 'questions' && statuses.task === 'open') || (view === 'issues' && statuses.issue === 'open')
   const groupsRead = useInboxGroups(view, { enabled: openShown })
-  const groupsOn = openShown && !groupsRead.error && (groupsRead.isPending || groupsRead.data?.enabled === true)
+  const noGroupsYet = groupsRead.isPending || groupsRead.isPlaceholderData
+  const groupsOn =
+    openShown &&
+    (noGroupsYet
+      ? !groupsRead.isFetchedAfterMount && groupsRead.data?.enabled !== false
+      : groupsRead.data?.enabled === true && (!groupsRead.error || !listsRead))
   const [doneGroups, setDoneGroups] = useState<Record<string, { group: InboxGroup; line: string }>>({})
   const onGroupDone = useCallback((group: InboxGroup, line: string) => setDoneGroups((m) => ({ ...m, [group.key]: { group, line } })), [])
   const grouped = useMemo(
@@ -97,8 +118,11 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
     [groupsOn, groupsRead.data, outcomes, doneGroups],
   )
   const items = grouped ? grouped.items : listItems
-  // Grouped, the list is the groups read: a failed page of the open lists does not hide it.
-  const shownError = grouped ? undefined : error
+  // Grouped, the list is the groups read: a failed page of the open lists does not hide it. A read
+  // that fails after a good one never hides the rows: they stay, and the page says so.
+  const lastError = grouped ? groupsRead.error : error
+  const hasRows = (grouped ? grouped.rows : listsRead ? items : []).length > 0
+  const shownError = hasRows ? undefined : lastError
   const firstKey = grouped ? grouped.rows[0]?.key : items[0] ? itemKey(items[0]) : undefined
   const selectedKey = search.item ?? firstKey
 
@@ -137,14 +161,39 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
   const kinds = !openShown ? [] : grouped ? grouped.rows.map((r) => r.is) : items.map((i) => itemKind(i, openIssues.rows))
   const headings = rowHeadings(kinds)
   const caption = inboxCaption(counts, blockingComeFirst(kinds))
-  // An issue names its product too: its listing says which (IssueOut has listing_id only).
-  // Grouped, an issue names its product itself (sample_issue.product_id): no listing reads.
-  const issueProducts = useListingProductIds(grouped ? [] : items.map((i) => (i.kind === 'issue' ? i.issue.listing_id : null)))
+  // An issue names its product itself. One that does not (an older backend) is found through its
+  // listing, but never while the groups load or show: a listing read makes the server check it again.
+  const issueProducts = useListingProductIds(groupsOn ? [] : items.map((i) => (i.kind === 'issue' && !i.issue.product_id ? i.issue.listing_id : null)))
   const productOf = (i: InboxItem) => (i.kind === 'task' ? i.task.product_id : (i.issue.product_id ?? issueProducts.map.get(i.issue.listing_id)))
-  const products = useProductsById(items.map(productOf))
+  // The groups bring each row's SKU and title, and the rows keep them when a later groups read fails:
+  // only the open item, the next one (its photo is there when the seller gets to it) and a row
+  // without a SKU still need their product. While the groups load the rows are not shown, so only a
+  // linked item is read.
+  const names = useGroupNames()
+  const rowsNamed = !!grouped || (openShown && !groupsOn && Object.keys(names).length > 0)
+  const openAt = items.findIndex((i) => itemKey(i) === (rowsNamed ? selectedKey : search.item))
+  const openItem = items[openAt]
+  const nextItem = rowsNamed && openItem ? nextOpenItem(items, openAt, outcomes) : undefined
+  const unnamed = groupsOn && !grouped ? [] : items.filter((i) => !names[productOf(i) ?? ''])
+  const needed = groupsOn || rowsNamed ? [openItem, nextItem, ...unnamed].filter((i) => !!i) : items
+  const products = useProductsById(needed.map(productOf))
+  // A row's name while its product is not read: the group already said it.
+  const named = new Map(products.map)
+  for (const i of items) {
+    const id = productOf(i)
+    if (id && names[id] && !named.has(id)) named.set(id, names[id])
+  }
   // A card paints once, title and meta together: its product (SKU) is part of the meta. Grouped,
-  // the SKU comes with the group, so only the groups read holds the list.
-  const pending = groupsOn ? groupsRead.isPending : listsPending || issueProducts.pending || products.pending
+  // the SKU comes with the group, so only the groups read holds the list. Nor does a product hold it
+  // when the groups fail later: the rows were on screen, and one without a name gets it when read. Nor
+  // when the groups just answered "off" or failed: the products are read only from then on, and the rows
+  // have waited for the groups already.
+  const waitedForGroups = openShown && groupsRead.isFetchedAfterMount
+  const pending = groupsOn ? groupsRead.isPending : listsPending || (!rowsNamed && !waitedForGroups && (issueProducts.pending || products.pending))
+  const retry = () => {
+    lists.forEach((l) => void l.refetch())
+    if (openShown && groupsRead.error) void groupsRead.refetch()
+  }
   const filteredStatus = (view === 'questions' && statuses.task !== 'open') || (view === 'issues' && statuses.issue !== 'open')
 
   return (
@@ -190,10 +239,25 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
           </p>
         ) : null}
 
+        {lastError && hasRows && !pending ? (
+          <Banner
+            tone="attention"
+            role="status"
+            className="py-2"
+            data-testid="inbox-not-refreshed"
+            action={
+              <Button variant="secondary" size="sm" onClick={retry}>
+                Try again
+              </Button>
+            }
+          >
+            <span className="text-small">The last load failed, so this list may be incomplete or out of date.</span>
+          </Banner>
+        ) : null}
         <ul className="flex flex-col gap-2.5" aria-busy={pending || undefined}>
           {shownError ? (
             <li>
-              <ErrorState compact error={shownError} title="Couldn't load your Inbox" onRetry={() => lists.forEach((l) => void l.refetch())} />
+              <ErrorState compact error={shownError} title="Couldn't load your Inbox" onRetry={retry} />
             </li>
           ) : pending ? (
             Array.from({ length: 4 }, (_, i) => (
@@ -224,7 +288,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
                     item={row.item}
                     selected={row.key === selectedKey}
                     search={search}
-                    product={row.product ?? (productOf(row.item) ? products.map.get(productOf(row.item)!) : undefined)}
+                    product={row.product ?? named.get(productOf(row.item) ?? '')}
                     linked={openIssues.rows}
                     answered={row.item.kind === 'task' && outcomes[row.item.task.id] ? outcomes[row.item.task.id]!.kind : undefined}
                   />
@@ -260,7 +324,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
                   item={it}
                   selected={itemKey(it) === selectedKey}
                   search={search}
-                  product={productOf(it) ? products.map.get(productOf(it)!) : undefined}
+                  product={named.get(productOf(it) ?? '')}
                   linked={openIssues.rows}
                   answered={it.kind === 'task' && outcomes[it.task.id] ? outcomes[it.task.id]!.kind : undefined}
                 />
@@ -300,7 +364,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
           pending={groupsOn ? groupsRead.isPending : listsPending}
           error={!!shownError}
           search={search}
-          products={products}
+          products={{ ...products, map: named }}
           issueProducts={issueProducts.map}
           openIssues={openIssues.rows}
           outcomes={outcomes}

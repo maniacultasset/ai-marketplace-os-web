@@ -63,8 +63,8 @@ export interface CatalogRow {
   variants: Product[]
   /** This product's listing per marketplace (at most one per pair, backend unique). */
   listings: Partial<Record<Marketplace, Listing>>
-  /** Open issues across this product's listings. */
-  openIssues: number
+  /** Open issues across this product's listings; null until every page of them is read. */
+  openIssues: number | null
   overall: Overall
   bucket: Bucket
   /** Latest of product.updated_at and its listings' status_changed_at / updated_at. */
@@ -235,9 +235,10 @@ const later = (a: string, b: string) => (Date.parse(b) > Date.parse(a) ? b : a)
 /**
  * Rows for the table: one per style or standalone product, newest first (the API order).
  * A variant whose parent is not among the loaded products still gets its own row, so nothing
- * loaded is ever hidden.
+ * loaded is ever hidden. `issues` null: not read yet, so only `openIssues` is unknown. The status
+ * and the bucket come from the listings alone (the server's `display_state` and `needs_you_count`).
  */
-export function buildCatalog(products: readonly Product[], listings: readonly Listing[], issues: readonly Issue[], ctx?: ChipContext): CatalogRow[] {
+export function buildCatalog(products: readonly Product[], listings: readonly Listing[], issues: readonly Issue[] | null, ctx?: ChipContext): CatalogRow[] {
   const ids = new Set(products.map((p) => p.id))
   const variantsOf = new Map<string, Product[]>()
   for (const p of products) {
@@ -254,7 +255,7 @@ export function buildCatalog(products: readonly Product[], listings: readonly Li
     listingsOf.set(l.product_id, list)
   }
   const issuesPerListing = new Map<string, number>()
-  for (const i of issues) {
+  for (const i of issues ?? []) {
     if (i.status !== 'open') continue
     issuesPerListing.set(i.listing_id, (issuesPerListing.get(i.listing_id) ?? 0) + 1)
   }
@@ -276,7 +277,7 @@ export function buildCatalog(products: readonly Product[], listings: readonly Li
       product: p,
       variants: variantsOf.get(p.id) ?? [],
       listings: byMarketplace,
-      openIssues: kept.reduce((n, l) => n + (issuesPerListing.get(l.id) ?? 0), 0),
+      openIssues: issues && kept.reduce((n, l) => n + (issuesPerListing.get(l.id) ?? 0), 0),
       overall,
       bucket: bucketOf(overall),
       activityAt,

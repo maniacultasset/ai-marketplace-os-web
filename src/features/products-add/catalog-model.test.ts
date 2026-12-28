@@ -132,6 +132,14 @@ describe('buildCatalog', () => {
     expect(rows[1]!.bucket).toBe('draft')
   })
 
+  it('open issues not read yet: the count is unknown, never 0, and the status is the same', () => {
+    const p = product()
+    const l = listing(p.id, { status: 'needs_review' })
+    const before = buildCatalog([p], [l], null)[0]!
+    expect(before.openIssues).toBeNull()
+    expect({ ...before, openIssues: 1 }).toEqual(buildCatalog([p], [l], [issue(l.id)])[0])
+  })
+
   it('counts always sum to all', () => {
     const ps = [product(), product(), product(), product(), product(), product()]
     const ls = [
