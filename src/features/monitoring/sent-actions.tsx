@@ -19,14 +19,16 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { mpName } from '@/features/listing-flow/format'
 import { useListingHistory, useListingVersions } from '@/features/listings/api'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
-import { useAskResend, useKeepTheirs } from './api'
-import type { SentAnswer } from './sent'
+import { useAskResend, useKeepTheirs, useListingSent } from './api'
+import { sentView, type SentAnswer } from './sent'
 import { answerRefusal, askedAgain, choicesFor, isLost, notSendable, outcomeOf, whoCanLine, type Choice, type SentRow } from './sent-answer'
+import { SENT_HASH } from './sent-place'
 
 type Act = 'send' | 'keep'
 /** The most differences one request may name. */
@@ -264,8 +266,8 @@ function StatusLine({ glyph, tone, children, testId }: { glyph: ChipStatus; tone
 
 const labelsOf = (rows: readonly SentRow[]) => [...new Set(rows.map((r) => r.field.label))].join(', ')
 
-/** `open`: the comparison is of now and has a difference. Nothing shows when there is nothing to say. */
-export function SentActions({ answer, listingId, mp, open, className }: { answer: SentAnswer; listingId: string; mp: string; open: boolean; className?: string }) {
+/** `open`: the comparison is of now and has a difference. `lead`: its first button leads the place it is in. `both`: with a way to the comparison. Nothing shows when there is nothing to say. */
+export function SentActions({ answer, listingId, mp, open, lead = true, both = false, className }: { answer: SentAnswer; listingId: string; mp: string; open: boolean; lead?: boolean; both?: boolean; className?: string }) {
   const can = useCan()
   const compared = answer.state === 'compared'
   const history = useListingHistory(listingId, compared)
@@ -311,7 +313,7 @@ export function SentActions({ answer, listingId, mp, open, className }: { answer
           <StatusLine glyph={way.glyph} tone={way.tone}>
             {way.link && !way.link.may ? `${way.line} ${way.who}` : way.line}
           </StatusLine>
-          {way.link?.may ? <ReviewLink listingId={listingId} variant="primary">{way.link.label}</ReviewLink> : null}
+          {way.link?.may ? <ReviewLink listingId={listingId} variant={lead ? 'primary' : 'secondary'}>{way.link.label}</ReviewLink> : null}
         </div>
       ) : null}
       {note ? (
@@ -322,10 +324,15 @@ export function SentActions({ answer, listingId, mp, open, className }: { answer
       {held && send.length ? <p className="text-small text-ink-2">Your earlier version cannot go out again while a change waits. Send or edit the change first.</p> : null}
       {sendNow || keepNow || editNow ? (
         <div className="flex flex-wrap gap-2 max-sm:flex-col">
-          {sendNow ? <AnswerDialog act="send" answer={answer} choices={send} listingId={listingId} mp={mp} lead={toSolve} onDone={setNote} /> : null}
+          {sendNow ? <AnswerDialog act="send" answer={answer} choices={send} listingId={listingId} mp={mp} lead={lead && toSolve} onDone={setNote} /> : null}
           {keepNow ? <AnswerDialog act="keep" answer={answer} choices={keep} listingId={listingId} mp={mp} lead={false} onDone={setNote} /> : null}
           {editNow ? <ReviewLink listingId={listingId}>Edit the listing</ReviewLink> : null}
         </div>
+      ) : null}
+      {both ? (
+        <Link to="/listings/$listingId/live" params={{ listingId }} hash={SENT_HASH} className="focus-ring inline-flex items-center self-start rounded-sm text-small font-semibold text-brand hover:underline max-sm:min-h-11">
+          See both side by side
+        </Link>
       ) : null}
       {who ? (
         <p className="text-small text-ink-2" data-testid="sent-who">
@@ -334,4 +341,13 @@ export function SentActions({ answer, listingId, mp, open, className }: { answer
       ) : null}
     </div>
   )
+}
+
+/** The same answers in the detail of an open alert that a listing changed there. Nothing shows while there is no comparison with something to answer. */
+export function AlertAnswers({ listingId, marketplace, both, className }: { listingId: string; marketplace: string; both: boolean; className?: string }) {
+  const { data } = useListingSent(listingId, marketplace)
+  if (!data) return null
+  const mp = mpName(marketplace)
+  const { kind } = sentView(data, mp)
+  return <SentActions answer={data} listingId={listingId} mp={mp} open={kind === 'differ' || kind === 'kept'} lead={false} both={both} className={className} />
 }

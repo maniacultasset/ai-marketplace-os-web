@@ -38,6 +38,7 @@ import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { AlertChanges } from './alert-changes'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
+import { AlertAnswers } from './sent-actions'
 import { ListingLines } from './listing-lines'
 import { aboutSent, ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
 import { SENT_HASH } from './sent-place'
@@ -138,6 +139,8 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const once = firstFound === lastFound
   // The changes name their own fields, in better words than the alert's one path.
   const told = !!a.changes?.length
+  // Something is another value there: the seller can answer it here too.
+  const answers = (aboutSent(a) || a.kind === 'changed') && (a.lifecycle === 'open' || a.lifecycle === 'acknowledged')
   return (
     <LaCard data-testid="alert-detail">
       <CardHead title={a.message} sub={[sev.label, kindLabel(a.kind), MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace].filter(Boolean).join(' · ')} />
@@ -147,6 +150,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         {a.reraised ? ' It was raised again by a new change after someone marked it as seen.' : ''}
       </p>
       <AlertChanges alert={a} className="mt-4" />
+      {answers ? <AlertAnswers key={a.listing_id} listingId={a.listing_id} marketplace={a.marketplace} both={!aboutSent(a)} className="mt-4" /> : null}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
         {/* "Listing" names no field: the alert is about the whole listing. */}
         {a.field_path && field !== 'Listing' && !told ? (
