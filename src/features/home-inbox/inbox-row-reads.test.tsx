@@ -8,6 +8,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { normalizeGroups } from '@/features/inbox-groups/model'
 import { summary as summaryBody } from '@/test/home-summary'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -19,12 +20,18 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
 }))
 let brand = 'tn'
-vi.mock('@/lib/auth', () => ({ useSession: () => ({ tenantId: brand }) }))
+let person = 'u1'
+vi.mock('@/lib/auth', () => ({ useSession: () => ({ tenantId: brand, userId: person }) }))
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
 // The right pane makes its own reads; this looks at the list's.
-let detail: { products: { map: ReadonlyMap<string, { sku: string }> } } | null = null
+type Detail = {
+  products: { map: ReadonlyMap<string, { sku: string }> }
+  onOutcome: (o: { kind: 'answered'; task: unknown; body: object }) => void
+  grouped?: { onDone: (group: unknown, line: string) => void }
+}
+let detail: Detail | null = null
 vi.mock('@/features/home-inbox/inbox-detail', () => ({
-  InboxDetail: (props: NonNullable<typeof detail>) => {
+  InboxDetail: (props: Detail) => {
     detail = props
     return null
   },
@@ -159,6 +166,7 @@ const { InboxPage } = await import('./inbox-page')
 let qc: QueryClient
 beforeEach(() => {
   brand = 'tn'
+  person = 'u1'
   qc = createQueryClient()
   Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, more: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', release: [], issueHasProduct: true })
 })
@@ -166,6 +174,9 @@ afterEach(() => {
   cleanup()
   qc.clear()
 })
+
+/** A group the way the groups read gives it to the page. */
+const asRead = (group: object) => normalizeGroups({ enabled: true, as_of: AT, view: 'all', total_items: 1, groups: [group], more: false } as unknown as Parameters<typeof normalizeGroups>[0]).groups[0]
 
 const products = () => server.calls.filter((c) => c.startsWith('/products/')).map((c) => c.split(' ')[1])
 const listings = () => server.calls.filter((c) => c.startsWith('/listings/')).map((c) => c.split(' ')[1])
@@ -441,6 +452,36 @@ describe('the Inbox reads per row', () => {
     rerender(inbox(search))
     await settle()
     expect(texts()).toEqual([])
+  })
+
+  it.each([
+    ['another brand opens', () => (brand = 'tb')],
+    ['another person signs in', () => (person = 'u2')],
+  ])('%s: what was answered here before does not show', async (_, change) => {
+    const { rerender } = open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    act(() => {
+      detail!.onOutcome({ kind: 'answered', task: { ...task(90), question: 'A question of the first' }, body: {} })
+      detail!.grouped!.onDone(asRead({ ...issueGroup(), key: 'g-first' }), 'Saved for the first')
+    })
+    expect(document.body.textContent).toContain('A question of the first')
+    expect(document.body.textContent).toContain('Saved for the first')
+    const seen: string[] = []
+    const look = () => seen.push(document.body.textContent ?? '')
+    change()
+    qc.clear()
+    rerender(inbox())
+    look()
+    const watch = new MutationObserver(look)
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    await settle()
+    await groupsAnswer()
+    watch.disconnect()
+    look()
+    // The rows of the new one are there, and at no moment beside those of the first.
+    expect(texts()).toHaveLength(4)
+    expect(seen.filter((t) => t.includes('of the first') || t.includes('for the first'))).toEqual([])
   })
 
   it('no groups: a product that could not be read is tried again without hiding the rows', async () => {

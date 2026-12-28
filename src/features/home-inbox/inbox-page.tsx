@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useIssuesList, useTasksList } from '@/features/inbox/api'
 import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
+import { useSession } from '@/lib/auth'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useGroupNames, useInboxGroups } from '@/features/inbox-groups/api'
@@ -57,7 +58,18 @@ import { ItemTile } from './parts'
 
 export type OnInboxSearch = (patch: Partial<InboxSearch>, opts?: { replace?: boolean }) => void
 
-export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch: OnInboxSearch }) {
+type InboxPageProps = { search: InboxSearch; onSearch: OnInboxSearch }
+
+/**
+ * One Inbox per brand and person. What was answered here stays on screen as page state, so a switch
+ * while the page is open starts a new page: nothing answered in one brand shows in the next.
+ */
+export function InboxPage(props: InboxPageProps) {
+  const { tenantId, userId } = useSession()
+  return <BrandInbox key={`${tenantId}/${userId}`} {...props} />
+}
+
+function BrandInbox({ search, onSearch }: InboxPageProps) {
   const view: InboxView = search.view ?? 'all'
   const statuses = inboxStatuses(search)
   // Open lists always load: they list the items, and count them until the summary answers.
