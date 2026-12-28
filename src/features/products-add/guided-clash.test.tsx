@@ -131,8 +131,8 @@ const start = (values: Partial<GuidedValues> = {}) => writeDraft('t1', { values:
 const jpg = (name: string) => new File([name], name, { type: 'image/jpeg', lastModified: 1 })
 const send = () => screen.getByTestId('guided-send') as HTMLButtonElement
 /** The product with its front photo is saved, and the button that writes was pressed. */
-const pressWrite = async (listOn?: ('amazon' | 'flipkart')[]) => {
-  start()
+const pressWrite = async (listOn?: ('amazon' | 'flipkart')[], values?: Partial<GuidedValues>) => {
+  start(values)
   const view = render(ui('photos', listOn))
   await userEvent.upload(screen.getByLabelText('Front photo file'), jpg('front.jpg'))
   await waitFor(() => expect(within(screen.getByTestId('photo-slot-front')).getByText('Ready')).toBeTruthy())
@@ -245,6 +245,69 @@ describe('a photo of another colour', () => {
     await userEvent.upload(screen.getByLabelText('Another photo file'), jpg('back.jpg'))
     await isWriting()
     expect(del.mock.calls.map(([, i]) => i.params!.path)).toEqual([{ image_id: 'i1' }])
+  })
+})
+
+describe('the colour came from the name', () => {
+  const blueByName = async () => {
+    product = { ...jeans(), title: 'Blue slim jeans', attributes: {} as { color: string }, image_details: [photo({ photo_match: match({ colour: 'blue', seen_colour: 'magenta' }) })] }
+    await pressWrite(undefined, { title: 'Blue slim jeans', attrs: emptyGuided().attrs })
+    expect(within(await card()).getByTestId('photo-clash-title').textContent).toBe('Your photo looks magenta. You wrote blue.')
+  }
+  const rename = () => {
+    version++
+    product.title = 'Magenta slim jeans'
+  }
+
+  /** The product was read again, and the listing only waits for a press. */
+  const nothingAsked = async () => {
+    await waitFor(() => expect(screen.getByTestId('saved-status').textContent).toContain('Writing did not start for Amazon.'))
+    expect(send().textContent).toBe('Try again')
+  }
+
+  it.each(['back from the product page', 'changed in another tab'])('the name is corrected (%s): the photo is checked again, and written under the kept key', async (how) => {
+    await blueByName()
+    const keys = notedKeys()
+    if (how === 'changed in another tab') {
+      rename()
+      act(() => void window.dispatchEvent(new Event('focus')))
+    } else {
+      await press('photo-clash-details')
+      expect(s.navigate).toHaveBeenLastCalledWith({ to: '/products/$productId', params: { productId: 'p1' }, search: { edit: 'title' } })
+      rename()
+      reload()
+    }
+    await nothingAsked()
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    expect(written()).toEqual([])
+    // The server queues the check of the new colour with the request, before it judges the photo.
+    const answer = post.getMockImplementation()!
+    post.mockImplementation((path, init) => {
+      if (path === '/listings/generate') product.image_details[0]!.photo_match = match({ status: 'checking', colour: 'magenta' })
+      return answer(path, init)
+    })
+    await userEvent.click(send())
+    await isWriting()
+    expect(written()).toEqual(keys)
+    expect(product.image_details[0]!.photo_match).toMatchObject({ status: 'checking', colour: 'magenta' })
+    expect(posts(KEEP)).toHaveLength(0)
+    expect(posts('/products')).toHaveLength(1)
+  })
+
+  it('the server could not start the new check and refuses: its question shows, and can be answered', async () => {
+    await blueByName()
+    const keys = notedKeys()
+    rename()
+    reload()
+    await nothingAsked()
+    const answer = post.getMockImplementation()!
+    post.mockImplementation((path, init) => (path === '/listings/generate' && !posts(KEEP).length ? refuse(409, 'IMAGE_NON_COMPLIANT') : answer(path, init)))
+    await userEvent.click(send())
+    await card()
+    await press('photo-clash-keep')
+    await isWriting()
+    expect(posts(KEEP)).toHaveLength(1)
+    expect(written()).toEqual([...keys, ...keys])
   })
 })
 

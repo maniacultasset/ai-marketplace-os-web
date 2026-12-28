@@ -33,7 +33,7 @@ import { fetchListingsPage, invalidateListingWork } from '@/features/listings/ap
 import { rememberJob } from '@/features/listings/job-memory'
 import { fetchProduct, removePhoto } from '@/features/products/api'
 import { bodyErrorKey } from '@/features/products/intake-model'
-import { matchFailed, matchMayCome, openClash, photosSettled, sameClash, type PhotoClash } from '@/features/products/photo-clash'
+import { matchFailed, matchMayCome, openClash, photosSettled, sameClash, storedClash, type PhotoClash } from '@/features/products/photo-clash'
 import { sendClashAnswer, type ClashAnswer } from '@/features/products/photo-clash-answer'
 import { SKU_PATTERN } from '@/features/products/schema'
 import { useKeys } from '@/lib/query-keys'
@@ -604,8 +604,8 @@ export function useGuidedSave({
     change(() => ({ writes }))
     say({ writeErrors: Object.fromEntries(failed.map((o) => [o.item.marketplace, o.message])) })
     invalidateListingWork(qc, keys, out.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
-    // The server saw a clash that ended its check after the wait here: its question is on the product now.
-    if (failed.some((o) => isPhotoClash(o.error))) ask(await session.send(() => inTime(() => fetchProduct(s.product.id))).then(openClash, () => null))
+    // The server saw a clash that ended its check after the wait here, or could not check a changed name: its question is on the product now.
+    if (failed.some((o) => isPhotoClash(o.error))) ask(await session.send(() => inTime(() => fetchProduct(s.product.id))).then(storedClash, () => null))
     return outcome(out, unchecked)
   }
 

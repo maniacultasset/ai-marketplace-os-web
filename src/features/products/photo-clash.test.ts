@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clashWords, matchFailed, matchMayCome, nameAgainstColour, oneColourIn, openClash, openClashes, photosSettled, sameClash } from './photo-clash'
+import { clashWords, matchFailed, matchMayCome, nameAgainstColour, oneColourIn, openClash, openClashes, photosSettled, sameClash, storedClash } from './photo-clash'
 
 const match = (over: object = {}) => ({ status: 'mismatch', colour: 'Magenta', product_match: 0.9, colour_match: 0.05, seen_colour: 'blue', reason: 'The photo shows blue jeans.', question: null, checked_at: '2026-12-28T10:00:00Z', kept: false, ...over })
 const photo = (over: object = {}) => ({ image_id: 'i1', slot: 'main', role: null, colourway_id: null, compliance_status: 'passed', photo_match: match(), ...over })
@@ -63,6 +63,36 @@ describe('which photo stops the writing', () => {
   it('each colour has its own front, and its colour is not changed by the Colour answer', () => {
     const found = openClashes(product([photo({ photo_match: match({ status: 'match' }) }), photo({ image_id: 'i2', colourway_id: 'c2' }), photo({ image_id: 'i3', colourway_id: 'c3' })], { colourways: [{ id: 'c2' }, { id: 'c3' }] }))
     expect(found.map((c) => [c.imageId, c.changeTo])).toEqual([['i2', null], ['i3', null]])
+  })
+})
+
+describe('the colour came from the name, and the name was changed', () => {
+  // No Colour answer, so the server checked the one colour of the name, in its own spelling.
+  const named = (title: string | undefined, m: object = {}, over: object = {}) => product([photo({ photo_match: match({ colour: 'blue', seen_colour: 'magenta', ...m }) })], { attributes: {}, title, ...over })
+
+  it.each(['Magenta slim jeans', 'Slim jeans', 'Blue and magenta jeans', 'Navy blue jeans'])('asks nothing for "%s": the server checks the photo again', (title) => {
+    expect(openClashes(named(title))).toEqual([])
+    // Also when the photo may show another product: that check was made with the old colour too.
+    expect(openClash(named(title, { product_match: 0.1 }))).toBeNull()
+    // The check is still on the product, for a server that refuses all the same.
+    expect(storedClash(named(title))).toMatchObject({ imageId: 'i1', typed: 'blue', field: 'title' })
+  })
+
+  it.each(['Blue slim jeans', 'BLUE-washed jeans', 'Blue multi pocket jeans', 'Light blue/blue jeans', undefined])('still asks for "%s": it is the same colour', (title) => {
+    expect(openClash(named(title))).toMatchObject({ typed: 'blue', field: 'title' })
+  })
+
+  it('reads the name word by word, as the server does', () => {
+    expect(openClash(named('Navy/blue jeans', { colour: 'navy blue' }))).not.toBeNull()
+    expect(openClash(named('Multi-colour jeans', { colour: 'multicolour' }))).not.toBeNull()
+  })
+
+  it('still asks when the colour is not from the name', () => {
+    expect(openClash(named('Slim jeans', {}, { attributes: { color: 'Blue' } }))).not.toBeNull()
+    expect(openClash(named('Slim jeans', {}, { attributes: { color: 'Blue' }, parent_product_id: 'p0' }))).not.toBeNull()
+    expect(openClash(named('Slim jeans', {}, { colourways: [{ id: 'c2' }] }))).not.toBeNull()
+    expect(openClash(named('Trousers', { colour: null, product_match: 0.1 }))).not.toBeNull()
+    expect(openClash(named('Slim jeans', { colour: 'Ocean Mist' }))).not.toBeNull()
   })
 })
 

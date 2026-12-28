@@ -572,6 +572,17 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
     expect(onEditDetails).toHaveBeenCalledWith('title')
   })
 
+  it('the colour came from the name and the name was corrected: nothing says that Kuinn waits for an answer', () => {
+    const named = (title: string) => ({ ...single(match('mismatch', { colour: 'black' }), {}), title })
+    setup(named('Black cotton kurta'))
+    expect(screen.getByTestId('photo-clash').textContent).toContain('You wrote black.')
+    cleanup()
+    setup(named('Red cotton kurta'))
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    // The approval still waits, until the photo is checked again or answered.
+    expect(screen.getByTestId('photo-match').textContent).toContain('Approval waits until you keep or remove it.')
+  })
+
   it('a role that cannot change the product reads who can, and gets no buttons', () => {
     setup(single(match('mismatch')), { onEditDetails: undefined })
     const card = screen.getByTestId('photo-clash')

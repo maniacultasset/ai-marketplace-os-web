@@ -11,7 +11,7 @@ import { isStaleVersion } from '@/api/etag'
 import { startWork } from '@/api/work'
 import { useKeys } from '@/lib/query-keys'
 import { fetchProduct, keepPhoto, patchProduct, showEdited, type ProductDetail } from './api'
-import { openClashes, sameClash, type PhotoClash } from './photo-clash'
+import { sameClash, storedClashes, type PhotoClash } from './photo-clash'
 
 export type ClashAnswer = { kind: 'keep' } | { kind: 'colour'; colour: string }
 
@@ -25,7 +25,7 @@ type Send = <T>(step: () => Promise<T>) => Promise<T>
 export async function sendClashAnswer(productId: string, clash: PhotoClash, answer: ClashAnswer, { send, key }: { send: Send; key: string }): Promise<ProductDetail> {
   for (let again = false; ; again = true) {
     const now = await send(() => fetchProduct(productId))
-    if (!openClashes(now).some((c) => sameClash(c, clash))) return now
+    if (!storedClashes(now).some((c) => sameClash(c, clash))) return now
     try {
       if (answer.kind === 'colour') return await send(() => patchProduct(productId, { attributes: { color: answer.colour } }, now.etag))
       await send(() => keepPhoto(clash.imageId, key))

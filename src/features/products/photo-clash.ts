@@ -7,6 +7,9 @@
  * Every other photo keeps its own note (@/features/analytics-images/images/photo-match): it holds back the
  * approval, never the writing. `unsure` never stops anything.
  *
+ * A check of a colour that the name gave, on a product whose name no longer gives it, asks nothing: the server
+ * checks the photo again with the next request for a listing, so that request must go out (`openClashes`).
+ *
  * The question is about the product when the photo may show another product, else about the colour. Keeping a
  * photo keeps it for both, so the product is asked about first and nobody keeps a wrong product by its colour.
  */
@@ -95,6 +98,15 @@ export function oneColourIn(text: string | null | undefined): Colour | null {
 }
 
 /**
+ * The colour the server takes from a name when there is no Colour answer. It reads word by word, so "navy/blue" is
+ * navy blue, and "multi" alone is no colour ("multi pocket").
+ */
+function colourOfName(title: string): Colour | null {
+  const words = fold(title).split(/[^\p{L}\p{N}]+/u)
+  return oneColourIn(words.filter((w, i) => w !== 'multi' || /^colou?r$/.test(words[i + 1] ?? '')).join(' '))
+}
+
+/**
  * The name and the Colour answer say different colours: seen before anything is saved, with no photo. Null when
  * either holds no colour, or more than one, and when they are of one kind ("Navy" and "Blue").
  */
@@ -136,16 +148,26 @@ export function askedPhotos(p: WithPhotos | null | undefined): Photo[] {
   return fronts.length ? fronts : all.filter((d) => d.slot === 'secondary' || d.slot === 'lifestyle')
 }
 
-type Asked = WithPhotos & Partial<Pick<Product, 'attributes' | 'parent_product_id'>> & { colourways?: readonly unknown[] }
+type Asked = WithPhotos & Partial<Pick<Product, 'attributes' | 'parent_product_id' | 'title'>> & { colourways?: readonly unknown[] }
+
+/** The Colour answer is the colour that was checked. */
+const isColourAnswer = (p: Asked, typed: string) => typeof p.attributes?.color === 'string' && fold(p.attributes.color) === fold(typed)
+
+/** The colour that was checked came from the name, and the name does not give it any more. In doubt, no. */
+function nameChangedSince(p: Asked, d: Photo, typed: string | null): boolean {
+  if (!typed || typeof p.title !== 'string' || d.colourway_id || p.colourways?.length || isColourAnswer(p, typed)) return false
+  // The server writes a colour from a name as its own word for it; any other text was typed.
+  const checked = oneColourIn(typed)
+  return checked !== null && fold(checked) === fold(typed) && colourOfName(p.title) !== checked
+}
 
 function clashOf(p: Asked, d: Photo, m: PhotoMatch): PhotoClash {
   const typed = m.colour?.trim() || null
   const seen = m.seen_colour?.trim() || null
   const low = (score: number | null | undefined) => typeof score === 'number' && score < MISMATCH_BELOW
   const about = typed && low(m.colour_match) && !low(m.product_match) && !(seen && fold(seen) === fold(typed)) ? 'colour' : 'product'
-  const saved = p.attributes?.color
   // A colour that came from the name, or from one of several colours, is not changed by the Colour answer.
-  const own = typeof saved === 'string' && !!typed && fold(saved) === fold(typed) && !p.colourways?.length && !p.parent_product_id
+  const own = !!typed && isColourAnswer(p, typed) && !p.colourways?.length && !p.parent_product_id
   const colour = oneColourIn(seen)
   return {
     imageId: d.image_id,
@@ -163,13 +185,18 @@ function clashOf(p: Asked, d: Photo, m: PhotoMatch): PhotoClash {
   }
 }
 
+const clashesOf = (p: Asked, counts: (d: Photo, m: PhotoMatch) => boolean): PhotoClash[] =>
+  askedPhotos(p).flatMap((d) => (d.photo_match?.status === 'mismatch' && !d.photo_match.kept && counts(d, d.photo_match) ? [clashOf(p, d, d.photo_match)] : []))
+
 /** Every question that holds back the writing, in the order of the photos. */
-export function openClashes(p: Asked | null | undefined): PhotoClash[] {
-  if (!p) return []
-  return askedPhotos(p).flatMap((d) => (d.photo_match?.status === 'mismatch' && !d.photo_match.kept ? [clashOf(p, d, d.photo_match)] : []))
-}
+export const openClashes = (p: Asked | null | undefined): PhotoClash[] => (p ? clashesOf(p, (d, m) => !nameChangedSince(p, d, m.colour?.trim() || null)) : [])
 
 export const openClash = (p: Asked | null | undefined): PhotoClash | null => openClashes(p)[0] ?? null
+
+/** Also the ones about a name that was changed since: the server refuses on them while it could not check again. */
+export const storedClashes = (p: Asked | null | undefined): PhotoClash[] => (p ? clashesOf(p, () => true) : [])
+
+export const storedClash = (p: Asked | null | undefined): PhotoClash | null => storedClashes(p)[0] ?? null
 
 /** Still the question that was shown: the same photo, checked against the same words. */
 export const sameClash = (a: PhotoClash, b: PhotoClash) =>
