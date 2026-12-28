@@ -219,6 +219,21 @@ export function linesSummary(lines: readonly ListingLine[], more: boolean): stri
   return `${more ? `In the newest ${lines.length} loaded: ` : ''}${counts.join(' · ')}`
 }
 
+/**
+ * The alert behind a listing's reason: the open one with the same words, else of the same kind (the
+ * words can move on between two reads), else the newest.
+ */
+export function alertOfReason(alerts: readonly MonitoringAlert[], answer: MonitoringListing['answer']): MonitoringAlert | undefined {
+  const open = answer?.answer === 'needs_you' ? alerts.filter((a) => a.status === 'open') : []
+  return open.find((a) => a.message === answer?.reason) ?? open.find((a) => a.kind && a.kind === answer?.kind) ?? alerts[0]
+}
+
+/** Why no open alert is not an all-clear for one listing whose line is not here. */
+export function stateNotHere(c: { failed: boolean; more: boolean }): string {
+  const why = c.failed ? 'This listing did not load just now' : c.more ? 'This listing is not among the newest ones loaded here' : 'This listing is not in the list of the ones a marketplace has confirmed live'
+  return `${why}, so Kuinn can’t say here how it is now.`
+}
+
 /** Why an empty alert list is not an all-clear; null when every listing was read and is good. */
 export function notAllClear(c: { failed: boolean; more: boolean; lines: readonly ListingLine[] }): string | null {
   const has = (s: LineState) => c.lines.some((l) => l.state === s)

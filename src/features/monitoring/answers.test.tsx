@@ -68,6 +68,7 @@ function Harness({ initial }: { initial: Search }) {
   return (
     <>
       <AlertsPage search={search} onSearch={(p) => setSearch((s) => ({ ...s, ...p }))} />
+      <button onClick={() => setSearch({ listing: 'd' })}>only d</button>
       <output data-testid="search">{JSON.stringify(search)}</output>
     </>
   )
@@ -127,7 +128,7 @@ describe('one line per live listing', () => {
     setup([line('a', good), line('b', unread), line('d', needs)], {}, { kind: 'price', state: 'all' })
     await shown()
     for (const id of ['a', 'b']) expect(screen.getByRole('link', { name: `Open listing: Kurta ${id}` }).getAttribute('href')).toBe(`/listings/${id}/live`)
-    // Not the live page, which can say "live" of a hidden listing; and no filter that could hide the alert.
+    // Its alert is here on Monitoring; and no filter that could hide it.
     expect(screen.getByRole('link', { name: 'See the problem: Kurta d' }).getAttribute('href')).toBe('/monitoring?listing=d')
     expect(screen.queryByRole('link', { name: 'Open listing: Kurta d' })).toBeNull()
   })
@@ -144,6 +145,33 @@ describe('one line per live listing', () => {
     expect((await shown())[0]).toContain('Needs you: Amazon is hiding this listing from search.')
     expect(await empty()).toContain('still needs you')
     expect(text()).not.toMatch(/Nothing needs a look|no open alert\./)
+  })
+
+  it('a problem that has no alert yet leads to its listing, which has the reason and the check', async () => {
+    setup([line('d', needs)], {}, { listing: 'd' })
+    await empty()
+    expect(screen.getByRole('link', { name: 'Open listing: Kurta d' }).getAttribute('href')).toBe('/listings/d/live')
+  })
+
+  it('only closed alerts under the problem: it still leads to its listing', async () => {
+    const closed = alert('a1', { listing_id: 'd', status: 'resolved', lifecycle: 'resolved', resolved_at: READ })
+    setup([line('d', needs)], { 'GET /monitoring/alerts': () => json(200, page([closed])) }, { listing: 'd', state: 'all' })
+    await screen.findByTestId('alert-row')
+    expect(screen.getByRole('link', { name: 'Open listing: Kurta d' })).toBeTruthy()
+  })
+
+  it.each([
+    ['it is on a later page', () => json(200, page([line('a', good)], 'c2'))],
+    ['it is on no page', () => json(200, page([line('a', good)]))],
+    ['the listings could not be read', () => envelope(400, 'BAD_REQUEST')],
+  ])('one listing whose state is not here says so (%s), and leads to it', async (_name, lines) => {
+    setup(lines, {}, { listing: 'd' })
+    const said = await empty()
+    expect(said).toContain('No open alerts')
+    expect(said).toContain('can’t say here how it is now')
+    expect(said).not.toContain('This listing has no open alert.')
+    expect(within(screen.getByTestId('alerts-empty')).getByRole('link', { name: 'Open listing' }).getAttribute('href')).toBe('/listings/d/live')
+    expect(text()).not.toMatch(/Nothing needs a look|keeps reading/)
   })
 
   it('never says "no problems" while an alert on that listing is open', async () => {
@@ -234,6 +262,67 @@ describe('one line per live listing', () => {
     expect(await shown()).toEqual([expect.stringContaining('Kurta a')])
     expect(await empty()).toContain('This listing has no open alert.')
     expect(text()).not.toContain('Nothing needs a look')
+  })
+})
+
+describe('with room for two panes, the alert behind the reason opens first', () => {
+  const reason = needs.reason!
+  const score = alert('a1', { listing_id: 'd', kind: 'score', severity: 'warning', message: 'This listing’s health score dropped.' })
+  const hiddenOld = alert('a2', { listing_id: 'd', message: 'An older text' })
+  const hiddenNow = alert('a3', { listing_id: 'd', message: reason })
+  const wide = (rows: Schema<'MonitoringAlertOut'>[], routes: Record<string, Handler | Handler[]> = {}, search: Search = { listing: 'd' }, answer: Answer | null = needs, gate?: Promise<void>) => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
+    return setup(
+      async () => {
+        await gate
+        return json(200, page([line('d', answer)]))
+      },
+      {
+        'GET /monitoring/alerts': () => json(200, page(rows)),
+        ...Object.fromEntries(rows.map((a) => [`GET /monitoring/alerts/${a.id}`, () => json(200, a)])),
+        ...routes,
+      },
+      search,
+    )
+  }
+  const open = async () => (await screen.findByTestId('alert-detail')).textContent
+
+  it('by the same words, not the newest', async () => {
+    wide([score, hiddenOld, hiddenNow])
+    expect(await open()).toContain(reason)
+    expect(screen.getByTestId('search').textContent).toBe('{"listing":"d"}')
+  })
+
+  it('by the kind when the words moved on', async () => {
+    wide([score, hiddenOld])
+    expect(await open()).toContain('An older text')
+  })
+
+  it.each([
+    ['nothing matches', [score], needs],
+    ['the line needs nothing', [score, hiddenNow], good],
+  ] as const)('the newest when %s', async (_name, rows, answer) => {
+    wide([...rows], {}, { listing: 'd' }, answer)
+    expect(await open()).toContain('health score dropped')
+  })
+
+  it('also when the alerts land before the lines: no other alert opens meanwhile', async () => {
+    let release!: () => void
+    const { calls } = wide([score, hiddenNow], {}, { listing: 'd' }, needs, new Promise<void>((r) => (release = r)))
+    await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByTestId('alert-detail')).toBeNull()
+    release()
+    expect(await open()).toContain(reason)
+    expect(asked(calls, '/monitoring/alerts/a1')).toBe(0)
+  })
+
+  it('also from the full list, where another alert of that listing was open', async () => {
+    const { user } = wide([score, hiddenNow], {}, {})
+    expect(await open()).toContain('health score dropped')
+    // What "See the problem" does.
+    await user.click(screen.getByRole('button', { name: 'only d' }))
+    await waitFor(async () => expect(await open()).toContain(reason))
   })
 })
 

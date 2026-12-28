@@ -5,7 +5,7 @@
  * Then the alerts monitoring raised on live listings, newest first as the server sends them, paged
  * with its cursor; an open/all filter and one by kind of problem; each alert's lifecycle (open, seen, resolved) in
  * words; the chosen alert's detail with Mark as seen. With room for two panes and no alert chosen,
- * the first one shows, without a new URL. With no Amazon account, or one to connect again, the page
+ * the first one shows (on one listing, the one behind its line's reason), without a new URL. With no Amazon account, or one to connect again, the page
  * says that Kuinn is not reading the listings, and who can connect it. Behind GET /tenants/me
  * `capabilities.monitoring_enabled`; a 501 hides the list. A backend without the listing answers and
  * the kinds yet shows the alerts alone, with no kind filter.
@@ -38,7 +38,7 @@ import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
 import { ListingLines } from './listing-lines'
-import { ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
 
 function LifecycleChip({ lifecycle }: { lifecycle: string }) {
   const m = lifecycleMeta(lifecycle)
@@ -246,9 +246,10 @@ function AmazonConnection({ watch, hasAlerts, sayNone }: { watch: AmazonWatch; h
 /**
  * No alert to list: what that means depends on whether Kuinn is reading the listings at all, and on
  * what it last read. `doubt`: why this is no all-clear (null when it is one). `told`: a notice at the
- * top of the page already says that the account is not connected.
+ * top of the page already says that the account is not connected. `listing`: the one listing the page is
+ * on, when its line is not here.
  */
-function NoAlerts({ watch, state, doubt, told }: { watch: AmazonWatch; state: 'open' | 'all'; doubt: string | null; told: boolean }) {
+function NoAlerts({ watch, state, doubt, told, listing }: { watch: AmazonWatch; state: 'open' | 'all'; doubt: string | null; told: boolean; listing?: string }) {
   const canConnect = useCan()('marketplace:connect')
   if (watch.state === 'none' && !told)
     return canConnect ? (
@@ -277,7 +278,23 @@ function NoAlerts({ watch, state, doubt, told }: { watch: AmazonWatch; state: 'o
         }
       />
     )
-  if (state === 'open' && doubt) return <EmptyState icon="bell" title={none} description={doubt} />
+  if (doubt && (state === 'open' || listing))
+    return (
+      <EmptyState
+        icon="bell"
+        title={none}
+        description={doubt}
+        actions={
+          listing ? (
+            <Button asChild variant="outline" size="sm">
+              <Link to="/listings/$listingId/live" params={{ listingId: listing }}>
+                Open listing
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
+    )
   return (
     <EmptyState
       icon="check"
@@ -319,9 +336,13 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   // From 1024px (the two panes below) a URL with no alert shows the first one, kept while it is still in
   // the list, so a newer alert never swaps the one being read. It is not written to the URL.
   const twoPanes = useMediaQuery('(min-width: 1024px)')
-  const [first, setFirst] = useState<string | null>(null)
-  const firstNow = list.rows.some((a) => a.id === first) ? first : (list.rows[0]?.id ?? null)
-  if (firstNow !== first) setFirst(firstNow)
+  // On one listing it is the alert behind the reason on its line, so it waits for that line.
+  const [first, setFirst] = useState<{ id: string; listing: string | undefined } | null>(null)
+  const kept = first && first.listing === search.listing && list.rows.some((a) => a.id === first.id) ? first.id : null
+  const lineReady = !search.listing || (!listings.isPending && !list.isPlaceholderData)
+  const answer = search.listing ? listings.rows.find((r) => r.listing_id === search.listing)?.answer : null
+  const firstNow = kept ?? (lineReady ? alertOfReason(list.rows, answer)?.id : null) ?? null
+  if (firstNow && !kept) setFirst({ id: firstNow, listing: search.listing })
   const shown = search.alert ?? (twoPanes ? firstNow : null)
 
   if (profile.isPending)
@@ -357,10 +378,12 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const doubt = listings.absent
     ? null
     : search.listing
-      ? // A problem can be known before its alert is raised.
-        lines.some((r) => listingLine(r).state === 'needs')
-        ? 'The listing above still needs you.'
-        : 'This listing has no open alert.'
+      ? !onTop
+        ? stateNotHere({ failed: !!listings.error, more: !!listings.hasNextPage })
+        : // A problem can be known before its alert is raised.
+          lines.some((r) => listingLine(r).state === 'needs')
+          ? 'The listing above still needs you.'
+          : 'This listing has no open alert.'
       : notAllClear({ failed: !!listings.error, more: !!listings.hasNextPage, lines: lines.map(listingLine) })
   // The rows of the filter before are no answer to this one.
   const loading = list.isPending || (!hasAlerts && (list.isPlaceholderData || (!list.error && (watch.state === 'reading' || listings.isPending))))
@@ -371,7 +394,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
         // One pane at a time below 1024px: an open alert takes the screen.
         <div className={cn('flex-col gap-4 not-empty:mb-6', search.alert ? 'hidden lg:flex' : 'flex')}>
           {onTop ? <AmazonConnection watch={watch} hasAlerts={hasAlerts} sayNone /> : null}
-          <ListingLines list={listings} only={search.listing} />
+          <ListingLines list={listings} only={search.listing} alertHere={loading || list.rows.some((a) => a.status === 'open')} />
         </div>
       )}
       {off ? (
@@ -429,7 +452,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
                     }
                   />
                 ) : (
-                  <NoAlerts watch={watch} state={state} doubt={doubt} told={onTop} />
+                  <NoAlerts watch={watch} state={state} doubt={doubt} told={onTop} listing={onTop ? undefined : search.listing} />
                 )}
               </LaCard>
             )}
@@ -440,7 +463,9 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
             ) : null}
           </section>
           <aside className={cn('min-w-0', STICKY_ASIDE)} aria-label="Alert detail">
-            {shown ? (
+            {!shown && twoPanes && !lineReady && list.rows.length ? (
+              <Skeleton className="h-64 rounded-card" />
+            ) : shown ? (
               <div className="flex flex-col gap-2">
                 <Button variant="ghost" size="sm" className="self-start lg:hidden" onClick={() => onSearch({ alert: undefined })} data-testid="alert-back">
                   Back to the alerts

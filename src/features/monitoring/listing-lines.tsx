@@ -2,8 +2,9 @@
  * "Is my listing still live and free of problems?": one plain line per live listing on /monitoring
  * (V2 Week 2, T49), from GET /monitoring/listings. The server answers; `listingLine` words it. The
  * lines that need the seller come first among the loaded ones, and the page says when there are more.
- * A line that needs the seller leads to its alert (this page, on that listing alone): the listing's
- * live page can still say "live" there. Every other line leads to its listing.
+ * A line that needs the seller leads to its alert (this page, on that listing alone). Every other line
+ * leads to its listing. So does a problem with no alert yet: the listing's live page has the reason (the
+ * same answer, with GET /listings/{id}/status), the way to the marketplace and "Check status now".
  *
  * Nothing shows on a backend without the route. `only`: one listing's line (a link from the Inbox).
  */
@@ -28,8 +29,8 @@ const MARK: Record<LineState, { glyph: ChipStatus; tone: string }> = {
   good: { glyph: 'live', tone: 'text-success' },
 }
 
-/** `alone`: the page is already on this listing, with its alerts under the line. */
-function Line({ row, line, alone, linkRef }: { row: MonitoringListing; line: ListingLine; alone: boolean; linkRef?: Ref<HTMLAnchorElement> }) {
+/** `here`: the page is already on this listing, and the next step is under the line (its alert). */
+function Line({ row, line, alone, here, linkRef }: { row: MonitoringListing; line: ListingLine; alone: boolean; here: boolean; linkRef?: Ref<HTMLAnchorElement> }) {
   const title = row.product_title || 'Product with no title'
   const mark = MARK[line.state]
   const needs = line.state === 'needs'
@@ -46,13 +47,13 @@ function Line({ row, line, alone, linkRef }: { row: MonitoringListing; line: Lis
           <p className="text-caption text-ink-2">{line.meta}</p>
         </div>
       </div>
-      {!needs ? (
-        <Button asChild size="sm" variant="ghost">
+      {needs && alone && here ? null : !needs || alone ? (
+        <Button asChild size="sm" variant={needs ? 'secondary' : 'ghost'} className={cn(needs && 'max-sm:ml-5')}>
           <Link ref={linkRef} to="/listings/$listingId/live" params={{ listingId: row.listing_id }} aria-label={`Open listing: ${title}`}>
             Open listing
           </Link>
         </Button>
-      ) : alone ? null : (
+      ) : (
         <Button asChild size="sm" variant="secondary" className="max-sm:ml-5">
           <Link ref={linkRef} to="/monitoring" search={{ listing: row.listing_id }} aria-label={`See the problem: ${title}`}>
             See the problem
@@ -63,7 +64,8 @@ function Line({ row, line, alone, linkRef }: { row: MonitoringListing; line: Lis
   )
 }
 
-export function ListingLines({ list, only }: { list: MonitoringListings; only?: string }) {
+/** `alertHere`: with `only`, false once it is known that no open alert of the listing is under its line. */
+export function ListingLines({ list, only, alertHere = true }: { list: MonitoringListings; only?: string; alertHere?: boolean }) {
   const [all, setAll] = useState(false)
   // "Show more" goes away with its press: focus moves on to the first line it opened.
   const next = useRef<HTMLAnchorElement>(null)
@@ -72,7 +74,7 @@ export function ListingLines({ list, only }: { list: MonitoringListings; only?: 
   }, [all])
 
   const rows = only ? list.rows.filter((r) => r.listing_id === only) : list.rows
-  if (list.absent || (only && !rows.length)) return null
+  if (list.absent || (only && !rows.length && !list.error)) return null
   if (list.isPending) return <Skeleton className="h-32 rounded-card" data-testid="lines-loading" />
   if (list.error && !rows.length)
     return (
@@ -110,7 +112,7 @@ export function ListingLines({ list, only }: { list: MonitoringListings; only?: 
         ) : null}
         <ul className="mt-1 flex flex-col">
           {shown.map(({ row, line }, i) => (
-            <Line key={row.listing_id} row={row} line={line} alone={!!only} linkRef={i === FOLD ? next : undefined} />
+            <Line key={row.listing_id} row={row} line={line} alone={!!only} here={alertHere} linkRef={i === FOLD ? next : undefined} />
           ))}
         </ul>
         {more ? (

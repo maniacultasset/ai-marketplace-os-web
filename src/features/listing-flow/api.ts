@@ -35,7 +35,7 @@ const STATUS_POLL_MS = 30_000
 /**
  * The status alias. It is the only read that polls, and it carries neither the marketplace's ID nor
  * the submissions: when it moves away from `shown` (the listing on the page) or from its own last
- * answer, everything read of the listing is read again, once per move.
+ * answer, everything read of the listing is read again, with the issues, once per move.
  */
 export function useListingStatus(listingId: string, opts: { poll?: boolean; shown?: Pick<Listing, 'status' | 'marketplace_state'> } = {}) {
   const keys = useKeys()
@@ -61,7 +61,10 @@ export function useListingStatus(listingId: string, opts: { poll?: boolean; show
     if (!now) return
     const before = seen.current ?? shown
     seen.current = now
-    if (before && before !== now) void qc.invalidateQueries({ queryKey: keys.listings.detail(listingId) })
+    if (before && before !== now) {
+      void qc.invalidateQueries({ queryKey: keys.listings.detail(listingId) })
+      void qc.invalidateQueries({ queryKey: keys.issues.all() })
+    }
   }, [now, shown, qc, keys, listingId])
   return q
 }
