@@ -26,7 +26,7 @@ import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerT
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import { useInboxGroups } from '@/features/inbox-groups/api'
+import { useGroupNames, useInboxGroups } from '@/features/inbox-groups/api'
 import { GroupCard } from '@/features/inbox-groups/group-card'
 import { groupItemKey, groupKind, memberIndex, orderGroups, singleItem, type GroupMember, type InboxGroup } from '@/features/inbox-groups/model'
 import { useHomeSummary, useListingProductIds, useProductsById } from './api'
@@ -142,24 +142,29 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
   // listing, but never while the groups load or show: a listing read makes the server check it again.
   const issueProducts = useListingProductIds(groupsOn ? [] : items.map((i) => (i.kind === 'issue' && !i.issue.product_id ? i.issue.listing_id : null)))
   const productOf = (i: InboxItem) => (i.kind === 'task' ? i.task.product_id : (i.issue.product_id ?? issueProducts.map.get(i.issue.listing_id)))
+  // When a groups read fails after a good one, the rows keep the names the good one gave.
+  const names = useGroupNames(openShown && !groupsOn)
   // The groups bring each row's SKU and title: only the open item, the next one (its photo is there
   // when the seller gets to it) and a row without a SKU still need their product. While the groups
   // load the rows are not shown, so only a linked item is read.
-  const openAt = items.findIndex((i) => itemKey(i) === (grouped ? selectedKey : search.item))
+  const rowsNamed = !!grouped || names.size > 0
+  const openAt = items.findIndex((i) => itemKey(i) === (rowsNamed ? selectedKey : search.item))
   const openItem = items[openAt]
-  const nextItem = grouped && openItem ? nextOpenItem(items, openAt, outcomes) : undefined
+  const nextItem = rowsNamed && openItem ? nextOpenItem(items, openAt, outcomes) : undefined
   const singles = (grouped?.rows ?? []).filter((r) => r.kind === 'item')
-  const needed = groupsOn ? [openItem, nextItem, ...singles.filter((r) => !r.product).map((r) => r.item)].filter((i) => !!i) : items
+  const unnamed = grouped ? singles.filter((r) => !r.product).map((r) => r.item) : groupsOn ? [] : items.filter((i) => !names.has(productOf(i) ?? ''))
+  const needed = groupsOn || rowsNamed ? [openItem, nextItem, ...unnamed].filter((i) => !!i) : items
   const products = useProductsById(needed.map(productOf))
-  // The open item's name while its product is read: the group already said it.
-  const named = new Map(products.map)
+  // A row's name while its product is not read: the group already said it.
+  const named = new Map([...names, ...products.map])
   for (const { item, product } of singles) {
     const id = productOf(item)
     if (id && product && !named.has(id)) named.set(id, product)
   }
   // A card paints once, title and meta together: its product (SKU) is part of the meta. Grouped,
-  // the SKU comes with the group, so only the groups read holds the list.
-  const pending = groupsOn ? groupsRead.isPending : listsPending || issueProducts.pending || products.pending
+  // the SKU comes with the group, so only the groups read holds the list. Nor does a product hold it
+  // when the groups fail later: the rows were on screen, and one without a name gets it when read.
+  const pending = groupsOn ? groupsRead.isPending : listsPending || (!rowsNamed && (issueProducts.pending || products.pending))
   const filteredStatus = (view === 'questions' && statuses.task !== 'open') || (view === 'issues' && statuses.issue !== 'open')
 
   return (
@@ -275,7 +280,7 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
                   item={it}
                   selected={itemKey(it) === selectedKey}
                   search={search}
-                  product={productOf(it) ? products.map.get(productOf(it)!) : undefined}
+                  product={productOf(it) ? named.get(productOf(it)!) : undefined}
                   linked={openIssues.rows}
                   answered={it.kind === 'task' && outcomes[it.task.id] ? outcomes[it.task.id]!.kind : undefined}
                 />

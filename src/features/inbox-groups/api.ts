@@ -39,12 +39,14 @@ import {
   normalizeGroups,
   type AnswerScalar,
   type GroupAnswerOut,
+  type InboxGroups,
   type RedraftOutcome,
   type RedraftResult,
   type RedraftSection,
 } from './model'
 
-export const inboxGroupsKey = (keys: ReturnType<typeof useKeys>, view: InboxView) => [...keys.tasks.all(), 'inbox-groups', view] as const
+const allGroupsKey = (keys: ReturnType<typeof useKeys>) => [...keys.tasks.all(), 'inbox-groups'] as const
+export const inboxGroupsKey = (keys: ReturnType<typeof useKeys>, view: InboxView) => [...allGroupsKey(keys), view] as const
 
 export function useInboxGroups(view: InboxView, opts: { enabled?: boolean } = {}) {
   const keys = useKeys()
@@ -58,6 +60,21 @@ export function useInboxGroups(view: InboxView, opts: { enabled?: boolean } = {}
     placeholderData: keepPreviousData,
     staleTime: 10_000,
   })
+}
+
+/**
+ * SKU and title by product id, from the last good groups reads of this brand (any tab), for the
+ * ungrouped list that shows when a groups read fails. Names only: what is open, and its status,
+ * comes from the lists. Empty while `enabled` is false.
+ */
+export function useGroupNames(enabled: boolean): ReadonlyMap<string, { sku: string; title: string }> {
+  const keys = useKeys()
+  const qc = useQueryClient()
+  const names = new Map<string, { sku: string; title: string }>()
+  if (!enabled) return names
+  for (const [, read] of qc.getQueriesData<InboxGroups>({ queryKey: allGroupsKey(keys) }))
+    for (const m of read?.groups.flatMap((g) => g.members) ?? []) if (m.product_id && m.sku) names.set(m.product_id, { sku: m.sku, title: m.title ?? '' })
+  return names
 }
 
 export type GroupAnswerVars = { group: string; taskIds: readonly string[]; value: AnswerScalar }

@@ -1,7 +1,8 @@
 /**
  * What the Inbox reads per row. The groups bring each row's SKU and title, so while they load, and
  * once they show, the list reads no listing and only the products the screen needs: the open item, the next
- * one, and a row the groups gave no SKU for. The ungrouped list keeps its row reads.
+ * one, and a row the groups gave no SKU for. The ungrouped list keeps its row reads, except for the
+ * names a good groups read gave before one failed.
  */
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -73,6 +74,24 @@ const taskGroup = (i: number, sku: string | null) => ({
   members: [{ task_id: `t${i}`, product_id: `pt${i}`, sku, title: `Kurta ${i}`, listing_ids: [`lt${i}`], has_value: false, at: AT }],
   members_more: false,
 })
+/** Every listed issue in one group: no row of its own while the groups show. */
+const issueGroup = () => ({
+  key: 'g-issues',
+  item_kind: 'issue',
+  scope: 'per_item',
+  count: ROWS,
+  products: ROWS,
+  listings: ROWS,
+  blocking: true,
+  at: AT,
+  error_code: 'MISSING_REQUIRED_FIELD',
+  marketplace: 'amazon',
+  severity: 'error',
+  categories: [],
+  sample_issue: issue(0),
+  members: Array.from({ length: ROWS }, (_, i) => ({ issue_id: `i${i}`, product_id: `pi${i}`, sku: `SKU-I${i}`, title: `Shirt ${i}`, listing_ids: [`l${i}`], has_value: false, at: AT })),
+  members_more: false,
+})
 
 const server = {
   calls: [] as string[],
@@ -80,8 +99,16 @@ const server = {
   groupsOn: true,
   groupsFail: false,
   noSku: null as number | null,
+  /** The groups hold every row of the lists, not only the first four questions. */
+  groupsHoldAll: false,
+  /** Product reads that do not answer, or are refused. */
+  products: 'ok' as 'ok' | 'wait' | 'refused',
   /** An older backend: no product on the issue. */
   issueHasProduct: true,
+}
+const groups = () => {
+  const questions = Array.from({ length: server.groupsHoldAll ? ROWS : 4 }, (_, i) => taskGroup(i, server.noSku === i ? null : `SKU-${i}`))
+  return server.groupsHoldAll ? [...questions, issueGroup()] : questions
 }
 const page = { next_cursor: null, has_more: false, limit: 50 }
 vi.mock('@/api/client', () => ({
@@ -100,11 +127,13 @@ vi.mock('@/api/client', () => ({
               ? reject(new Error('no groups'))
               : resolve({
                   data: server.groupsOn
-                    ? { enabled: true, as_of: AT, view: 'all', total_items: 4, groups: [0, 1, 2, 3].map((i) => taskGroup(i, server.noSku === i ? null : `SKU-${i}`)), more: false }
+                    ? { enabled: true, as_of: AT, view: 'all', total_items: 4, groups: groups(), more: false }
                     : { enabled: false, as_of: AT, view: 'all', total_items: 0, groups: [], more: false },
                   response: new Response(),
                 })
         })
+      if (path === '/products/{product_id}' && server.products === 'wait') return new Promise(() => {})
+      if (path === '/products/{product_id}' && server.products === 'refused') return Promise.reject(new Error('busy'))
       if (path === '/products/{product_id}') return ok(JSON.stringify({ id, sku: `READ-${id}`, title: 'Kurta', image_details: [], images: [], attributes: {} }))
       if (path === '/listings/{listing_id}') return ok({ id, product_id: `p-of-${id}` })
       throw new Error(`unexpected GET ${path}`)
@@ -119,7 +148,7 @@ const { InboxPage } = await import('./inbox-page')
 let qc: QueryClient
 beforeEach(() => {
   qc = createQueryClient()
-  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, noSku: null, issueHasProduct: true })
+  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
 })
 afterEach(() => {
   cleanup()
@@ -129,12 +158,12 @@ afterEach(() => {
 const products = () => server.calls.filter((c) => c.startsWith('/products/')).map((c) => c.split(' ')[1])
 const listings = () => server.calls.filter((c) => c.startsWith('/listings/')).map((c) => c.split(' ')[1])
 const settle = () => act(() => new Promise((r) => setTimeout(r, 20)))
-const open = (search = {}) =>
-  render(
-    <QueryClientProvider client={qc}>
-      <InboxPage search={search} onSearch={() => {}} />
-    </QueryClientProvider>,
-  )
+const inbox = (search = {}) => (
+  <QueryClientProvider client={qc}>
+    <InboxPage search={search} onSearch={() => {}} />
+  </QueryClientProvider>
+)
+const open = (search = {}) => render(inbox(search))
 /** The lists have answered; the groups have not. */
 async function untilListsAnswered() {
   await waitFor(() => expect(server.calls.filter((c) => c === '/tasks' || c === '/issues')).toHaveLength(2))
@@ -189,6 +218,55 @@ describe('the Inbox reads per row', () => {
     await waitFor(() => expect(screen.getAllByTestId('inbox-item')).toHaveLength(ROWS * 2))
     expect(products()).toHaveLength(25)
     expect(listings()).toEqual([])
+  })
+
+  /** The groups have shown; then a re-read of them fails, while the product reads are `products`. */
+  async function groupsFailLater(products: typeof server.products) {
+    open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    Object.assign(server, { groupsFail: true, products, calls: [] })
+    await act(async () => void qc.invalidateQueries({ queryKey: ['t', 'tn', 'tasks', 'inbox-groups'] }))
+    await groupsAnswer()
+  }
+  const texts = () => screen.queryAllByTestId('inbox-item').map((el) => el.textContent)
+
+  it.each(['wait', 'refused'] as const)('groups fail after a good read, product reads %s: every row stays with its SKU', async (how) => {
+    server.groupsHoldAll = true
+    await groupsFailLater(how)
+    expect(texts()).toHaveLength(ROWS * 2)
+    // The first two questions had their product read before: that name wins.
+    const skus = texts().map((t) => /(?:SKU|READ)-\w+/.exec(t!)?.[0])
+    const named = Array.from({ length: ROWS }, (_, i) => [i < 2 ? `READ-pt${i}` : `SKU-${i}`, `SKU-I${i}`]).flat()
+    expect([...skus].sort()).toEqual([...named].sort())
+    // The open item and the next one only.
+    expect(products().length).toBeLessThanOrEqual(2)
+    expect(listings()).toEqual([])
+    // Their products are read for the detail; until then they have the name too.
+    expect(detail!.products.map.get('pi0')).toMatchObject({ sku: 'SKU-I0' })
+  })
+
+  it('groups fail after a good read that named only some rows: the others are read, and no row waits for them', async () => {
+    await groupsFailLater('wait')
+    expect(texts()).toHaveLength(ROWS * 2)
+    expect(texts().filter((t) => /(SKU|READ)-/.test(t!))).toHaveLength(4)
+    // The rows without a name, up to the limit of 25 reads.
+    expect(products()).toContain('pt7')
+    expect(products()).not.toContain('pt3')
+  })
+
+  it('groups fail on another tab: the names of the last good read still serve', async () => {
+    server.groupsHoldAll = true
+    const { rerender } = open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    Object.assign(server, { groupsFail: true, products: 'refused', calls: [] })
+    rerender(inbox({ view: 'issues' }))
+    await settle()
+    await groupsAnswer()
+    expect(texts()).toHaveLength(ROWS)
+    expect(texts().every((t) => t!.includes('SKU-I'))).toBe(true)
+    expect(products().length).toBeLessThanOrEqual(2)
   })
 
   it('an issue without a product is still found through its listing', async () => {
