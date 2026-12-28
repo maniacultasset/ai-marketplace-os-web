@@ -134,6 +134,10 @@ export const isInvalidCursor = (e: unknown) =>
   e.status === 422 &&
   e.details.some((d) => d.loc[0] === 'query' && d.loc[1] === 'cursor')
 
+/** Asking for a listing was refused: the front photo and the typed details do not agree (@/features/products/photo-clash). */
+export const PHOTO_CLASH_TEXT = 'Your photo and your details do not match. Answer the question on the photo first.'
+export const isPhotoClash = (e: unknown) => isApiError(e) && e.status === 409 && e.type === 'IMAGE_NON_COMPLIANT'
+
 /** Human sentence for a toast / error state. Branches on type/status only. */
 export function describeError(e: unknown): string {
   if (!isApiError(e)) return 'Something went wrong. Reload the page and try again.'
@@ -154,6 +158,7 @@ export function describeError(e: unknown): string {
     case 409:
       if (err.type === 'STALE_VERSION') return 'Someone saved a newer version. Review the latest and try again.'
       if (err.type === 'IDEMPOTENCY_KEY_REUSED') return 'This request was already sent with different details. Try again.'
+      if (isPhotoClash(err)) return PHOTO_CLASH_TEXT
       return 'This conflicts with the current state. Refresh and try again.'
     case 413:
       return 'File or draft too large.'
