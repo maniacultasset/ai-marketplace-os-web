@@ -33,7 +33,17 @@ vi.mock('@/components/app/page-header', () => ({
   ),
 }))
 
+const flags = vi.hoisted(() => ({ loaded: false }))
+vi.mock('@/features/assist/flags', async (orig) => {
+  flags.loaded = true
+  return orig<object>()
+})
+
 const { KeywordsPage } = await import('./keywords-page')
+
+it('does not bring in the assist switches: the page needs one category name only', () => {
+  expect(flags.loaded).toBe(false)
+})
 
 const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as const }]
 const me = (role = 'owner') => ({ user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role, memberships, is_platform_admin: false })
