@@ -34,7 +34,7 @@ describe('the answers on the last screen', () => {
       ['Type', 'Jeans, Men', 'what'],
       ['Look', 'Blue, Cargo, Mid', 'what'],
       ['SKU', 'BAG-JEA-0001', 'what'],
-      ['Price', '₹1,799 (MRP ₹2,499)', 'price'],
+      ['Price', '₹1,799 (MRP\u00a0₹2,499)', 'price'],
       ['Label', 'Denim, 100% Cotton, Machine wash cold, Warm iron', 'label'],
       ['Sizes', 'One size', 'sizes'],
       ['Size chart', '2 sizes: M and L', 'sizes'],
