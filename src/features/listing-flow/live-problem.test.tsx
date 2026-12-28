@@ -64,9 +64,11 @@ interface Setup {
   state?: 'live' | 'processing' | 'removed' | 'inactive' | 'partially_live'
   confirmed?: boolean
   monitoring?: boolean
+  /** Kuinn's own status. */
+  status?: 'published' | 'blocked'
 }
-function setup({ issues = [], failed = false, answer, state = 'live', confirmed = true, monitoring = true }: Setup = {}) {
-  const market = { state, issues, failed, slow: 0 }
+function setup({ issues = [], failed = false, answer, state = 'live', confirmed = true, monitoring = true, status = 'published' }: Setup = {}) {
+  const market = { state, issues, failed, slow: 0, statusFails: false }
   const onAmazon = () => market.state !== 'processing'
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const { calls } = installFetch({
@@ -76,13 +78,13 @@ function setup({ issues = [], failed = false, answer, state = 'live', confirmed 
       json(
         200,
         {
-          id: 'l1', product_id: 'p1', marketplace: 'amazon', status: 'published', status_reason: null, marketplace_state: market.state,
+          id: 'l1', product_id: 'p1', marketplace: 'amazon', status, status_reason: null, marketplace_state: market.state,
           external_id: onAmazon() ? 'B0C9X12345' : null, live_url: onAmazon() ? 'https://www.amazon.in/dp/B0C9X12345' : null,
           current_version_id: 'v1', approved_version_id: 'v1', validation: null, content: null, created_at: AT, updated_at: AT, status_changed_at: AT,
         },
         { ETag: 'W/"1"' },
       ),
-    'GET /listings/l1/status': () => json(200, { listing_id: 'l1', status: 'published', status_reason: null, marketplace_state: market.state, status_changed_at: AT, ...(answer === undefined ? {} : { answer }) }),
+    'GET /listings/l1/status': () => market.statusFails ? envelope(400, 'BAD_REQUEST') : json(200, { listing_id: 'l1', status, status_reason: null, marketplace_state: market.state, status_changed_at: AT, ...(answer === undefined ? {} : { answer }) }),
     'GET /listings/l1/submissions': () =>
       json(200, page([{ id: 's1', attempt: 1, created_at: AT, sent_at: AT, outcome: onAmazon() && confirmed ? 'live' : 'accepted', resolved_at: onAmazon() && confirmed ? AT : null, operation: 'create', listing_version_id: 'v1', requested_by_user_id: 'u1', items: [{ listing_item_id: 'i1', marketplace_state: market.state, seller_sku: 'K1' }] }])),
     'GET /listings/l1/history': () => json(200, page([])),
@@ -308,12 +310,75 @@ describe('Live page: the status answer', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     expectNotGreen()
   })
+})
 
-  it('a listing Amazon reports removed gets the reason too when no alert has it yet', async () => {
-    setup({ state: 'removed', answer: { answer: 'needs_you', kind: 'gone', reason: GONE, last_read_at: AT } })
+describe('Live page: Kuinn still has it as removed or not on sale, and Amazon said something newer', () => {
+  const good: Answer = { answer: 'good', last_read_at: AT }
+
+  it.each([
+    ['removed', 'blocked'],
+    ['inactive', 'blocked'],
+    ['inactive', 'published'],
+  ] as const)('on sale again (%s, %s): says so with the time, and never that it is not live', async (state, status) => {
+    setup({ state, status, answer: good })
+    await at('back')
+    expect((await titled()).textContent).toBe('Kurta set could be bought on Amazon at the last read')
+    expect(hero().textContent).toContain('Last read 24 Dec, 09:30.')
+    expect(hero().textContent?.includes('In Kuinn this listing is still stopped.')).toBe(status === 'blocked')
+    expect((await screen.findByTestId('proof-state')).textContent).toBe('Could be bought at the last read')
+    expect(text()).not.toMatch(/is not live|cannot be bought|Amazon reports: |0 of 1|1 of 1/)
+    expect(screen.getByTestId('view-live')).toBeTruthy()
+    expectNotGreen()
+  })
+
+  it('a later status read that fails does not turn it back to "not live"', async () => {
+    const { market } = setup({ state: 'removed', status: 'blocked', answer: good })
+    await at('back')
+    market.statusFails = true
+    await act(() => queryClient.invalidateQueries())
+    await screen.findByText(/last known state/)
+    await at('back')
+    expect(text()).not.toMatch(/is not live/)
+  })
+
+  it.each(['removed', 'inactive'] as const)('found again but not on sale (%s): the reason and its alert, not "removed"', async (state) => {
+    setup({ state, status: 'blocked', issues: [noSale({ kind: 'not_for_sale', message: 'At the last check, this listing was out of stock on Amazon.' })] })
+    await at('not-buyable')
+    expect((await titled()).textContent).toBe('Kurta set cannot be bought on Amazon')
+    expect(hero().textContent).toContain('out of stock on Amazon')
+    expect(text()).not.toMatch(/Amazon reports: /)
+    expect(screen.getByTestId('live-see-issue')).toBeTruthy()
+    expectNotGreen()
+  })
+
+  it.each(['removed', 'inactive'] as const)('not found, with its alert open (%s)', async (state) => {
+    setup({ state, status: 'blocked', issues: [noSale({ kind: 'gone', message: GONE })], answer: good })
+    await at('gone')
+    expect(hero().textContent).toContain(GONE)
+    expect(screen.getByTestId('live-see-issue')).toBeTruthy()
+  })
+
+  it('hidden from search', async () => {
+    setup({ state: 'removed', status: 'blocked', answer: { answer: 'needs_you', kind: 'hidden', reason: HIDDEN, last_read_at: AT } })
+    await at('hidden')
+    expect(hero().textContent).toContain(HIDDEN)
+    expect(text()).not.toMatch(/Amazon reports: /)
+  })
+
+  it('an old read: Kuinn cannot say, instead of "not live"', async () => {
+    setup({ state: 'removed', status: 'blocked', answer: { answer: 'not_read_since', last_read_at: AT } })
+    await at('gone')
+    expect((await titled()).textContent).toBe('Kurta set needs a check on Amazon')
+    expect(hero().textContent).toContain('Kuinn can’t say how it is now.')
+    expectNotGreen()
+  })
+
+  it.each([
+    ['no answer', { answer: null }],
+    ['a backend without answers', {}],
+  ] as [string, Setup][])('%s: what Kuinn stored stays', async (_name, over) => {
+    setup({ state: 'removed', status: 'blocked', ...over })
     await at('problem')
-    await waitFor(() => expect(hero().textContent).toContain(GONE))
-    expect((await titled()).textContent).toBe('Kurta set is not live on Amazon')
   })
 })
 
@@ -337,6 +402,8 @@ describe('Live page: the server says why it is not on sale', () => {
       ['its alert, reported not on sale', { issues: [noSale({ kind: 'gone', message: reason })], state: 'inactive' }],
       ['the status answer, reported not on sale', { answer: answered('gone', reason), state: 'inactive' }],
       ['its alert, not confirmed', { issues: [noSale({ kind: 'gone', message: reason })], confirmed: false }],
+      ['its alert, reported removed', { issues: [noSale({ kind: 'gone', message: reason })], state: 'removed' }],
+      ['the status answer, reported removed', { answer: answered('gone', reason), state: 'removed' }],
       ['its alert, reported partly live', { issues: [noSale({ kind: 'gone', message: reason })], state: 'partially_live' }],
     ] as [string, Setup][])('from %s: never says it is there', async (_from, over) => {
       setup(over)

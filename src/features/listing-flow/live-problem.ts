@@ -41,6 +41,8 @@ export interface LiveView {
   doubt: 'issues' | 'unread' | null
   /** The words for an old read. */
   unread: string | null
+  /** When the last answered read showed it on sale; null when an open problem or an old read speaks against it. */
+  goodAt: string | null
 }
 
 const KIND_OF: Record<string, ProblemKind> = { hidden: 'hidden', not_for_sale: 'no-sale', gone: 'gone' }
@@ -84,7 +86,7 @@ export function liveView(c: {
       return p ? [{ issue, ...p }] : []
     })
     .sort((a, b) => a.rank - b.rank)
-  const none = { problem: null, more: 0, doubt: null, unread: null }
+  const none = { problem: null, more: 0, doubt: null, unread: null, goodAt: null }
   if (rows.length) {
     const { issue, kind, told } = rows[0]!
     return { ...none, problem: { kind, told, text: issue.message, at: issue.last_seen_at, issue }, more: rows.length - 1 }
@@ -95,8 +97,10 @@ export function liveView(c: {
     return { ...none, problem: { kind: KIND_OF[a.kind ?? ''] ?? 'other', told: isTold(a.kind), text: a.reason || 'Kuinn found a problem with this listing.', at: a.last_read_at ?? null, issue: null } }
   if (line?.state === 'unread') return { ...none, doubt: 'unread', unread: line.text }
   // "Good" says that no problem is open, so it stands in for the issues.
-  if (c.issuesFailed && !(line?.state === 'good' && !c.answerOld)) return { ...none, doubt: 'issues' }
-  return none
+  const good = line?.state === 'good'
+  const goodAt = good ? (a?.last_read_at ?? null) : null
+  if (c.issuesFailed && !(good && !c.answerOld)) return { ...none, doubt: 'issues', goodAt }
+  return { ...none, goodAt }
 }
 
 /** The listing's chip with its worst open problem: the marketplace can still report it live. */

@@ -88,8 +88,9 @@ export function LiveScreen({ listingId }: { listingId: string }) {
 /**
  * `gone`: the marketplace no longer shows it, or one item of it. `hidden`, `changed`: reported live, with
  * an open problem. `unknown`: reported live, and Kuinn cannot say how it is.
+ * `back`: Kuinn has it as removed or not on sale, and the last answered read showed it on sale.
  */
-type LiveState = Proof['state'] | 'gone' | 'hidden' | 'changed' | 'unknown'
+type LiveState = Proof['state'] | 'gone' | 'hidden' | 'changed' | 'unknown' | 'back'
 type Shown = Omit<Proof, 'state'> & { state: LiveState }
 
 const STATE_OF: Record<LiveProblem['kind'], LiveState> = { gone: 'gone', 'no-sale': 'not-buyable', hidden: 'hidden', other: 'changed' }
@@ -97,6 +98,7 @@ const STATE_OF: Record<LiveProblem['kind'], LiveState> = { gone: 'gone', 'no-sal
 const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
   live: { tone: 'success' },
   gone: { tone: 'neutral' },
+  back: { tone: 'neutral' },
   hidden: { tone: 'neutral' },
   changed: { tone: 'neutral' },
   unknown: { tone: 'neutral' },
@@ -109,12 +111,14 @@ const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
 }
 
 /** `pause`: Amazon publishing is switched off (usePublishGate); see notSentHero. */
-function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean }): { title: string; line: string } {
+function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean; stopped: boolean }): { title: string; line: string } {
   const mp = mpName(marketplace)
   switch (p.state) {
     case 'gone':
       // True for the whole listing and for one item of it: the reason says which.
       return { title: `${title} needs a check on ${mp}`, line: problemLine(view) }
+    case 'back':
+      return { title: `${title} could be bought on ${mp} at the last read`, line: `Last read ${clock(view.goodAt)}.${pause?.stopped ? ' In Kuinn this listing is still stopped.' : ''}` }
     case 'hidden':
       return { title: `${title} is hidden from search on ${mp}`, line: problemLine(view) }
     case 'changed':
@@ -155,8 +159,8 @@ function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, 
 }
 
 /** The problem in the server's words, when it was found, and how many more are open. */
-function problemLine({ problem, more }: LiveView): string {
-  if (!problem) return ''
+function problemLine({ problem, more, unread }: LiveView): string {
+  if (!problem) return unread ?? ''
   const at = clock(problem.at)
   return [problem.text, at && `Last ${problem.issue ? 'found' : 'read'} ${at}.`, moreLine(more)].filter(Boolean).join(' ')
 }
@@ -196,28 +200,38 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // A reason the server names is true of any listing that is said to be there; partly live says itself
   // that some are not on sale, so there only a missing listing takes the title.
   const said = plain || reported.state === 'unconfirmed' || reported.state === 'not-buyable'
-  const gone = view.problem?.kind === 'gone' && (said || reported.state === 'partial')
-  const noSale = view.problem?.kind === 'no-sale' && (plain || (said && view.problem.told))
-  const told = gone || (noSale && !!view.problem?.told)
+  // Kuinn keeps "removed" and "inactive" from its last sync, while the daily look only stores what it
+  // finds: the alert and the answer are newer, so they decide what the title says.
+  const stored = reported.state === 'problem' && !reported.refused && (reported.marketplaceState === 'removed' || reported.marketplaceState === 'inactive')
+  const unsure = stored && !view.problem && !!view.unread
+  const gone = unsure || (view.problem?.kind === 'gone' && (said || stored || reported.state === 'partial'))
+  const noSale = view.problem?.kind === 'no-sale' && (plain || ((said || stored) && view.problem.told))
+  const back = !!view.goodAt && (stored || reported.state === 'not-buyable')
+  const hiddenNow = stored && view.problem?.kind === 'hidden'
+  const told = gone || hiddenNow || back || (noSale && !!view.problem?.told)
   const proof: Shown = gone
     ? { ...reported, state: 'gone' }
-    : noSale
-      ? { ...reported, state: 'not-buyable', marketplaceState: 'inactive' }
-      : !plain
-        ? reported
-        : { ...reported, state: view.problem ? STATE_OF[view.problem.kind] : view.doubt ? 'unknown' : 'live' }
+    : back
+      ? { ...reported, state: 'back' }
+      : hiddenNow
+        ? { ...reported, state: 'hidden' }
+        : noSale
+          ? { ...reported, state: 'not-buyable', marketplaceState: 'inactive' }
+          : !plain
+            ? reported
+            : { ...reported, state: view.problem ? STATE_OF[view.problem.kind] : view.doubt ? 'unknown' : 'live' }
   const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
   const approvedPaused = paused && listing.status === 'approved'
-  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved' })
+  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' })
   const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view)].filter(Boolean).join(' ')
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 
   // Until every read lands, the proof state is a guess: show a neutral shape, never "has not been sent".
-  const reading = subs.isPending || status.isPending || ((plain || reported.state === 'unconfirmed' || reported.state === 'partial') && issues.isPending)
+  const reading = subs.isPending || status.isPending || ((plain || reported.state === 'unconfirmed' || reported.state === 'partial' || reported.state === 'not-buyable' || stored) && issues.isPending)
 
   // The design's toast: once, when this page watches the listing turn live with proof. It waits for the
   // issues read that goes with the move, and a listing that was live all along does not turn live.
@@ -341,7 +355,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             <KeyValues
               className="mt-4"
               rows={[
-                { term: 'Marketplace status', value: gone ? STATUS_WORD.needsCheck : proof.state === 'not-buyable' ? (told ? ALERT_KIND.not_for_sale : STATUS_WORD.liveNotBuyable) : proof.state === 'hidden' ? 'Hidden from search' : proof.state === 'unknown' && view.unread ? 'Live at the last read' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
+                { term: 'Marketplace status', value: gone ? STATUS_WORD.needsCheck : back ? 'Could be bought at the last read' : proof.state === 'not-buyable' ? (told ? ALERT_KIND.not_for_sale : STATUS_WORD.liveNotBuyable) : proof.state === 'hidden' ? 'Hidden from search' : proof.state === 'unknown' && view.unread ? 'Live at the last read' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
                 {
                   term: 'Listing ID',
                   value: proof.externalId ? <span title={proof.externalId}>{maskId(proof.externalId)}</span> : <span className="text-ink-2">Not received yet</span>,
@@ -358,7 +372,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                   ),
                 },
                 // The item states can be older than the reason: "1 of 1" would say that all is on sale.
-                { term: 'Variants live', value: told && proof.variants?.live === proof.variants?.total ? <span className="text-ink-2">Not known now</span> : proof.variants ? `${proof.variants.live} of ${proof.variants.total}` : <span className="text-ink-2">Not reported</span> },
+                { term: 'Variants live', value: back || (told && (stored || proof.variants?.live === proof.variants?.total)) ? <span className="text-ink-2">Not known now</span> : proof.variants ? `${proof.variants.live} of ${proof.variants.total}` : <span className="text-ink-2">Not reported</span> },
                 {
                   term: 'Live link',
                   value: proof.liveUrl ? (
