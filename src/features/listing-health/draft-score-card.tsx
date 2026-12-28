@@ -11,7 +11,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import { LaCard, ScoreSummary } from '@/components/la'
-import { isCritical, NOT_SCORED_YET, recommendationText } from '@/components/la/health-model'
+import { isCritical, NOT_SCORED_YET, recommendationText, showsCriticalChip } from '@/components/la/health-model'
 import { Button } from '@/components/ui/button'
 import { clock } from '@/features/listing-flow/format'
 import type { ListingDetail } from '@/features/listings/model'
@@ -70,7 +70,7 @@ export function DraftScoreCard({ listing }: { listing: Pick<ListingDetail, 'id' 
       />
       {isCritical(report) ? (
         <div className="mt-3 text-small break-words text-danger-ink" data-testid="draft-score-critical">
-          <p className="font-semibold">{criticalLine({ status: listing.status, approved, earlier })}</p>
+          <p className="font-semibold">{criticalLine({ status: listing.status, approved, earlier, chip: showsCriticalChip(report) })}</p>
           {found ? <p className="mt-0.5">{recommendationText(found.recommendation)}</p> : null}
         </div>
       ) : null}

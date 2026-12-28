@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, loginAs, test, USERS } from './fixtures'
+import { amazonConnected, expect, loginAs, test, USERS } from './fixtures'
 import { connectAmazon, disconnectAmazon, fakeControl, noLiveListingReason, publishListing, type LiveListing } from './v2-live'
 import { auth, expectNoAlert, expectNoSidewaysScroll, makeListing, onPhoneAs, PHONE, session, V2, waitForJob } from './v2-support'
 
@@ -76,10 +76,11 @@ test.describe('V2 competitors', V2, () => {
     test.skip(caps.competitors_enabled !== true, 'competitors_enabled is off for this brand')
     const { listingId: id } = await makeListing(page.request, token, 'V2C')
     expect((await read(page, token, id)).comparables).toBeNull()
+    const connected = await amazonConnected(page.request, token)
 
     // A reviewer reads the page and is not offered the refresh.
     await onPhoneAs(browser, REVIEWER, `/listings/${id}/competitors`, async (p) => {
-      await expect(p.getByTestId('competitors-empty')).toContainText('An owner or operator can read them from Amazon.')
+      await expect(p.getByTestId('competitors-empty')).toContainText(connected ? 'An owner or operator can read them from Amazon.' : 'An owner or admin can')
       await expect(p.getByTestId('refresh-competitors')).toHaveCount(0)
       await expectNoAlert(p)
     })
@@ -87,22 +88,26 @@ test.describe('V2 competitors', V2, () => {
     await loginAs(page, OWNER, `/listings/${id}/health`)
     await page.getByTestId('open-competitors').click()
     await expect(page).toHaveURL(new RegExp(`/listings/${id}/competitors`))
-    await expect(page.getByTestId('competitors-empty')).toContainText('No competitors read yet')
     await page.setViewportSize(PHONE)
+    if (!connected) {
+      // Nothing can be read: the page asks for the connection, and offers no refresh that can only fail.
+      await expect(page.getByTestId('competitors-empty').getByRole('link', { name: /^(Connect|Reconnect) Amazon$/ })).toHaveAttribute('href', /^\/marketplaces/)
+      await expect(page.getByTestId('refresh-competitors')).toHaveCount(0)
+      await expectNoSidewaysScroll(page)
+      await expectNoAlert(page)
+      return
+    }
+    await expect(page.getByTestId('competitors-empty')).toContainText('No competitors read yet')
     await expect(page.getByTestId('refresh-competitors')).toBeVisible()
     await expectNoSidewaysScroll(page)
 
-    // A draft is not on Amazon: with no connected account Kuinn asks for one, with one it reads nothing.
+    // A draft is not on Amazon: the refresh starts and reads nothing.
     const answer = refreshed(page, id)
     await page.getByTestId('refresh-competitors').click()
     const res = await answer
-    if (res.status() === 409) {
-      await expect(page.getByTestId('refresh-reconnect').getByRole('link', { name: 'Go to marketplaces' })).toHaveAttribute('href', '/marketplaces')
-    } else {
-      expect(res.status()).toBe(202)
-      await waitForJob(page.request, token, ((await res.json()) as { job_id: string }).job_id)
-      await expect(page.getByTestId('refresh-job')).not.toContainText('Reading competitors', { timeout: 30_000 })
-    }
+    expect(res.status()).toBe(202)
+    await waitForJob(page.request, token, ((await res.json()) as { job_id: string }).job_id)
+    await expect(page.getByTestId('refresh-job')).not.toContainText('Reading competitors', { timeout: 30_000 })
     await expectNoAlert(page)
   })
 

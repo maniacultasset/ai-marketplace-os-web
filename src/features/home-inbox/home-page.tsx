@@ -556,8 +556,10 @@ function WaitingCard({ summary, inboxLink }: { summary: HomeSummary; inboxLink: 
 const FEED_ROWS = 6
 
 function AgentFeed({ summary }: { summary: HomeSummary }) {
-  const rows = feedRows(summary.activity).slice(0, FEED_ROWS)
-  const sub = feedSummary(summary.activity)
+  // The server sends more than the card shows: the line above counts only the rows under it.
+  const shown = summary.activity.slice(0, FEED_ROWS)
+  const rows = feedRows(shown)
+  const sub = feedSummary(shown)
   return (
     <LaCard className={FEED_PLACE} data-testid="agent-feed">
       <CardHead

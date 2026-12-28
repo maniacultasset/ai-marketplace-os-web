@@ -58,7 +58,7 @@ async function scanForKeywords(page: Page, token: string, id: string): Promise<K
 async function expectKeywords(page: Page, set: KeywordSet | null) {
   await expect(page.getByRole('heading', { level: 1, name: 'Keywords' })).toBeVisible()
   if (!set) {
-    await expect(page.getByTestId('keywords-empty')).toContainText('No keywords yet')
+    await expect(page.getByTestId('keywords-empty')).toContainText('No keyword ideas yet')
     await expect(page.getByTestId('keyword-cluster')).toHaveCount(0)
   } else {
     await expect(page.getByTestId('keywords-empty')).toHaveCount(0)

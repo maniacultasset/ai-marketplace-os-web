@@ -135,8 +135,37 @@ describe('KeywordsPage', () => {
   it('before the first scan with keywords it says so and points to the health page', async () => {
     setup({ 'GET /keywords/listings/l1': () => json(200, read(null)) })
     const empty = await screen.findByTestId('keywords-empty')
-    expect(empty.textContent).toContain('No keywords yet')
+    expect(empty.textContent).toContain('No keyword ideas yet')
+    expect(empty.textContent).not.toContain('already has search terms')
     expect(within(empty).getByText('Go to listing health')).toBeTruthy()
+  })
+
+  it('a listing with search terms is told it has them, and that a scan can suggest more', async () => {
+    const withTerms = { ...listing, content: { ...listing.content, keywords: { search_terms: ['cotton kurta'], hidden_terms: [] } } }
+    setup({ [READ]: () => json(200, readNow(null)), 'GET /listings/l1': () => json(200, withTerms, { ETag: 'W/"1"' }) })
+    const empty = await screen.findByTestId('keywords-empty')
+    expect(empty.textContent).toContain('No keyword ideas yet')
+    expect(empty.textContent).toContain('Your listing already has search terms. A scan can suggest more.')
+    expect(within(empty).getByText('Go to listing health')).toBeTruthy()
+  })
+
+  it.each([
+    ['never scanned', readNow(null)],
+    ['scanned under another category, with nothing found', readNow(null, { scanned_without_keywords: true })],
+  ])('other clothing (%s) says Kuinn finds none for it, and offers no scan', async (_, body) => {
+    setup({ [READ]: () => json(200, body), 'GET /listings/l1': () => json(200, { ...listing, category: 'other_clothing' }, { ETag: 'W/"1"' }) })
+    const none = await screen.findByTestId('keywords-not-for-type')
+    expect(none.textContent).toContain('Kuinn does not find keywords for this type yet')
+    expect(none.textContent).toContain('Your listing keeps the search terms it has.')
+    expect(none.textContent).not.toMatch(/scan/i)
+    expect(within(none).getByRole('link').getAttribute('href')).toBe(REVIEW_TERMS)
+    expect(within(none).queryByText('Go to listing health')).toBeNull()
+  })
+
+  it('other clothing with a keyword set from before still shows the set', async () => {
+    setup({ [READ]: () => json(200, readNow(keywordSet())), 'GET /listings/l1': () => json(200, { ...listing, category: 'other_clothing' }, { ETag: 'W/"1"' }) })
+    expect((await screen.findAllByTestId('keyword-cluster')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('keywords-not-for-type')).toBeNull()
   })
 
   it.each([

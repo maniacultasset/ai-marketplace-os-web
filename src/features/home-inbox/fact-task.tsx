@@ -2,7 +2,7 @@
  * Inbox > a question POST /tasks/{task_id}/answer does not take: a fact kept in a column of the
  * product or the brand (backend services/tasks.py FACT_TARGET), or a kind this build has no step
  * for. One sentence says where the value is set, with one link there for a role that may set it,
- * else who can, and the way to write the listing again after a save on the product. Barcode and price questions have their own panes (inbox-detail.tsx).
+ * else who can, and the way to write the listing again after the save. Barcode and price questions have their own panes (inbox-detail.tsx).
  */
 import { Link } from '@tanstack/react-router'
 import { Banner } from '@/components/la/banner'
@@ -43,12 +43,13 @@ export function FactTask({ task, remaining }: { task: Task; remaining: number })
   const big = 'max-sm:h-[52px] max-sm:w-full'
 
   const canWrite = can('listing:regenerate')
-  // Saving on the product leaves the question open until the listing is written again.
+  // Saving on the product or the brand leaves the question open until the listing is written again.
   let again = false
   let says
   let link = null
   if (forBrand && canBrand) {
     says = `${Name} is set once for the brand, in Legal details${key === 'manufacturer' ? '' : ', under Other companies on the label'}.`
+    again = !!task.product_id
     link = (
       <Button asChild size="lg" className={big} data-testid="task-set-fact">
         <Link to="/settings/compliance">
@@ -104,7 +105,7 @@ export function FactTask({ task, remaining }: { task: Task; remaining: number })
       {link ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {link}
-          {again && canWrite && productId ? <RegenerateListings productId={productId} variant="secondary" /> : null}
+          {again && canWrite && task.product_id ? <RegenerateListings productId={task.product_id} variant="secondary" /> : null}
         </div>
       ) : null}
       {remaining > 0 ? <p className="text-center text-small text-ink-3 lg:hidden">{remaining} more after this</p> : null}

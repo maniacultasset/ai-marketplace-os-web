@@ -60,6 +60,14 @@ export async function loginAs(page: Page, email: string, path: string) {
   return tokens
 }
 
+/** Whether Kuinn can read from and send to Amazon for this brand now: a working account is connected. */
+export async function amazonConnected(request: APIRequestContext, token: string): Promise<boolean> {
+  const res = await request.get('/api/v1/marketplaces/accounts?limit=200', { headers: { Authorization: `Bearer ${token}` } })
+  expect(res.status(), 'read the marketplace accounts').toBe(200)
+  const { data } = (await res.json()) as { data: { marketplace: string; status: string }[] }
+  return data.some((a) => a.marketplace === 'amazon' && a.status === 'active')
+}
+
 /** Fill and submit the real login form. */
 export async function loginViaUi(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel('Email').fill(email)

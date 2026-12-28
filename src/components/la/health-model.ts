@@ -200,8 +200,13 @@ export const COMPLIANCE_META: Record<ComplianceState, Meta & { line: string; lin
   },
 }
 
-/** The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above says what to fix first. */
-export function complianceLine(state: ComplianceState, { hasChecks, critical }: { hasChecks: boolean; critical: boolean }): string {
+/**
+ * The compliance card's sentence. `hasChecks`: the report lists its checks; `critical`: the banner above
+ * says what to fix first; `noStatus`: the scan read a draft, so its status checks did not apply. That is
+ * the report's own fact, so it stays true for a listing sent since.
+ */
+export function complianceLine(state: ComplianceState, { hasChecks, critical, noStatus = false }: { hasChecks: boolean; critical: boolean; noStatus?: boolean }): string {
+  if (state === 'clear' && noStatus) return 'No problem found with the marketplace rules. This scan read the draft, so there is no marketplace status in it.'
   if (critical && state === 'issues') return hasChecks ? 'Status or rule problems found. See each check below.' : 'Status or rule problems found.'
   const meta = complianceMeta(state)
   return !hasChecks && meta.lineNoChecks ? meta.lineNoChecks : meta.line
@@ -518,6 +523,15 @@ export function noChangeNeeded(issues: readonly Pick<HealthIssue, 'severity'>[] 
 export function isCritical(report: Pick<HealthReport, 'overall' | 'hard_gates'> | null | undefined): boolean {
   return !!report && (report.overall === 'critical' || (report.hard_gates?.length ?? 0) > 0)
 }
+
+/**
+ * Why a high score can read Critical. Only beside a score card whose own chip says so: that chip shows
+ * the content band, so with only a status or rule check failed it can read Healthy.
+ */
+export const CRITICAL_REASON = 'A serious problem makes a listing Critical, whatever its score.'
+
+export const showsCriticalChip = (report: { overall?: Band | null; content_quality: { band: Band } }): boolean =>
+  shownBand(report.content_quality.band, report.overall) === 'critical'
 
 export const CHECK_STATUS_WORD: Record<NonNullable<CheckResult['status']>, string> = {
   pass: 'Passed',

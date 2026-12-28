@@ -28,7 +28,7 @@ export interface ColumnResult {
 export interface HeaderAnalysis {
   columns: ColumnResult[]
   missing: string[]
-  /** Data rows in the file (records after the header, blank lines skipped). */
+  /** Data rows in the file, as the server counts them: a line of only commas or spaces is not one. */
   rows: number
   /** Data rows with a photo link filled in (downloaded after the import only with sheet photos on). */
   photoLinkRows: number
@@ -204,7 +204,7 @@ export function analyzeCsv(text: string): HeaderAnalysis {
     })
   const at = (field: string) => analysis.columns.find((c) => c.field === field && (c.match === 'ok' || c.match === 'alias'))?.position
   const skuRows = csvSkuRows(records, at('seller_sku'), at('parent_style_id'))
-  return { ...analysis, rows: Math.max(0, records.length - 1), photoLinkRows, linkProblems, skuRows }
+  return { ...analysis, rows: records.slice(1).filter((r) => r.some((cell) => cell.trim() !== '')).length, photoLinkRows, linkProblems, skuRows }
 }
 
 /**

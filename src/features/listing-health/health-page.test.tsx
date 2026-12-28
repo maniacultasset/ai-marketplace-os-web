@@ -289,6 +289,7 @@ describe('HealthPage', () => {
     })
     const banner = await screen.findByTestId('critical-banner')
     expect(banner.textContent).toContain('Critical: Kuinn found a serious problem')
+    expect(banner.textContent).toContain('A serious problem makes a listing Critical, whatever its score.')
     // The score never stops an approval, so nothing here says it does.
     expect(banner.textContent).not.toMatch(/block/i)
     // The gate is named, never a bare code.
@@ -299,6 +300,16 @@ describe('HealthPage', () => {
     expect((within(first).getByTestId('fix-more') as HTMLDetailsElement).open).toBe(false)
     expect(within(first).getByText("'Organic' is not backed by a certification fact")).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Fixes in order' })).getAllByTestId('issue-card')[0]!.getAttribute('data-severity')).toBe('critical')
+  })
+
+  it('does not explain a Critical word the score card does not show: only a status or rule check failed', async () => {
+    const byStatus = { ...critical, content_quality: { ...critical.content_quality, band: 'healthy', score: '85' }, hard_gates: ['C04'] }
+    setup({
+      'GET /listing-health/scans': () => json(200, page([summary('s1', { band: 'critical', hard_gates: ['C04'] })])),
+      'GET /listing-health/scans/s1': () => json(200, scan('s1', byStatus, { band: 'critical', hard_gates: ['C04'] })),
+    })
+    expect((await screen.findByTestId('critical-banner')).textContent).not.toContain('whatever its score')
+    expect(within(screen.getByTestId('score-summary')).getByTestId('band-chip').textContent).toContain('Healthy')
   })
 
   it('offers a first scan, sends it with an Idempotency-Key and follows it until it finishes', async () => {

@@ -4,6 +4,7 @@
  * The newest comparable set Kuinn read from Amazon: where the own price sits among the others
  * (as the server worked it out), the own item, and up to 10 other sellers' products in the
  * server's order. "Refresh from Amazon" reads them again; nothing is changed on Amazon.
+ * Without a working Amazon account a refresh can only fail, so the page asks for the connection instead.
  * Behind GET /tenants/me `capabilities.competitors_enabled`; a 501 or 404 read hides the screen.
  * No score or price maths here: every number is the server's.
  */
@@ -25,6 +26,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useListing } from '@/features/listings/api'
+import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
+import { useAmazonWatch } from '@/features/monitoring/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
@@ -150,6 +153,18 @@ function RefreshError({ error }: { error: unknown }) {
   )
 }
 
+/** No working Amazon account, so Kuinn can read nothing: who can connect it, with the way there. */
+function connectWords(state: 'none' | 'reconnect', canConnect: boolean, shown: boolean) {
+  const goal = shown ? 'refresh these products' : 'see similar products'
+  if (state === 'none')
+    return canConnect
+      ? { title: `Connect Amazon to ${goal}`, line: 'No Amazon account is connected, so Kuinn can’t read them.', button: 'Connect Amazon' }
+      : { title: 'No Amazon account is connected', line: 'Kuinn can’t read similar products until one is. An owner or admin can connect it.', button: null }
+  return canConnect
+    ? { title: `Connect Amazon again to ${goal}`, line: 'Amazon no longer accepts the connection, so Kuinn can’t read them.', button: 'Reconnect Amazon' }
+    : { title: 'Amazon has to be connected again', line: 'Kuinn can’t read similar products until it is. An owner or admin can reconnect it.', button: null }
+}
+
 function CompetitorsSkeleton() {
   return (
     <div aria-busy="true" className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
@@ -166,6 +181,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const canRefresh = can(OP_ACTION['POST /competitors/listings/{listing_id}/refresh'])
   const listing = useListing(listingId, { enabled })
   const read = useListingCompetitors(listingId)
+  const watch = useAmazonWatch()
   const refresh = useRefreshCompetitors(listingId)
   const invalidate = useInvalidateCompetitors(listingId)
   const intent = useIntentKey()
@@ -232,7 +248,9 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const outcome = !settled ? 'loading' : read.isError ? 'error' : view
   const jobView = accepted ? refreshJobView(poll.job ?? { status: accepted.status ?? 'queued' }, outcome, before) : null
   const working = refresh.isPending || !!jobView?.working
-  const showRefresh = canRefresh && !!view && view.kind !== 'unsupported'
+  // Nothing is claimed while the accounts are read, or when they could not be.
+  const connect = watch.state === 'none' || watch.state === 'reconnect' ? connectWords(watch.state, can('marketplace:connect'), view?.kind === 'set') : null
+  const showRefresh = canRefresh && !!view && view.kind !== 'unsupported' && !connect
 
   return (
     <Page className="max-w-[1180px]">
@@ -263,6 +281,18 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
             {jobView.working ? 'Nothing is changed on Amazon. You can leave this page.' : null}
           </Banner>
         ) : null}
+        {/* Only for a role that would have the refresh button here. */}
+        {connect && canRefresh && view?.kind === 'set' ? (
+          <Banner
+            tone="attention"
+            role="status"
+            title={connect.title}
+            action={connect.button ? <ConnectAmazon label={connect.button} /> : undefined}
+            data-testid="competitors-connection"
+          >
+            {connect.line} These products are from the last read.
+          </Banner>
+        ) : null}
         {read.isPending ? (
           <CompetitorsSkeleton />
         ) : read.error || !view ? (
@@ -275,11 +305,15 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
           </LaCard>
         ) : view.kind === 'none' ? (
           <LaCard pad="none" data-testid="competitors-empty">
-            <EmptyState
-              icon="users"
-              title="No competitors read yet"
-              description={canRefresh ? 'Refresh from Amazon to see similar products and where your price sits.' : 'An owner or operator can read them from Amazon.'}
-            />
+            {connect ? (
+              <EmptyState icon="link" title={connect.title} description={connect.line} actions={connect.button ? <ConnectAmazon label={connect.button} /> : undefined} />
+            ) : (
+              <EmptyState
+                icon="users"
+                title="No competitors read yet"
+                description={canRefresh ? 'Refresh from Amazon to see similar products and where your price sits.' : 'An owner or operator can read them from Amazon.'}
+              />
+            )}
           </LaCard>
         ) : (
           <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">

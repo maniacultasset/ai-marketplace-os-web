@@ -30,6 +30,20 @@ describe('analyzeHeader', () => {
   })
 })
 
+describe('lines of only commas or spaces (the server skips them)', () => {
+  it('are not counted as rows', () => {
+    expect(analyzeCsv('seller_sku,product_name,category\nA,Kurta,kurtas\n,,\nB,Tee,tees\n , ,\n,,\n').rows).toBe(2)
+    expect(analyzeCsv('seller_sku,product_name,category\n,,\n , ,\n').rows).toBe(0)
+  })
+
+  it('still keep their place, so a later row is named by its own number', () => {
+    const a = analyzeCsv('seller_sku,product_name,category,main_image\nA,Kurta,kurtas,\n,,,\nB,Tee,tees,http://x.test/b.jpg\n')
+    expect(a.rows).toBe(2)
+    expect(a.linkProblems.map((p) => p.row)).toEqual([4])
+    expect(a.skuRows.map((r) => r.row)).toEqual([2, 4])
+  })
+})
+
 describe('photo links the server still checks', () => {
   it('flags non-https, malformed and too many links per row, like row_model media()', () => {
     const nine = Array.from({ length: 9 }, (_, i) => `https://x.test/${i}.jpg`).join('|')
