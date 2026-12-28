@@ -160,6 +160,13 @@ describe('one line per live listing', () => {
     expect(screen.getByRole('link', { name: 'Open listing: Kurta d' })).toBeTruthy()
   })
 
+  it('another alert of that listing is not the problem on the line: it still leads to its listing', async () => {
+    const drop = alert('a1', { listing_id: 'd', kind: 'score', severity: 'warning', message: 'This listing’s health score dropped.' })
+    setup([line('d', needs)], { 'GET /monitoring/alerts': () => json(200, page([drop])) }, { listing: 'd' })
+    await screen.findByTestId('alert-row')
+    expect(screen.getByRole('link', { name: 'Open listing: Kurta d' }).getAttribute('href')).toBe('/listings/d/live')
+  })
+
   it.each([
     ['it is on a later page', () => json(200, page([line('a', good)], 'c2'))],
     ['it is on no page', () => json(200, page([line('a', good)]))],

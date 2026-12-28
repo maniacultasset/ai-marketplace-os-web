@@ -341,7 +341,8 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const kept = first && first.listing === search.listing && list.rows.some((a) => a.id === first.id) ? first.id : null
   const lineReady = !search.listing || (!listings.isPending && !list.isPlaceholderData)
   const answer = search.listing ? listings.rows.find((r) => r.listing_id === search.listing)?.answer : null
-  const firstNow = kept ?? (lineReady ? alertOfReason(list.rows, answer)?.id : null) ?? null
+  const behind = alertOfReason(list.rows, answer)
+  const firstNow = kept ?? (lineReady ? (behind ?? list.rows[0])?.id : null) ?? null
   if (firstNow && !kept) setFirst({ id: firstNow, listing: search.listing })
   const shown = search.alert ?? (twoPanes ? firstNow : null)
 
@@ -394,7 +395,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
         // One pane at a time below 1024px: an open alert takes the screen.
         <div className={cn('flex-col gap-4 not-empty:mb-6', search.alert ? 'hidden lg:flex' : 'flex')}>
           {onTop ? <AmazonConnection watch={watch} hasAlerts={hasAlerts} sayNone /> : null}
-          <ListingLines list={listings} only={search.listing} alertHere={loading || list.rows.some((a) => a.status === 'open')} />
+          <ListingLines list={listings} only={search.listing} alertHere={loading || !!behind} />
         </div>
       )}
       {off ? (

@@ -324,7 +324,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             <KeyValues
               className="mt-4"
               rows={[
-                { term: 'Marketplace status', value: proof.state === 'not-buyable' ? STATUS_WORD.liveNotBuyable : proof.state === 'hidden' ? 'Hidden from search' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
+                { term: 'Marketplace status', value: proof.state === 'not-buyable' ? STATUS_WORD.liveNotBuyable : proof.state === 'hidden' ? 'Hidden from search' : proof.state === 'unknown' && view.unread ? 'Live at the last read' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
                 {
                   term: 'Listing ID',
                   value: proof.externalId ? <span title={proof.externalId}>{maskId(proof.externalId)}</span> : <span className="text-ink-2">Not received yet</span>,

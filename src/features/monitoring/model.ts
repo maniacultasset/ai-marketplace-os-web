@@ -221,11 +221,11 @@ export function linesSummary(lines: readonly ListingLine[], more: boolean): stri
 
 /**
  * The alert behind a listing's reason: the open one with the same words, else of the same kind (the
- * words can move on between two reads), else the newest.
+ * words can move on between two reads). None when the problem has no alert yet.
  */
 export function alertOfReason(alerts: readonly MonitoringAlert[], answer: MonitoringListing['answer']): MonitoringAlert | undefined {
   const open = answer?.answer === 'needs_you' ? alerts.filter((a) => a.status === 'open') : []
-  return open.find((a) => a.message === answer?.reason) ?? open.find((a) => a.kind && a.kind === answer?.kind) ?? alerts[0]
+  return open.find((a) => a.message === answer?.reason) ?? open.find((a) => a.kind && a.kind === answer?.kind)
 }
 
 /** Why no open alert is not an all-clear for one listing whose line is not here. */

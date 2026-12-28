@@ -301,6 +301,7 @@ describe('Live page: the status answer', () => {
     await at('unknown')
     expect((await titled()).textContent).toBe('Kurta set was live on Amazon at the last read')
     expect(hero().textContent).toContain('Not read since 24 Dec, 09:30. Kuinn can’t say how it is now.')
+    expect((await screen.findByTestId('proof-state')).textContent).toBe('Live at the last read')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     expectNotGreen()
   })

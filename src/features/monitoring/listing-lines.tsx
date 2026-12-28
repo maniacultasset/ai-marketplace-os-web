@@ -64,7 +64,7 @@ function Line({ row, line, alone, here, linkRef }: { row: MonitoringListing; lin
   )
 }
 
-/** `alertHere`: with `only`, false once it is known that no open alert of the listing is under its line. */
+/** `alertHere`: with `only`, false once it is known that the alert behind its reason is not under its line. */
 export function ListingLines({ list, only, alertHere = true }: { list: MonitoringListings; only?: string; alertHere?: boolean }) {
   const [all, setAll] = useState(false)
   // "Show more" goes away with its press: focus moves on to the first line it opened.
