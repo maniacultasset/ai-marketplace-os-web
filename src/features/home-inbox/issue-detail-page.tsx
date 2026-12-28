@@ -33,12 +33,12 @@ import { canDismiss, isAutoFix, issueHeadline, MARKETPLACE_LABEL, RESOLUTION_LAB
 import { useListing, useListingSubmissions } from '@/features/listings/api'
 import { FIXED_FOR_YOU_HASH } from '@/features/listing-flow/auto-fix-model'
 import { useListingResolution } from '@/features/listing-flow/api'
+import { chipWithProblem, liveView } from '@/features/listing-flow/live-problem'
 import { HealthLink } from '@/features/listing-health/health-link'
 import type { FixContext } from '@/features/listing-flow/lanes'
 import { ScreenHead } from '@/features/listing-flow/ui'
 import { useProduct } from '@/features/products/api'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { listingChip } from '@/lib/listing-chip'
 import { useCan } from '@/lib/permissions'
 import { supportMailto } from '@/lib/support'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
@@ -62,7 +62,6 @@ import {
   issueTrailLink,
   isCategoryIssue,
   issueTitle,
-  notBuyableIssue,
   plural,
   retriesStopped,
 } from './model'
@@ -119,8 +118,8 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   // Only once the attempts have loaded: the banner lands with them, in the same paint.
   const stopped = submissions.isPending ? null : retriesStopped(submissions.rows, issue)
   const marketplace = MARKETPLACE_LABEL[issue.marketplace]
-  // Reported live, but an open issue here says buyers cannot buy it: never a plain "Live".
-  const chip = l ? listingChip(l.marketplace_state === 'live' && notBuyableIssue(issues.data) ? { ...l, marketplace_state: 'inactive' } : l, chipCtx) : null
+  // Reported live, but with an open problem: never a plain "Live", by the rule of the Live page.
+  const chip = l ? chipWithProblem(l, liveView({ listing: l, issues: issues.data, issuesFailed: false, answer: null, answerOld: false }).problem, chipCtx) : null
   // An open "Buyers can't buy this" is settled on the marketplace, so that page leads.
   const livePage = issue.status === 'open' && issue.error_code === 'LISTING_NOT_BUYABLE' ? l?.live_url : null
   // The head paints once: title, SKU line and chip together. Until the listing (and then its

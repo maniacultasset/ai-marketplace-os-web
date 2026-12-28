@@ -2894,6 +2894,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitoring/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One plain answer for each live listing, newest first
+         * @description One plain answer for each listing the marketplace has shown live, newest listing first.
+         */
+        get: operations["monitoring_listings_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/monitoring/listings/{listing_id}/timeline": {
         parameters: {
             query?: never;
@@ -3873,7 +3893,7 @@ export interface components {
             request_id: string;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /** Sku */
@@ -4905,7 +4925,7 @@ export interface components {
             product_id: string;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /** @default created */
@@ -5542,7 +5562,7 @@ export interface components {
             retryable: boolean;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /**
@@ -6537,7 +6557,7 @@ export interface components {
             overall: "healthy" | "needs_work" | "at_risk" | "critical" | "insufficient_data";
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
         };
@@ -7074,7 +7094,7 @@ export interface components {
             processed_at: string;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             slot: components["schemas"]["ImageSlot"];
@@ -7281,7 +7301,7 @@ export interface components {
             rows?: components["schemas"]["ImportRowResult"][];
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /** Total Rows */
@@ -7711,6 +7731,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @description What kind of problem it is: image, price, barcode, category, approval, missing, wrong_value or other. A finding of Kuinn's daily look is hidden (hidden from search), not_for_sale (buyers cannot buy it), gone (the marketplace no longer finds it or one of its items), changed (its content, its product number, or a detail it lost), score (its health score fell) or other; a finding of the health check is other. Read an unknown kind as other.
+             */
+            kind?: string | null;
             /** Lane */
             lane?: ("auto_repair" | "auto_content" | "ai_field" | "seller" | "marketplace" | "retry" | "staff") | null;
             /**
@@ -7876,7 +7901,7 @@ export interface components {
             result_url?: string | null;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             stage?: components["schemas"]["PipelineStage"] | null;
@@ -8067,6 +8092,32 @@ export interface components {
             scanned_without_keywords: boolean;
             /** @description How full the listing's search terms are, by the rule that refuses an apply; null when no limit is known for the listing's marketplace or category. */
             search_terms_space?: components["schemas"]["SearchTermsSpaceOut"] | null;
+        };
+        /**
+         * ListingAnswerOut
+         * @description V2 week 2 T48: one plain answer for a listing the marketplace has shown live.
+         */
+        ListingAnswerOut: {
+            /**
+             * Answer
+             * @description good: the marketplace shows it and buyers can buy it, and no problem is open. needs_you: a problem is open; `reason` is the first one. not_read_since: Kuinn cannot say, its last answered read (`last_read_at`) is too old, the listing is paused, or its account is not connected. Read an unknown answer as not_read_since.
+             */
+            answer: string;
+            /**
+             * Kind
+             * @description What kind of problem it is: image, price, barcode, category, approval, missing, wrong_value or other. A finding of Kuinn's daily look is hidden (hidden from search), not_for_sale (buyers cannot buy it), gone (the marketplace no longer finds it or one of its items), changed (its content, its product number, or a detail it lost), score (its health score fell) or other; a finding of the health check is other. Read an unknown kind as other. Null when `answer` is not needs_you.
+             */
+            kind?: string | null;
+            /**
+             * Last Read At
+             * @description When the marketplace last answered a read of this listing.
+             */
+            last_read_at?: string | null;
+            /**
+             * Reason
+             * @description The first problem, for `needs_you`.
+             */
+            reason?: string | null;
         };
         /** ListingContent */
         ListingContent: {
@@ -8443,6 +8494,8 @@ export interface components {
         ListingStatus: "created" | "generating" | "validated" | "needs_review" | "approved" | "publishing" | "published" | "blocked" | "failed";
         /** ListingStatusOut */
         ListingStatusOut: {
+            /** @description What the marketplace shows of the listing, whatever `status` says of Kuinn's own draft. Null when the marketplace has never shown it, while it still works on what was sent, and while monitoring is off for the brand. */
+            answer?: components["schemas"]["ListingAnswerOut"] | null;
             /**
              * Listing Id
              * Format: uuid
@@ -8789,7 +8842,7 @@ export interface components {
             report: components["schemas"]["ErrorReport"];
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /** Version */
@@ -8938,6 +8991,11 @@ export interface components {
              */
             id: string;
             /**
+             * Kind
+             * @description What kind of problem it is: image, price, barcode, category, approval, missing, wrong_value or other. A finding of Kuinn's daily look is hidden (hidden from search), not_for_sale (buyers cannot buy it), gone (the marketplace no longer finds it or one of its items), changed (its content, its product number, or a detail it lost), score (its health score fell) or other; a finding of the health check is other. Read an unknown kind as other.
+             */
+            kind?: string | null;
+            /**
              * Last Seen At
              * Format: date-time
              */
@@ -9021,6 +9079,33 @@ export interface components {
             severity: string;
             /** Snapshot Id */
             snapshot_id?: string | null;
+        };
+        /**
+         * MonitoringListingOut
+         * @description V2 week 2 T48: one line per listing the marketplace has shown live.
+         */
+        MonitoringListingOut: {
+            /** @description Null while the marketplace still works on what was sent. */
+            answer?: components["schemas"]["ListingAnswerOut"] | null;
+            /**
+             * Listing Id
+             * Format: uuid
+             */
+            listing_id: string;
+            marketplace: components["schemas"]["Marketplace"];
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Product Title */
+            product_title?: string | null;
+        };
+        /** MonitoringListingPage */
+        MonitoringListingPage: {
+            /** Data */
+            data: components["schemas"]["MonitoringListingOut"][];
+            page: components["schemas"]["PageInfo"];
         };
         /** MonitoringTimelinePage */
         MonitoringTimelinePage: {
@@ -11730,7 +11815,7 @@ export interface components {
             rules_version?: number | null;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             source: components["schemas"]["ErrorSource"];
@@ -11762,7 +11847,7 @@ export interface components {
             request_id?: string | null;
             /**
              * Schema Version
-             * @default 3.0.0
+             * @default 3.1.0
              */
             schema_version: string;
             /** Stages */
@@ -11857,7 +11942,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -11896,7 +11981,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -11935,7 +12020,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -11974,7 +12059,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -12018,7 +12103,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -12057,7 +12142,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -12128,7 +12213,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -12167,7 +12252,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -12206,7 +12291,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -12245,7 +12330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -12289,7 +12374,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -12328,7 +12413,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -12480,7 +12565,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -12519,7 +12604,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -12558,7 +12643,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -12597,7 +12682,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -12645,7 +12730,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -12689,7 +12774,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -12728,7 +12813,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -12815,7 +12900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -12854,7 +12939,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -12893,7 +12978,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -12932,7 +13017,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -12980,7 +13065,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -13024,7 +13109,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -13063,7 +13148,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -13143,7 +13228,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -13182,7 +13267,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -13221,7 +13306,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -13260,7 +13345,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -13299,7 +13384,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -13338,7 +13423,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -13386,7 +13471,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -13430,7 +13515,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -13469,7 +13554,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -13549,7 +13634,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -13588,7 +13673,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -13627,7 +13712,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -13666,7 +13751,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -13705,7 +13790,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -13744,7 +13829,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -13792,7 +13877,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -13836,7 +13921,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -13875,7 +13960,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -13955,7 +14040,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -13994,7 +14079,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -14033,7 +14118,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -14072,7 +14157,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -14111,7 +14196,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -14150,7 +14235,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -14198,7 +14283,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -14242,7 +14327,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -14281,7 +14366,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -14365,7 +14450,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -14404,7 +14489,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -14443,7 +14528,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -14482,7 +14567,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -14530,7 +14615,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -14574,7 +14659,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -14613,7 +14698,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -14688,7 +14773,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -14727,7 +14812,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -14766,7 +14851,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -14805,7 +14890,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -14844,7 +14929,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -14883,7 +14968,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -14931,7 +15016,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -14975,7 +15060,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -15014,7 +15099,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -15089,7 +15174,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -15128,7 +15213,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -15167,7 +15252,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -15206,7 +15291,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -15245,7 +15330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -15284,7 +15369,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -15332,7 +15417,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -15376,7 +15461,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -15415,7 +15500,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -15514,7 +15599,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -15553,7 +15638,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -15592,7 +15677,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -15640,7 +15725,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -15684,7 +15769,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -15723,7 +15808,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -15870,7 +15955,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -15909,7 +15994,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -15948,7 +16033,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -15996,7 +16081,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -16040,7 +16125,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -16079,7 +16164,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -16118,7 +16203,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -16208,7 +16293,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -16247,7 +16332,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -16286,7 +16371,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -16334,7 +16419,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -16378,7 +16463,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -16417,7 +16502,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -16516,7 +16601,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -16555,7 +16640,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -16594,7 +16679,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -16642,7 +16727,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -16686,7 +16771,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -16725,7 +16810,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -16798,7 +16883,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -16837,7 +16922,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -16876,7 +16961,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -16920,7 +17005,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -16959,7 +17044,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -17016,7 +17101,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -17055,7 +17140,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -17094,7 +17179,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -17138,7 +17223,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -17177,7 +17262,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -17236,7 +17321,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -17275,7 +17360,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -17314,7 +17399,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -17353,7 +17438,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -17401,7 +17486,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -17445,7 +17530,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -17484,7 +17569,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -17550,7 +17635,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -17589,7 +17674,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -17637,7 +17722,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -17681,7 +17766,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -17720,7 +17805,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -17799,7 +17884,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -17838,7 +17923,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -17877,7 +17962,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -17916,7 +18001,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -17964,7 +18049,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -18008,7 +18093,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -18047,7 +18132,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -18086,7 +18171,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -18150,7 +18235,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -18189,7 +18274,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -18233,7 +18318,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -18272,7 +18357,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -18342,7 +18427,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -18381,7 +18466,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -18420,7 +18505,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -18468,7 +18553,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -18512,7 +18597,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -18551,7 +18636,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -18590,7 +18675,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -18654,7 +18739,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -18693,7 +18778,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -18741,7 +18826,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -18785,7 +18870,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -18824,7 +18909,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -18881,7 +18966,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -18920,7 +19005,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -18959,7 +19044,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -18998,7 +19083,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -19046,7 +19131,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -19090,7 +19175,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -19129,7 +19214,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -19200,7 +19285,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -19239,7 +19324,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -19278,7 +19363,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -19317,7 +19402,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -19365,7 +19450,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -19409,7 +19494,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -19448,7 +19533,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -19529,7 +19614,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -19568,7 +19653,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -19607,7 +19692,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -19655,7 +19740,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -19699,7 +19784,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -19738,7 +19823,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -19777,7 +19862,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -19870,7 +19955,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -19909,7 +19994,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -19948,7 +20033,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -19996,7 +20081,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -20040,7 +20125,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -20079,7 +20164,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -20118,7 +20203,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -20187,7 +20272,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -20226,7 +20311,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -20265,7 +20350,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -20313,7 +20398,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -20357,7 +20442,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -20396,7 +20481,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -20435,7 +20520,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -20496,7 +20581,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -20535,7 +20620,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -20583,7 +20668,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -20627,7 +20712,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -20666,7 +20751,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -20742,7 +20827,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -20781,7 +20866,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -20820,7 +20905,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -20864,7 +20949,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -20903,7 +20988,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -20978,7 +21063,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -21017,7 +21102,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -21056,7 +21141,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -21095,7 +21180,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -21139,7 +21224,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -21178,7 +21263,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -21217,7 +21302,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -21287,7 +21372,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -21326,7 +21411,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -21365,7 +21450,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -21413,7 +21498,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -21457,7 +21542,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -21496,7 +21581,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -21535,7 +21620,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -21614,7 +21699,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -21653,7 +21738,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -21692,7 +21777,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -21731,7 +21816,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -21779,7 +21864,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -21823,7 +21908,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -21862,7 +21947,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -21901,7 +21986,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -21970,7 +22055,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -22009,7 +22094,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -22048,7 +22133,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -22087,7 +22172,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -22135,7 +22220,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -22179,7 +22264,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -22218,7 +22303,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -22257,7 +22342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -22318,7 +22403,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -22357,7 +22442,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -22396,7 +22481,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -22444,7 +22529,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -22488,7 +22573,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -22527,7 +22612,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -22606,7 +22691,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -22645,7 +22730,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -22684,7 +22769,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -22732,7 +22817,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -22776,7 +22861,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -22815,7 +22900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -22854,7 +22939,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -22915,7 +23000,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -22954,7 +23039,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -22993,7 +23078,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -23041,7 +23126,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -23085,7 +23170,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -23124,7 +23209,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -23202,7 +23287,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -23241,7 +23326,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -23280,7 +23365,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -23328,7 +23413,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -23372,7 +23457,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -23411,7 +23496,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -23481,7 +23566,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -23520,7 +23605,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -23559,7 +23644,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -23603,7 +23688,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -23642,7 +23727,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -23720,7 +23805,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -23759,7 +23844,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -23798,7 +23883,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -23837,7 +23922,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -23885,7 +23970,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -23929,7 +24014,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -23968,7 +24053,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -24074,7 +24159,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -24113,7 +24198,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -24152,7 +24237,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -24191,7 +24276,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -24239,7 +24324,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -24283,7 +24368,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -24322,7 +24407,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -24361,7 +24446,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -24467,7 +24552,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -24506,7 +24591,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -24545,7 +24630,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -24584,7 +24669,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -24632,7 +24717,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -24676,7 +24761,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -24715,7 +24800,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -24754,7 +24839,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -24819,7 +24904,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -24858,7 +24943,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -24897,7 +24982,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -24936,7 +25021,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -24984,7 +25069,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -25028,7 +25113,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -25067,7 +25152,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -25106,7 +25191,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -25179,7 +25264,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -25218,7 +25303,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -25257,7 +25342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -25296,7 +25381,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -25335,7 +25420,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -25374,7 +25459,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -25422,7 +25507,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -25466,7 +25551,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -25505,7 +25590,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -25544,7 +25629,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -25583,7 +25668,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -25686,7 +25771,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -25725,7 +25810,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -25764,7 +25849,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -25808,7 +25893,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -25847,7 +25932,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -25980,7 +26065,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -26019,7 +26104,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -26058,7 +26143,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -26097,7 +26182,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -26136,7 +26221,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -26184,7 +26269,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -26228,7 +26313,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -26267,7 +26352,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -26348,7 +26433,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -26387,7 +26472,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -26426,7 +26511,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -26474,7 +26559,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -26518,7 +26603,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -26557,7 +26642,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -26632,7 +26717,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -26671,7 +26756,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -26710,7 +26795,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -26749,7 +26834,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -26788,7 +26873,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -26836,7 +26921,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -26880,7 +26965,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -26919,7 +27004,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -26978,7 +27063,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -27017,7 +27102,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -27056,7 +27141,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -27095,7 +27180,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -27134,7 +27219,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -27182,7 +27267,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -27226,7 +27311,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -27265,7 +27350,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -27351,7 +27436,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -27390,7 +27475,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -27429,7 +27514,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -27473,7 +27558,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -27512,7 +27597,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -27587,7 +27672,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -27626,7 +27711,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -27665,7 +27750,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -27704,7 +27789,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -27743,7 +27828,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -27782,7 +27867,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -27830,7 +27915,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -27874,7 +27959,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -27913,7 +27998,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -27952,7 +28037,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -28041,7 +28126,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -28080,7 +28165,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -28119,7 +28204,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -28158,7 +28243,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -28197,7 +28282,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -28245,7 +28330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -28289,7 +28374,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -28328,7 +28413,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -28367,7 +28452,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -28443,7 +28528,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -28482,7 +28567,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -28521,7 +28606,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -28560,7 +28645,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -28608,7 +28693,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -28652,7 +28737,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -28691,7 +28776,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -28826,7 +28911,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -28865,7 +28950,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -28904,7 +28989,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -28952,7 +29037,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -28996,7 +29081,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -29035,7 +29120,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -29175,7 +29260,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -29214,7 +29299,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -29253,7 +29338,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -29292,7 +29377,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -29340,7 +29425,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -29384,7 +29469,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -29423,7 +29508,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -29462,7 +29547,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -29535,7 +29620,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -29574,7 +29659,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -29613,7 +29698,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -29652,7 +29737,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -29691,7 +29776,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -29730,7 +29815,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -29778,7 +29863,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -29822,7 +29907,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -29861,7 +29946,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -29900,7 +29985,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -30007,7 +30092,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -30046,7 +30131,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -30085,7 +30170,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -30129,7 +30214,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -30168,7 +30253,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -30339,7 +30424,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -30378,7 +30463,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -30417,7 +30502,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -30461,7 +30546,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -30500,7 +30585,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -30572,7 +30657,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -30611,7 +30696,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -30650,7 +30735,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -30689,7 +30774,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -30728,7 +30813,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -30767,7 +30852,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -30815,7 +30900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -30859,7 +30944,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -30898,7 +30983,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -30982,7 +31067,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -31021,7 +31106,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -31060,7 +31145,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -31099,7 +31184,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -31138,7 +31223,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -31177,7 +31262,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -31225,7 +31310,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -31269,7 +31354,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -31308,7 +31393,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -31382,7 +31467,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -31421,7 +31506,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -31460,7 +31545,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -31499,7 +31584,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -31538,7 +31623,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -31577,7 +31662,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -31625,7 +31710,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -31669,7 +31754,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -31708,7 +31793,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -31782,7 +31867,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -31821,7 +31906,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -31860,7 +31945,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -31899,7 +31984,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -31938,7 +32023,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -31986,7 +32071,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -32030,7 +32115,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -32069,7 +32154,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -32128,7 +32213,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -32167,7 +32252,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -32206,7 +32291,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -32245,7 +32330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -32284,7 +32369,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -32332,7 +32417,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -32376,7 +32461,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -32415,7 +32500,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -32488,7 +32573,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -32527,7 +32612,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -32566,7 +32651,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -32605,7 +32690,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -32644,7 +32729,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -32692,7 +32777,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -32736,7 +32821,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -32775,7 +32860,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -32857,7 +32942,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -32896,7 +32981,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -32935,7 +33020,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -32974,7 +33059,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -33013,7 +33098,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -33052,7 +33137,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -33100,7 +33185,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -33144,7 +33229,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -33183,7 +33268,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -33268,7 +33353,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -33307,7 +33392,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -33346,7 +33431,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -33385,7 +33470,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -33433,7 +33518,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -33477,7 +33562,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -33516,7 +33601,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -33602,7 +33687,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -33641,7 +33726,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -33680,7 +33765,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -33728,7 +33813,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -33772,7 +33857,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -33811,7 +33896,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -33968,7 +34053,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -34007,7 +34092,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -34046,7 +34131,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -34085,7 +34170,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -34124,7 +34209,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -34172,7 +34257,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -34216,7 +34301,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -34255,7 +34340,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -34357,7 +34442,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -34396,7 +34481,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -34435,7 +34520,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -34474,7 +34559,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -34522,7 +34607,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -34566,7 +34651,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -34605,7 +34690,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -34715,7 +34800,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -34754,7 +34839,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -34793,7 +34878,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -34832,7 +34917,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -34871,7 +34956,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -34910,7 +34995,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -34958,7 +35043,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -35002,7 +35087,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -35041,7 +35126,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -35114,7 +35199,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -35153,7 +35238,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -35192,7 +35277,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -35231,7 +35316,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -35279,7 +35364,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -35323,7 +35408,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -35362,7 +35447,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -35401,7 +35486,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -35479,7 +35564,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -35518,7 +35603,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -35557,7 +35642,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -35596,7 +35681,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -35644,7 +35729,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -35688,7 +35773,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -35727,7 +35812,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -35804,7 +35889,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -35843,7 +35928,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -35882,7 +35967,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -35921,7 +36006,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -35960,7 +36045,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -35999,7 +36084,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -36047,7 +36132,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -36091,7 +36176,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -36130,7 +36215,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -36169,7 +36254,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -36208,7 +36293,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -36278,7 +36363,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -36317,7 +36402,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -36356,7 +36441,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -36395,7 +36480,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -36434,7 +36519,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -36473,7 +36558,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -36521,7 +36606,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -36565,7 +36650,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -36604,7 +36689,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -36643,7 +36728,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -36763,7 +36848,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -36802,7 +36887,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -36841,7 +36926,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -36880,7 +36965,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -36928,7 +37013,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -36972,7 +37057,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -37011,7 +37096,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -37084,7 +37169,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -37123,7 +37208,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -37162,7 +37247,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -37201,7 +37286,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -37240,7 +37325,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -37279,7 +37364,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -37327,7 +37412,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -37371,7 +37456,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -37410,7 +37495,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -37603,7 +37688,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -37642,7 +37727,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -37681,7 +37766,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -37729,7 +37814,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -37773,7 +37858,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -37812,7 +37897,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -37925,7 +38010,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -37964,7 +38049,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -38003,7 +38088,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -38042,7 +38127,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -38081,7 +38166,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -38129,7 +38214,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -38173,7 +38258,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -38212,7 +38297,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -38251,7 +38336,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -38336,7 +38421,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -38375,7 +38460,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -38414,7 +38499,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -38453,7 +38538,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -38501,7 +38586,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -38545,7 +38630,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -38584,7 +38669,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -38661,7 +38746,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -38700,7 +38785,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -38739,7 +38824,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -38778,7 +38863,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -38826,7 +38911,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -38870,7 +38955,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -38909,7 +38994,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -38978,7 +39063,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -39017,7 +39102,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -39056,7 +39141,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -39095,7 +39180,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -39134,7 +39219,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -39182,7 +39267,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -39226,7 +39311,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -39265,7 +39350,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -39304,7 +39389,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -39373,7 +39458,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -39412,7 +39497,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -39451,7 +39536,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -39490,7 +39575,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -39529,7 +39614,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -39577,7 +39662,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -39621,7 +39706,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -39660,7 +39745,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -39732,7 +39817,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -39771,7 +39856,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -39810,7 +39895,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -39858,7 +39943,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -39902,7 +39987,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -39941,7 +40026,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -40014,7 +40099,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -40053,7 +40138,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -40092,7 +40177,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -40131,7 +40216,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -40170,7 +40255,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -40209,7 +40294,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -40257,7 +40342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -40301,7 +40386,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -40340,7 +40425,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -40390,6 +40475,7 @@ export interface operations {
                      *           "field_path": "content.title",
                      *           "first_seen_at": "2026-10-05T09:30:00Z",
                      *           "id": "0b1c2d3e-0000-4000-8000-000000001001",
+                     *           "kind": "wrong_value",
                      *           "last_seen_at": "2026-10-05T09:30:00Z",
                      *           "listing_id": "0b1c2d3e-0000-4000-8000-000000000201",
                      *           "listing_version_id": "0b1c2d3e-0000-4000-8000-000000000202",
@@ -40440,7 +40526,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -40479,7 +40565,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -40518,7 +40604,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -40566,7 +40652,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -40610,7 +40696,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -40649,7 +40735,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -40692,6 +40778,7 @@ export interface operations {
                      *       "field_path": "content.title",
                      *       "first_seen_at": "2026-10-05T09:30:00Z",
                      *       "id": "0b1c2d3e-0000-4000-8000-000000001001",
+                     *       "kind": "wrong_value",
                      *       "last_seen_at": "2026-10-05T09:30:00Z",
                      *       "listing_id": "0b1c2d3e-0000-4000-8000-000000000201",
                      *       "listing_version_id": "0b1c2d3e-0000-4000-8000-000000000202",
@@ -40739,7 +40826,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -40778,7 +40865,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -40817,7 +40904,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -40856,7 +40943,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -40895,7 +40982,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -40934,7 +41021,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -40982,7 +41069,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -41026,7 +41113,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -41065,7 +41152,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -41143,7 +41230,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -41182,7 +41269,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -41221,7 +41308,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -41260,7 +41347,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -41308,7 +41395,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -41352,7 +41439,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -41391,7 +41478,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -41472,7 +41559,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -41511,7 +41598,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -41550,7 +41637,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -41589,7 +41676,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -41628,7 +41715,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -41667,7 +41754,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -41715,7 +41802,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -41759,7 +41846,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -41798,7 +41885,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -41919,7 +42006,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -41958,7 +42045,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -41997,7 +42084,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -42036,7 +42123,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -42084,7 +42171,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -42128,7 +42215,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -42167,7 +42254,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -42206,7 +42293,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -42293,7 +42380,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -42332,7 +42419,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -42371,7 +42458,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -42410,7 +42497,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -42449,7 +42536,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -42488,7 +42575,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -42536,7 +42623,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -42580,7 +42667,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -42619,7 +42706,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -42658,7 +42745,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -42733,7 +42820,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -42772,7 +42859,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -42811,7 +42898,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -42850,7 +42937,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -42889,7 +42976,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -42928,7 +43015,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -42976,7 +43063,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -43020,7 +43107,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -43059,7 +43146,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -43098,7 +43185,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -43187,7 +43274,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -43226,7 +43313,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -43265,7 +43352,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -43313,7 +43400,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -43357,7 +43444,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -43396,7 +43483,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -43435,7 +43522,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -43516,7 +43603,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -43555,7 +43642,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -43594,7 +43681,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -43633,7 +43720,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -43672,7 +43759,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -43720,7 +43807,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -43764,7 +43851,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -43803,7 +43890,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -43842,7 +43929,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -43881,7 +43968,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -43965,7 +44052,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -44004,7 +44091,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -44043,7 +44130,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -44082,7 +44169,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -44130,7 +44217,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -44174,7 +44261,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -44213,7 +44300,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -44252,7 +44339,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -44400,7 +44487,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -44439,7 +44526,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -44478,7 +44565,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -44517,7 +44604,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -44565,7 +44652,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -44609,7 +44696,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -44648,7 +44735,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -44687,7 +44774,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -44771,7 +44858,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -44810,7 +44897,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -44849,7 +44936,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -44888,7 +44975,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -44927,7 +45014,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -44966,7 +45053,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -45014,7 +45101,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -45058,7 +45145,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -45097,7 +45184,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -45136,7 +45223,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -45175,7 +45262,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -45323,7 +45410,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -45362,7 +45449,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -45401,7 +45488,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -45440,7 +45527,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -45488,7 +45575,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -45532,7 +45619,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -45571,7 +45658,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -45610,7 +45697,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -45685,7 +45772,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -45724,7 +45811,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -45763,7 +45850,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -45802,7 +45889,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -45841,7 +45928,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -45880,7 +45967,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -45928,7 +46015,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -45972,7 +46059,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -46011,7 +46098,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -46050,7 +46137,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -46089,7 +46176,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -46196,7 +46283,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -46235,7 +46322,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -46274,7 +46361,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -46322,7 +46409,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -46366,7 +46453,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -46405,7 +46492,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -46444,7 +46531,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -46525,7 +46612,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -46564,7 +46651,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -46603,7 +46690,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -46642,7 +46729,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -46681,7 +46768,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -46720,7 +46807,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -46768,7 +46855,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -46812,7 +46899,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -46851,7 +46938,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -46890,7 +46977,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -46929,7 +47016,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -47325,7 +47412,7 @@ export interface operations {
                      *           "commercial signals"
                      *         ],
                      *         "overall": "needs_work",
-                     *         "schema_version": "3.0.0"
+                     *         "schema_version": "3.1.0"
                      *       },
                      *       "score": "72.5",
                      *       "status": "succeeded"
@@ -47361,7 +47448,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -47400,7 +47487,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -47439,7 +47526,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -47478,7 +47565,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -47526,7 +47613,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -47570,7 +47657,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -47609,7 +47696,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -47648,7 +47735,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -47748,7 +47835,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -47787,7 +47874,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -47826,7 +47913,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -47865,7 +47952,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -47904,7 +47991,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -47943,7 +48030,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -47991,7 +48078,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -48035,7 +48122,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -48074,7 +48161,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -48113,7 +48200,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -48152,7 +48239,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -48274,7 +48361,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -48313,7 +48400,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -48352,7 +48439,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -48400,7 +48487,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -48444,7 +48531,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -48483,7 +48570,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -48522,7 +48609,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -48611,7 +48698,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -48650,7 +48737,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -48689,7 +48776,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -48728,7 +48815,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -48767,7 +48854,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -48806,7 +48893,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -48854,7 +48941,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -48898,7 +48985,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -48937,7 +49024,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -48976,7 +49063,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -49090,7 +49177,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -49129,7 +49216,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -49168,7 +49255,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -49216,7 +49303,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -49260,7 +49347,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -49299,7 +49386,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -49377,7 +49464,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -49416,7 +49503,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -49455,7 +49542,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -49494,7 +49581,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -49533,7 +49620,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -49572,7 +49659,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -49620,7 +49707,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -49664,7 +49751,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -49703,7 +49790,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -49779,7 +49866,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -49818,7 +49905,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -49857,7 +49944,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -49896,7 +49983,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -49935,7 +50022,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -49974,7 +50061,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -50022,7 +50109,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -50066,7 +50153,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -50105,7 +50192,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -50144,7 +50231,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -50219,7 +50306,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -50258,7 +50345,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -50297,7 +50384,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -50336,7 +50423,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -50375,7 +50462,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -50414,7 +50501,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -50462,7 +50549,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -50506,7 +50593,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -50545,7 +50632,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -50584,7 +50671,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -50623,7 +50710,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -50703,7 +50790,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -50742,7 +50829,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -50781,7 +50868,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -50820,7 +50907,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -50859,7 +50946,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -50898,7 +50985,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -50946,7 +51033,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -50990,7 +51077,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -51029,7 +51116,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -51142,7 +51229,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -51181,7 +51268,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -51220,7 +51307,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -51259,7 +51346,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -51298,7 +51385,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -51346,7 +51433,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -51390,7 +51477,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -51429,7 +51516,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -51597,7 +51684,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -51636,7 +51723,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -51675,7 +51762,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -51714,7 +51801,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -51762,7 +51849,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -51806,7 +51893,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -51845,7 +51932,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -51972,7 +52059,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -52011,7 +52098,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -52050,7 +52137,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -52089,7 +52176,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -52128,7 +52215,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -52167,7 +52254,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -52215,7 +52302,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -52259,7 +52346,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -52298,7 +52385,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -52365,7 +52452,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -52404,7 +52491,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -52443,7 +52530,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -52482,7 +52569,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -52521,7 +52608,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -52560,7 +52647,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -52608,7 +52695,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -52652,7 +52739,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -52691,7 +52778,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -52784,7 +52871,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -52823,7 +52910,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -52862,7 +52949,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -52901,7 +52988,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -52949,7 +53036,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -52993,7 +53080,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -53032,7 +53119,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -53173,7 +53260,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -53212,7 +53299,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -53251,7 +53338,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -53290,7 +53377,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -53338,7 +53425,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -53382,7 +53469,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -53421,7 +53508,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -53526,7 +53613,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -53565,7 +53652,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -53604,7 +53691,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -53643,7 +53730,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -53682,7 +53769,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -53730,7 +53817,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -53774,7 +53861,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -53813,7 +53900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -53852,7 +53939,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -53926,7 +54013,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -53965,7 +54052,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -54004,7 +54091,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -54043,7 +54130,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -54082,7 +54169,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -54121,7 +54208,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -54169,7 +54256,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -54213,7 +54300,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -54252,7 +54339,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -54291,7 +54378,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -54365,7 +54452,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -54404,7 +54491,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -54443,7 +54530,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -54482,7 +54569,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -54521,7 +54608,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -54560,7 +54647,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -54608,7 +54695,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -54652,7 +54739,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -54691,7 +54778,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -54769,7 +54856,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -54808,7 +54895,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -54847,7 +54934,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -54886,7 +54973,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -54925,7 +55012,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -54964,7 +55051,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -55012,7 +55099,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -55056,7 +55143,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -55095,7 +55182,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -55134,7 +55221,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -55270,7 +55357,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -55309,7 +55396,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -55348,7 +55435,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -55387,7 +55474,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -55435,7 +55522,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -55479,7 +55566,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -55518,7 +55605,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -55618,7 +55705,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -55657,7 +55744,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -55696,7 +55783,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -55735,7 +55822,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -55783,7 +55870,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -55827,7 +55914,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -55866,7 +55953,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -55935,7 +56022,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -55974,7 +56061,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -56013,7 +56100,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -56052,7 +56139,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -56100,7 +56187,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -56144,7 +56231,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -56183,7 +56270,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -56287,7 +56374,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -56326,7 +56413,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -56365,7 +56452,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -56404,7 +56491,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -56452,7 +56539,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -56496,7 +56583,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -56535,7 +56622,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -56628,7 +56715,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -56667,7 +56754,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -56706,7 +56793,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -56745,7 +56832,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -56793,7 +56880,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -56837,7 +56924,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -56876,7 +56963,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -56959,7 +57046,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -56998,7 +57085,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -57037,7 +57124,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -57085,7 +57172,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -57129,7 +57216,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -57168,7 +57255,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -57240,7 +57327,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -57279,7 +57366,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -57318,7 +57405,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -57357,7 +57444,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -57396,7 +57483,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -57444,7 +57531,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -57488,7 +57575,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -57527,7 +57614,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -57595,7 +57682,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -57634,7 +57721,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -57673,7 +57760,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -57712,7 +57799,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -57760,7 +57847,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -57804,7 +57891,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -57843,7 +57930,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -57882,7 +57969,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -57956,7 +58043,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -57995,7 +58082,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -58034,7 +58121,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -58073,7 +58160,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -58112,7 +58199,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -58160,7 +58247,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -58204,7 +58291,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -58243,7 +58330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -58282,7 +58369,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -58351,7 +58438,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -58390,7 +58477,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -58429,7 +58516,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -58477,7 +58564,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -58521,7 +58608,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -58560,7 +58647,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -58599,7 +58686,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace answered unexpectedly; try again.",
@@ -58638,7 +58725,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -58677,7 +58764,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -58765,7 +58852,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -58804,7 +58891,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -58843,7 +58930,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -58882,7 +58969,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -58930,7 +59017,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -58974,7 +59061,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -59013,7 +59100,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -59087,7 +59174,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -59126,7 +59213,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -59165,7 +59252,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -59204,7 +59291,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -59243,7 +59330,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -59282,7 +59369,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -59330,7 +59417,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -59374,7 +59461,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -59413,7 +59500,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -59480,7 +59567,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -59519,7 +59606,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -59558,7 +59645,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -59597,7 +59684,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -59636,7 +59723,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -59684,7 +59771,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -59728,7 +59815,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -59767,7 +59854,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -59786,6 +59873,8 @@ export interface operations {
             query?: {
                 listing_id?: string | null;
                 state?: "open" | "all";
+                /** @description Only the alerts of one `kind` (see the alert's `kind`); an unknown one finds nothing. A page can hold fewer alerts than `limit`, or none, while `has_more` is true: go on with `next_cursor`. */
+                kind?: string | null;
                 /** @description Page size, 1..200 (default 50). */
                 limit?: number;
                 /** @description Opaque `page.next_cursor` from the previous page. */
@@ -59814,6 +59903,7 @@ export interface operations {
                      *           "field_path": "content.title",
                      *           "first_seen_at": "2026-12-23T21:00:05Z",
                      *           "id": "0b1c2d3e-0000-4000-8000-0000000000c1",
+                     *           "kind": "changed",
                      *           "last_seen_at": "2026-12-23T21:00:05Z",
                      *           "lifecycle": "acknowledged",
                      *           "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c2",
@@ -59863,7 +59953,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -59902,7 +59992,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -59941,7 +60031,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -59989,7 +60079,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -60033,7 +60123,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -60072,7 +60162,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -60111,7 +60201,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -60151,6 +60241,7 @@ export interface operations {
                      *       "field_path": "content.title",
                      *       "first_seen_at": "2026-12-23T21:00:05Z",
                      *       "id": "0b1c2d3e-0000-4000-8000-0000000000c1",
+                     *       "kind": "changed",
                      *       "last_seen_at": "2026-12-23T21:00:05Z",
                      *       "lifecycle": "acknowledged",
                      *       "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c2",
@@ -60194,7 +60285,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -60233,7 +60324,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -60272,7 +60363,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -60311,7 +60402,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -60359,7 +60450,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -60403,7 +60494,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -60442,7 +60533,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -60481,7 +60572,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -60521,6 +60612,7 @@ export interface operations {
                      *       "field_path": "content.title",
                      *       "first_seen_at": "2026-12-23T21:00:05Z",
                      *       "id": "0b1c2d3e-0000-4000-8000-0000000000c1",
+                     *       "kind": "changed",
                      *       "last_seen_at": "2026-12-23T21:00:05Z",
                      *       "lifecycle": "acknowledged",
                      *       "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c2",
@@ -60564,7 +60656,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -60603,7 +60695,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -60642,7 +60734,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -60681,7 +60773,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -60729,7 +60821,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -60773,7 +60865,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -60812,7 +60904,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -60851,7 +60943,361 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Internal server error.",
+                     *         "status": 500,
+                     *         "type": "INTERNAL_ERROR"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    monitoring_listings_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1..200 (default 50). */
+                limit?: number;
+                /** @description Opaque `page.next_cursor` from the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "answer": {
+                     *             "answer": "needs_you",
+                     *             "kind": "changed",
+                     *             "last_read_at": "2026-12-24T04:00:00Z",
+                     *             "reason": "This listing changed on Amazon, and the change did not come from Kuinn."
+                     *           },
+                     *           "listing_id": "0b1c2d3e-0000-4000-8000-0000000000c2",
+                     *           "marketplace": "amazon",
+                     *           "product_id": "0b1c2d3e-0000-4000-8000-0000000000c1",
+                     *           "product_title": "Cotton straight kurta"
+                     *         },
+                     *         {
+                     *           "answer": {
+                     *             "answer": "good",
+                     *             "last_read_at": "2026-12-24T03:30:00Z"
+                     *           },
+                     *           "listing_id": "0b1c2d3e-0000-4000-8000-0000000000d2",
+                     *           "marketplace": "amazon",
+                     *           "product_id": "0b1c2d3e-0000-4000-8000-0000000000d1",
+                     *           "product_title": "Cotton straight kurta"
+                     *         },
+                     *         {
+                     *           "answer": {
+                     *             "answer": "not_read_since",
+                     *             "last_read_at": "2026-12-20T21:00:00Z"
+                     *           },
+                     *           "listing_id": "0b1c2d3e-0000-4000-8000-0000000000e2",
+                     *           "marketplace": "amazon",
+                     *           "product_id": "0b1c2d3e-0000-4000-8000-0000000000e1",
+                     *           "product_title": "Cotton straight kurta"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "has_more": false,
+                     *         "limit": 50
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MonitoringListingPage"];
+                };
+            };
+            /** @description The request could not be parsed. Codes: `VALIDATION_FAILED`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "VALIDATION_FAILED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "VALIDATION_FAILED",
+                     *               "field": "request",
+                     *               "message": "The request could not be parsed.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "The request could not be parsed.",
+                     *         "status": 400,
+                     *         "type": "VALIDATION_FAILED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Authentication required. Codes: `UNAUTHENTICATED`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "UNAUTHENTICATED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "UNAUTHENTICATED",
+                     *               "field": "request",
+                     *               "message": "Authentication required.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Authentication required.",
+                     *         "status": 401,
+                     *         "type": "UNAUTHENTICATED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request body too large. Codes: `PAYLOAD_TOO_LARGE`. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "PAYLOAD_TOO_LARGE",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "PAYLOAD_TOO_LARGE",
+                     *               "field": "request",
+                     *               "message": "Request body too large.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Request body too large.",
+                     *         "status": 413,
+                     *         "type": "PAYLOAD_TOO_LARGE"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed. Codes: `VALIDATION_FAILED`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "details": [
+                     *           {
+                     *             "loc": [
+                     *               "body",
+                     *               "field"
+                     *             ],
+                     *             "msg": "Field required"
+                     *           }
+                     *         ],
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "VALIDATION_FAILED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "VALIDATION_FAILED",
+                     *               "field": "request",
+                     *               "message": "Request validation failed.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Request validation failed.",
+                     *         "status": 422,
+                     *         "type": "VALIDATION_FAILED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too many requests. Codes: `RATE_LIMITED`. */
+            429: {
+                headers: {
+                    /**
+                     * @description Whole seconds to wait before retrying. Every 429 carries it: the limiter's window, the rest of a per-listing window, or a fixed hint for a per-tenant cap.
+                     * @example 30
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "RATE_LIMITED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "RATE_LIMITED",
+                     *               "field": "request",
+                     *               "message": "Too many requests.",
+                     *               "retryable": true,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": true,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Too many requests.",
+                     *         "status": 429,
+                     *         "type": "RATE_LIMITED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not implemented yet. Codes: `NOT_IMPLEMENTED`. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "NOT_IMPLEMENTED",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "NOT_IMPLEMENTED",
+                     *               "field": "request",
+                     *               "message": "Not implemented yet.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
+                     *           "status": "failed"
+                     *         },
+                     *         "message": "Not implemented yet.",
+                     *         "status": 501,
+                     *         "type": "NOT_IMPLEMENTED"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Any other failure, in the same envelope: 405 `METHOD_NOT_ALLOWED`, 500 `INTERNAL_ERROR`. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "correlation_id": "req-example-0001",
+                     *         "error_report": {
+                     *           "attempts_used": 0,
+                     *           "error_code": "INTERNAL_ERROR",
+                     *           "errors": [
+                     *             {
+                     *               "auto_fixable": false,
+                     *               "error_code": "INTERNAL_ERROR",
+                     *               "field": "request",
+                     *               "message": "Internal server error.",
+                     *               "retryable": false,
+                     *               "severity": "error",
+                     *               "source": "system"
+                     *             }
+                     *           ],
+                     *           "max_attempts": 3,
+                     *           "request_id": "req-example-0001",
+                     *           "retryable": false,
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -60952,7 +61398,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -60991,7 +61437,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -61030,7 +61476,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -61069,7 +61515,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -61117,7 +61563,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -61161,7 +61607,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -61200,7 +61646,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -61239,7 +61685,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -61298,7 +61744,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -61337,7 +61783,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -61376,7 +61822,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -61415,7 +61861,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -61454,7 +61900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -61493,7 +61939,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -61541,7 +61987,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -61585,7 +62031,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -61624,7 +62070,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -61738,7 +62184,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -61777,7 +62223,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -61816,7 +62262,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -61864,7 +62310,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -61908,7 +62354,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -61947,7 +62393,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -62034,7 +62480,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -62073,7 +62519,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -62112,7 +62558,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -62151,7 +62597,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -62190,7 +62636,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -62229,7 +62675,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -62277,7 +62723,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -62321,7 +62767,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -62360,7 +62806,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -62434,7 +62880,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -62473,7 +62919,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -62512,7 +62958,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -62551,7 +62997,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -62590,7 +63036,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -62638,7 +63084,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -62682,7 +63128,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -62721,7 +63167,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -62815,7 +63261,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -62854,7 +63300,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -62893,7 +63339,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -62932,7 +63378,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -62971,7 +63417,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -63010,7 +63456,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -63058,7 +63504,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -63102,7 +63548,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -63141,7 +63587,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -63245,7 +63691,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -63284,7 +63730,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -63323,7 +63769,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -63362,7 +63808,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -63410,7 +63856,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -63454,7 +63900,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -63493,7 +63939,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -63552,7 +63998,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -63591,7 +64037,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -63630,7 +64076,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -63669,7 +64115,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -63708,7 +64154,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -63747,7 +64193,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -63795,7 +64241,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -63839,7 +64285,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -63878,7 +64324,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -63993,7 +64439,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -64032,7 +64478,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -64071,7 +64517,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -64110,7 +64556,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -64149,7 +64595,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -64188,7 +64634,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -64236,7 +64682,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -64280,7 +64726,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -64319,7 +64765,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -64400,7 +64846,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -64439,7 +64885,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -64478,7 +64924,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -64517,7 +64963,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -64556,7 +65002,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -64595,7 +65041,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -64643,7 +65089,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -64687,7 +65133,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -64726,7 +65172,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -64813,7 +65259,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -64852,7 +65298,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -64891,7 +65337,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -64930,7 +65376,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -64969,7 +65415,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -65008,7 +65454,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -65056,7 +65502,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -65100,7 +65546,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -65139,7 +65585,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -65178,7 +65624,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -65265,7 +65711,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -65304,7 +65750,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -65343,7 +65789,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -65382,7 +65828,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -65430,7 +65876,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -65474,7 +65920,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -65513,7 +65959,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -65589,7 +66035,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -65628,7 +66074,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -65667,7 +66113,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -65706,7 +66152,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -65745,7 +66191,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -65784,7 +66230,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -65832,7 +66278,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -65876,7 +66322,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -65915,7 +66361,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -65954,7 +66400,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -66027,7 +66473,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -66066,7 +66512,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -66105,7 +66551,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -66144,7 +66590,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -66183,7 +66629,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -66222,7 +66668,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -66270,7 +66716,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -66314,7 +66760,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -66353,7 +66799,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -66392,7 +66838,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -66481,7 +66927,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -66520,7 +66966,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -66559,7 +67005,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -66598,7 +67044,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -66637,7 +67083,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -66676,7 +67122,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -66724,7 +67170,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -66768,7 +67214,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -66807,7 +67253,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -66896,7 +67342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -66935,7 +67381,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -66974,7 +67420,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -67013,7 +67459,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -67052,7 +67498,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -67091,7 +67537,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -67139,7 +67585,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -67183,7 +67629,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -67222,7 +67668,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The marketplace is unavailable; try again.",
@@ -67261,7 +67707,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -67382,7 +67828,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -67421,7 +67867,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -67460,7 +67906,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -67499,7 +67945,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -67538,7 +67984,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -67577,7 +68023,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -67625,7 +68071,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -67669,7 +68115,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -67708,7 +68154,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -67788,7 +68234,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -67827,7 +68273,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -67866,7 +68312,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -67905,7 +68351,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -67944,7 +68390,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -67992,7 +68438,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -68036,7 +68482,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -68075,7 +68521,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -68147,7 +68593,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -68186,7 +68632,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -68225,7 +68671,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -68264,7 +68710,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -68312,7 +68758,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -68356,7 +68802,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -68395,7 +68841,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -68434,7 +68880,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -68507,7 +68953,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -68546,7 +68992,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -68585,7 +69031,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -68629,7 +69075,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -68668,7 +69114,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -68707,7 +69153,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -68803,7 +69249,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -68842,7 +69288,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -68881,7 +69327,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -68920,7 +69366,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -68959,7 +69405,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -69007,7 +69453,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -69051,7 +69497,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -69090,7 +69536,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -69129,7 +69575,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -69215,7 +69661,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -69254,7 +69700,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -69293,7 +69739,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -69341,7 +69787,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -69385,7 +69831,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -69424,7 +69870,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -69526,7 +69972,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -69565,7 +70011,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -69604,7 +70050,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -69643,7 +70089,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -69691,7 +70137,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -69735,7 +70181,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -69774,7 +70220,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -69844,7 +70290,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -69883,7 +70329,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -69931,7 +70377,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -69975,7 +70421,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -70014,7 +70460,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -70086,7 +70532,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -70125,7 +70571,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -70164,7 +70610,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -70212,7 +70658,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -70256,7 +70702,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -70295,7 +70741,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -70334,7 +70780,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -70406,7 +70852,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -70445,7 +70891,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -70484,7 +70930,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -70532,7 +70978,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -70576,7 +71022,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -70615,7 +71061,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -70687,7 +71133,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -70726,7 +71172,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -70765,7 +71211,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -70813,7 +71259,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -70857,7 +71303,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -70896,7 +71342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -70970,7 +71416,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -71009,7 +71455,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -71048,7 +71494,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -71087,7 +71533,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -71135,7 +71581,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -71179,7 +71625,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -71218,7 +71664,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -71289,7 +71735,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -71328,7 +71774,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -71367,7 +71813,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -71415,7 +71861,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -71459,7 +71905,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -71498,7 +71944,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -71577,7 +72023,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -71616,7 +72062,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -71655,7 +72101,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -71703,7 +72149,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -71747,7 +72193,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -71786,7 +72232,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -71857,7 +72303,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -71896,7 +72342,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -71935,7 +72381,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -71974,7 +72420,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -72013,7 +72459,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -72061,7 +72507,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -72105,7 +72551,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -72144,7 +72590,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -72235,7 +72681,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -72274,7 +72720,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -72313,7 +72759,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -72361,7 +72807,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -72405,7 +72851,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -72444,7 +72890,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -72545,7 +72991,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -72584,7 +73030,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -72623,7 +73069,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -72662,7 +73108,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -72701,7 +73147,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -72740,7 +73186,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -72788,7 +73234,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -72832,7 +73278,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -72871,7 +73317,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -72961,7 +73407,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -73000,7 +73446,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -73039,7 +73485,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -73078,7 +73524,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not found.",
@@ -73117,7 +73563,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -73156,7 +73602,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -73204,7 +73650,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -73248,7 +73694,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -73287,7 +73733,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -73363,7 +73809,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -73402,7 +73848,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -73441,7 +73887,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -73480,7 +73926,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -73519,7 +73965,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -73567,7 +74013,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -73611,7 +74057,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -73650,7 +74096,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Not implemented yet.",
@@ -73689,7 +74135,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -73769,7 +74215,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -73808,7 +74254,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -73847,7 +74293,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -73891,7 +74337,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -73930,7 +74376,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",
@@ -74017,7 +74463,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request could not be parsed.",
@@ -74056,7 +74502,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Authentication required.",
@@ -74095,7 +74541,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Permission denied.",
@@ -74134,7 +74580,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "The request conflicts with the current state.",
@@ -74173,7 +74619,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request body too large.",
@@ -74221,7 +74667,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Request validation failed.",
@@ -74265,7 +74711,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": true,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Too many requests.",
@@ -74304,7 +74750,7 @@ export interface operations {
                      *           "max_attempts": 3,
                      *           "request_id": "req-example-0001",
                      *           "retryable": false,
-                     *           "schema_version": "3.0.0",
+                     *           "schema_version": "3.1.0",
                      *           "status": "failed"
                      *         },
                      *         "message": "Internal server error.",

@@ -57,6 +57,7 @@ export type MonitoringAlertState = NonNullable<QueryOf<'/monitoring/alerts'>['st
 export interface MonitoringAlertsFilters {
   state?: MonitoringAlertState
   listingId?: string
+  kind?: string
 }
 /** GET /listing-health/snapshots filters (V2 Week 2 marketplace listings); absent: every one. */
 export interface SnapshotFilters {
@@ -181,7 +182,9 @@ export function keysFor(tid: string) {
     monitoring: {
       all: () => [...T, 'monitoring'] as const,
       alerts: (f: MonitoringAlertsFilters = {}) =>
-        [...T, 'monitoring', 'alerts', { state: f.state ?? 'open', listingId: f.listingId ?? null }] as const,
+        [...T, 'monitoring', 'alerts', { state: f.state ?? 'open', listingId: f.listingId ?? null, kind: f.kind ?? null }] as const,
+      /** GET /monitoring/listings: one plain answer per live listing. An acknowledge does not change it. */
+      listings: () => [...T, 'monitoring', 'listings'] as const,
       alert: (alertId: string) => [...T, 'monitoring', 'alert', alertId] as const,
     },
     /**
