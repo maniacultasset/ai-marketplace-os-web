@@ -108,6 +108,8 @@ const server = {
   groupsHoldAll: false,
   /** Product reads that do not answer, or are refused. */
   products: 'ok' as 'ok' | 'wait' | 'refused',
+  /** Lets the product reads that wait answer. */
+  release: [] as (() => void)[],
   /** An older backend: no product on the issue. */
   issueHasProduct: true,
 }
@@ -139,9 +141,11 @@ vi.mock('@/api/client', () => ({
                   response: new Response(),
                 })
         })
-      if (path === '/products/{product_id}' && server.products === 'wait') return new Promise(() => {})
       if (path === '/products/{product_id}' && server.products === 'refused') return Promise.reject(new Error('busy'))
-      if (path === '/products/{product_id}') return ok(JSON.stringify({ id, sku: `READ-${id}`, title: 'Kurta', image_details: [], images: [], attributes: {} }))
+      if (path === '/products/{product_id}') {
+        const read = () => ok(JSON.stringify({ id, sku: `READ-${id}`, title: 'Kurta', image_details: [], images: [], attributes: {} }))
+        return server.products === 'wait' ? new Promise((resolve) => server.release.push(() => resolve(read()))) : read()
+      }
       if (path === '/listings/{listing_id}') return ok({ id, product_id: `p-of-${id}` })
       throw new Error(`unexpected GET ${path}`)
     },
@@ -156,7 +160,7 @@ let qc: QueryClient
 beforeEach(() => {
   brand = 'tn'
   qc = createQueryClient()
-  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, more: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
+  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, more: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', release: [], issueHasProduct: true })
 })
 afterEach(() => {
   cleanup()
@@ -226,6 +230,33 @@ describe('the Inbox reads per row', () => {
     await waitFor(() => expect(screen.getAllByTestId('inbox-item')).toHaveLength(ROWS * 2))
     expect(products()).toHaveLength(25)
     expect(listings()).toEqual([])
+  })
+
+  it.each([
+    ['switched off', { groupsOn: false }],
+    ['failed', { groupsFail: true }],
+  ])('groups %s: the rows show with that answer, and each gets its SKU when its product is read', async (_, over) => {
+    Object.assign(server, over, { products: 'wait' })
+    open()
+    await untilListsAnswered()
+    expect(texts()).toEqual([])
+    await groupsAnswer()
+    expect(products()).toHaveLength(25)
+    expect(texts()).toHaveLength(ROWS * 2)
+    expect(texts().filter((t) => t!.includes('READ-'))).toEqual([])
+    await act(async () => server.release.forEach((go) => go()))
+    await settle()
+    expect(texts().filter((t) => t!.includes('READ-'))).toHaveLength(25)
+  })
+
+  it('a closed list still shows its rows once, with their SKU', async () => {
+    server.products = 'wait'
+    open({ view: 'issues', status: 'resolved' })
+    await waitFor(() => expect(products()).toHaveLength(ROWS))
+    expect(texts()).toEqual([])
+    await act(async () => server.release.forEach((go) => go()))
+    await settle()
+    expect(texts().filter((t) => t!.includes('READ-'))).toHaveLength(ROWS)
   })
 
   /** The groups have shown; then a re-read of them fails, while the product reads are `products`. */

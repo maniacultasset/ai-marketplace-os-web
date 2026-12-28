@@ -173,8 +173,11 @@ export function InboxPage({ search, onSearch }: { search: InboxSearch; onSearch:
   }
   // A card paints once, title and meta together: its product (SKU) is part of the meta. Grouped,
   // the SKU comes with the group, so only the groups read holds the list. Nor does a product hold it
-  // when the groups fail later: the rows were on screen, and one without a name gets it when read.
-  const pending = groupsOn ? groupsRead.isPending : listsPending || (!rowsNamed && (issueProducts.pending || products.pending))
+  // when the groups fail later: the rows were on screen, and one without a name gets it when read. Nor
+  // when the groups just answered "off" or failed: the products are read only from then on, and the rows
+  // have waited for the groups already.
+  const waitedForGroups = openShown && groupsRead.isFetchedAfterMount
+  const pending = groupsOn ? groupsRead.isPending : listsPending || (!rowsNamed && !waitedForGroups && (issueProducts.pending || products.pending))
   const retry = () => {
     lists.forEach((l) => void l.refetch())
     if (openShown && groupsRead.error) void groupsRead.refetch()
