@@ -1,7 +1,7 @@
 /**
  * The photo check before a product is saved, pure part.
  * Contract:
- *   POST /catalog/photo-checks  (product:import, Idempotency-Key)  {form_id, storage_key, title, category, colour}
+ *   POST /catalog/photo-checks  (product:import, Idempotency-Key)  {form_id, storage_key, title, category, colour, product_type?}
  *     202 {check_id, status: queued}; 200 with the earlier answer of the same photo, colour and type, or
  *     {status: unavailable} when no check can run
  *   GET  /catalog/photo-checks/{check_id}  {status: queued|checked|unavailable|failed, photo_match}
@@ -10,6 +10,7 @@
  */
 import type { Schema } from '@/api/types'
 import type { Product } from '@/features/products/api'
+import { OTHER_CLOTHING, ownWordsProblem, shortForm } from '@/features/products/own-words'
 import { openClash, type PhotoClash } from '@/features/products/photo-clash'
 
 export type DraftCheck = Schema<'PhotoCheckOut'>
@@ -17,6 +18,8 @@ export type DraftCheck = Schema<'PhotoCheckOut'>
 /** The details one check is about. A new name alone is another check only while the product is in question: the server says when. */
 export interface CheckedDetails {
   category: string
+  /** The seller's own words: with `other_clothing` they are the type the photo is checked to be. */
+  productType?: string
   colour: string
 }
 
@@ -45,7 +48,17 @@ export const WRITE_WAIT_MS = 10_000
 
 export const sameColour = (colour: string) => colour.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 
-export const sameDetails = (a: CheckedDetails, b: CheckedDetails) => a.category.trim() === b.category.trim() && sameColour(a.colour) === sameColour(b.colour)
+/** The own words as the server gets them; null with a type from the list, which needs none. */
+export const wordsToCheck = (d: Pick<CheckedDetails, 'category' | 'productType'>) => (d.category.trim() === OTHER_CLOTHING ? shortForm(d.productType ?? '') : null)
+
+/** What the photo is checked to be; '' while there is nothing to check it against. */
+export function typeToCheck(d: Pick<CheckedDetails, 'category' | 'productType'>): string {
+  const words = wordsToCheck(d)
+  if (words === null) return d.category.trim()
+  return ownWordsProblem(d.productType ?? '') ? '' : words
+}
+
+export const sameDetails = (a: CheckedDetails, b: CheckedDetails) => typeToCheck(a) === typeToCheck(b) && sameColour(a.colour) === sameColour(b.colour)
 
 type Photo = NonNullable<Product['image_details']>[number]
 

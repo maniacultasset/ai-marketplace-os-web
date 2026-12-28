@@ -600,7 +600,7 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
   if (uploads && uploads.images.length) {
     body.id = uploads.id
     body.image_uploads = uploads.images
-    if (uploads.kept && sameDetails(uploads.kept, { category: v.category, colour: v.attrs.color ?? '' })) body.kept_photo_check = uploads.kept.checkId
+    if (uploads.kept && sameDetails(uploads.kept, { category: v.category, productType: v.productType, colour: v.attrs.color ?? '' })) body.kept_photo_check = uploads.kept.checkId
   }
   return body
 }

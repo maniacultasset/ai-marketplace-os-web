@@ -35,6 +35,12 @@ describe('a kept photo', () => {
     expect(toProductCreate({ ...values, category: 'tshirts' }, uploads)).not.toHaveProperty('kept_photo_check')
     expect(toProductCreate(values)).not.toHaveProperty('kept_photo_check')
   })
+  it('belongs to the seller’s own words too', () => {
+    const own = { ...values, category: 'other_clothing', productType: 'Tank tops' }
+    const kept = { ...uploads, kept: { ...uploads.kept, category: 'other_clothing', productType: 'tank-tops' } }
+    expect(toProductCreate(own, kept).kept_photo_check).toBe('c1')
+    expect(toProductCreate({ ...own, productType: 'jacket' }, kept)).not.toHaveProperty('kept_photo_check')
+  })
 })
 
 it('a colour is the same in other letters and spaces', () => {

@@ -14,14 +14,15 @@ import { startWork } from '@/api/work'
 import type { PhotoClash } from '@/features/products/photo-clash'
 import { useKeys } from '@/lib/query-keys'
 import { inTime } from './in-time'
-import { CHECK_POLL_MS, CHECK_WAIT_MS, draftClash, sameColour, sameDetails, type DraftAnswer, type DraftAsk, type KeptCheck } from './photo-draft'
+import { CHECK_POLL_MS, CHECK_WAIT_MS, draftClash, sameColour, sameDetails, typeToCheck, wordsToCheck, type DraftAnswer, type DraftAsk, type KeptCheck } from './photo-draft'
 
 async function askCheck(asked: DraftAsk, formId: string): Promise<DraftAnswer> {
   const work = startWork()
   const until = Date.now() + CHECK_WAIT_MS
-  const { storageKey: storage_key, ...details } = asked
+  const { storageKey: storage_key, title, category, colour } = asked
+  const product_type = wordsToCheck(asked)
   try {
-    let check = await inTime(() => unwrap(api.POST('/catalog/photo-checks', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { form_id: formId, storage_key, ...details } })))
+    let check = await inTime(() => unwrap(api.POST('/catalog/photo-checks', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { form_id: formId, storage_key, title, category, colour, ...(product_type !== null && { product_type }) } })))
     const id = check.check_id
     while (id && check.status === 'queued' && Date.now() < until) {
       await new Promise((r) => setTimeout(r, CHECK_POLL_MS))
@@ -43,6 +44,7 @@ export function usePhotoDraft({
   draftId,
   title,
   category,
+  productType,
   colour,
   away,
 }: {
@@ -51,6 +53,7 @@ export function usePhotoDraft({
   draftId: string
   title: string
   category: string
+  productType: string
   colour: string
   /** The person is past the photo, the type and the colour, and the product is not saved yet. */
   away: boolean
@@ -58,12 +61,14 @@ export function usePhotoDraft({
   const keys = useKeys()
   // A draft from before it had an id goes by a time: the server wants an id.
   const [ownId] = useState(newIdempotencyKey)
-  const asked: DraftAsk | null = front && title.trim() && category.trim() && colour.trim() ? { storageKey: front.storageKey, title: title.trim(), category: category.trim(), colour: colour.trim() } : null
-  const about = asked && ([asked.storageKey, asked.category, sameColour(asked.colour)] as const)
+  const asked: DraftAsk | null = front && title.trim() && typeToCheck({ category, productType }) && colour.trim() ? { storageKey: front.storageKey, title: title.trim(), category: category.trim(), productType, colour: colour.trim() } : null
+  const about = asked && ([asked.storageKey, typeToCheck(asked), sameColour(asked.colour)] as const)
+  const kept = !!asked && !!front?.kept && sameDetails(front.kept, asked)
   const answer = useQuery({
     queryKey: [...keys.all(), 'catalog', 'photo-check', ...(about ?? [null, null, null]), asked?.title ?? null] as const,
     queryFn: () => askCheck(asked!, isUuid(draftId) ? draftId : ownId),
-    enabled: away && asked !== null,
+    // A kept photo is answered: a new name does not ask about it again.
+    enabled: away && asked !== null && !kept,
     // While a new name is typed, and until it is asked about, the question of the old one stays.
     placeholderData: (before: DraftAnswer | undefined) => (before && asked && before.asked.storageKey === asked.storageKey && sameDetails(before.asked, asked) ? before : undefined),
     staleTime: Infinity,
@@ -71,7 +76,6 @@ export function usePhotoDraft({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  const kept = !!asked && !!front?.kept && sameDetails(front.kept, asked)
   return {
     clash: asked && !kept ? draftClash(answer.data) : null,
     checkId: answer.data?.check?.check_id ?? null,

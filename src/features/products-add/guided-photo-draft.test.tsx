@@ -5,9 +5,17 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { forgetPage, signInAs } from '@/test/forget-page'
+import { CATALOG_ON } from '@/test/other-clothing'
 import { writeDraft } from './guided-draft'
 import { emptyGuided, type GuidedValues } from './guided-model'
 import type { StepId } from './guided-steps'
+
+// cmdk (the category search) measures its list; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 
 /** The front photo is checked before the product is saved: once the type and the colour are left, and never on a key. */
 
@@ -41,9 +49,9 @@ const CHECKS = '/catalog/photo-checks'
 const reply = (data: unknown) => Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) })
 const refuse = (status: number, type: string) => Promise.resolve({ data: undefined, error: { error: { type, status, message: type, details: [] } }, response: new Response(null, { status }) })
 const never = () => new Promise<never>(() => {})
-const judge = ({ colour, category }: Body) => {
+const judge = ({ colour, category, product_type }: Body) => {
   const blue = String(colour).toLowerCase() === 'blue'
-  const product = category === 'jeans' ? 0.95 : 0.05
+  const product = String(product_type ?? category).endsWith('jeans') ? 0.95 : 0.05
   return { status: blue && product > 0.5 ? 'match' : 'mismatch', colour, product_match: product, colour_match: blue ? 0.95 : 0.04, seen_colour: 'blue', reason: 'The photo shows blue jeans.', question: null, checked_at: '2026-12-28T10:00:00Z', kept: false, kept_at: null, kept_by_user_id: null }
 }
 /** What each check was asked, by its id. */
@@ -67,6 +75,7 @@ beforeEach(() => {
   upload.stage.mockReset().mockImplementation(() => Promise.resolve({ productId: `p${++files}`, storageKey: `k${files}` }))
   get.mockReset().mockImplementation((path, init) => {
     if (path === '/products' || path === '/listings') return reply({ data: [], page: { has_more: false, next_cursor: null } })
+    if (path === '/catalog/categories') return reply({ items: CATALOG_ON })
     if (path === '/skus/availability') return reply({ sku: 'KS-1', available: true })
     if (path === `${CHECKS}/{check_id}`) {
       const id = init.params!.path!.check_id!
@@ -226,14 +235,56 @@ describe('a clash', () => {
     await next()
     await quiet()
     expect(screen.queryByTestId('photo-clash-line')).toBeNull()
+    // The keep is the answer: the new name is not asked about, so nothing more is paid.
+    expect(asked).toHaveLength(1)
     await press('guided-back')
     await userEvent.clear(screen.getByLabelText('Colour'))
     await userEvent.type(screen.getByLabelText('Colour'), 'Rust')
     // Not while it is typed.
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(1)
     await next()
     expect((await line()).textContent).toContain('Your photo looks blue. You wrote Rust.')
     expect(asked.map((a) => a.colour).at(-1)).toBe('Rust')
+  })
+
+  it('a kept photo of another product stays kept under a new name: one check, and the keep goes with the save', async () => {
+    await open({ title: 'Denim one', category: 'tshirts' })
+    await next()
+    await next()
+    expect((await line()).textContent).toContain('This photo may not show your product.')
+    await press('photo-clash-open')
+    await press('photo-clash-keep')
+    await userEvent.clear(screen.getByLabelText('Name'))
+    await userEvent.type(screen.getByLabelText('Name'), 'Slim tee')
+    await next()
+    await press('guided-skip-rest')
+    expect(at()).toBe('check')
+    await quiet()
+    await press('guided-send')
+    await isWriting()
+    expect(asked).toHaveLength(1)
+    expect(made).toMatchObject({ title: 'Slim tee', kept_photo_check: '0' })
+  })
+
+  it('own words are the type: blue jeans typed as a jacket ask at the type, and other words are one new check', async () => {
+    const own = { title: 'Classic denim', category: 'other_clothing', attrs: { ...emptyGuided().attrs, color: 'Blue' } }
+    await open({ ...own, productType: 'Jacket' })
+    await next()
+    await next()
+    expect((await line()).textContent).toContain('This photo may not show your product.')
+    expect(asked).toEqual([{ form_id: ID, storage_key: 'k1', title: 'Classic denim', category: 'other_clothing', product_type: 'jacket', colour: 'Blue' }])
+    await press('photo-clash-open')
+    expect(at()).toBe('what')
+    await screen.findByTestId('photo-clash')
+    await press('g-category-trigger')
+    await userEvent.type(screen.getByPlaceholderText('Search or type your own'), 'denim jeans')
+    await press('category-own-words')
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    await next()
+    await waitFor(() => expect(asked.map((a) => a.product_type)).toEqual(['jacket', 'denim_jeans']))
+    await quiet()
+    expect(screen.queryByTestId('photo-clash-line')).toBeNull()
+    expect(asked).toHaveLength(2)
   })
 
   it('another photo takes its place, is checked on its own, and the writing goes on by itself', async () => {

@@ -605,6 +605,7 @@ function GuidedFields({
     draftId: photos.kept.draftId,
     title: values.title,
     category: values.category,
+    productType: values.productType,
     colour: values.attrs.color ?? '',
     away: !saved && !follow && mine && can(OP_ACTION['POST /catalog/photo-checks']) && step !== 'photos' && step !== 'what' && step !== colourStep,
   })
@@ -685,7 +686,7 @@ function GuidedFields({
   const onDoubtAnswer = (answer: ClashAnswer) => {
     setDoubtError(null)
     if (answer.kind === 'colour') setAttr('color', answer.colour)
-    else if (early.checkId) photos.keepFront({ checkId: early.checkId, category: values.category, colour: values.attrs.color ?? '' })
+    else if (early.checkId) photos.keepFront({ checkId: early.checkId, category: values.category, productType: values.productType, colour: values.attrs.color ?? '' })
     // The card goes: focus stays on the page, at the answer that was asked about.
     focusOn(step === 'check' ? 'title' : doubtAt)
   }
