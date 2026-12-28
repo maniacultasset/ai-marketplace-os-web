@@ -35,10 +35,22 @@ export const VIEW_ERROR_RETRY_MS = 30_000
 export const VIEW_KEEP_MIN_MS = 120_000
 
 /**
- * The addresses that failed to load, noted on the read that holds them: they go with it. The next
- * read replaces them, otherwise the photo would stay failed.
+ * The addresses that failed to load, noted on the cached read that holds them. The next read
+ * replaces them, otherwise the photo would stay failed.
  */
 const failedIn = new WeakMap<object, Set<string>>()
+
+/**
+ * `next` in the shape of `old` where nothing changed, with the failed addresses still noted: a
+ * screen that patches the cached read (a deleted row, a size chart) makes a new object that holds
+ * the same addresses.
+ */
+function share(old: object, next: unknown): unknown {
+  const shared = replaceEqualDeep(old, next)
+  const failed = failedIn.get(old)
+  if (failed && shared) failedIn.set(shared as object, failed)
+  return shared
+}
 
 /** The photo an address opens: the address without its signature. */
 const file = (url: string) => url.split('?', 1)[0]
@@ -74,7 +86,7 @@ const allFresh = (products: readonly WithViews[]) => products.flatMap(expiries).
 export function keepProductViews(old: unknown, next: unknown): unknown {
   if (!old) return next
   const was = old as WithViews
-  return replaceEqualDeep(old, allFresh([was]) ? withKeptViews(was, next as WithViews, failedIn.get(old)) : next)
+  return share(old, allFresh([was]) ? withKeptViews(was, next as WithViews, failedIn.get(old)) : next)
 }
 
 /** The same for a list read walked page by page (`{ rows }`). */
@@ -82,10 +94,10 @@ export function keepListViews(old: unknown, next: unknown): unknown {
   if (!old) return next
   type Rows = { rows: (WithViews & { id: string })[] }
   const was = old as Rows
-  if (!allFresh(was.rows)) return replaceEqualDeep(old, next)
+  if (!allFresh(was.rows)) return share(old, next)
   const before = new Map(was.rows.map((p) => [p.id, p]))
   const failed = failedIn.get(old)
-  return replaceEqualDeep(old, { ...(next as Rows), rows: (next as Rows).rows.map((p) => withKeptViews(before.get(p.id), p, failed)) })
+  return share(old, { ...(next as Rows), rows: (next as Rows).rows.map((p) => withKeptViews(before.get(p.id), p, failed)) })
 }
 
 /** Notes a failed address on every product read of the brand (only the ones that hold it care). */

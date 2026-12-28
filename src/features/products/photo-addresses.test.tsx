@@ -38,7 +38,7 @@ vi.mock('@/api/client', async (orig) => ({
   api: {
     GET: (path: string, init?: { parseAs?: string }) => {
       server.reads++
-      const body = path === '/products' ? { data: [product('p1')], page: { has_more: false, next_cursor: null, limit: 200 } } : product('p1')
+      const body = path === '/products' ? { data: [product('p1'), product('p2')], page: { has_more: false, next_cursor: null, limit: 200 } } : product('p1')
       return Promise.resolve({ data: init?.parseAs === 'text' ? JSON.stringify(body) : body, response: new Response() })
     },
   },
@@ -140,6 +140,25 @@ describe.each(['product', 'list'] as const)('photo addresses of a %s read', (wha
     // Fails again within 30 s: no read of its own, but the next one brings a new address.
     fireEvent.error(screen.getByAltText('main'))
     await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(server.reads).toBe(2)
+    await readAgain(3)
+    expect(src()).toContain('sig=3')
+  })
+
+  it('a failed address is still replaced when the screen changes the cached read in between', async () => {
+    // Past any wait another test left behind.
+    vi.setSystemTime(Date.now() + 5_400_000)
+    render(app(what))
+    await read(1)
+    fireEvent.error(screen.getByAltText('main'))
+    await read(2)
+    fireEvent.error(screen.getByAltText('main'))
+    // A deleted product leaves the list, a size chart lands on the product: no read, a new object.
+    const keys = keysFor(tenantId)
+    act(() => {
+      if (what === 'list') qc.setQueriesData<{ rows: { id: string }[] }>({ queryKey: keys.products.list() }, (old) => old && { ...old, rows: old.rows.filter((p) => p.id !== 'p2') })
+      else qc.setQueriesData<object>({ queryKey: keys.products.detail('p1') }, (old) => old && { ...old, size_chart_suggestion: { status: 'read' } })
+    })
     expect(server.reads).toBe(2)
     await readAgain(3)
     expect(src()).toContain('sig=3')
