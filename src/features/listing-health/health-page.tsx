@@ -21,7 +21,7 @@ import { useIntentKey } from '@/api/idempotency'
 import { Page, PageHeader } from '@/components/app/page-header'
 import { Banner, CardHead, CompliancePanel, DimensionBars, FoldCard, Icon, IssueCard, LaCard, ScanScoreLine, ScoreSummary } from '@/components/la'
 import { OTHER_CLOTHING } from '@/features/products/own-words'
-import { complianceUnmeasured, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, NOT_SCORED_YET, notMeasuredText, partsLabel, recommendationText, sellerPlace, ungradedReason } from '@/components/la/health-model'
+import { complianceUnmeasured, CRITICAL_REASON, healthCheckName, isCritical, kuinnAsks, kuinnCanFix, noChangeNeeded, NOT_SCORED_YET, notMeasuredText, partsLabel, recommendationText, sellerPlace, showsCriticalChip, ungradedReason } from '@/components/la/health-model'
 import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
@@ -279,6 +279,7 @@ export function HealthReportView({
           action={firstPlace && listingId ? <PlaceLink place={firstPlace} listingId={listingId} productId={listing?.data.product_id} button="critical-needs-you" /> : undefined}
           data-testid="critical-banner"
         >
+          {showsCriticalChip(report) ? <p>{CRITICAL_REASON}</p> : null}
           <p>{firstCritical ? recommendationText(firstCritical.recommendation) : 'Fix the first issue below before anything else.'}</p>
           {/* Not in Kuinn: there is no page to open, so the place is said in words. */}
           {!past && firstCritical && !listingId ? (

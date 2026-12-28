@@ -187,6 +187,20 @@ describe('CompliancePanel', () => {
     }
   })
 
+  it('a clear scan of a draft says it read no marketplace status, and one of a live listing keeps its line', () => {
+    const c01 = (result: 'score' | 'not_applicable') => [{ id: 'C01', result, status: result === 'score' ? ('pass' as const) : null, score: null, source: 'code' as const, evidence: [] }]
+    const clear = { state: 'clear' as const, coverage: '1.0', checks: ['C01', 'C03'] }
+    const { rerender } = render(<CompliancePanel compliance={clear} results={c01('not_applicable')} />)
+    const panel = () => screen.getByTestId('compliance-panel').textContent
+    expect(panel()).toContain('No problem found with the marketplace rules. This scan read the draft, so there is no marketplace status in it. Kept apart from the health score.')
+    expect(panel()).not.toContain('No open problem with its status')
+    rerender(<CompliancePanel compliance={clear} results={c01('score')} />)
+    expect(panel()).toContain('No open problem with its status or the marketplace rules. Kept apart')
+    // A problem state keeps its own words, draft or not.
+    rerender(<CompliancePanel compliance={{ ...clear, state: 'issues' }} results={c01('not_applicable')} />)
+    expect(panel()).toContain('Status or rule problems found.')
+  })
+
   it('says no more than that problems were found while the Critical banner says what to fix first', () => {
     const { rerender } = render(<CompliancePanel critical compliance={{ state: 'issues', coverage: '0.8', checks: ['C01', 'C02'] }} />)
     expect(screen.getByTestId('compliance-panel').textContent).toContain('Status or rule problems found. See each check below. Kept apart')

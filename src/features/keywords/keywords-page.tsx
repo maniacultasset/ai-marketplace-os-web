@@ -31,6 +31,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useListing } from '@/features/listings/api'
+import { LAMPS } from '@/features/products/categories'
+import { OTHER_CLOTHING } from '@/features/products/own-words'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -63,6 +65,9 @@ import {
 
 /** The Search terms card on Review, where a seller removes some. */
 const TERMS_CARD = 'section-keywords'
+
+/** Types Kuinn has no keyword data for: a scan never finds a term for them. */
+const NO_KEYWORDS_FOR: readonly string[] = [OTHER_CLOTHING, LAMPS]
 
 /** A glyph and a word, so a status never rests on its colour alone. */
 function GlyphChip({ glyph, label, tone, ...rest }: { glyph: string; label: string; tone: keyof typeof CHIP_TONE; 'data-relevance'?: string }) {
@@ -400,13 +405,14 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
   const title = detail?.content?.content?.title
   const mp = detail ? mpName(detail.marketplace) : ''
   const own = detail?.content?.keywords
+  const ownTerms = [...(own?.search_terms ?? []), ...(own?.hidden_terms ?? [])]
   const space = canApply
     ? searchSpace({
         space: read.data?.search_terms_space,
         mp,
         chosen: selectable.filter((p) => chosen.includes(p.key)).map((p) => p.term),
         pickable: selectable.map((p) => p.term),
-        present: [...(own?.search_terms ?? []), ...(own?.hidden_terms ?? [])],
+        present: ownTerms,
       })
     : null
   const problem = space?.problem ?? null
@@ -449,6 +455,22 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                 <ErrorState error={read.error} title="Couldn’t load the keywords" onRetry={() => void read.refetch()} />
               </LaCard>
             )
+          ) : !set && detail?.category && NO_KEYWORDS_FOR.includes(detail.category) ? (
+            // Kuinn finds none for this type, so a scan is no way on. A set from another category still shows.
+            <LaCard pad="none" data-testid="keywords-not-for-type">
+              <EmptyState
+                icon="search"
+                title="Kuinn does not find keywords for this type yet"
+                description="Your listing keeps the search terms it has."
+                actions={
+                  <Button variant="secondary" size="sm" className="max-lg:h-11" asChild>
+                    <Link to="/listings/$listingId/review" params={{ listingId }} hash={TERMS_CARD}>
+                      Open Review
+                    </Link>
+                  </Button>
+                }
+              />
+            </LaCard>
           ) : !set && foundNone ? (
             <LaCard pad="none" data-testid="keywords-none-found">
               <EmptyState
@@ -468,8 +490,8 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
             <LaCard pad="none" data-testid="keywords-empty">
               <EmptyState
                 icon="search"
-                title="No keywords yet"
-                description="Kuinn finds keywords when it scans the listing. Scan it on the Listing health page, then come back here."
+                title="No keyword ideas yet"
+                description={`${ownTerms.length ? 'Your listing already has search terms. A scan can suggest more.' : 'Kuinn finds keywords when it scans the listing.'} Scan it on the Listing health page, then come back here.`}
                 actions={
                   <Button variant="secondary" size="sm" asChild>
                     <Link to="/listings/$listingId/health" params={{ listingId }}>

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CompositionEditor, MoneyField, SizeChartEditor } from './intake-fields'
+import { CompositionEditor, MoneyField, PickOrOtherField, SizeChartEditor } from './intake-fields'
 import { sizeProfileFor, type SizeProfile } from './size-profile'
 import { emptySizeChart, fromReadChart, type FibreRow, type SizeChartDraft } from './intake-model'
 
@@ -28,9 +28,28 @@ function Chart({ initial = emptySizeChart(), seen, profile }: { initial?: SizeCh
   )
 }
 
+function Pick({ options, initial }: { options: readonly string[]; initial: string }) {
+  const [v, setV] = useState(initial)
+  return <PickOrOtherField id="p" label="Colour" options={options} value={v} onChange={setV} />
+}
+
 const READ_ROWS = [{ size: 'M', chest: 102 }]
 
 describe('intake editors', () => {
+  it('Other stays open while the seller types, also when it opened by itself after a category change', () => {
+    const { rerender } = render(<Pick options={['Teal', 'Gold']} initial="Teal" />)
+    expect(document.getElementById('p-other')).toBeNull()
+    rerender(<Pick options={['Red', 'Gold']} initial="Teal" />)
+    const typed = document.getElementById('p-other') as HTMLInputElement
+    expect(typed.value).toBe('Teal')
+    // Letter by letter: "Gold" is in the list, "Golden" is not.
+    for (const text of ['', 'Gol', 'Gold', 'Golden']) {
+      fireEvent.change(typed, { target: { value: text } })
+      expect(document.getElementById('p-other')).toBe(typed)
+      expect(typed.value).toBe(text)
+    }
+  })
+
   it('composition shows the live total and pre-fills the rest on add', () => {
     render(<Composition initial={[{ fibre: 'Cotton', percent: '60' }]} />)
     expect(screen.getByText('60% of 100%')).toBeTruthy()

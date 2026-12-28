@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptySizeRow } from '@/features/products/intake-model'
 import { missingNeeds, type Requirements } from '@/features/products/needs'
 import { ATTRIBUTE_KEY_SUGGESTIONS, attributeKeyOf } from '@/features/products/schema'
-import { detailLabel, emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, sectionOfError, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
+import { ATTR_FIELDS, detailLabel, emptyGuided, errorOrder, formAttrFields, isEmptyGuided, manufacturerGiven, mapCreateErrors, sectionOfError, missingCritical, needsCard, reviveGuided, sectionStates, stillNeeded, stillNeededTitle, toProductCreate, validateGuided } from './guided-model'
 
 const filled = () => ({ ...emptyGuided(), sku: 'FSH-TEE-001', title: 'Relaxed Cotton Tee', category: 'tshirts' })
 
@@ -334,6 +334,23 @@ describe('guided form', () => {
     expect(v.attrs).toEqual({ fit: 'Slim' })
     expect(v.sizeChart.rows).toEqual([])
     expect(v.ownManufacturer).toBe(false)
+  })
+})
+
+describe('the example words under a field with a marketplace list', () => {
+  /**
+   * What both marketplaces take in tops, lower-cased (backend at e5b28d19, seed_templates.py: the values
+   * and `value_map` keys Amazon and Flipkart have in common).
+   */
+  const TAKEN: Record<string, readonly string[]> = {
+    fit: ['regular', 'relaxed', 'slim'],
+    neckline: ['crew', 'mandarin collar', 'round', 'round neck', 'v neck', 'v-neck', 'v_neck'],
+    sleeve_length: ['full', 'half', 'long', 'short', 'sleeveless', 'three_quarter'],
+  }
+  it.each(Object.keys(TAKEN))('%s: a seller who types an example is not refused later', (key) => {
+    const words = ATTR_FIELDS.find((f) => f.key === key)!.hint!.replace('…', '').split(',').map((w) => w.trim().toLowerCase())
+    expect(words.length).toBeGreaterThan(1)
+    expect(words.filter((w) => !TAKEN[key]!.includes(w))).toEqual([])
   })
 })
 

@@ -159,6 +159,31 @@ describe('why Approve is off, beside the button', () => {
   }, 20_000)
 })
 
+describe('what approving leads to, by the account of the listing’s own marketplace', () => {
+  const account = (marketplace: string, status: string) => ({ id: `a-${marketplace}`, marketplace, marketplace_id: 'M', region: 'India', seller_id: 'S', status, created_at: AT })
+  const accounts = (...rows: unknown[]) => () => ({ 'GET /marketplaces/accounts': () => json(200, page(rows)) })
+  const bar = () => screen.getByTestId('approve').closest('[data-slot="footer-bar"]')!.textContent
+
+  it.each([
+    ['no account', 'owner', 'amazon', [], 'Sending needs a connected Amazon account.'],
+    ['a connection to renew', 'owner', 'amazon', [account('amazon', 'needs_reconnect')], 'Sending needs a connected Amazon account.'],
+    ['no account', 'reviewer', 'amazon', [], 'Sending needs a connected Amazon account.'],
+    ['an Amazon account only', 'owner', 'flipkart', [account('amazon', 'active')], 'Sending needs a connected Flipkart account.'],
+  ] as const)('%s (%s, %s) promises no send', async (_, role, marketplace, rows, says) => {
+    open({ role, listing: { ...ready, marketplace }, routes: accounts(...rows) })
+    await screen.findByTestId('approve', {}, wait)
+    await vi.waitFor(() => expect(bar()).toContain(`Approving does not send it. ${says}`), wait)
+    expect(bar()).not.toMatch(/you can send it|sends it to/)
+  }, 20_000)
+
+  it('with a working account the send is named as before', async () => {
+    open({ listing: ready, routes: accounts(account('amazon', 'active')) })
+    await screen.findByTestId('approve', {}, wait)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(bar()).toContain('Approving does not send it. After that you can send it to Amazon.')
+  }, 20_000)
+})
+
 it('holds Approve and Send back while a section has an unsaved edit', async () => {
   open({ listing: ready })
   const approve = () => screen.getByTestId('approve')

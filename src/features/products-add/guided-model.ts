@@ -132,7 +132,7 @@ export const ATTR_FIELDS: readonly AttrField[] = [
   { key: 'style', label: 'Style', hint: STYLE_HINT, critical: false, section: 'fabric', categories: STYLE_CATEGORIES },
   { key: 'fit', label: 'Fit', hint: 'Relaxed, regular, slim…', critical: false, section: 'fabric' },
   { key: 'neckline', label: 'Neckline', hint: 'Round neck, V-neck…', critical: false, section: 'fabric', part: 'top' },
-  { key: 'sleeve_length', label: 'Sleeve length', hint: 'Short, three-quarter, full…', critical: false, section: 'fabric', part: 'top' },
+  { key: 'sleeve_length', label: 'Sleeve length', hint: 'Short, full, sleeveless…', critical: false, section: 'fabric', part: 'top' },
   { key: 'rise', label: 'Rise', hint: 'Low, mid, high…', critical: false, section: 'fabric', part: 'bottom' },
   { key: 'leg_style', label: 'Leg style', hint: 'Straight, skinny, bootcut, wide…', critical: false, section: 'fabric', part: 'bottom' },
   { key: 'closure', label: 'Closure', hint: 'Button and zip, drawstring, elastic…', critical: false, section: 'fabric', part: 'bottom' },

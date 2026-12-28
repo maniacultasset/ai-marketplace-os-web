@@ -170,11 +170,13 @@ const wait = { timeout: 10_000 }
 const banner = () => screen.queryByTestId('answered-regenerate')
 const bannerText = () => banner()?.textContent ?? 'no banner'
 const seen = () => screen.findByTestId('answered-regenerate', {}, wait)
-/** Every read has landed and nothing is being read again. */
+/** Every read has landed and none starts after it: one read can ask for the next, a moment later. */
 const settled = async () => {
   await screen.findByTestId('section-title-edit', {}, wait)
-  await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0), wait)
-  await act(async () => {})
+  do {
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0), wait)
+    await act(() => new Promise((r) => setTimeout(r, 25)))
+  } while (queryClient.isFetching())
 }
 async function saveTitle(title: string) {
   fireEvent.click(await screen.findByTestId('section-title-edit', {}, wait))

@@ -31,6 +31,8 @@ export const STATUS_WORD = {
   live: 'Live',
   partlyLive: 'Partly live',
   liveNotBuyable: 'Live but cannot be bought',
+  liveWithProblem: 'Live, with an open problem',
+  needsCheck: 'Needs a check',
   needsYou: 'Needs you',
   blocked: 'Blocked',
   paused: 'Paused',

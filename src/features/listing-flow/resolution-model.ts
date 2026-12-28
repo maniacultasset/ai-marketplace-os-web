@@ -121,6 +121,10 @@ export interface HeadlineContext {
   marketplace: string
   /** The listing's own marketplace state: "Live" needs the marketplace to say so. */
   marketplaceState?: string | null
+  /** Reported live, but with an open problem or an old read, which the top of the page tells. */
+  inDoubt?: boolean
+  /** The top of the page gives the marketplace's reason: it may not have the listing any more. */
+  told?: boolean
   /** The server says an open problem waits for the seller (`needsYourInfo`). */
   needsYou?: boolean
   /** Whether the viewer may answer questions (product:import). Reviewers may not. */
@@ -166,6 +170,8 @@ export function resolutionHeadline(r: Pick<Resolution, 'state' | 'attempts' | 'c
         ? h(`Stopped after ${max} tries`, 'Kuinn will not send it again on its own. Change the listing or answer the open question to try again.', 'danger')
         : h('Kuinn stopped', 'Kuinn could not fix this on its own. Change the listing, or write it again.', 'danger')
     case 'live':
+      if (ctx.told) return h('See the top of this page', 'It says what Kuinn knows of the listing now.', 'neutral')
+      if (ctx.marketplaceState === 'live' && ctx.inDoubt) return h(`On ${mp}`, `The top of this page says what Kuinn knows of the listing now.`, 'neutral')
       if (ctx.marketplaceState === 'live') return h('Live', `${mp} reports the listing live.`, 'success')
       if (ctx.marketplaceState === 'inactive' && ctx.needsYou)
         return h('Needs you', `${mp} is not selling it because of an open problem. Open the problem to see what to do.`, 'attention')

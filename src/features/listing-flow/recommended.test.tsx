@@ -71,6 +71,8 @@ describe('groupFindings', () => {
 
   it('says what each attribute is, with a plain fallback', () => {
     expect(recommendedHelp('fit')).toMatch(/regular, relaxed or slim/)
+    // Three-quarter is a real length, but the marketplace lists do not take the word yet.
+    expect(recommendedHelp('sleeve_length')).toBe('Short, full or sleeveless. Shoppers filter by it.')
     expect(recommendedHelp('something_new')).toBe('Shoppers use it to search and filter.')
   })
 

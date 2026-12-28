@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
-import { apiLogin, expect, loginAs, recordPosts, test, USERS } from './fixtures'
+import { amazonConnected, apiLogin, expect, loginAs, recordPosts, test, USERS } from './fixtures'
 
 /**
  * Listing flow (hi-fi p12 Agent run, p13 Review and approve, p14 Live confirmation, p18 Mapping
@@ -87,7 +87,8 @@ test.describe('listing flow', () => {
 
     await page.goto(`/listings/${listing_id}/review`)
     // The bar with Approve says it: approving is one step, sending is another.
-    await expect(page.locator('[data-slot="footer-bar"]')).toContainText('Approving does not send it. After that you can send it to Amazon.')
+    const next = (await amazonConnected(page.request, access_token)) ? 'After that you can send it to Amazon.' : 'Sending needs a connected Amazon account.'
+    await expect(page.locator('[data-slot="footer-bar"]')).toContainText(`Approving does not send it. ${next}`)
     await expect(page.getByText('Approval is always on.')).toHaveCount(0)
     await expect(page.getByText('Change in Settings')).toHaveCount(0)
     await expect(page.getByTestId('review-tabs').getByRole('link', { name: /Amazon/ })).toHaveAttribute('aria-current', 'page')

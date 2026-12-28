@@ -9,9 +9,11 @@
 import { z } from 'zod'
 import type { Schema } from '@/api/types'
 import { lookup } from '@/components/la/health-model'
+import { clock, mpName } from '@/features/listing-flow/format'
 
 export type MonitoringAlert = Schema<'MonitoringAlertOut'>
 export type MonitoringEvent = Schema<'MonitoringEventOut'>
+export type MonitoringListing = Schema<'MonitoringListingOut'>
 export type AlertLifecycle = MonitoringAlert['lifecycle']
 
 export const LIFECYCLE_STEPS: readonly { state: AlertLifecycle; label: string }[] = [
@@ -59,6 +61,28 @@ export const ALERT_FILTERS = [
   { value: 'all', label: 'All' },
 ] as const
 
+/** What kind of problem an alert is, in plain words, in the order of the filter. */
+export const ALERT_KIND = {
+  hidden: 'Hidden from search',
+  not_for_sale: 'Cannot be bought',
+  gone: 'Not found',
+  changed: 'Changed on the marketplace',
+  price: 'Price problem',
+  image: 'Photo problem',
+  barcode: 'Barcode problem',
+  category: 'Category problem',
+  approval: 'Approval or rules',
+  missing: 'Missing fact',
+  wrong_value: 'Value not accepted',
+  score: 'Health score fell',
+  other: 'General problem',
+} as const
+export type AlertKind = keyof typeof ALERT_KIND
+export const ALERT_KINDS = Object.keys(ALERT_KIND) as AlertKind[]
+
+/** The kind in words; one this build does not know is a general problem. Null when the server names none. */
+export const kindLabel = (kind: string | null | undefined): string | null => (kind ? lookup<string>(ALERT_KIND, kind, ALERT_KIND.other) : null)
+
 export type EventKind =
   | 'suppressed'
   | 'unsuppressed'
@@ -68,6 +92,10 @@ export type EventKind =
   | 'content_drift'
   | 'content_published'
   | 'content_changed'
+  | 'asin_changed'
+  | 'amazon_title_changed'
+  | 'amazon_image_changed'
+  | 'fact_lost'
   | 'price_change'
   | 'score_drop'
 
@@ -80,6 +108,10 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   content_drift: 'The content changed on the marketplace, not through Kuinn',
   content_published: 'Your change is now on the marketplace',
   content_changed: 'The content changed on the marketplace',
+  asin_changed: 'The product number (ASIN) changed',
+  amazon_title_changed: 'Amazon shows another title',
+  amazon_image_changed: 'Amazon shows another main image',
+  fact_lost: 'A detail is gone from the listing',
   price_change: 'Price changed',
   score_drop: 'The health score dropped',
 }
@@ -92,6 +124,16 @@ export const MARKETPLACE_STATUS_WORDS: Record<string, string> = {
   DISCOVERABLE: 'shows in search',
 }
 
+/** What a `fact_lost` event names in `detail.fact`; one this build does not know says nothing more. */
+const LOST_FACT: Record<string, string> = {
+  main_image: 'It no longer has a main photo.',
+  other_images: 'It has fewer extra photos than before.',
+  barcode: 'It no longer has a barcode or a barcode exemption.',
+  fabric: 'It no longer has a fabric or material.',
+  size: 'It no longer has a size.',
+  color: 'It no longer has a colour.',
+}
+
 const statusWords = (tokens: readonly string[]) => (tokens.length ? tokens.map((t) => MARKETPLACE_STATUS_WORDS[t] ?? 'a status Kuinn does not know yet').join(', ') : 'neither')
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null)
@@ -99,7 +141,7 @@ const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((x)
 
 /**
  * The one line of facts an event's `detail` carries, as given (never computed): the statuses
- * before and after, the price before and after, how many fields changed, the scores. Null when
+ * before and after, the price or product number before and after, the lost detail, how many fields changed, the scores. Null when
  * the detail holds nothing this build can word.
  */
 export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string | null {
@@ -112,6 +154,13 @@ export function eventDetail(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string
       const from = list(d.from)
       const to = list(d.to)
       return from.length || to.length ? `Before: ${statusWords(from)}. Now: ${statusWords(to)}.` : null
+    }
+    case 'fact_lost':
+      return lookup<string | null>(LOST_FACT, str(d.fact) ?? '', null)
+    case 'asin_changed': {
+      const from = str(d.from)
+      const to = str(d.to)
+      return from && to ? `Was ${from}, now ${to}.` : null
     }
     case 'price_change': {
       const from = str(d.from)
@@ -147,11 +196,86 @@ export function eventCode(e: Pick<MonitoringEvent, 'kind' | 'detail'>): string |
 export const eventKey = (e: Pick<MonitoringEvent, 'kind' | 'occurred_at' | 'seller_sku' | 'snapshot_id' | 'scan_id'>, i: number) =>
   `${e.occurred_at}:${e.kind}:${e.seller_sku}:${e.snapshot_id ?? e.scan_id ?? ''}:${i}`
 
-/** /monitoring URL search: the filter, one listing, the open alert. */
+/** `unread`: Kuinn cannot say how the listing is now. `waiting`: the marketplace still works on what was sent. */
+export type LineState = 'needs' | 'unread' | 'waiting' | 'good'
+export interface ListingLine {
+  state: LineState
+  text: string
+  /** The marketplace, and for a problem its kind and how old the answer is. */
+  meta: string
+}
+
+/**
+ * One listing's answer in words. "Can be bought" is said only for a `good` answer with the time of its
+ * read, and never "no problems": advice (a lower health score, a warning) can be open beside it. An
+ * answer this build does not know reads as not read (the contract's rule).
+ */
+export function listingLine(row: Pick<MonitoringListing, 'answer' | 'marketplace'>): ListingLine {
+  const mp = mpName(row.marketplace)
+  const a = row.answer
+  if (!a) return { state: 'waiting', text: `Waiting for ${mp}: it is still working on what was sent.`, meta: mp }
+  const read = clock(a.last_read_at)
+  if (a.answer === 'needs_you')
+    return {
+      state: 'needs',
+      text: `Needs you: ${a.reason || 'Kuinn found a problem with this listing.'}`,
+      meta: [mp, kindLabel(a.kind), read && `last read ${read}`].filter(Boolean).join(' · '),
+    }
+  if (a.answer === 'good' && read) return { state: 'good', text: `Live and can be bought, last read ${read}`, meta: mp }
+  return { state: 'unread', text: `${read ? `Not read since ${read}` : 'Not read lately'}. Kuinn can’t say how it is now.`, meta: mp }
+}
+
+const LINE_ORDER: readonly LineState[] = ['needs', 'unread', 'waiting', 'good']
+
+/** The loaded listings, the ones that need the seller first; the server's order inside each group. */
+export const orderedLines = (rows: readonly MonitoringListing[]): { row: MonitoringListing; line: ListingLine }[] =>
+  rows.map((row) => ({ row, line: listingLine(row) })).sort((a, b) => LINE_ORDER.indexOf(a.line.state) - LINE_ORDER.indexOf(b.line.state))
+
+/** How many of the loaded listings have each answer. `more`: the server has listings that are not loaded. */
+export function linesSummary(lines: readonly ListingLine[], more: boolean): string {
+  const n = (s: LineState) => lines.filter((l) => l.state === s).length
+  const words: Record<LineState, string> = {
+    needs: n('needs') === 1 ? 'needs you' : 'need you',
+    unread: 'not read lately',
+    waiting: 'waiting for a marketplace',
+    good: 'live and can be bought',
+  }
+  const counts = LINE_ORDER.filter((s) => n(s)).map((s) => `${n(s)} ${words[s]}`)
+  return `${more ? `In the newest ${lines.length} loaded: ` : ''}${counts.join(' · ')}`
+}
+
+/**
+ * The alert behind a listing's reason: the open one with the same words, else of the same kind (the
+ * words can move on between two reads). None when the problem has no alert yet.
+ */
+export function alertOfReason(alerts: readonly MonitoringAlert[], answer: MonitoringListing['answer']): MonitoringAlert | undefined {
+  const open = answer?.answer === 'needs_you' ? alerts.filter((a) => a.status === 'open') : []
+  return open.find((a) => a.message === answer?.reason) ?? open.find((a) => a.kind && a.kind === answer?.kind)
+}
+
+/** Why no open alert is not an all-clear for one listing whose line is not here. */
+export function stateNotHere(c: { failed: boolean; more: boolean }): string {
+  const why = c.failed ? 'This listing did not load just now' : c.more ? 'This listing is not among the newest ones loaded here' : 'This listing is not in the list of the ones a marketplace has confirmed live'
+  return `${why}, so Kuinn can’t say here how it is now.`
+}
+
+/** Why an empty alert list is not an all-clear; null when every listing was read and is good. */
+export function notAllClear(c: { failed: boolean; more: boolean; lines: readonly ListingLine[] }): string | null {
+  const has = (s: LineState) => c.lines.some((l) => l.state === s)
+  if (c.failed) return 'Kuinn couldn’t load your listings just now, so it can’t say that all is well.'
+  if (!c.lines.length) return 'Kuinn raises one here when a live listing needs you.'
+  if (has('needs')) return 'A listing above still needs you.'
+  if (has('unread')) return 'Kuinn has not read a listing above lately, so it can’t say that all is well.'
+  if (has('waiting')) return 'A marketplace is still working on a listing above.'
+  return c.more ? 'Load the rest of your listings above to see if one needs you.' : null
+}
+
+/** /monitoring URL search: the filter, one listing, the open alert, one kind of problem. */
 export const monitoringSearchSchema = z.object({
   state: z.enum(['open', 'all']).optional().catch(undefined),
   listing: z.uuid().optional().catch(undefined),
   alert: z.uuid().optional().catch(undefined),
+  kind: z.enum(ALERT_KINDS).optional().catch(undefined),
 })
 export type MonitoringSearch = z.infer<typeof monitoringSearchSchema>
 

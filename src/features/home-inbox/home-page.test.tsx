@@ -141,6 +141,18 @@ describe('Home from the summary', () => {
     expect(href(within(feed).getByTestId('agent-feed-activity'))).toBe('/activity')
   })
 
+  it('counts only the rows it shows: a failure further down the feed is not named above them', () => {
+    const s = summary()
+    const done = { ...s.activity[0]!, state: 'completed' as const, needs_fix: 0 }
+    const failed = { ...s.activity[0]!, state: 'failed' as const }
+    view({ ...s, activity: [...Array.from({ length: 6 }, () => done), failed, done] })
+    expect(screen.getAllByTestId('agent-feed-row')).toHaveLength(6)
+    expect(screen.queryByTestId('agent-feed-sub')).toBeNull()
+    cleanup()
+    view({ ...s, activity: [...Array.from({ length: 5 }, () => done), failed, failed] })
+    expect(screen.getByTestId('agent-feed-sub').textContent).toBe('1 failed')
+  })
+
   it('a marketplace card names its blocked product and a quiet card offers its next step', () => {
     const s = summary()
     view({

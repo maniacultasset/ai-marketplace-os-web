@@ -21,7 +21,9 @@ import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/f
 export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
-import { needsYourInfoLabel, onlyWaitsForFormat } from '@/lib/listing-chip'
+import { problemOf } from '@/features/listing-flow/live-problem'
+import { ALERT_KIND } from '@/features/monitoring/model'
+import { needsYourInfoLabel, onlyWaitsForFormat, sellerSite } from '@/lib/listing-chip'
 import { questionText, withAcronyms } from '@/lib/seller-text'
 
 type Listing = Schema<'ListingOut'>
@@ -285,13 +287,6 @@ export function issueStake(i: Pick<Issue, 'severity' | 'source' | 'error_code'>)
   if (!ADVISORY_SOURCES.has(i.source)) return i.severity === 'error' ? 'blocks' : 'improves'
   return i.severity === 'error' || i.error_code === 'LISTING_NOT_BUYABLE' ? 'live' : 'improves'
 }
-
-/**
- * The open issue that says buyers cannot buy this listing, if there is one. The marketplace can still
- * report the listing live, so a page that has the issues must not read as a plain "Live".
- */
-export const notBuyableIssue = <T extends Pick<Issue, 'status' | 'error_code'>>(issues: readonly T[] | undefined): T | undefined =>
-  issues?.find((i) => i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE')
 
 export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []): Stake {
   if (item.kind === 'issue') return issueStake(item.issue)
@@ -606,7 +601,7 @@ const CODE_TITLE: Partial<Record<Issue['error_code'], string>> = {
   SKU_CONFLICT: 'SKU already in use',
 }
 
-type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path'>>
+type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path' | 'kind'>>
 
 /** The field an issue names, in words; null when it is about the whole listing. */
 const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
@@ -620,7 +615,9 @@ const says = (text: string, field: string) => text.toLowerCase().includes(field.
  */
 export function issueTitle(i: TitleFields): string {
   if (isHealthIssue(i)) return 'Listing health'
-  const own = CODE_TITLE[i.error_code]
+  // One code can tell of two things: the kind the server names decides, as on the Live page.
+  const problem = problemOf(i)
+  const own = problem?.kind === 'gone' ? ALERT_KIND.gone : CODE_TITLE[problem?.kind === 'no-sale' ? 'LISTING_NOT_BUYABLE' : i.error_code]
   const kind = own ?? (i.error_class ? issueClassLine({ error_class: i.error_class }) : humanizeCode(i.error_code))
   const field = namedField(i.field_path)
   // "Barcode problem" already names its field; the photos as a whole add nothing to "Photo problem".
@@ -682,9 +679,12 @@ export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
  * "Next step" for an issue. Only an open issue asks anything of a person; a closed one says
  * plainly that nothing is left, so an auto-fixed issue never reads as "needs you".
  */
-export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code'>> & LaneFields, ctx?: FixContext | null): string {
-  // Settled on the marketplace, whatever lane the row carries: nothing in Kuinn makes it buyable.
-  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check the stock in Seller Central first, then the price and listing issues.'
+export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code' | 'source' | 'kind'>> & LaneFields, ctx?: FixContext | null): string {
+  // Found on the marketplace, so it is looked at there first, whatever lane the row carries. The stock
+  // is the first thing to check only while the server names no reason.
+  const problem = i.status === 'open' && i.error_code ? problemOf({ ...i, error_code: i.error_code }) : null
+  if (problem?.kind === 'no-sale' && !problem.told) return 'Check the stock in Seller Central first, then the price and listing issues.'
+  if (problem) return `Check this listing in ${sellerSite(i.marketplace ?? 'amazon')} first.`
   const lane = issueLane(i, ctx)
   if (lane) return lane.next
   if (isAutoFix({ status: i.status, resolution: i.resolution })) return 'Nothing. Kuinn fixed this on its own.'

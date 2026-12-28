@@ -6,6 +6,8 @@
  *   header      GET /listings/{id} (status chip) + GET /products/{id} (title, SKU)
  *   issue card  IssueOut: raw marketplace text unchanged, plain language, class, next step,
  *               its own history (first seen, repeats, how it closed)
+ *   changes     GET /monitoring/alerts/{id}, for a change the monitor found: an alert is the same row
+ *               as its issue, and only that answer has the values before and now
  *   attempts    GET /listings/{id}/submissions (attempt, outcome, error report)
  *   banner      this open issue's error came back on the newest submission of its version, and
  *               that error report says the attempts are used up or the error is not retryable
@@ -18,6 +20,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { isNotImplemented } from '@/api/errors'
 import { Page } from '@/components/app/page-header'
 import { Banner } from '@/components/la/banner'
 import { CardHead, LaCard } from '@/components/la/cards'
@@ -33,12 +36,14 @@ import { canDismiss, isAutoFix, issueHeadline, MARKETPLACE_LABEL, RESOLUTION_LAB
 import { useListing, useListingSubmissions } from '@/features/listings/api'
 import { FIXED_FOR_YOU_HASH } from '@/features/listing-flow/auto-fix-model'
 import { useListingResolution } from '@/features/listing-flow/api'
+import { chipWithProblem, liveView } from '@/features/listing-flow/live-problem'
 import { HealthLink } from '@/features/listing-health/health-link'
 import type { FixContext } from '@/features/listing-flow/lanes'
 import { ScreenHead } from '@/features/listing-flow/ui'
+import { AlertChanges } from '@/features/monitoring/alert-changes'
+import { useMonitoringAlert, useMonitoringEnabled } from '@/features/monitoring/api'
 import { useProduct } from '@/features/products/api'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { listingChip } from '@/lib/listing-chip'
 import { useCan } from '@/lib/permissions'
 import { supportMailto } from '@/lib/support'
 import { useOwnerMayApproveOwn } from '@/features/team-account/approver'
@@ -62,7 +67,6 @@ import {
   issueTrailLink,
   isCategoryIssue,
   issueTitle,
-  notBuyableIssue,
   plural,
   retriesStopped,
 } from './model'
@@ -119,8 +123,8 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   // Only once the attempts have loaded: the banner lands with them, in the same paint.
   const stopped = submissions.isPending ? null : retriesStopped(submissions.rows, issue)
   const marketplace = MARKETPLACE_LABEL[issue.marketplace]
-  // Reported live, but an open issue here says buyers cannot buy it: never a plain "Live".
-  const chip = l ? listingChip(l.marketplace_state === 'live' && notBuyableIssue(issues.data) ? { ...l, marketplace_state: 'inactive' } : l, chipCtx) : null
+  // Reported live, but with an open problem: never a plain "Live", by the rule of the Live page.
+  const chip = l ? chipWithProblem(l, liveView({ listing: l, issues: issues.data, issuesFailed: false, answer: null, answerOld: false }).problem, chipCtx) : null
   // An open "Buyers can't buy this" is settled on the marketplace, so that page leads.
   const livePage = issue.status === 'open' && issue.error_code === 'LISTING_NOT_BUYABLE' ? l?.live_url : null
   // The head paints once: title, SKU line and chip together. Until the listing (and then its
@@ -159,7 +163,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <LaCard className="flex flex-col gap-3" data-testid="issue-card" data-issue-id={issue.id}>
-          <IssueBody issue={issue} fix={fix} />
+          <IssueBody key={issue.id} issue={issue} fix={fix} />
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {issue.status === 'open' && isCategoryIssue(issue) ? (
               <UnavailableButton reason={NOT_YET.chooseCategory} data-testid="issue-choose-category">
@@ -304,6 +308,10 @@ function IssueBody({ issue, fix }: { issue: Issue; fix: FixContext | null }) {
   const fromMarketplace = isMarketplaceResponse(issue)
   const plain = issue.plain_message?.trim()
   const trail = issueFixTrail(issue)
+  const isChange = useMonitoringEnabled() && issue.source === 'monitor' && issue.error_code === 'CONTENT_DRIFT'
+  const alert = useMonitoringAlert(isChange ? issue.id : null)
+  // The changes name their own fields, in better words than the issue's one path.
+  const told = isChange && !!alert.data?.changes?.length
   return (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -328,9 +336,19 @@ function IssueBody({ issue, fix }: { issue: Issue; fix: FixContext | null }) {
           <p className="mt-1 text-body text-ink">{withoutApiText(issue.suggestion ?? '')}</p>
         </div>
       ) : null}
+      {!isChange ? null : alert.data ? (
+        <AlertChanges alert={alert.data} level={3} />
+      ) : alert.isPending ? (
+        // No box while it loads: an answer with no change would take it away and move the card.
+        <span role="status" className="sr-only">
+          Loading what changed…
+        </span>
+      ) : isNotImplemented(alert.error) ? null : (
+        <ErrorState compact error={alert.error} title="Couldn’t load what changed" onRetry={() => void alert.refetch()} className="rounded-control border border-line max-sm:[&_button]:min-h-11!" />
+      )}
       <KeyValues
         rows={[
-          ['Affects', issueAffects(issue)],
+          ['Affects', issueAffects(told ? { ...issue, field_path: 'listing' } : issue)],
           ['Kind', issueClassLine(issue)],
           ['Next step', issueNextStep(issue, fix)],
           ...(issueCause(issue) ? ([['Cause', issueCause(issue)]] as [string, ReactNode][]) : []),
