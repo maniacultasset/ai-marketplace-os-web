@@ -1,7 +1,7 @@
 /**
  * Monitoring alerts, /monitoring (V2 Week 2). Draft pending the team's flow review.
  *
- * On top, one plain line per live listing (`ListingLines`): fine, needs the seller, or not read since.
+ * On top, one plain line per live listing (`ListingLines`): can be bought, needs the seller, or not read since.
  * Then the alerts monitoring raised on live listings, newest first as the server sends them, paged
  * with its cursor; an open/all filter and one by kind of problem; each alert's lifecycle (open, seen, resolved) in
  * words; the chosen alert's detail with Mark as seen. With room for two panes and no alert chosen,
@@ -357,7 +357,10 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const doubt = listings.absent
     ? null
     : search.listing
-      ? 'This listing has no open alert.'
+      ? // A problem can be known before its alert is raised.
+        lines.some((r) => listingLine(r).state === 'needs')
+        ? 'The listing above still needs you.'
+        : 'This listing has no open alert.'
       : notAllClear({ failed: !!listings.error, more: !!listings.hasNextPage, lines: lines.map(listingLine) })
   // The rows of the filter before are no answer to this one.
   const loading = list.isPending || (!hasAlerts && (list.isPlaceholderData || (!list.error && (watch.state === 'reading' || listings.isPending))))

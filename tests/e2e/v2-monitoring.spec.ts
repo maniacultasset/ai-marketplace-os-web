@@ -178,7 +178,7 @@ test.describe('V2 monitoring', V2, () => {
     const needs = listings!.data.filter((l) => l.answer?.answer === 'needs_you')
     if (needs.length) {
       await expect(lines.first()).toContainText('Needs you: ')
-      await expect(lines.first().getByRole('link')).toHaveAttribute('href', `/listings/${needs[0]!.listing_id}/live`)
+      await expect(lines.first().getByRole('link')).toHaveAttribute('href', `/monitoring?listing=${needs[0]!.listing_id}`)
     }
     await expectNoAlert(page)
     await onPhoneAs(browser, OWNER, '/monitoring', async (p) => {

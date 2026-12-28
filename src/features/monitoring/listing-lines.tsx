@@ -2,7 +2,8 @@
  * "Is my listing still live and free of problems?": one plain line per live listing on /monitoring
  * (V2 Week 2, T49), from GET /monitoring/listings. The server answers; `listingLine` words it. The
  * lines that need the seller come first among the loaded ones, and the page says when there are more.
- * Each line leads to its own listing, where the seller acts or has the marketplace read again.
+ * A line that needs the seller leads to its alert (this page, on that listing alone): the listing's
+ * live page can still say "live" there. Every other line leads to its listing.
  *
  * Nothing shows on a backend without the route. `only`: one listing's line (a link from the Inbox).
  */
@@ -27,7 +28,8 @@ const MARK: Record<LineState, { glyph: ChipStatus; tone: string }> = {
   good: { glyph: 'live', tone: 'text-success' },
 }
 
-function Line({ row, line, linkRef }: { row: MonitoringListing; line: ListingLine; linkRef?: Ref<HTMLAnchorElement> }) {
+/** `alone`: the page is already on this listing, with its alerts under the line. */
+function Line({ row, line, alone, linkRef }: { row: MonitoringListing; line: ListingLine; alone: boolean; linkRef?: Ref<HTMLAnchorElement> }) {
   const title = row.product_title || 'Product with no title'
   const mark = MARK[line.state]
   const needs = line.state === 'needs'
@@ -44,11 +46,19 @@ function Line({ row, line, linkRef }: { row: MonitoringListing; line: ListingLin
           <p className="text-caption text-ink-2">{line.meta}</p>
         </div>
       </div>
-      <Button asChild size="sm" variant={needs ? 'secondary' : 'ghost'} className={cn(needs && 'max-sm:ml-5')}>
-        <Link ref={linkRef} to="/listings/$listingId/live" params={{ listingId: row.listing_id }} aria-label={`Open listing: ${title}`}>
-          Open listing
-        </Link>
-      </Button>
+      {!needs ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link ref={linkRef} to="/listings/$listingId/live" params={{ listingId: row.listing_id }} aria-label={`Open listing: ${title}`}>
+            Open listing
+          </Link>
+        </Button>
+      ) : alone ? null : (
+        <Button asChild size="sm" variant="secondary" className="max-sm:ml-5">
+          <Link ref={linkRef} to="/monitoring" search={{ listing: row.listing_id }} aria-label={`See the problem: ${title}`}>
+            See the problem
+          </Link>
+        </Button>
+      )}
     </li>
   )
 }
@@ -73,7 +83,7 @@ export function ListingLines({ list, only }: { list: MonitoringListings; only?: 
   if (!rows.length)
     return (
       <LaCard data-testid="lines-empty">
-        <CardHead title="Your listings" sub="No listing is live yet. Each one shows here once a marketplace shows it." />
+        <CardHead title="Your listings" sub="Kuinn has no listing to watch here. This list has only listings in Kuinn that a marketplace has confirmed live, not ones you have only on the marketplace." />
       </LaCard>
     )
 
@@ -100,7 +110,7 @@ export function ListingLines({ list, only }: { list: MonitoringListings; only?: 
         ) : null}
         <ul className="mt-1 flex flex-col">
           {shown.map(({ row, line }, i) => (
-            <Line key={row.listing_id} row={row} line={line} linkRef={i === FOLD ? next : undefined} />
+            <Line key={row.listing_id} row={row} line={line} alone={!!only} linkRef={i === FOLD ? next : undefined} />
           ))}
         </ul>
         {more ? (

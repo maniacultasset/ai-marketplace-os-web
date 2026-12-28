@@ -181,7 +181,8 @@ export interface ListingLine {
 }
 
 /**
- * One listing's answer in words. Fine is said only for a `good` answer with the time of its read; an
+ * One listing's answer in words. "Can be bought" is said only for a `good` answer with the time of its
+ * read, and never "no problems": advice (a lower health score, a warning) can be open beside it. An
  * answer this build does not know reads as not read (the contract's rule).
  */
 export function listingLine(row: Pick<MonitoringListing, 'answer' | 'marketplace'>): ListingLine {
@@ -195,7 +196,7 @@ export function listingLine(row: Pick<MonitoringListing, 'answer' | 'marketplace
       text: `Needs you: ${a.reason || 'Kuinn found a problem with this listing.'}`,
       meta: [mp, kindLabel(a.kind), read && `last read ${read}`].filter(Boolean).join(' · '),
     }
-  if (a.answer === 'good' && read) return { state: 'good', text: `Live, no problems, last read ${read}`, meta: mp }
+  if (a.answer === 'good' && read) return { state: 'good', text: `Live and can be bought, last read ${read}`, meta: mp }
   return { state: 'unread', text: `${read ? `Not read since ${read}` : 'Not read lately'}. Kuinn can’t say how it is now.`, meta: mp }
 }
 
@@ -212,7 +213,7 @@ export function linesSummary(lines: readonly ListingLine[], more: boolean): stri
     needs: n('needs') === 1 ? 'needs you' : 'need you',
     unread: 'not read lately',
     waiting: 'waiting for a marketplace',
-    good: 'with no problems',
+    good: 'live and can be bought',
   }
   const counts = LINE_ORDER.filter((s) => n(s)).map((s) => `${n(s)} ${words[s]}`)
   return `${more ? `In the newest ${lines.length} loaded: ` : ''}${counts.join(' · ')}`

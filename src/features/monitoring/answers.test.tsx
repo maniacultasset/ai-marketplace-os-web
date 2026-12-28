@@ -16,8 +16,8 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, params, search: _search, ...rest }: { children: ReactNode; to?: string; params?: { listingId?: string }; search?: unknown }) => (
-    <a href={params?.listingId ? to?.replace('$listingId', params.listingId) : to} {...rest}>
+  Link: ({ children, to, params, search, ...rest }: { children: ReactNode; to?: string; params?: { listingId?: string }; search?: Record<string, string> }) => (
+    <a href={`${params?.listingId ? to?.replace('$listingId', params.listingId) : to}${search ? `?${new URLSearchParams(search)}` : ''}`} {...rest}>
       {children}
     </a>
   ),
@@ -119,14 +119,39 @@ describe('one line per live listing', () => {
     expect(rows[1]).toContain('Kurta b')
     expect(rows[1]).toContain('Not read since 21 Dec, 02:30')
     expect(rows[2]).toContain('Waiting for Amazon')
-    expect(rows[3]).toContain('Live, no problems, last read 24 Dec, 09:30')
-    expect(screen.getByTestId('lines-summary').textContent).toBe('1 needs you · 1 not read lately · 1 waiting for a marketplace · 1 with no problems')
+    expect(rows[3]).toContain('Live and can be bought, last read 24 Dec, 09:30')
+    expect(screen.getByTestId('lines-summary').textContent).toBe('1 needs you · 1 not read lately · 1 waiting for a marketplace · 1 live and can be bought')
   })
 
-  it('every line leads to its own listing, with a name of its own', async () => {
-    setup([line('d', needs)])
+  it('every line leads to its own place: a problem to its alert, the others to the listing', async () => {
+    setup([line('a', good), line('b', unread), line('d', needs)], {}, { kind: 'price', state: 'all' })
     await shown()
-    expect(screen.getByRole('link', { name: 'Open listing: Kurta d' }).getAttribute('href')).toBe('/listings/d/live')
+    for (const id of ['a', 'b']) expect(screen.getByRole('link', { name: `Open listing: Kurta ${id}` }).getAttribute('href')).toBe(`/listings/${id}/live`)
+    // Not the live page, which can say "live" of a hidden listing; and no filter that could hide the alert.
+    expect(screen.getByRole('link', { name: 'See the problem: Kurta d' }).getAttribute('href')).toBe('/monitoring?listing=d')
+    expect(screen.queryByRole('link', { name: 'Open listing: Kurta d' })).toBeNull()
+  })
+
+  it('a problem opened from its line shows its reason and its alert, and no link to itself', async () => {
+    setup([line('d', needs)], { 'GET /monitoring/alerts': () => json(200, page([alert('a1', { listing_id: 'd' })])) }, { listing: 'd' })
+    expect((await shown())[0]).toContain('Needs you: Amazon is hiding this listing from search.')
+    expect((await screen.findByTestId('alert-row')).textContent).toContain('Alert a1')
+    expect(within(screen.getByTestId('listing-line')).queryByRole('link')).toBeNull()
+  })
+
+  it('a problem that has no alert yet is no all-clear on its own page', async () => {
+    setup([line('d', needs)], {}, { listing: 'd' })
+    expect((await shown())[0]).toContain('Needs you: Amazon is hiding this listing from search.')
+    expect(await empty()).toContain('still needs you')
+    expect(text()).not.toMatch(/Nothing needs a look|no open alert\./)
+  })
+
+  it('never says "no problems" while an alert on that listing is open', async () => {
+    const drop = alert('a1', { kind: 'score', severity: 'warning', error_code: 'HEALTH_SCORE_DROP', message: 'This listing’s health score dropped.' })
+    setup([line('l1', good)], { 'GET /monitoring/alerts': () => json(200, page([drop])) })
+    expect((await screen.findByTestId('alert-row')).textContent).toContain('Health score fell')
+    expect((await shown())[0]).toContain('Live and can be bought, last read 24 Dec, 09:30')
+    expect(text()).not.toMatch(/no problem/i)
   })
 
   it.each([
@@ -138,13 +163,13 @@ describe('one line per live listing', () => {
     setup([line('a', answer as Answer)])
     expect((await shown())[0]).toContain(words)
     expect(await empty()).toContain('No open alerts')
-    expect(text()).not.toMatch(/Nothing needs a look|no problems|since \.|since $/)
+    expect(text()).not.toMatch(/Nothing needs a look|can be bought|since \.|since $/)
   })
 
   it('a product with no title and an unknown kind still read well', async () => {
     setup([line('a', { ...needs, kind: 'brand_new' }, { product_title: null })])
     expect((await shown())[0]).toContain('General problem')
-    expect(screen.getByRole('link', { name: 'Open listing: Product with no title' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See the problem: Product with no title' })).toBeTruthy()
   })
 
   it('pages, keeps the needy lines first, and says that the rest may need the seller too', async () => {
@@ -163,7 +188,7 @@ describe('one line per live listing', () => {
   it('a long list folds, with every need counted, and opens with the keyboard on the next line', async () => {
     const { user } = setup([...'abcdefghij'].map((id) => line(id, good)))
     expect(await shown()).toHaveLength(8)
-    expect(screen.getByTestId('lines-summary').textContent).toBe('10 with no problems')
+    expect(screen.getByTestId('lines-summary').textContent).toBe('10 live and can be bought')
     screen.getByRole('button', { name: 'Show 2 more' }).focus()
     await user.keyboard('{Enter}')
     expect(await shown()).toHaveLength(10)
@@ -178,11 +203,30 @@ describe('one line per live listing', () => {
     expect(await shown()).toHaveLength(1)
   })
 
-  it('with no live listing it says so, and claims nothing', async () => {
-    setup([])
-    expect((await screen.findByTestId('lines-empty')).textContent).toContain('No listing is live yet')
+  it.each([404, 501])('a next page that answers %s is a failed page, never an all-clear', async (status) => {
+    const { user } = setup((c) => (c.query.includes('cursor=c2') ? envelope(status, status === 404 ? 'NOT_FOUND' : 'NOT_IMPLEMENTED') : json(200, page([line('a', good)], 'c2'))))
+    await shown()
+    await user.click(screen.getByRole('button', { name: 'Load more listings' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t load more listings')
+    expect(screen.getByTestId('lines-rest')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Load more listings' })).toBeTruthy()
+    expect(await shown()).toHaveLength(1)
     expect(await empty()).toContain('No open alerts')
     expect(text()).not.toMatch(/Nothing needs a look|keeps reading/)
+  })
+
+  it.each([
+    ['a working account', [account]],
+    ['no account', []],
+    ['an account to connect again', [{ ...account, status: 'needs_reconnect' }]],
+    ['a removed account', [{ ...account, status: 'revoked' }]],
+  ] as const)('with no line and %s it speaks of the listings in Kuinn only', async (_name, accounts) => {
+    setup([], { 'GET /marketplaces/accounts': () => json(200, page([...accounts])) })
+    const card = (await screen.findByTestId('lines-empty')).textContent
+    expect(card).toContain('Kuinn has no listing to watch here')
+    expect(card).toContain('only listings in Kuinn that a marketplace has confirmed live')
+    await screen.findByTestId('alerts-empty')
+    expect(text()).not.toMatch(/No listing is live|Nothing needs a look|keeps reading/)
   })
 
   it('on one listing (from the Inbox) shows that line only', async () => {

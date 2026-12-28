@@ -48,8 +48,9 @@ export function useMonitoringAlerts(f: MonitoringAlertsFilters) {
 type ListingsPage = Page<MonitoringListing> & { absent?: true }
 
 /**
- * One plain answer per live listing. A backend without the route (404, or 501) is an answer, not an
- * error: `absent` is then true, and it is not asked for again until the answer is old.
+ * One plain answer per live listing. A backend without the route (404, or 501, on the first page) is
+ * an answer, not an error: `absent` is then true, and it is not asked for again until the answer is
+ * old. On a later page the same answer is a failed read: there are more listings, so it is no end.
  */
 export function useMonitoringListings() {
   const keys = useKeys()
@@ -62,7 +63,7 @@ export function useMonitoringListings() {
       try {
         return await unwrap(api.GET('/monitoring/listings', { params: { query: { limit: PAGE_SIZE, cursor } } }))
       } catch (e) {
-        if (!isNotFound(e) && !isNotImplemented(e)) throw e
+        if (cursor || (!isNotFound(e) && !isNotImplemented(e))) throw e
         return { data: [], page: { has_more: false, limit: PAGE_SIZE }, absent: true }
       }
     },
