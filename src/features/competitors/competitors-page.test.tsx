@@ -200,7 +200,7 @@ describe('CompetitorsPage', () => {
     setup({ 'GET /competitors/listings/l1': () => json(200, withSet({ partial: true, pricing: 'partial', cannot_measure: ['marketplace_access_pending'], items: [] })) })
     expect((await screen.findByTestId('pricing-note')).textContent).toContain('without a price')
     expect(screen.getByTestId('set-gaps').textContent).toContain('has not given Kuinn access')
-    expect(screen.getByTestId('no-comparables')).toBeTruthy()
+    expect(screen.getByTestId('no-comparables').textContent).toBe('No similar products found this time.')
   })
 
   it('refresh: one POST with an Idempotency-Key, polls the job, then reads the set again', async () => {

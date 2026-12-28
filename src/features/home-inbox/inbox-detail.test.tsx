@@ -380,13 +380,100 @@ describe('QA 2026-11-09: inbox detail tells the truth', () => {
     expect(screen.getByTestId('task-open-product')).toBeTruthy()
   })
 
-  it('other kinds of question keep today’s layout, and never say the draft goes on by itself', () => {
-    showTask(mkTask({ target_path: 'facts.style_number' }))
-    expect(screen.getByTestId('answer-soon')).toBeTruthy()
-    expect(screen.queryByTestId('task-add-price')).toBeNull()
-    const line = screen.getByTestId('task-resume').textContent
-    expect(line).toContain('Write the listing again once this is done.')
-    expect(line).not.toContain('resumes')
+  describe('a question the Inbox cannot take', () => {
+    const only = (...actions: string[]) => (role.can = (a) => actions.includes(a))
+    const links = () => screen.getByTestId('task-detail').querySelectorAll('a')
+    const noDeadControls = () => {
+      const pane = screen.getByTestId('task-detail')
+      expect(pane.textContent).not.toMatch(/coming soon/i)
+      expect(screen.queryByRole('radio')).toBeNull()
+      // The one button there may be writes the listing again.
+      expect(pane.querySelector('button:not([data-testid="answer-regenerate"]), [aria-disabled="true"], [disabled]')).toBeNull()
+    }
+
+    it.each([
+      ['facts.brand_name', 'brand_name', 'The brand name is set on the product.', 'Set the brand name'],
+      ['facts.style_number', 'style_number', 'The style number is set on the product.', 'Set the style number'],
+      ['facts.package_weight', 'package_weight', 'The package weight is set on the product, under Tax and shipping.', 'Set the package weight'],
+      ['facts.package_dimensions', 'package_dimensions', 'The package dimensions are set on the product, under Tax and shipping.', 'Set the package dimensions'],
+    ])('%s: one true sentence and one link to the product editor', (target_path, edit, says, label) => {
+      showTask(mkTask({ target_path }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe(says)
+      expect(links()).toHaveLength(1)
+      const link = screen.getByRole('link', { name: label })
+      expect(link.getAttribute('href')).toBe('/products/$productId')
+      expect(JSON.parse(link.getAttribute('data-search')!)).toEqual({ edit })
+      // The question stays open after a save on the product: the step after it is here too, second.
+      expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
+      const line = screen.getByTestId('task-resume').textContent
+      expect(line).toContain('Write the listing again once this is done.')
+      expect(line).not.toContain('resumes')
+    })
+
+    it('a role that cannot edit products reads who sets it, and can still open the product', () => {
+      only('listing:regenerate')
+      showTask(mkTask({ target_path: 'facts.package_weight' }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe('An operator or owner sets the package weight on the product.')
+      expect(links()).toHaveLength(1)
+      expect(screen.getByTestId('task-open-product').textContent).toBe('Open product')
+      expect(screen.getByTestId('answer-regenerate').dataset.variant).toBe('secondary')
+    })
+
+    it('a role that cannot write the listing again reads who can, with no button', () => {
+      only('tenant:read')
+      showTask(mkTask({ target_path: 'facts.package_weight' }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe(
+        'An operator or owner sets the package weight on the product. An owner, operator or reviewer then writes the listing again.',
+      )
+      expect(screen.queryByTestId('answer-regenerate')).toBeNull()
+    })
+
+    it.each(['manufacturer', 'marketer', 'packer', 'importer'])('the %s is set once for the brand, for a role that may', (party) => {
+      only('settings:manage')
+      showTask(mkTask({ target_path: `facts.${party}` }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe(
+        `The ${party} is set once for the brand, in Legal details${party === 'manufacturer' ? '' : ', under Other companies on the label'}.`,
+      )
+      expect(links()).toHaveLength(1)
+      expect(screen.getByRole('link', { name: `Set the ${party}` }).getAttribute('href')).toBe('/settings/compliance')
+    })
+
+    it('an operator sets the manufacturer on the product, and reads who sets the importer', () => {
+      only('product:import', 'listing:regenerate')
+      const { unmount } = showTask(mkTask({ target_path: 'facts.manufacturer' }))
+      expect(screen.getByTestId('fact-place').textContent).toBe('The manufacturer is set on the product, under Manufacturer. Turn on “Different for this product” there.')
+      expect(screen.getByRole('link', { name: 'Set the manufacturer' }).getAttribute('href')).toBe('/products/$productId')
+      unmount()
+      showTask(mkTask({ target_path: 'facts.importer' }))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe('An owner or admin sets the importer for the brand.')
+    })
+
+    it('the question names the Settings page by the name it has in the app', () => {
+      showTask(mkTask({ target_path: 'facts.manufacturer', question: 'Add the manufacturer. Set it once for the brand in Settings > Compliance, or on this product.' }))
+      expect(screen.getByTestId('task-question').textContent).toBe('Add the manufacturer. Set it once for the brand in Settings > Legal details, or on this product.')
+    })
+
+    it('a reviewer reads who sets the manufacturer', () => {
+      only('listing:regenerate')
+      showTask(mkTask({ target_path: 'facts.manufacturer' }))
+      expect(screen.getByTestId('fact-place').textContent).toBe('An owner or admin sets the manufacturer for the brand. An operator can set it on the product.')
+    })
+
+    it.each([
+      ['a fact with no field in Kuinn', { target_path: 'facts.net_quantity' }],
+      ['a kind this build has no step for', { kind: 'approval_or_evidence', target_path: null, product_id: null }],
+    ])('%s: says who can help, with a working address', (_, over) => {
+      showTask(mkTask(over))
+      noDeadControls()
+      expect(screen.getByTestId('fact-place').textContent).toBe('This can’t be answered in the Inbox yet. Email support@kuinn.in for help.')
+      expect(links()).toHaveLength(1)
+      expect(links()[0]!.getAttribute('href')).toMatch(/^mailto:support@kuinn\.in/)
+    })
   })
 
   it('a photo question with an open error behind it does not say it never blocks', () => {

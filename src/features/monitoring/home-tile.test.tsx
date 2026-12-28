@@ -46,12 +46,24 @@ const alert = (id: string) => ({
   created_at: '2026-12-10T08:00:00Z',
   seller_sku: 'KURTA-01',
 })
+const account = (status: string) => ({
+  id: 'acc1',
+  marketplace: 'amazon',
+  seller_id: 'SELLER1',
+  publishing_enabled: true,
+  region: 'IN',
+  status,
+  needs_reconnect_since: null,
+  expires_at: null,
+  created_at: '2026-12-01T09:00:00Z',
+})
 const page = (data: unknown[], next: string | null = null) => ({ data, page: { has_more: !!next, limit: 50, next_cursor: next } })
 
-function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean } = {}) {
+function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: boolean; role?: string } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
-    'GET /auth/me': () => json(200, me),
+    'GET /auth/me': () => json(200, { ...me, role: opts.role ?? 'reviewer' }),
+    'GET /marketplaces/accounts': () => json(200, page([account('active')])),
     'GET /tenants/me': () => json(200, tenant(opts.on ?? true), { ETag: 'W/"1"' }),
     'GET /monitoring/alerts': () => json(200, page([alert('a1'), alert('a2'), alert('a3')])),
     ...routes,
@@ -112,6 +124,45 @@ describe('MonitoringHomeTile', () => {
     expect((await screen.findByTestId('home-monitoring-caption')).textContent).toBe('No open alerts')
     expect(screen.queryByTestId('home-monitoring-value')).toBeNull()
     expect(screen.getByRole('link', { name: 'Open Monitoring' })).toBeTruthy()
+  })
+
+  describe('without a working Amazon account', () => {
+    const none = { 'GET /monitoring/alerts': () => json(200, page([])) }
+    const accounts = (...rows: unknown[]) => ({ 'GET /marketplaces/accounts': () => json(200, page(rows)) })
+    const caption = async () => (await screen.findByTestId('home-monitoring-caption')).textContent
+
+    it.each([
+      ['owner', 'Connect Amazon so Kuinn can watch your listings.'],
+      ['reviewer', 'No Amazon account is connected, so Kuinn is not watching your listings. An owner or admin can connect it.'],
+    ])('no account and no alerts: never "No open alerts" (%s)', async (role, words) => {
+      setup({ ...none, ...accounts() }, { role })
+      expect(await caption()).toBe(words)
+    })
+
+    it.each([
+      ['admin', 'Connect Amazon again so Kuinn can watch your listings.'],
+      ['operator', 'Amazon has to be connected again, so Kuinn is not watching your listings. An owner or admin can reconnect it.'],
+    ])('has to be connected again and no alerts (%s)', async (role, words) => {
+      setup({ ...none, ...accounts(account('needs_reconnect')) }, { role })
+      expect(await caption()).toBe(words)
+    })
+
+    it('old alerts keep their count, and say they are from the last read', async () => {
+      setup(accounts(), { role: 'owner' })
+      expect(await caption()).toBe('3 open alerts from the last read. Connect Amazon so Kuinn can watch your listings.')
+    })
+
+    it('a failed accounts read keeps the plain count and claims nothing about the account', async () => {
+      setup({ ...none, 'GET /marketplaces/accounts': () => envelope(400, 'BAD_REQUEST') })
+      expect(await caption()).toBe('No open alerts')
+    })
+  })
+
+  it('on a phone the words keep a readable width, and the button goes under them', async () => {
+    setup()
+    const text = (await screen.findByTestId('home-monitoring-caption')).parentElement!
+    expect(text.className).toContain('basis-44')
+    expect(text.className).toContain('sm:basis-0')
   })
 
   it('a full page with more to come reads as a lower bound', async () => {

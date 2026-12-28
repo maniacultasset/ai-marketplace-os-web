@@ -443,7 +443,7 @@ function AgentDid({ listing }: { listing: ListingDetail }) {
   if (v && v.listing_version_id === listing.current_version_id)
     items.push(
       v.passed
-        ? { tone: 'ok', text: 'Passed the marketplace rules on this version' }
+        ? { tone: 'ok', text: 'Passed Kuinn’s own checks on this version' }
         : { tone: 'need', text: `Found ${plural(v.blocking_count, 'blocking issue')} on this version` },
     )
   if (regen) items.push({ tone: 'ok', text: `Rewrote it ${regen === 1 ? 'once' : `${regen} times`} after feedback` })

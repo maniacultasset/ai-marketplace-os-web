@@ -32,7 +32,7 @@ describe('validationBlocking (prod QA 9 Nov, item 14)', () => {
 describe('blockedReason (prod QA 9 Nov, item 23)', () => {
   it('says why a block with no open issue is a block', () => {
     expect(blockedReason({ status: 'blocked', status_reason: 'rejected' }, 0)).toBe('Rejected by a reviewer')
-    expect(blockedReason({ status: 'blocked', status_reason: 'human_task_open' }, 0)).toBe('A question is waiting in your Inbox')
+    expect(blockedReason({ status: 'blocked', status_reason: 'human_task_open' }, 0)).toBe('Held by a question. The review shows the next step')
     expect(blockedReason({ status: 'blocked', status_reason: null }, 0)).toBe('Blocked: open the listing to see why')
     expect(blockedReason({ status: 'blocked', status_reason: 'validation_errors' }, 6)).toBeNull()
     expect(blockedReason({ status: 'validated' }, 0)).toBeNull()

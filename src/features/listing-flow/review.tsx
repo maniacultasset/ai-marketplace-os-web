@@ -79,7 +79,7 @@ import { useMe } from '@/lib/auth'
 import { listingChip, needsYourInfo, stockToAdd, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
-import { withAcronyms } from '@/lib/seller-text'
+import { questionText } from '@/lib/seller-text'
 import { toast, toastError } from '@/lib/toast'
 import { scrollRow } from '@/lib/scroll-row'
 import { cn } from '@/lib/utils'
@@ -1222,7 +1222,7 @@ function GatesCard({
                   <li key={q.id} className="flex items-start gap-2 text-small text-ink">
                     <StatusChip status="blocked" iconOnly label="Blocked: waiting for your answer" className="mt-px" />
                     <span className="min-w-0 flex-1 break-words">
-                      Waiting for your answer: {withAcronyms(q.question)}{' '}
+                      Waiting for your answer: {questionText(q.question)}{' '}
                       {price ? (
                         <Link {...priceEditLink(price)} className={link}>
                           {price.label}

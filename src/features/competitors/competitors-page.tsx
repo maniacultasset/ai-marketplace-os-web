@@ -294,7 +294,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
                 </ul>
               ) : (
                 <p className="mt-3 text-small text-ink-2" data-testid="no-comparables">
-                  Amazon returned no similar products this time.
+                  No similar products found this time.
                 </p>
               )}
             </LaCard>

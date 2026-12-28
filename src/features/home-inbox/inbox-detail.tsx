@@ -68,12 +68,10 @@ import {
 } from './model'
 import { answerApprovalLine, useOwnerMayApproveOwn } from '@/features/team-account/approver'
 import { AccountTask } from './account-task'
+import { FactTask } from './fact-task'
 import { useListingIssues, useProductsById, type ProductsById, type ProductSummary } from './api'
 import { Ago, CodeBlock, FixTrail, KeyValues } from './parts'
 import { withoutApiText } from '@/lib/seller-text'
-
-/** The sentence the brief asks for, shown next to the disabled answer controls. */
-export const ANSWER_SOON = 'Answering from here is coming soon.'
 
 export function InboxDetail({
   selectedKey,
@@ -447,33 +445,7 @@ function TaskDetail({
       ) : open && task.kind === 'image_replacement' && task.product_id ? (
         <ImageTask productId={task.product_id} photoFixes={product?.photoFixes === true} remaining={remaining} />
       ) : open ? (
-        <>
-          <fieldset disabled className="flex flex-col gap-2" aria-describedby={`answer-soon-${task.id}`}>
-            <legend className="sr-only">Suggested answers</legend>
-            {suggestions.map((s) => (
-              <label key={s} className="flex min-h-[52px] cursor-not-allowed items-center gap-3 rounded-tile border border-line-strong bg-surface px-3.5 py-3 text-body text-ink lg:min-h-[46px]">
-                <input type="radio" name={`answer-${task.id}`} className="size-[18px] accent-[var(--brand)]" disabled />
-                {s}
-              </label>
-            ))}
-            <label className="flex min-h-[52px] cursor-not-allowed items-center gap-3 rounded-tile border border-line-strong bg-surface px-3.5 py-3 text-body text-ink-3 lg:min-h-[46px]">
-              <input type="radio" name={`answer-${task.id}`} className="size-[18px]" disabled />
-              {suggestions.length ? 'Something else: type the answer' : 'Type the answer'}
-            </label>
-          </fieldset>
-          <Banner tone="neutral" icon="clock">
-            <span id={`answer-soon-${task.id}`} data-testid="answer-soon">
-              <b>{ANSWER_SOON}</b> Until then, open the product to fill this in.
-            </span>
-          </Banner>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <UnavailableButton reason={ANSWER_SOON} size="lg" className="max-sm:h-[52px] max-sm:w-full" data-testid="task-confirm">
-              Confirm and continue
-            </UnavailableButton>
-          </div>
-          <TaskLinks task={task} photoFixes={product?.photoFixes === true} />
-          {remaining > 0 ? <p className="text-center text-small text-ink-3 lg:hidden">{remaining} more after this</p> : null}
-        </>
+        <FactTask task={task} remaining={remaining} />
       ) : (
         <>
           {suggestions.length ? (

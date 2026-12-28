@@ -4,7 +4,8 @@
  * The alerts monitoring raised on live listings, newest first as the server sends them, paged
  * with its cursor; an open/all filter; each alert's lifecycle (open, seen, resolved) in
  * words; the chosen alert's detail with Mark as seen. With room for two panes and no alert chosen,
- * the first one shows, without a new URL. Behind GET /tenants/me
+ * the first one shows, without a new URL. With no Amazon account, or one to connect again, the page
+ * says that Kuinn is not reading the listings, and who can connect it. Behind GET /tenants/me
  * `capabilities.monitoring_enabled`; a 501 hides the list.
  */
 import { Link } from '@tanstack/react-router'
@@ -31,7 +32,7 @@ import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-import { useAcknowledgeAlert, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled } from './api'
+import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled } from './api'
 import { ALERT_FILTERS, alertSeverity, canAcknowledge, lifecycleMeta, lifecycleSteps, type MonitoringAlert, type MonitoringSearch } from './model'
 
 function LifecycleChip({ lifecycle }: { lifecycle: string }) {
@@ -204,6 +205,83 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   )
 }
 
+type AmazonWatch = ReturnType<typeof useAmazonWatch>
+
+/** The way to the account, only for a role that may connect it. */
+function ConnectAmazon({ label }: { label: string }) {
+  return (
+    <Button size="sm" asChild>
+      <Link to="/marketplaces" search={{ mp: 'amazon' }}>
+        {label}
+      </Link>
+    </Button>
+  )
+}
+
+/** Above the list: Kuinn is not reading the listings now, so any alert is from the last read. */
+function AmazonConnection({ watch, hasAlerts }: { watch: AmazonWatch; hasAlerts: boolean }) {
+  const canConnect = useCan()('marketplace:connect')
+  const old = hasAlerts ? ' These alerts are from the last read.' : ''
+  if (watch.state === 'none' && hasAlerts)
+    return (
+      <Banner tone="attention" title="No Amazon account is connected" action={canConnect ? <ConnectAmazon label="Connect Amazon" /> : undefined} data-testid="amazon-connection">
+        Kuinn can’t watch your listings until one is.{old}
+        {canConnect ? '' : ' An owner or admin can connect it.'}
+      </Banner>
+    )
+  if (watch.state === 'reconnect')
+    return (
+      <Banner
+        tone="attention"
+        title={canConnect ? 'Connect Amazon again' : 'Amazon has to be connected again'}
+        action={canConnect ? <ConnectAmazon label="Reconnect Amazon" /> : undefined}
+        data-testid="amazon-connection"
+      >
+        {watch.since ? `Amazon has not accepted the connection since ${clock(watch.since)}` : 'Amazon no longer accepts the connection'}, so Kuinn can’t read your listings.{old}
+        {canConnect ? '' : ' An owner or admin can reconnect it.'}
+      </Banner>
+    )
+  return null
+}
+
+/** No alert to list: what that means depends on whether Kuinn is reading the listings at all. */
+function NoAlerts({ watch, state }: { watch: AmazonWatch; state: 'open' | 'all' }) {
+  const canConnect = useCan()('marketplace:connect')
+  if (watch.state === 'none')
+    return canConnect ? (
+      <EmptyState
+        icon="link"
+        title="Connect Amazon so Kuinn can watch your listings"
+        description="No Amazon account is connected, so Kuinn is not reading your listings."
+        actions={<ConnectAmazon label="Connect Amazon" />}
+      />
+    ) : (
+      <EmptyState icon="link" title="No Amazon account is connected" description="Kuinn can’t watch your listings until one is. An owner or admin can connect it." />
+    )
+  const none = state === 'open' ? 'No open alerts' : 'No alerts yet'
+  if (watch.state === 'reconnect') return <EmptyState icon="bell" title={none} description="Kuinn has not read your listings since the connection stopped." />
+  if (watch.state === 'unknown')
+    return (
+      <EmptyState
+        icon="bell"
+        title={none}
+        description="Kuinn couldn’t check the Amazon connection, so it can’t say if your listings are being read."
+        actions={
+          <Button variant="outline" size="sm" onClick={watch.retry}>
+            Try again
+          </Button>
+        }
+      />
+    )
+  return (
+    <EmptyState
+      icon="check"
+      title={state === 'open' ? 'Nothing needs a look' : none}
+      description={state === 'open' ? 'Kuinn keeps reading your live listings and lists any change that needs you here.' : 'Kuinn has not raised an alert for your live listings.'}
+    />
+  )
+}
+
 export type OnMonitoringSearch = (patch: Partial<MonitoringSearch>, opts?: { replace?: boolean }) => void
 
 export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onSearch: OnMonitoringSearch }) {
@@ -211,6 +289,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const enabled = useMonitoringEnabled()
   const state = search.state ?? 'open'
   const list = useMonitoringAlerts({ state, listingId: search.listing })
+  const watch = useAmazonWatch()
   // From 1024px (the two panes below) a URL with no alert shows the first one, kept while it is still in
   // the list, so a newer alert never swaps the one being read. It is not written to the URL.
   const twoPanes = useMediaQuery('(min-width: 1024px)')
@@ -243,7 +322,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
   const off = isNotImplemented(list.error)
   return (
     <Page className="max-w-[1180px]">
-      <PageHeader title="Monitoring" description="Kuinn watches your live listings. Each open alert is also in your Inbox." />
+      <PageHeader title="Monitoring" description="Changes Kuinn found on your live listings. Each open alert is also in your Inbox." />
       {off ? (
         <LaCard pad="none">
           <NotAvailableYet title="Monitoring is not available yet" description="Your listings are still checked when you send them." />
@@ -265,7 +344,9 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
                 </Button>
               ) : null}
             </div>
-            {list.isPending ? (
+            {list.isPending || (list.error && !list.rows.length) ? null : <AmazonConnection watch={watch} hasAlerts={list.rows.length > 0} />}
+            {/* An empty list waits for the account too: what it means depends on it. */}
+            {list.isPending || (watch.state === 'reading' && !list.error && !list.rows.length) ? (
               <Skeleton className="h-40 rounded-card" />
             ) : list.error && !list.rows.length ? (
               <LaCard pad="none">
@@ -286,11 +367,7 @@ export function AlertsPage({ search, onSearch }: { search: MonitoringSearch; onS
               </>
             ) : list.hasNextPage ? null : (
               <LaCard pad="none" data-testid="alerts-empty">
-                <EmptyState
-                  icon="check"
-                  title={state === 'open' ? 'Nothing needs a look' : 'No alerts yet'}
-                  description={state === 'open' ? 'Kuinn keeps reading your live listings and lists any change that needs you here.' : 'Kuinn has not raised an alert for your live listings.'}
-                />
+                <NoAlerts watch={watch} state={state} />
               </LaCard>
             )}
           </section>

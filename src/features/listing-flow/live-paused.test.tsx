@@ -8,6 +8,7 @@ const s = vi.hoisted(() => ({
   profit: false,
   history: null as null | { rows: { id: string; action: string; occurred_at: string }[]; hasNextPage: boolean },
   content: null as unknown,
+  validation: null as unknown,
   versions: [] as unknown[],
 }))
 
@@ -38,7 +39,7 @@ vi.mock('@/features/brand/api', async (orig) => {
   return { ...real, useAmazonPublishing: () => ({ paused: real.isAmazonPublishingPaused(s.tenant as Parameters<typeof real.isAmazonPublishingPaused>[0]), known: !!s.tenant }) }
 })
 vi.mock('@/features/listings/api', () => ({
-  useListing: () => ({ isPending: false, error: null, data: { data: { ...listing, content: s.content } } }),
+  useListing: () => ({ isPending: false, error: null, data: { data: { ...listing, content: s.content, validation: s.validation } } }),
   useListingHistory: () => ({ ...empty, ...s.history }),
   useListingSubmissions: () => empty,
   useListingVersions: () => ({ ...empty, rows: s.versions }),
@@ -68,6 +69,7 @@ afterEach(() => {
   s.profit = false
   s.history = null
   s.content = null
+  s.validation = null
   s.versions = []
 })
 
@@ -134,6 +136,13 @@ describe('How this listing was written: only what the history proves', () => {
       expect(text).not.toMatch(/Kuinn wrote|Chose/)
       cleanup()
     }
+  })
+
+  it('a passed check is Kuinn’s own, never the marketplace’s word', () => {
+    s.validation = { listing_version_id: 'v1', passed: true, blocking_count: 0 }
+    const text = did([])
+    expect(text).toContain('Passed Kuinn’s own checks on this version')
+    expect(text).not.toContain('marketplace rules')
   })
 
   it('a history not fully read names no first writer', () => {

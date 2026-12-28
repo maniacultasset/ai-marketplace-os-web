@@ -22,7 +22,7 @@ export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
 import { needsYourInfoLabel, onlyWaitsForFormat } from '@/lib/listing-chip'
-import { withAcronyms } from '@/lib/seller-text'
+import { questionText, withAcronyms } from '@/lib/seller-text'
 
 type Listing = Schema<'ListingOut'>
 type Marketplace = Schema<'Marketplace'>
@@ -966,7 +966,7 @@ const LEGACY_IMAGE_REASON = /^The current image failed these checks: (.+?)(?: \.
  * is not what the page says next: the seller gets the page's own words, on old tasks too.
  */
 export function taskQuestion(task: Pick<Task, 'kind' | 'question'>): string {
-  return task.kind === 'marketplace_error_review' ? 'A marketplace refused a listing, and Kuinn can’t fix it by itself' : withAcronyms(task.question)
+  return task.kind === 'marketplace_error_review' ? 'A marketplace refused a listing, and Kuinn can’t fix it by itself' : questionText(task.question)
 }
 
 /** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */

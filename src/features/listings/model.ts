@@ -64,7 +64,8 @@ export const STATUS_META: Record<ListingStatus, { label: string; tone: Tone; hin
 
 /** `listings.status_reason` values the backend writes (services/*), in plain words. */
 const REASON_LABEL: Record<string, string> = {
-  human_task_open: 'A question is waiting in your Inbox',
+  // The server keeps this reason after the last answer, until the listing is written again.
+  human_task_open: 'Held by a question. The review shows the next step',
   validation_errors: 'Checks found blocking issues',
   corrections_exhausted: 'Kuinn could not fix every issue',
   rejected: 'Rejected by a reviewer',
@@ -591,11 +592,10 @@ export function validationBlocking(
 
 /**
  * Why a blocked listing with no open issue is blocked, in plain words ("Rejected by a reviewer",
- * "A question is waiting in your Inbox"), or null when it is not blocked or issues explain it
+ * "Held by a question ..."), or null when it is not blocked or issues explain it
  * (prod QA 9 Nov, item 23: "Blocked · 0 open issues").
  */
 export function blockedReason(l: { status: ListingStatus; status_reason?: string | null }, openIssues: number): string | null {
   if (l.status !== 'blocked' || openIssues > 0) return null
-  if (l.status_reason === 'human_task_open') return 'A question is waiting in your Inbox'
   return statusReasonLabel(l.status_reason) ?? 'Blocked: open the listing to see why'
 }

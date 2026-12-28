@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, loginAs, test, USERS, visibleNavIds } from './fixtures'
 import { monitoringAlert, type Alert } from './v2-alert'
 import { disconnectAmazon } from './v2-live'
@@ -20,6 +20,21 @@ import { auth, expectNoAlert, onPhoneAs, session, V2, watchApi, type Capabilitie
  */
 
 const OWNER = USERS.acme.owner
+
+/** The brand's Amazon account as the pages read it: with none, or one to connect again, nothing is watched. */
+async function amazonStatus(request: APIRequestContext, token: string): Promise<string> {
+  const res = await request.get('/api/v1/marketplaces/accounts?limit=200', { headers: auth(token) })
+  expect(res.status()).toBe(200)
+  const rows = ((await res.json()) as PageBody<{ marketplace: string; status: string }>).data
+  return rows.find((a) => a.marketplace === 'amazon' && a.status !== 'revoked')?.status ?? 'none'
+}
+/** What an empty list says to an owner, by that status. */
+const EMPTY_LIST: Record<string, string> = { none: 'Connect Amazon so Kuinn can watch your listings', needs_reconnect: 'No open alerts', active: 'Nothing needs a look' }
+const EMPTY_ROW: Record<string, string> = {
+  none: 'Connect Amazon so Kuinn can watch your listings.',
+  needs_reconnect: 'Connect Amazon again so Kuinn can watch your listings.',
+  active: 'No open alerts',
+}
 
 /** One alert per worker: the first test that needs it waits for it. */
 let made: ReturnType<typeof monitoringAlert> | null = null
@@ -114,11 +129,12 @@ test.describe('V2 monitoring', V2, () => {
     const res = await page.request.get('/api/v1/monitoring/alerts?state=open&limit=50', { headers: auth(token) })
     expect(res.status()).toBe(200)
     const open = (await res.json()) as PageBody<Alert>
+    const amazon = await amazonStatus(page.request, token)
 
     await loginAs(page, OWNER, '/monitoring')
     await expect(page.getByRole('heading', { level: 1, name: 'Monitoring' })).toBeVisible()
     expect(await visibleNavIds(page)).toContain('monitoring')
-    if (open.data.length === 0) await expect(page.getByTestId('alerts-empty')).toContainText('Nothing needs a look')
+    if (open.data.length === 0) await expect(page.getByTestId('alerts-empty')).toContainText(EMPTY_LIST[amazon]!)
     else {
       await expect(page.getByTestId('alert-row')).toHaveCount(open.data.length)
       await expect(page.getByTestId('alerts-more')).toHaveCount(open.page.has_more ? 1 : 0)
@@ -139,13 +155,14 @@ test.describe('V2 monitoring', V2, () => {
     const res = await page.request.get('/api/v1/monitoring/alerts?state=open&limit=50', { headers: auth(token) })
     const open = (await res.json()) as PageBody<Alert>
     const n = open.data.length
+    const amazon = await amazonStatus(page.request, token)
 
     await loginAs(page, OWNER, '/home')
     const row = page.getByTestId('home-monitoring')
     await expect(row).toBeVisible()
     const caption = row.getByTestId('home-monitoring-caption')
     if (n === 0 && !open.page.has_more) {
-      await expect(caption).toHaveText('No open alerts')
+      await expect(caption).toHaveText(EMPTY_ROW[amazon]!)
       await expect(row.getByTestId('home-monitoring-value')).toHaveCount(0)
     } else {
       // The API has no total: past one page the count is a lower bound.
