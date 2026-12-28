@@ -1,25 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { agentLine, countWorking } from './agent-status'
+import { agentLine } from './agent-status'
 
-describe('countWorking', () => {
-  it('counts like Home "In progress": busy statuses plus published still waiting on the marketplace', () => {
-    const pages = [
-      { data: [{ status: 'generating', marketplace_state: 'not_submitted' }], page: { has_more: false } },
-      { data: [{ status: 'publishing', marketplace_state: 'not_submitted' }], page: { has_more: false } },
-      {
-        data: [
-          { status: 'published', marketplace_state: 'processing' },
-          { status: 'published', marketplace_state: 'pending_review' },
-          { status: 'published', marketplace_state: 'live' },
-          { status: 'published', marketplace_state: 'removed' },
-        ],
-        page: { has_more: true },
-      },
-    ] as const
-    expect(countWorking(pages)).toEqual({ count: 4, more: true })
-    expect(agentLine({ pending: false, failed: false, ...countWorking(pages) })).toBe('Working on 4+ listings')
+const work = { pending: false, failed: false, count: 0 }
+
+describe('agentLine', () => {
+  it('says how many listings are in progress', () => {
+    expect(agentLine(work)).toBe('Idle')
+    expect(agentLine({ ...work, count: 1 })).toBe('Working on 1 listing')
+    expect(agentLine({ ...work, count: 4 })).toBe('Working on 4 listings')
   })
-  it('ignores pages still loading', () => {
-    expect(countWorking([undefined])).toEqual({ count: 0, more: false })
+  it('claims no count while it loads or when the read failed', () => {
+    expect(agentLine({ ...work, pending: true })).toBe('Checking…')
+    expect(agentLine({ ...work, failed: true, count: 4 })).toBe('Status unavailable')
   })
 })

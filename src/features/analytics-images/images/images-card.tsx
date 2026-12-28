@@ -15,8 +15,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BUILT } from '@/api/capabilities'
-import { useCapability, useCapabilityProbe } from '@/hooks/use-capabilities'
+import { useCapability } from '@/hooks/use-capabilities'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { MARKETPLACE_META } from '@/features/marketplaces/meta'
 import { productQuery, useChangeImageView, useDeleteImage, useKeepPhoto } from '@/features/products/api'
@@ -126,10 +125,6 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
   const qc = useQueryClient()
   const can = useCan()
   const live = useCapability('images')
-  // Until the capability probe answers we do not know whether uploads are open: hold the drop
-  // zone's place instead of flashing "No images yet" and then the drop zone.
-  const probe = useCapabilityProbe({ enabled: BUILT.images })
-  const capPending = BUILT.images && probe.isPending
   const canUpload = live && can(OP_ACTION['POST /images/upload']) && can(OP_ACTION['POST /images/upload-url'])
   const listed = product.images ?? []
   const isVariant = !!product.parent_product_id
@@ -463,12 +458,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
         {count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
       </CardHeader>
 
-      {capPending ? (
-        <div className="flex flex-col gap-3 p-4 sm:p-5" aria-busy="true" aria-label="Loading uploads">
-          <Skeleton className="h-9 w-40 rounded-control" />
-          <Skeleton className="min-h-28 rounded-lg" />
-        </div>
-      ) : canUpload ? (
+      {canUpload ? (
         <div className="flex flex-col gap-4 p-4 sm:p-5" data-testid="photo-slots-card">
           <p className="max-w-md text-small text-ink-2">
             {checklist
@@ -531,7 +521,7 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
         </ul>
       ) : null}
 
-      {count === 0 && !canUpload && !capPending && inFlight.length === 0 ? (
+      {count === 0 && !canUpload && inFlight.length === 0 ? (
         <div className="flex items-center gap-3 px-5 py-4 text-sm text-muted-foreground" data-testid="no-images">
           <Icon name="image" size={16} />
           <span>No images yet. Owners and operators can upload them here.</span>
@@ -623,7 +613,7 @@ function TileWithMenu({
   state: TileState
   menu: (imageId: string | undefined, variant: 'ghost' | 'secondary', className?: string) => ReactNode
   onFiles: (files: File[]) => void
-  onPreviewError?: () => void
+  onPreviewError?: (address: string) => void
   showLevel?: boolean
 }) {
   return <PhotoTile def={def} large={def.id === 'front'} state={state} action={state.filled ? menu(state.imageId, 'secondary') : null} {...rest} />
@@ -827,7 +817,7 @@ function Dropzone({
 /* ---------------------------------------------------------------- Rows */
 
 /** A row's 40 px photo: this visit's local preview, else the saved photo's signed view. */
-function Thumb({ src, alt, onError }: { src?: string | null; alt: string; onError?: () => void }) {
+function Thumb({ src, alt, onError }: { src?: string | null; alt: string; onError?: (address: string) => void }) {
   return <SavedPhoto src={src} alt={alt} onError={onError} testId="image-thumb" className="size-10 rounded-md ring-1 ring-border" />
 }
 
@@ -904,7 +894,7 @@ function ImageRow({
   /** The saved photo's signed view from the product read (shown when this visit has no local preview). */
   viewUrl?: string | null
   /** The saved photo failed to load: its link may have expired. */
-  onViewError?: () => void
+  onViewError?: (address: string) => void
   live: boolean
   productId: string
   /** Every row's report has answered (the card waits, so badges land together). */

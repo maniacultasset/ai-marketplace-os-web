@@ -9,6 +9,7 @@ import { Page } from '@/components/app/page-header'
 import { PANE_RESET_SELECTOR } from '@/components/app/split-layout'
 import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
+import { startScreenCode } from '@/lib/first-reads'
 import { dropOldKeptForms } from '@/lib/kept-forms'
 import { queryClient } from '@/lib/query-client'
 import { toast } from '@/lib/toast'
@@ -73,6 +74,7 @@ setEnrollmentHandler(() => {
 
 // A stale tab after a deploy reloads instead of leaving the last screen up (prod QA 9 Nov).
 installChunkReload(window)
+void startScreenCode(router)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

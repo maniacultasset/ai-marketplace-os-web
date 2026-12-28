@@ -86,7 +86,7 @@ function PreviewPage({ listing, product }: { listing: ListingDetail; product: Pr
   )
 }
 
-function Gallery({ model, onError }: { model: PreviewModel; onError: () => void }) {
+function Gallery({ model, onError }: { model: PreviewModel; onError: (address: string) => void }) {
   const [at, setAt] = useState(0)
   const photos = model.photos
   const current = photos[Math.min(at, photos.length - 1)]

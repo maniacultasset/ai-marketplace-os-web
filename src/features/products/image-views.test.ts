@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mainView, throttled, VIEW_ERROR_RETRY_MS, VIEW_REFRESH_LEAD_MS, VIEW_REFRESH_MIN_MS, viewRefreshDelay, viewsById } from './image-views'
+import { keepProductViews, mainView, throttled, VIEW_ERROR_RETRY_MS, VIEW_REFRESH_LEAD_MS, VIEW_REFRESH_MIN_MS, viewRefreshDelay, viewsById } from './image-views'
 
 const NOW = Date.parse('2026-11-09T10:00:00Z')
 const at = (s: number) => new Date(NOW + s * 1000).toISOString()
@@ -41,6 +41,19 @@ describe('views', () => {
     expect(mainView(p)).toBe('um')
     expect(mainView({ ...p, thumbnail_url: 'thumb' })).toBe('thumb')
     expect(mainView(undefined)).toBeUndefined()
+  })
+})
+
+describe('keepProductViews', () => {
+  it('never keeps an address whose end is not known', () => {
+    const read = (sig: number) => ({ thumbnail_url: `t?${sig}`, thumbnail_expires_at: null, image_details: [detail('a', `a?${sig}`, null)] })
+    expect(keepProductViews(read(1), read(2))).toEqual(read(2))
+  })
+
+  it('drops the address of a photo the server no longer shows', () => {
+    const later = new Date(Date.now() + 500_000).toISOString()
+    const gone = { thumbnail_url: null, thumbnail_expires_at: null, image_details: [detail('a', null, null)] }
+    expect(keepProductViews({ thumbnail_url: 't?1', thumbnail_expires_at: later, image_details: [detail('a', 'a?1', later)] }, gone)).toEqual(gone)
   })
 })
 

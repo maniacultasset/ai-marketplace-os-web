@@ -1,7 +1,8 @@
 /**
  * Pending (501) endpoints sit behind capability flags.
  * A nav item / button with `capability: X` renders only when BUILT[X] (a screen exists in this
- * build) AND the runtime probe says the backend serves it. Nothing "coming soon" is shown.
+ * build and the live backend serves it). Nothing "coming soon" is shown. The runtime probe below is
+ * for the Diagnostics page only: no screen waits for it.
  */
 import { api } from './client'
 

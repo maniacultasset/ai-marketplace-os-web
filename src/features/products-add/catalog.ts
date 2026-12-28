@@ -13,7 +13,7 @@ import { api, unwrap } from '@/api/client'
 import type { Page } from '@/api/types'
 import { BUSY_REFETCH_MS } from '@/features/listings/api'
 import { isBusy } from '@/features/listings/model'
-import { viewRefreshDelay } from '@/features/products/image-views'
+import { keepListViews, viewRefreshDelay } from '@/features/products/image-views'
 import { useKeys } from '@/lib/query-keys'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { buildCatalog, SERVER_BUCKET, type Issue, type Listing, type ListingFilter, type Marketplace, type Product } from './catalog-model'
@@ -56,6 +56,7 @@ export function useAllProducts() {
     staleTime: STALE_MS,
     // The thumbnails are signed for about 10 minutes: read again just before the first expires.
     refetchInterval: (q) => viewRefreshDelay(q.state.data?.rows ?? []),
+    structuralSharing: keepListViews,
     refetchIntervalInBackground: false,
     queryFn: () =>
       walkPages<Product>((cursor) =>
@@ -76,6 +77,7 @@ export function useArchivedProducts(enabled = true) {
     enabled,
     staleTime: STALE_MS,
     refetchInterval: (q) => viewRefreshDelay(q.state.data?.rows ?? []),
+    structuralSharing: keepListViews,
     refetchIntervalInBackground: false,
     queryFn: () =>
       walkPages<Product>((cursor) =>
@@ -150,6 +152,7 @@ export function useListingFilter(filter: ListingFilter | null, marketplace: Mark
     queryKey: [...keys.products.list(), 'listing', bucket ?? null, mp ?? null] as const,
     enabled: on,
     staleTime: STALE_MS,
+    structuralSharing: keepListViews,
     queryFn: () =>
       walkPages<Product>((cursor) =>
         unwrap(api.GET('/products', { params: { query: { listing: bucket, marketplace: mp, limit: WALK_PAGE_SIZE, cursor } } })),

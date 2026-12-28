@@ -99,7 +99,7 @@ export function PhotoTile({
   onRemove?: () => void
   disabled?: boolean
   /** The preview failed to load (a saved photo's link may have expired). */
-  onPreviewError?: () => void
+  onPreviewError?: (address: string) => void
   /** The Front tile: full width, 4:3. */
   large?: boolean
   /** Wider, lower tiles with no hint, so the four fit one short screen (the add form). */

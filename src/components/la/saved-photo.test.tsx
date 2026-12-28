@@ -37,6 +37,14 @@ describe('SavedPhoto', () => {
     expect(screen.getByText('Front photo').className).toContain('sr-only')
   })
 
+  it('leaves a photo far down the page to the browser until it comes near, and says which link failed', () => {
+    const onError = vi.fn()
+    render(<SavedPhoto testId="photo" src="https://s/a.jpg?sig=1" alt="Front photo" onError={onError} />)
+    expect(imgs()[0]!.getAttribute('loading')).toBe('lazy')
+    fireEvent.error(imgs()[0]!)
+    expect(onError).toHaveBeenCalledWith('https://s/a.jpg?sig=1')
+  })
+
   it('shows only the placeholder with no link', () => {
     render(<SavedPhoto testId="photo" alt="" />)
     expect(imgs()).toHaveLength(0)

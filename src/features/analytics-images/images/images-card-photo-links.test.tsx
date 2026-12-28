@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PhotoLink } from './photo-links'
 
 vi.mock('./upload', async (orig) => ({ ...(await orig<typeof import('./upload')>()), uploadImage: vi.fn() }))
-vi.mock('@/hooks/use-capabilities', () => ({ useCapability: () => true, useCapabilityProbe: () => ({ isPending: false, data: [] }) }))
+vi.mock('@/hooks/use-capabilities', () => ({ useCapability: () => true }))
 let sheetPhotos = true
 vi.mock('@/features/imports/sheet-photos', async (orig) => ({ ...(await orig<typeof import('@/features/imports/sheet-photos')>()), useSheetPhotos: () => sheetPhotos }))
 const answers = new Map<string, () => Promise<unknown>>()
@@ -15,7 +15,6 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/api/capabilities', async (orig) => ({ ...(await orig<typeof import('@/api/capabilities')>()), BUILT: new Proxy({}, { get: () => false }) }))
 
 const { ProductImagesCard } = await import('./images-card')
 
