@@ -1001,7 +1001,7 @@ function GuidedFields({
           ) : null}
         </div>
 
-        <section aria-labelledby="g-heading" className="flex flex-1 flex-col bg-surface sm:min-h-[min(44rem,calc(100svh-6.5rem))] sm:rounded-card sm:border sm:border-line sm:shadow-raised-sm" data-testid="guided-card" data-step={step} data-settled={press.settled || undefined}>
+        <section aria-labelledby="g-heading" className="flex flex-1 flex-col bg-surface sm:min-h-[min(32rem,calc(100svh-6.5rem))] sm:rounded-card sm:border sm:border-line sm:shadow-raised-sm" data-testid="guided-card" data-step={step} data-settled={press.settled || undefined}>
           <div className="@container flex flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
             <StepProgress at={idx} of={steps.length - 1} filling={move.moving} />
             {/* The new title is read out when focus goes to it, with where the person is. */}
