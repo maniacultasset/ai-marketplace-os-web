@@ -42,8 +42,11 @@ const REASON = {
 type Reason = keyof typeof REASON
 
 export interface SentView {
-  /** `nothing`: it was read, and no field of it can be compared. */
-  kind: 'same' | 'differ' | 'nothing' | Reason
+  /**
+   * `nothing`: it was read, and no field of it can be compared. `gone`: the marketplace did not show it,
+   * or one item of it, at the last look. That look stores no read, so the answer is from an older one.
+   */
+  kind: 'same' | 'differ' | 'nothing' | 'gone' | Reason
   line: string
   differ: SentPart
   same: SentPart
@@ -99,8 +102,8 @@ function differLine(part: SentPart, mp: string): string {
   return `${fieldCount(other)} ${are(other)} different on ${mp} and ${gone} ${are(gone)} missing.`
 }
 
-/** `mp`: the name of the listing's marketplace. */
-export function sentView(a: SentAnswer, mp: string): SentView {
+/** `mp`: the name of the listing's marketplace. `gone`: the page knows that it was not found there at the last look. */
+export function sentView(a: SentAnswer, mp: string, gone = false): SentView {
   const items = a.items ?? []
   const parts = { differ: grouped(items, 'differ'), same: grouped(items, 'same'), only: grouped(items, 'only'), unsure: grouped(items, 'unsure') }
   const has = (i: SentItem, part: Part) => (i.fields ?? []).some((f) => partOf(f.result) === part)
@@ -116,6 +119,7 @@ export function sentView(a: SentAnswer, mp: string): SentView {
     const reason: Reason = Object.hasOwn(REASON, a.state) ? (a.state as Reason) : 'waiting'
     return { ...rest, kind: reason, line: REASON[reason](mp) }
   }
+  if (gone) return { ...rest, kind: 'gone', line: `Kuinn did not find this listing, or one item of it, on ${mp}. Both sides show here once Kuinn finds and reads it again.` }
   if (parts.differ.fields) return { ...rest, kind: 'differ', line: differLine(parts.differ, mp) }
   if (!parts.same.fields) return { ...rest, kind: 'nothing', line: 'Kuinn read this listing, but found nothing it can compare.' }
   return { ...rest, kind: 'same', line: unread.length ? `What Kuinn has read since the send is the same on ${mp}.` : `Everything Kuinn can compare is the same on ${mp}.` }

@@ -121,8 +121,8 @@ function unsureIntro(part: SentPart, mp: string): string {
   return rows.some((r) => r.kind === 'image') ? `${photo} It could not read the other values well enough to compare them.` : value
 }
 
-function Comparison({ answer, mp, retry, busy }: { answer: SentAnswer; mp: string; retry: () => void; busy: boolean }) {
-  const v = sentView(answer, mp)
+function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp: string; gone: boolean; retry: () => void; busy: boolean }) {
+  const v = sentView(answer, mp, gone)
   const words = sentWords(mp)
   const mark = MARK[v.kind] ?? NO_MARK
   const compared = v.kind === 'same' || v.kind === 'differ' || v.kind === 'nothing'
@@ -172,7 +172,8 @@ function Comparison({ answer, mp, retry, busy }: { answer: SentAnswer; mp: strin
   )
 }
 
-export function SentCard({ listingId, marketplace }: { listingId: string; marketplace: string }) {
+/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. */
+export function SentCard({ listingId, marketplace, gone = false }: { listingId: string; marketplace: string; gone?: boolean }) {
   const q = useListingSent(listingId)
   const mp = mpName(marketplace)
   // A link to this place comes before the answer: move here once, when the card has its content.
@@ -203,7 +204,7 @@ export function SentCard({ listingId, marketplace }: { listingId: string; market
               </Button>
             </div>
           ) : null}
-          <Comparison answer={q.data} mp={mp} retry={retry} busy={q.isFetching} />
+          <Comparison answer={q.data} mp={mp} gone={gone} retry={retry} busy={q.isFetching} />
         </>
       )}
     </LaCard>

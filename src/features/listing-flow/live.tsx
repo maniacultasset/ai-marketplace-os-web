@@ -224,6 +224,9 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           : !plain
             ? reported
             : { ...reported, state: view.problem ? STATE_OF[view.problem.kind] : view.doubt ? 'unknown' : 'live' }
+  // Not found at the last look, the whole listing or one item: the comparison would be of an older read.
+  // "Removed" is Kuinn's stored word, so it does not count when a newer read found the listing.
+  const notFound = view.problem?.kind === 'gone' || (reported.marketplaceState === 'removed' && (unsure || proof.state === 'problem'))
   const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
@@ -459,7 +462,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </LaCard>
         </div>
       </div>
-      {!reading && proof.state !== 'not-sent' ? <SentCard listingId={listing.id} marketplace={listing.marketplace} /> : null}
+      {!reading && proof.state !== 'not-sent' ? <SentCard listingId={listing.id} marketplace={listing.marketplace} gone={notFound} /> : null}
       {status.error ? (
         <p className="mt-3 text-caption text-ink-3">
           Couldn’t refresh the status{isApiError(status.error) && status.error.correlationId ? ` (reference ${status.error.correlationId})` : ''}. Showing the last known state.

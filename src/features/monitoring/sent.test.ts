@@ -40,6 +40,16 @@ describe('sentView: the one line on top', () => {
     expect(new Set(['not_sent', 'not_recorded', 'waiting', 'last_send_unfinished', 'not_available'].map((s) => view(answer([], { state: s })).line)).size).toBe(5)
   })
 
+  it('not found at the last look: an old comparison is not told, and a reason of its own stays', () => {
+    const items = [item('A', [same('Title')]), item('B', [field('Fabric', 'different', ['Cotton'], ['Silk'])])]
+    expect(sentView(answer(items), 'Flipkart', true)).toMatchObject({
+      kind: 'gone',
+      line: 'Kuinn did not find this listing, or one item of it, on Flipkart. Both sides show here once Kuinn finds and reads it again.',
+    })
+    expect(sentView(answer([], { state: 'waiting' }), 'Amazon', true).kind).toBe('waiting')
+    expect(sentView(answer([], { state: 'not_available' }), 'Amazon', true).kind).toBe('not_available')
+  })
+
   it('a state this build does not know reads as waiting', () => {
     expect(view(answer([], { state: 'later' })).kind).toBe('waiting')
   })

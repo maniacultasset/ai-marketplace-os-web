@@ -474,6 +474,42 @@ describe('what was sent beside what the marketplace has', () => {
     expect(state()).toBe('live')
   })
 
+  describe('the marketplace did not show it at the last look: the read is from before', () => {
+    const K1 = { seller_sku: 'K1', read_at: AT, cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result: 'same', sent: side('Cotton kurta'), amazon: side('Cotton kurta') }] }
+    const compared = (items: unknown[]) => () => json(200, { state: 'compared', sent_at: AT, read_at: AT, alert_after: AT, unsent_edits: false, items })
+    const allSame = compared([K1])
+    const NOT_FOUND = 'Kuinn did not find this listing, or one item of it, on Amazon. Both sides show here once Kuinn finds and reads it again.'
+    const goneAlert = (message = GONE) => noSale({ kind: 'gone', message })
+
+    it.each([
+      ['its alert', { issues: [goneAlert()], sent: allSame }],
+      ['its alert, with a difference in the old read', { issues: [goneAlert()], sent }],
+      ['the status answer', { answer: { answer: 'needs_you', kind: 'gone', reason: GONE, last_read_at: AT }, sent: allSame }],
+      ['one size', { issues: [goneAlert(GONE_ONE)], state: 'partially_live', sent: compared([K1, { ...K1, seller_sku: 'K1-M' }]) }],
+      ['one size, and another differs', { issues: [goneAlert(GONE_ONE)], sent: compared([{ ...K1, seller_sku: 'K1-M' }, { ...K1, fields: [{ ...K1.fields[0], result: 'different' }] }]) }],
+      ['reported removed, no alert', { state: 'removed', sent: allSame }],
+      ['reported removed, an old read', { state: 'removed', answer: { answer: 'not_read_since', last_read_at: AT }, sent: allSame }],
+      ['reported removed, only the alert of the difference', { state: 'removed', issues: [notAsSent()], sent }],
+    ] as [string, Setup][])('%s: no "same" or "different", no green mark, no time of a last read', async (_name, over) => {
+      setup(over)
+      expect((await screen.findByTestId('sent-line')).textContent).toBe(NOT_FOUND)
+      const card = screen.getByTestId('sent-card')
+      expect(card.textContent).not.toMatch(/the same|different|No difference|Last read/)
+      expect(card.querySelector('.text-success')).toBeNull()
+      expect(screen.queryByTestId('sent-row')).toBeNull()
+    })
+
+    it.each([
+      ['found again', { state: 'removed', status: 'blocked', answer: good }],
+      ['found again, but hidden', { state: 'removed', status: 'blocked', issues: [hidden()] }],
+      ['found again, but not on sale', { state: 'removed', status: 'blocked', issues: [noSale({ kind: 'not_for_sale' })] }],
+      ['there, but not on sale, and not read for a while', { state: 'inactive', status: 'blocked', answer: { answer: 'not_read_since', last_read_at: AT } }],
+    ] as [string, Setup][])('%s: the comparison stays', async (_name, over) => {
+      setup({ ...over, sent: allSame })
+      expect((await screen.findByTestId('sent-line')).textContent).toBe('Everything Kuinn can compare is the same on Amazon.')
+    })
+  })
+
   it('today’s backend, which does not know the route, leaves the page as it was', async () => {
     const { calls } = setup()
     await waitFor(() => expect(calls.some((c) => c.path === '/monitoring/listings/l1/sent')).toBe(true))
