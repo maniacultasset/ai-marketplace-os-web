@@ -39,7 +39,8 @@ import { cn } from '@/lib/utils'
 import { AlertChanges } from './alert-changes'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
 import { ListingLines } from './listing-lines'
-import { ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { aboutSent, ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { SENT_HASH } from './sent-place'
 
 function LifecycleChip({ lifecycle }: { lifecycle: string }) {
   const m = lifecycleMeta(lifecycle)
@@ -198,9 +199,15 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {/* The way to the problem leads: marking an alert as seen fixes nothing. */}
         <Button asChild>
-          <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
-            Open listing health
-          </Link>
+          {aboutSent(a) ? (
+            <Link to="/listings/$listingId/live" params={{ listingId: a.listing_id }} hash={SENT_HASH}>
+              See both side by side
+            </Link>
+          ) : (
+            <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
+              Open listing health
+            </Link>
+          )}
         </Button>
         {canAck && canAcknowledge(a) ? (
           <Button variant="secondary" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">

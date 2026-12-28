@@ -19,7 +19,7 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: ReactNode; to?: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, hash }: { children: ReactNode; to?: string; hash?: string }) => <a href={`${to}${hash ? `#${hash}` : ''}`}>{children}</a>,
   useNavigate: () => vi.fn(),
 }))
 
@@ -304,6 +304,19 @@ describe.each(PLACES)('an alert about what was sent, on the %s page', (place) =>
     open(place, alert({ ...about, changes: [{ ...c, before: { state: 'not_known', texts: [], cut: false, read_at: T1 } }] }), about)
     const image = await field('Main image')
     expect([image.before.textContent, image.after.textContent]).toEqual(['A photo', 'Not there'])
+  })
+
+  it('leads to both sides on the listing’s page', async () => {
+    open(place, alert({ ...about, changes: null }), about)
+    const link = await within(await card(place)).findByRole('link', { name: 'See both side by side' })
+    expect(link.getAttribute('href')).toBe('/listings/$listingId/live#sent')
+    expect(within(await card(place)).queryByRole('link', { name: 'Open listing health' })).toBeNull()
+  })
+
+  it('any other change does not', async () => {
+    open(place, alert({ changes: null }))
+    await within(await card(place)).findByRole('link', { name: place === 'monitoring' ? 'Open listing health' : 'Open product' })
+    expect(screen.queryByRole('link', { name: 'See both side by side' })).toBeNull()
   })
 
   it('shows no made-up field name when the values are gone', async () => {

@@ -14,6 +14,8 @@
  *   SI11 "What Kuinn did": GET /listings/{id}/resolution (Amazon only), the tries and each step.
  *   Feedback item 20 "Issues and fixes": GET /listings/{id}/issue-history, each marketplace issue
  *   by who handles it and each fix Kuinn made (before, after, reason, outcome).
+ *   V2 Week 2: GET /monitoring/listings/{id}/sent, what was sent beside what the marketplace has. It is
+ *   the last card, so nothing on the page moves on a backend without the route.
  */
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -28,8 +30,10 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useListingIssues } from '@/features/home-inbox/api'
 import { HealthLink } from '@/features/listing-health/health-link'
-import { useMonitoringEnabled } from '@/features/monitoring/api'
-import { ALERT_KIND } from '@/features/monitoring/model'
+import { useListingSent, useMonitoringEnabled } from '@/features/monitoring/api'
+import { aboutSent, ALERT_KIND } from '@/features/monitoring/model'
+import { SentCard } from '@/features/monitoring/sent-card'
+import { goToSent } from '@/features/monitoring/sent-place'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useListingVersions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
@@ -279,7 +283,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
-          {problemIssue ? <ProblemLink listingId={listing.id} issueId={problemIssue.id} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
+          {problemIssue ? <ProblemLink listingId={listing.id} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
           {proof.state === 'unknown' && issues.isError ? (
             <Button variant="secondary" onClick={() => void issues.refetch()} disabled={issues.isFetching}>
               Try again
@@ -455,6 +459,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </LaCard>
         </div>
       </div>
+      {!reading && proof.state !== 'not-sent' ? <SentCard listingId={listing.id} marketplace={listing.marketplace} /> : null}
       {status.error ? (
         <p className="mt-3 text-caption text-ink-3">
           Couldn’t refresh the status{isApiError(status.error) && status.error.correlationId ? ` (reference ${status.error.correlationId})` : ''}. Showing the last known state.
@@ -470,10 +475,17 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 /**
  * The way to the open problem. Its alert on Monitoring has the reason, the dates and the listing's other
  * open alerts. "Cannot be bought" with no reason named keeps its issue page, which has the stock steps; so
- * has a brand without monitoring.
+ * has a brand without monitoring. `notAsSent`: both sides are further down this very page.
  */
-function ProblemLink({ listingId, issueId, stockSteps }: { listingId: string; issueId: string; stockSteps: boolean }) {
+function ProblemLink({ listingId, issueId, notAsSent, stockSteps }: { listingId: string; issueId: string; notAsSent: boolean; stockSteps: boolean }) {
   const monitoring = useMonitoringEnabled()
+  const { absent } = useListingSent(listingId)
+  if (notAsSent && !absent)
+    return (
+      <Button variant="warn" onClick={goToSent}>
+        See both side by side
+      </Button>
+    )
   return (
     <Button variant="warn" asChild>
       {monitoring && !stockSteps ? (
