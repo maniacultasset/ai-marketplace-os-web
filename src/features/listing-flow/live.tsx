@@ -286,7 +286,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
-          {problemIssue ? <ProblemLink listingId={listing.id} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
+          {problemIssue ? <ProblemLink listingId={listing.id} marketplace={listing.marketplace} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
           {proof.state === 'unknown' && issues.isError ? (
             <Button variant="secondary" onClick={() => void issues.refetch()} disabled={issues.isFetching}>
               Try again
@@ -462,7 +462,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </LaCard>
         </div>
       </div>
-      {!reading && proof.state !== 'not-sent' ? <SentCard listingId={listing.id} marketplace={listing.marketplace} gone={notFound} /> : null}
+      {!reading && proof.state !== 'not-sent' ? <SentCard key={listing.id} listingId={listing.id} marketplace={listing.marketplace} gone={notFound} /> : null}
       {status.error ? (
         <p className="mt-3 text-caption text-ink-3">
           Couldn’t refresh the status{isApiError(status.error) && status.error.correlationId ? ` (reference ${status.error.correlationId})` : ''}. Showing the last known state.
@@ -480,9 +480,9 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
  * open alerts. "Cannot be bought" with no reason named keeps its issue page, which has the stock steps; so
  * has a brand without monitoring. `notAsSent`: both sides are further down this very page.
  */
-function ProblemLink({ listingId, issueId, notAsSent, stockSteps }: { listingId: string; issueId: string; notAsSent: boolean; stockSteps: boolean }) {
+function ProblemLink({ listingId, marketplace, issueId, notAsSent, stockSteps }: { listingId: string; marketplace: string; issueId: string; notAsSent: boolean; stockSteps: boolean }) {
   const monitoring = useMonitoringEnabled()
-  const { absent } = useListingSent(listingId)
+  const { absent } = useListingSent(listingId, marketplace)
   if (notAsSent && !absent)
     return (
       <Button variant="warn" className="max-sm:min-h-11!" onClick={goToSent}>

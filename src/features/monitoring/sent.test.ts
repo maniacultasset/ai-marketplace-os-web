@@ -117,6 +117,19 @@ describe('sentRow', () => {
     expect(row(bullets('not_known')).note).toBeNull()
   })
 
+  it('reads an HTML entity and a letter nobody can see as the server does', () => {
+    const marks = (sent: string, amazon: string) => {
+      const v = row(field('Bullet points', 'different', [sent, 'Machine wash'], [amazon, 'Hand wash'], { kind: 'list' }))
+      return [v.before.entries[0]!.mark, v.after.entries[0]!.mark]
+    }
+    expect(marks('Soft & light', 'Soft &amp; light')).toEqual([null, null])
+    expect(marks('It’s 5" wide', 'It&#39;s 5&quot; wide')).toEqual([null, null])
+    expect(marks('Soft cotton', 'Soft&nbsp;cotton')).toEqual([null, null])
+    expect(marks('Soft cotton', '&lt;b&gt;Soft&lt;/b&gt; cotton')).toEqual([null, null])
+    expect(marks('Soft cotton', 'So\u200bft\u00ad cotton\ufeff')).toEqual([null, null])
+    expect(marks('Soft & light', 'Soft &unknown; light')).toEqual(['Not on Amazon', 'Not sent'])
+  })
+
   it('a photo is a photo though its address is not kept, and its place there can be empty', () => {
     const v = row(field('Main image', 'missing_on_amazon', null, [], { kind: 'image' }))
     expect([v.before.words, v.after.words, v.note]).toEqual(['A photo', 'Not there', null])

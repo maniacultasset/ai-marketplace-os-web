@@ -73,14 +73,25 @@ export const CHANGE_WORDS: PairWords = {
   key: (t) => t,
 }
 
-/** Case, spaces, markup and the shape of a quote or a dash are no difference to the server. */
+/** `&amp;`, `&#39;` as the letters they stand for. One at a time: the rest of the text is never read as markup. */
+function decodeEntities(t: string): string {
+  if (!t.includes('&')) return t
+  const box = document.createElement('textarea')
+  return t.replace(/&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);?/gi, (entity) => {
+    box.innerHTML = entity
+    return box.value
+  })
+}
+
+/** As the server compares two texts: entities, markup, letters nobody can see, case, spaces and the shape of a quote or a dash are no difference. */
 const loose = (t: string) =>
-  t
-    .normalize('NFKC')
+  decodeEntities(t)
     .replace(/<\/?[a-z][^<>]*>/gi, ' ')
+    .normalize('NFKC')
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
     .replace(/[\u201c-\u201e\u2033]/g, '"')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\p{Cf}/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()

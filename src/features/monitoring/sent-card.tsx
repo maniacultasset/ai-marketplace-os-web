@@ -174,7 +174,7 @@ function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp:
 
 /** `gone`: the marketplace did not show the listing, or one item of it, at the last look. */
 export function SentCard({ listingId, marketplace, gone = false }: { listingId: string; marketplace: string; gone?: boolean }) {
-  const q = useListingSent(listingId)
+  const q = useListingSent(listingId, marketplace)
   const mp = mpName(marketplace)
   // A link to this place comes before the answer: move here once, when the card has its content.
   const ready = !q.absent && !q.isPending

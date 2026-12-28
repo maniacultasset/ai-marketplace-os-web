@@ -147,12 +147,6 @@ describe('the comparison', () => {
     expect(within(card()).getAllByRole('button').map((b) => b.textContent)).toEqual(['1 field is the same'])
     expect(within(card()).queryByRole('link')).toBeNull()
   })
-
-  it('names the marketplace of the listing, not Amazon', async () => {
-    setup(answer([item('A', [fabric, photo])], { alert_after: '2099-01-01T00:00:00Z' }), { marketplace: 'flipkart' })
-    expect(await line()).toBe('1 field is different on Flipkart.')
-    expect(card().textContent).not.toContain('Amazon')
-  })
 })
 
 describe('no comparison', () => {
@@ -197,6 +191,24 @@ describe('the read', () => {
     await waitFor(() => expect(asked(calls)).toBe(1))
     await waitFor(() => expect(screen.queryByTestId('sent-card')).toBeNull())
     expect(document.body.textContent).toBe('')
+    // It is an answer: the page can come and go without asking again at once.
+    cleanup()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SentCard listingId="l1" marketplace="amazon" />
+      </QueryClientProvider>,
+    )
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(asked(calls)).toBe(1)
+    expect(screen.queryByTestId('sent-card')).toBeNull()
+  })
+
+  it('a marketplace Kuinn does not compare has no card, and is not asked for', async () => {
+    const { calls } = setup(answer([], { state: 'not_recorded' }), { marketplace: 'flipkart' })
+    await waitFor(() => expect(calls.some((c) => c.path === '/tenants/me')).toBe(true))
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('sent-card')).toBeNull()
+    expect(asked(calls)).toBe(0)
   })
 
   it('holds its place while it loads', async () => {

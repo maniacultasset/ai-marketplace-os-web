@@ -13,7 +13,7 @@ import type { Schema } from '@/api/types'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query-client'
 import { keysFor } from '@/lib/query-keys'
-import { envelope, installFetch, json, jwt } from '@/test/fake-api'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 
 const success = vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
@@ -73,7 +73,7 @@ function setup({ issues = [], failed = false, answer, state = 'live', confirmed 
   const market = { state, issues, failed, slow: 0, statusFails: false }
   const onAmazon = () => market.state !== 'processing'
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
-  const { calls } = installFetch({
+  const routes: Record<string, Handler> = {
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { monitoring_enabled: monitoring } }, { ETag: 'W/"1"' }),
     'GET /listings/l1': () =>
@@ -98,15 +98,20 @@ function setup({ issues = [], failed = false, answer, state = 'live', confirmed 
     },
     'GET /products/p1': () => json(200, { id: 'p1', sku: 'K1', title: 'Kurta set' }, { ETag: 'W/"1"' }),
     ...(sent ? { 'GET /monitoring/listings/l1/sent': sent } : {}),
-  })
-  render(
+  }
+  // Another listing in the same state.
+  for (const [key, answers] of Object.entries(routes))
+    if (key.includes('/l1')) routes[key.replace('/l1', '/l2')] = async (c) => new Response((await (await answers(c)).text()).replaceAll('"l1"', '"l2"'), { headers: { 'content-type': 'application/json', ETag: 'W/"1"' } })
+  const { calls } = installFetch(routes)
+  const at = (listingId: string) => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <LiveScreen listingId="l1" />
+        <LiveScreen listingId={listingId} />
       </TooltipProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { market, calls }
+  const { rerender } = render(at('l1'))
+  return { market, calls, open: (listingId: string) => rerender(at(listingId)) }
 }
 
 const hero = () => screen.getByTestId('live-hero')
@@ -516,6 +521,20 @@ describe('what was sent beside what the marketplace has', () => {
     await waitFor(() => expect(screen.queryByTestId('sent-card')).toBeNull())
     expect(state()).toBe('live')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('another listing starts with a card of its own', async () => {
+    const same = () => json(200, { state: 'compared', sent_at: AT, read_at: AT, alert_after: AT, unsent_edits: false, items: [{ seller_sku: 'K1', read_at: AT, cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result: 'same', sent: side('Cotton kurta'), amazon: side('Cotton kurta') }] }] })
+    const { open } = setup({ sent: same })
+    const fold = () => screen.findByRole('button', { name: '1 field is the same' })
+    open('l2')
+    await fold()
+    open('l1')
+    await userEvent.setup().click(await fold())
+    expect((await fold()).getAttribute('aria-expanded')).toBe('true')
+    // Its answers are held already, so nothing on the page loads in between.
+    open('l2')
+    expect((await fold()).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('its alert leads down to it on this page, and not away', async () => {

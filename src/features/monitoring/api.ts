@@ -116,19 +116,30 @@ export function useListingTimeline(listingId: string) {
   })
 }
 
+/** The marketplaces whose listings the server compares with what was sent. */
+const COMPARED: readonly string[] = ['amazon']
+
 /**
- * What was sent beside what the marketplace has. `absent`: the backend has no such route yet (404), or
- * monitoring is off there (501).
+ * What was sent beside what the marketplace has. `absent`: there is no comparison to show, because
+ * Kuinn compares none of this marketplace, monitoring is off, or the backend has no such route (404, or
+ * 501). These two are an answer, not an error: it is not asked for again until the answer is old.
  */
-export function useListingSent(listingId: string) {
+export function useListingSent(listingId: string, marketplace: string) {
   const keys = useKeys()
-  const enabled = useMonitoringEnabled()
+  const enabled = useMonitoringEnabled() && COMPARED.includes(marketplace)
   const q = useQuery({
     queryKey: keys.listings.monitoringSent(listingId),
     enabled,
-    queryFn: () => unwrap(api.GET('/monitoring/listings/{listing_id}/sent', { params: { path: { listing_id: listingId } } })),
+    queryFn: async () => {
+      try {
+        return await unwrap(api.GET('/monitoring/listings/{listing_id}/sent', { params: { path: { listing_id: listingId } } }))
+      } catch (e) {
+        if (isNotFound(e) || isNotImplemented(e)) return null
+        throw e
+      }
+    },
   })
-  return { ...q, absent: !enabled || isNotFound(q.error) || isNotImplemented(q.error) }
+  return { ...q, absent: !enabled || q.data === null }
 }
 
 /**
