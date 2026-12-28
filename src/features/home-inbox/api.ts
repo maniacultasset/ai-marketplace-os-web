@@ -201,8 +201,8 @@ export function useSavedProducts() {
 /**
  * Products for task rows (SKU and title), deduplicated, sharing the product page's cache entry.
  * `pending` is true while any of them is still on its first read, so a row can paint once with its
- * title and meta together. A failed read is not pending and is not in the map: the row falls back to
- * the kind-only meta.
+ * title and meta together. A failed read is not pending, also not while it is tried again, and is not
+ * in the map: the row falls back to the kind-only meta.
  */
 export function useProductsById(ids: readonly (string | null | undefined)[]): ProductsById {
   const keys = useKeys()
@@ -213,7 +213,7 @@ export function useProductsById(ids: readonly (string | null | undefined)[]): Pr
     const d = results[i]?.data
     if (d) map.set(id, { sku: d.sku, title: d.title, photoFixes: supportsCandidates(d.image_details), views: viewsById(d) })
   })
-  return { map, pending: results.some((r) => r.isPending) }
+  return { map, pending: results.some((r) => r.isPending && !r.isFetchedAfterMount) }
 }
 
 /**
@@ -230,7 +230,7 @@ export function useListingProductIds(listingIds: readonly (string | null | undef
     const d = results[i]?.data
     if (d) map.set(id, d.data.product_id)
   })
-  return { map, pending: results.some((r) => r.isPending) }
+  return { map, pending: results.some((r) => r.isPending && !r.isFetchedAfterMount) }
 }
 
 /**

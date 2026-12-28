@@ -53,6 +53,7 @@ import {
   issuePlainLabel,
   issueTitle,
   itemKey,
+  nextOpenItem,
   parseItemKey,
   isIdentifierTask,
   isHealthIssue,
@@ -176,7 +177,7 @@ const ADAPTER_SOURCES = new Set(['amazon_adapter', 'flipkart_adapter'])
 
 /** "Next question" once a question is answered: the next item in the list that is still open. */
 function nextLink(items: readonly InboxItem[], idx: number, search: InboxSearch, done: Readonly<Record<string, AnswerOutcome>>) {
-  const next = items.slice(idx + 1).find((i) => i.kind === 'issue' || (i.task.status === 'open' && !done[i.task.id]))
+  const next = nextOpenItem(items, idx, done)
   if (!next) return undefined
   return (
     <Button asChild data-testid="inbox-next">

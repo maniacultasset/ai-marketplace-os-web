@@ -283,3 +283,13 @@ export function useKeys(): QueryKeys {
   const { tenantId } = useSession()
   return useMemo(() => keysFor(tenantId ?? 'anonymous'), [tenantId])
 }
+
+/**
+ * `placeholderData` that keeps the last filter's or tab's data on screen while the next one loads, but
+ * only within one brand. TanStack's own `keepPreviousData` also keeps it over a brand switch: a mounted
+ * screen would show the last brand's rows until the new brand answers. `queryKey` starts ['t', tenantId].
+ */
+export function keepPreviousOfBrand(queryKey: readonly unknown[]) {
+  return <T>(previous: T | undefined, query: { queryKey: readonly unknown[] } | undefined): T | undefined =>
+    query?.queryKey[1] === queryKey[1] ? previous : undefined
+}

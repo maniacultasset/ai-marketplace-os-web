@@ -20,7 +20,7 @@
  * questions refreshes it too; the page also re-reads it when the summary's counts move (an issue
  * dismissed elsewhere).
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
@@ -32,32 +32,57 @@ import type { Task } from '@/features/inbox/model'
 import { invalidateListingWork, regenerateBody } from '@/features/listings/api'
 import { isWaitingForSlot, type JobAccepted } from '@/features/products-add/generate'
 import type { InboxView } from '@/features/home-inbox/model'
-import { useKeys } from '@/lib/query-keys'
+import { keepPreviousOfBrand, useKeys } from '@/lib/query-keys'
 import {
   chunks,
   mergeAnswers,
   normalizeGroups,
   type AnswerScalar,
   type GroupAnswerOut,
+  type InboxGroups,
   type RedraftOutcome,
   type RedraftResult,
   type RedraftSection,
 } from './model'
 
 export const inboxGroupsKey = (keys: ReturnType<typeof useKeys>, view: InboxView) => [...keys.tasks.all(), 'inbox-groups', view] as const
+const groupNamesKey = (keys: ReturnType<typeof useKeys>) => [...keys.tasks.all(), 'inbox-group-names'] as const
+
+/** SKU and title by product id. */
+export type ProductNames = Readonly<Record<string, { sku: string; title: string }>>
+const NO_NAMES: ProductNames = {}
+const namesIn = (read: InboxGroups): ProductNames =>
+  Object.fromEntries(read.groups.flatMap((g) => g.members).flatMap((m) => (m.product_id && m.sku ? [[m.product_id, { sku: m.sku, title: m.title ?? '' }]] : [])))
 
 export function useInboxGroups(view: InboxView, opts: { enabled?: boolean } = {}) {
   const keys = useKeys()
+  const qc = useQueryClient()
   return useQuery({
     queryKey: inboxGroupsKey(keys, view),
-    queryFn: async ({ signal }) => normalizeGroups(await unwrap(api.GET('/inbox/groups', { params: { query: { view } }, signal }))),
+    queryFn: async ({ signal }) => {
+      const read = normalizeGroups(await unwrap(api.GET('/inbox/groups', { params: { query: { view } }, signal })))
+      // Stopped: the brand or the person changed meanwhile, and nothing of this read may stay.
+      if (!signal.aborted) qc.setQueryData<ProductNames>(groupNamesKey(keys), (names) => ({ ...names, ...namesIn(read) }))
+      return read
+    },
     enabled: opts.enabled ?? true,
     // A failed read falls back to the ungrouped lists, quietly (an older backend has no groups).
     meta: { toast: false },
     retry: false,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOfBrand(keys.tasks.all()),
     staleTime: 10_000,
   })
+}
+
+/**
+ * The names every good groups read of this brand gave (any tab), for the rows that stay when a later
+ * one fails. An entry of its own, which stays while a screen uses it: a groups read of another tab
+ * leaves the cache after a few minutes, and the names on screen must not go with it. Names only:
+ * what is open, and its status, always comes from the reads themselves.
+ */
+export function useGroupNames(): ProductNames {
+  const keys = useKeys()
+  return useQuery<ProductNames>({ queryKey: groupNamesKey(keys), queryFn: skipToken }).data ?? NO_NAMES
 }
 
 export type GroupAnswerVars = { group: string; taskIds: readonly string[]; value: AnswerScalar }

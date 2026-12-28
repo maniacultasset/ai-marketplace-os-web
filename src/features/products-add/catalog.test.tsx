@@ -4,14 +4,15 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 type Query = Record<string, unknown>
+let brand = 't1'
 const get = vi.fn<(path: string, init: { params: { query: Query } }) => unknown>()
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   api: { GET: (path: string, init: { params: { query: Query } }) => get(path, init) },
 }))
-vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
+vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: brand }) }))
 
-const { useArchivedProducts, useListingFilter } = await import('./catalog')
+const { useAllListings, useArchivedProducts, useListingFilter } = await import('./catalog')
 
 const page = (data: unknown[], next: string | null = null) => ({
   data: { data, page: { has_more: !!next, next_cursor: next, limit: 200 } },
@@ -64,6 +65,21 @@ describe('useListingFilter (client feedback item 6)', () => {
     get.mockImplementation(() => Promise.resolve({ data: undefined, error: { error: { type: 'INTERNAL_ERROR', message: 'm', status: 500 } }, response: new Response(null, { status: 500 }) }))
     const { result } = renderHook(() => useListingFilter('problem', null), { wrapper })
     await waitFor(() => expect(result.current.state).toBe('error'))
+  })
+})
+
+describe('useAllListings', () => {
+  it('another brand: waits for its own listings, and never shows the last brand\'s meanwhile', async () => {
+    get.mockReset()
+    get.mockImplementation(() => (brand === 't1' ? Promise.resolve(page([{ id: 'l1', product_id: 'p1' }])) : new Promise(() => {})))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result, rerender } = renderHook(() => useAllListings(), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+    await waitFor(() => expect(result.current.data?.rows).toHaveLength(1))
+    brand = 't2'
+    rerender()
+    expect(result.current.data).toBeUndefined()
+    expect(result.current.isPending).toBe(true)
+    brand = 't1'
   })
 })
 
