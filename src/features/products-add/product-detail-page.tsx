@@ -284,7 +284,7 @@ interface DetailData {
 
 const NO_LISTINGS: Listing[] = []
 
-export function ProductDetailPage({ productId, tab, edit }: { productId: string; tab: DetailTab; edit?: string }) {
+export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productId: string; tab: DetailTab; edit?: string; askPhoto?: boolean }) {
   const q = useProduct(productId)
   const all = useAllProducts()
   // An archived style's variants (and a variant's style) are archived with it and leave the
@@ -350,7 +350,7 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} askPhoto={askPhoto} />
 }
 
 /**
@@ -361,9 +361,12 @@ function LoadedDetail({
   data,
   tab,
   edit,
+  askPhoto,
 }: {
   data: DetailData
   tab: DetailTab
+  /** `?ask=photo`: focus goes to the question about a photo, once it shows. */
+  askPhoto?: boolean
   /**
    * `?edit=`: `barcode` opens the editor at the barcode choice; an attribute key (Review's "Add
    * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
@@ -388,8 +391,9 @@ function LoadedDetail({
     void navigate({ to: '/products/$productId', params: { productId }, search: t === 'overview' ? {} : { tab: t as DetailTab }, replace: true })
   // `?edit=<key>`: open the editor once and drop the key from the URL, so Back or a reload never
   // reopens it; the field takes focus once the editor is on screen.
-  const [focusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
+  const [focusField, setFocusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
   const opened = useRef(false)
+  const focused = useRef(false)
   useEffect(() => {
     if (!focusField || opened.current) return
     opened.current = true
@@ -398,13 +402,22 @@ function LoadedDetail({
     if (canEdit && !session.editing) session.start()
   }, [focusField, canEdit, navigate, productId, session])
   useEffect(() => {
-    if (!focusField || !session.editing) return
+    if (!focusField || !session.editing || focused.current) return
     // Attributes are `e-attr-<key>`; the prices (Inbox and Review's "Add the MRP") are `e-<key>`.
     const field = document.getElementById(`e-attr-${focusField}`) ?? document.getElementById(`e-${focusField}`)
     if (!field) return
     field.scrollIntoView({ block: 'center' })
     field.focus({ preventScroll: true })
-  }, [focusField, session.editing])
+    focused.current = true
+  }, [focusField, session.editing, tab])
+  /** From the question about a photo: the editor opens on the field that says what the photo does not show. */
+  const editField = (field: 'color' | 'title') => {
+    opened.current = true
+    focused.current = false
+    setFocusField(field)
+    setTab('overview')
+    if (!session.editing) session.start()
+  }
 
   useEditAt({ edit: edit && isEditTarget(edit) ? edit : undefined, ready: !data.variantsPending, canEdit, editing, tab, start: session.start, clear: () => setTab('overview') })
 
@@ -528,7 +541,7 @@ function LoadedDetail({
         </TabsContent>
         <TabsContent value="media">
           <div className="max-w-4xl">
-            <ProductImagesCard product={p} />
+            <ProductImagesCard product={p} focusQuestion={askPhoto} onEditDetails={canEdit ? editField : undefined} />
           </div>
         </TabsContent>
         <TabsContent value="marketplaces">
