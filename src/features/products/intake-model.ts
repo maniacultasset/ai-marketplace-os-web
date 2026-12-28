@@ -494,37 +494,6 @@ export function partyPlace(p: Pick<PartyOut, 'city' | 'state_code' | 'postal_cod
   return [p.city, [stateName(p.state_code), p.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ')
 }
 
-/* --------------------------------------------------------------------------------- Pick-lists */
-
-/**
- * Suggestions only: the backend stores the seller's own words for `fabric_type` (no vocabulary in
- * attribute_dictionary.json). Marketplace value maps are applied later (SI2). Colours: ./colours.ts.
- */
-export const FABRIC_TYPES = [
-  'Cotton',
-  'Cotton Blend',
-  'Cotton Lycra',
-  'Linen',
-  'Rayon',
-  'Viscose',
-  'Modal',
-  'Silk',
-  'Art Silk',
-  'Chanderi',
-  'Georgette',
-  'Chiffon',
-  'Crepe',
-  'Polyester',
-  'Polyester Blend',
-  'Denim',
-  'Wool',
-  'Khadi',
-  'Muslin',
-  'Organza',
-  'Velvet',
-  'Net',
-] as const
-
 /* --------------------------------------------------------------------------------- 422 paths */
 
 /**

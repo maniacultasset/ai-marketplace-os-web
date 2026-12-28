@@ -26,11 +26,11 @@ import { formatBarcode, styleExemption, type BarcodeHolder } from '@/features/pr
 import { BarcodeField } from '@/features/products/barcode-field'
 import { coloursFor, otherColour } from '@/features/products/colours'
 import { editableAttrs, type ManufacturerSource } from '@/features/products/edit-model'
+import { FABRIC_TYPES, otherFabric } from '@/features/products/fabrics'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import {
   discountPercent,
-  FABRIC_TYPES,
   hasSizeRows,
   formatMoney,
   MEASURE_LABEL,
@@ -673,7 +673,7 @@ export function ProductDetailsEditor({
         error={errors[`attr.${k}`]}
         submitCount={submitted}
         hint={hint}
-        otherHint={f.pick === 'colour' ? otherColour(d.category).hint : undefined}
+        otherHint={(f.pick === 'fabric' ? otherFabric : otherColour)(d.category).hint}
         {...chip}
       />
     ) : (

@@ -66,6 +66,16 @@ describe('ProductDetailsEditor', () => {
     expect(document.getElementById(typed.getAttribute('aria-describedby')!)!.textContent).toContain('Marketplaces take one main colour from their own list.')
   })
 
+  it('a fabric the clothing lists refuse stays as typed under Other, with the reason to check it', () => {
+    const tee = { ...product, category: 'tshirts', attributes: { fabric_type: 'Art Silk' } }
+    const { result } = renderHook(() => useProductEditSession(tee, false, 'none'))
+    act(() => result.current.start())
+    render(<ProductDetailsEditor session={result.current} />)
+    const typed = document.getElementById('e-attr-fabric_type-other') as HTMLInputElement
+    expect(typed.value).toBe('Art Silk')
+    expect(document.getElementById(typed.getAttribute('aria-describedby')!)!.textContent).toContain('Marketplaces take one main fabric from their own list.')
+  })
+
   it('offers the category only while the product has no listing, and never on a variant', () => {
     const { result } = renderHook(() => useProductEditSession(product, false, 'none'))
     act(() => result.current.start())

@@ -53,12 +53,12 @@ import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/featur
 import { fetchProduct, useBrandManufacturer } from '@/features/products/api'
 import { BarcodeField } from '@/features/products/barcode-field'
 import { coloursFor, otherColour } from '@/features/products/colours'
+import { FABRIC_TYPES, otherFabric } from '@/features/products/fabrics'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import {
   bodyErrorKey,
   discountPercent,
-  FABRIC_TYPES,
   hasSizeRows,
   partyPlace,
   type PartyDraft,
@@ -762,7 +762,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
     else bodyRef.current?.scrollTo?.({ top: 0 })
   }, [section])
 
-  const typedColour = otherColour(values.category)
+  const typedWords = { colour: otherColour(values.category), fabric: otherFabric(values.category) }
   const attrField = (f: AttrField) =>
     f.pick ? (
       <PickOrOtherField
@@ -779,8 +779,8 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
         hint={f.hint}
         needed={need(f.key as NeededKey)}
         quiet
-        otherPlaceholder={f.pick === 'fabric' ? 'For example Cotton Flex' : typedColour.example && `For example ${typedColour.example}`}
-        otherHint={f.pick === 'colour' ? typedColour.hint : undefined}
+        otherPlaceholder={typedWords[f.pick].example && `For example ${typedWords[f.pick].example}`}
+        otherHint={typedWords[f.pick].hint}
       />
     ) : (
       <TextField
