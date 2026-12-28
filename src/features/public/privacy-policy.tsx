@@ -438,8 +438,9 @@ export const POLICY_SECTIONS: PolicySection[] = [
           </li>
           <li>
             Local and session storage also keep small conveniences on your device, such as whether the sidebar is collapsed,
-            your recent imports and the last job you started, and a product form you have not saved yet, until you save or
-            discard it.
+            your recent imports and the last job you started. They also keep the product forms you worked on and the sizes
+            that still wait to be added, so a reload loses nothing. These forms and sizes go when you sign out, or the next time you
+            open Kuinn after 14 days.
           </li>
           <li>Fonts are served from our own domain, so loading a page does not contact a font provider.</li>
         </ul>

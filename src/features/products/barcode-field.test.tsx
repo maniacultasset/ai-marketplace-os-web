@@ -140,4 +140,21 @@ describe('BarcodeField', () => {
     render(<Harness />)
     expect(screen.queryByRole('link', { name: /GTIN exemption/ })).toBeNull()
   })
+
+  it('asked as one question, nothing is chosen for the seller, and the digits come after Yes', () => {
+    const Ask = () => {
+      const [v, setV] = useState(emptyBarcode())
+      return <BarcodeField id="b" ask amazon value={v} onChange={(next) => ((last = next), setV(next))} />
+    }
+    render(<Ask />)
+    expect(screen.getByRole('radiogroup', { name: 'Do you have a barcode?' })).toBeTruthy()
+    expect(screen.getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }))
+    expect(screen.getByRole('textbox')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }))
+    expect(last).toMatchObject({ none: true, exempt: false })
+    fireEvent.click(screen.getByRole('radio', { name: 'Amazon said I do not need one' }))
+    expect(last).toMatchObject({ none: true, exempt: true })
+  })
 })

@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILT } from '@/api/capabilities'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CATALOG_OFF, CATALOG_OLD, CATALOG_ON, NEVER_SHOWN } from '@/test/other-clothing'
+import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
+import { emptyGuided, type GuidedValues } from './guided-model'
 
 // cmdk (the category search) measures its list; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -22,6 +25,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => vi.fn(),
+  useBlocker: () => ({ status: 'idle' }),
 }))
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
@@ -72,13 +76,18 @@ const requirementsAsked = () =>
   get.mock.calls.filter(([path]) => path === '/catalog/requirements').map(([, init]) => (init as { params: { query: { category: string } } }).params.query.category)
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
-function setup(listOn: ('amazon' | 'flipkart')[] = []) {
+const draft = (values: Partial<GuidedValues>) => localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), title: 'Tee', sku: 'T-1', ...values }, savedAt: '2026-12-24T10:00:00Z' }))
+
+function setup(listOn: ('amazon' | 'flipkart')[] = [], step?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <GuidedForm listOn={listOn} startAt="category" />
+        <GuidedForm listOn={listOn} step={step} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -86,6 +95,7 @@ function setup(listOn: ('amazon' | 'flipkart')[] = []) {
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   suggestOn = false
   aiPaused = false
   lampsOn = false
@@ -100,69 +110,87 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 describe('Guided form category (SI14)', () => {
-  it('offers no "Let Kuinn suggest" and no lamps while both switches are off', async () => {
+  const notSure = () => screen.getByTestId('g-not-sure')
+
+  it('offers no lamps while their switch is off', async () => {
     setup()
-    expect(screen.queryByTestId('g-kuinn-suggests')).toBeNull()
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     expect(screen.queryByRole('option', { name: 'Lamps' })).toBeNull()
     expect(screen.getByRole('option', { name: 'T-shirts' })).toBeTruthy()
   })
 
-  it('lets the seller skip the category for Kuinn while the classifier is on, and offers lamps when their switch is on', async () => {
+  it('"I am not sure" lets Kuinn suggest a type after the save, says what follows, and can be taken back', async () => {
     suggestOn = true
     lampsOn = true
     setup()
-    const toggle = screen.getByTestId('g-kuinn-suggests')
-    await userEvent.click(screen.getByRole('switch'))
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true')
-    expect((screen.getByTestId('g-category-trigger') as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Kuinn suggests after saving')
-    expect(toggle.textContent).toContain('Let Kuinn suggest')
-    await userEvent.click(screen.getByRole('switch'))
+    await userEvent.click(notSure())
+    expect(notSure().getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('g-category-trigger').textContent).toContain('I am not sure')
+    expect(document.body.textContent).toContain('Kuinn suggests a type after you save. Writing starts once you choose it.')
+    await userEvent.click(notSure())
+    expect(notSure().getAttribute('aria-pressed')).toBe('false')
     await userEvent.click(screen.getByTestId('g-category-trigger'))
-    expect(screen.getByRole('option', { name: 'Lamps' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('option', { name: 'Lamps' }))
+    expect(screen.queryByTestId('g-not-sure')).toBeNull()
   })
 
-  it('client item 4: with "Let Kuinn suggest" on, shows the needs known without a category before save', async () => {
+  it('"I am not sure" still saves without a type while Kuinn cannot suggest one, and asks for no request', async () => {
+    requestsOn = true
+    setup()
+    await userEvent.click(notSure())
+    expect(notSure().getAttribute('aria-pressed')).toBe('true')
+    expect(document.body.textContent).toContain('You can save it now. Writing starts once a type is chosen.')
+    expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
+  })
+
+  it('client item 4: with "I am not sure" on, reads the needs known without a category before save', async () => {
     suggestOn = true
     get.mockImplementation((path: string) => (path === '/catalog/requirements' ? ok(UNCATEGORIZED) : new Promise(() => {})))
     setup(['amazon', 'flipkart'])
     expect(requirementsAsked()).toEqual([])
-    await userEvent.click(screen.getByRole('switch'))
+    await userEvent.click(notSure())
     expect(requirementsAsked()).toEqual(['uncategorized'])
-    await waitFor(() => expect(screen.getByTestId('needs-summary').textContent).toContain('Country of originAmazon and Flipkart'))
-    expect(screen.getByTestId('still-needed').textContent).toContain('Country of origin')
-    expect(document.body.textContent).toContain('The “Needed for Amazon and Flipkart” marks show what every category asks for')
     // choosing a category asks again, for that category's own needs
-    await userEvent.click(screen.getByRole('switch'))
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     await userEvent.click(screen.getByRole('option', { name: 'T-shirts' }))
     expect(requirementsAsked()).toEqual(['uncategorized', 'tshirts'])
+    cleanup()
+    draft({ kuinnSuggests: true })
+    setup(['amazon', 'flipkart'], 'check')
+    expect(await screen.findByRole('button', { name: 'Add: Made in' })).toBeTruthy()
   })
 })
 
 describe('Guided form: ticked before it is connected', () => {
   const line = () => screen.getByTestId('guided-connect-later-amazon').textContent
 
-  it('says a draft can be written now only while one can start', async () => {
+  it('says a draft can be written now only while one can start', () => {
     suggestOn = true
-    setup(['amazon'])
+    draft({ category: 'tshirts' })
+    setup(['amazon'], 'check')
     expect(line()).toMatch(/^You can add products before you connect Amazon\. Sending needs a connection\./)
     // The product then saves with no category, so no draft starts until one is chosen.
-    await userEvent.click(screen.getByRole('switch'))
-    expect(line()).toMatch(/^Amazon is ticked\. Choose a category after you save, then ask for the listing\. You connect Amazon before it is sent\./)
-    await userEvent.click(screen.getByRole('switch'))
-    await userEvent.click(screen.getByTestId('g-category-trigger'))
-    await userEvent.click(screen.getByTestId('category-not-listed'))
-    expect(line()).toMatch(/Choose a category after you save/)
+    for (const unknown of [{ kuinnSuggests: true }, { notListed: true }]) {
+      cleanup()
+      draft(unknown)
+      setup(['amazon'], 'check')
+      expect(line()).toMatch(/^Amazon is ticked\. Choose a category after you save, then ask for the listing\. You connect Amazon before it is sent\./)
+      expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
+      expect(screen.getByTestId('cannot-write').textContent).toBe('Kuinn writes once the product has a type.')
+    }
   })
 
   it('says AI drafting is paused, as the button does', () => {
     aiPaused = true
-    setup(['amazon'])
+    draft({ category: 'tshirts' })
+    setup(['amazon'], 'check')
     expect(line()).toMatch(/^Amazon is ticked\. AI is paused, so ask for the listing once it is back\./)
     expect(screen.getByTestId('guided-send').textContent).toBe('Save product')
   })
@@ -257,13 +285,12 @@ describe('the seller’s own words in the add form', () => {
     await userEvent.type(search(), 'tank tops')
     await userEvent.click(screen.getByTestId('category-own-words'))
     expect(screen.getByTestId('g-category-trigger').textContent).toBe('Tank tops')
-    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Tank tops')
     expect(screen.queryByLabelText(/Tell us your category/)).toBeNull()
     expect(document.body.textContent).not.toMatch(NEVER_SHOWN)
     // Another category drops the words.
     await userEvent.click(screen.getByTestId('g-category-trigger'))
     await userEvent.click(screen.getByRole('option', { name: 'Jeans' }))
-    expect(screen.getByTestId('guided-category-summary').textContent).toBe('Jeans')
+    expect(screen.getByTestId('g-category-trigger').textContent).toBe('Jeans')
   })
 
   it.each([['off', CATALOG_OFF], ['older server', CATALOG_OLD]])('keeps "My category isn’t here" and its request box (%s)', async (_, items) => {
@@ -289,7 +316,7 @@ describe('the seller’s own words in the add form', () => {
         ? ok({ suggestion_id: 's1', status: 'suggested', not_listed: true, looks_like: null, candidates: [{ category: 'tshirts', label: 'T-shirts', confidence: 0.4, rationale: 'Cotton top.', unsure: true }] })
         : new Promise(() => {}),
     )
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top' }, savedAt: '2026-12-01T09:00:00Z' }))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top' }, savedAt: '2026-12-01T09:00:00Z' }))
     setup()
     await userEvent.click(screen.getByTestId('category-suggest-ask'))
     const doubt = await screen.findByTestId('category-suggest-doubt')
@@ -302,21 +329,21 @@ describe('the seller’s own words in the add form', () => {
     ['off', CATALOG_OFF],
   ])('a kept draft with "My category isn’t here" (%s)', async (state, items) => {
     withCatalog(items)
-    localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top', category: '', notListed: true }, savedAt: '2026-12-01T09:00:00Z' }))
+    localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { sku: 'TT-1', title: 'Ribbed tank top', category: '', notListed: true }, savedAt: '2026-12-01T09:00:00Z' }))
     setup()
     const trigger = screen.getByTestId('g-category-trigger')
     await userEvent.click(trigger)
     if (state === 'on') {
       // Own words took that choice's place: the category is asked for again.
       await screen.findByTestId('category-own-words-hint')
-      expect(trigger.textContent).toBe('Choose a category')
+      expect(trigger.textContent).toBe('Choose a type')
       expect(screen.queryByTestId('g-category-not-listed-note')).toBeNull()
-      expect(screen.getByTestId('guided-category-summary').textContent).toBe('Not chosen yet')
+      // Nothing suggests a type here, so "I am not sure" would lead nowhere.
+      expect(screen.queryByTestId('g-not-sure')).toBeNull()
     } else {
       await waitFor(() => expect(get.mock.calls.some(([p]) => p === '/catalog/categories')).toBe(true))
       expect(trigger.textContent).toBe('My category isn’t here')
       expect(screen.getByTestId('g-category-not-listed-note')).toBeTruthy()
-      expect(screen.getByTestId('guided-category-summary').textContent).toBe('Not in the list yet')
     }
   })
 })

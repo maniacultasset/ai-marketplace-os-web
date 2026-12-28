@@ -3,13 +3,15 @@ import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
 import { RequireAction } from '@/components/states/require-action'
 import { GuidedForm } from '@/features/products-add/guided-form'
-import { useListOnChoice } from '@/features/products-add/list-on'
+import { serializeListOn, useListOnChoice } from '@/features/products-add/list-on'
 
 const searchSchema = z.object({
   /** Marketplaces chosen on /add ("amazon,flipkart", or "none"); absent: the default. */
   on: z.string().optional().catch(undefined),
-  /** "photos": the Photos section comes first ("Photos and basics" on /add and Home). */
+  /** "photos": the photos come first ("From photos" on /add and Home). */
   start: z.enum(['photos']).optional().catch(undefined),
+  /** The screen that is open, so the browser's Back opens the one before. A wrong one opens the first that needs an answer. */
+  step: z.string().optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_app/add/guided')({
@@ -27,7 +29,17 @@ function GuidedRoute() {
 }
 
 function Guided() {
-  const { on, start } = Route.useSearch()
+  const { on, start, step } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const { listOn, pending } = useListOnChoice(on)
-  return <GuidedForm listOn={listOn} listOnPending={pending} photosFirst={start === 'photos'} />
+  return (
+    <GuidedForm
+      listOn={listOn}
+      listOnPending={pending}
+      onListOn={(next) => void navigate({ search: (s) => ({ ...s, on: serializeListOn(next) }), replace: true, resetScroll: false })}
+      photosFirst={start === 'photos'}
+      step={step}
+      onStep={(next, { replace }) => void navigate({ search: (s) => ({ ...s, step: next ?? undefined }), replace })}
+    />
+  )
 }

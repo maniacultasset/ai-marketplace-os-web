@@ -7,19 +7,23 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { api, unwrap } from '@/api/client'
-import { describeError, isApiError } from '@/api/errors'
-import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
 import { Icon } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { TextField } from '@/features/products/intake-fields'
 import { SKU_MAX } from '@/features/products/schema'
-import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
-import { SKU_CHECK_DELAY_MS, SKU_HINT, skuState, takenMessage } from './sku-check'
+import { SKU_CHECK_DELAY_MS, SKU_HINT, skuState, takenMessage, type SkuState } from './sku-check'
+import { useMakeSku, type SkuMaker } from './use-make-sku'
 
-const SLUG = /^[a-z0-9_]{2,64}$/
+/** What the box knows about the SKU in it. */
+export interface SkuCheck {
+  sku: string
+  kind: SkuState['kind']
+  /** Why it cannot be used: another product has it. */
+  taken?: string
+}
 
 export function SkuField({
   id,
@@ -31,6 +35,9 @@ export function SkuField({
   category,
   brandName,
   required = true,
+  ours = false,
+  maker: shared,
+  onCheck,
   className,
 }: {
   id: string
@@ -45,15 +52,18 @@ export function SkuField({
   brandName?: string
   /** The mark beside the label; a string replaces "Required". */
   required?: boolean | string
+  /** The product that has this SKU is the one on this form: it is not taken. */
+  ours?: boolean
+  /** The form's own maker, so its Next and this button never make two. */
+  maker?: SkuMaker
+  /** Told what the check says, so the form does not go on with a taken SKU. */
+  onCheck?: (check: SkuCheck) => void
   className?: string
 }) {
   const keys = useKeys()
-  const can = useCan()
-  const canMake = can(OP_ACTION['POST /skus/suggestion'])
-  const intent = useIntentKey()
+  const own = useMakeSku({ category, brandName })
+  const maker = shared ?? own
   const [settled, setSettled] = useState(value)
-  const [making, setMaking] = useState(false)
-  const [makeError, setMakeError] = useState<string | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => setSettled(value), SKU_CHECK_DELAY_MS)
@@ -64,37 +74,22 @@ export function SkuField({
   const check = useQuery({
     queryKey: [...keys.all(), 'skus', 'availability', sku] as const,
     queryFn: () => unwrap(api.GET('/skus/availability', { params: { query: { sku } } })),
-    enabled: sku !== '' && skuState(sku, sku, null).kind !== 'invalid',
+    enabled: !ours && sku !== '' && skuState(sku, sku, null).kind !== 'invalid',
     staleTime: 15_000,
     retry: false,
   })
-  const state = skuState(value, settled, check.isError ? null : check.data)
+  const state = ours ? ({ kind: 'idle' } as const) : skuState(value, settled, check.isError ? null : check.data)
 
   const make = async () => {
-    setMakeError(null)
-    setMaking(true)
-    try {
-      const cat = (category ?? '').trim()
-      const brand = (brandName ?? '').trim()
-      const out = await unwrap(
-        api.POST('/skus/suggestion', {
-          params: { header: idempotencyHeader(intent.get()) },
-          body: { ...(SLUG.test(cat) ? { category: cat } : {}), ...(brand ? { brand_name: brand.slice(0, 200) } : {}) },
-        }),
-      )
-      intent.reset()
-      onChange(out.sku)
-      setSettled(out.sku)
-    } catch (err) {
-      if (isApiError(err) && err.type === 'IDEMPOTENCY_KEY_REUSED') intent.reset()
-      setMakeError(describeError(err))
-    } finally {
-      setMaking(false)
-    }
+    const made = await maker.make()
+    if (!made) return
+    onChange(made)
+    setSettled(made)
   }
 
   const v = value.trim()
   const taken = state.kind === 'taken' ? takenMessage(v, { title: state.title, is_variant: state.isVariant, deleted: state.deleted }) : undefined
+  useEffect(() => onCheck?.({ sku: v, kind: state.kind, taken }), [onCheck, v, state.kind, taken])
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -131,16 +126,16 @@ export function SkuField({
             'Couldn’t check it now. It is checked again when you save.'
           ) : null}
         </p>
-        {canMake ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => void make()} disabled={making} data-testid="sku-make">
-            {making ? <Spinner data-icon="inline-start" /> : <Icon name="spark" size={14} aria-hidden />}
+        {maker.canMake ? (
+          <Button type="button" variant="ghost" size="sm" onClick={() => void make()} disabled={maker.making} data-testid="sku-make">
+            {maker.making ? <Spinner data-icon="inline-start" /> : <Icon name="spark" size={14} aria-hidden />}
             Make one for me
           </Button>
         ) : null}
       </div>
-      {makeError ? (
+      {maker.error ? (
         <p className="text-caption text-danger" role="alert" data-testid="sku-make-error">
-          {makeError}
+          {maker.error}
         </p>
       ) : null}
     </div>

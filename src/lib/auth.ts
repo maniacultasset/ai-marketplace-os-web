@@ -15,6 +15,7 @@ import {
 } from '@/api/session'
 import type { LoginResult, Me, TokenResponse } from '@/api/types'
 import { readDeviceToken, rememberDevice } from '@/features/mfa/trusted-device'
+import { forgetKeptForms } from '@/lib/kept-forms'
 import { queryClient } from '@/lib/query-client'
 import { toast } from '@/lib/toast'
 
@@ -70,6 +71,8 @@ export async function finishSignIn(tokens: TokenResponse): Promise<Me> {
 
 /** POST /auth/logout (always 204), then drop tokens + cache everywhere. */
 export async function logout() {
+  // Read before the wait: another request can find the session over in the meantime.
+  const { userId } = getSession()
   const rt = currentRefreshToken()
   if (rt) {
     await Promise.race([
@@ -78,6 +81,8 @@ export async function logout() {
     ])
   }
   clearSession('logout', { broadcast: true })
+  // After the session is over, so a form that closes now keeps nothing anew.
+  forgetKeptForms(userId)
 }
 
 /**

@@ -195,6 +195,9 @@ export function CategoryCombobox({
 
 export function CategorySelect({
   id,
+  label = 'Category',
+  showSource = true,
+  placeholder,
   value,
   onChange,
   onBlur,
@@ -211,6 +214,10 @@ export function CategorySelect({
   onUseWords,
 }: {
   id: string
+  label?: string
+  /** The "You" badge under a chosen category. */
+  showSource?: boolean
+  placeholder?: string
   value: string
   onChange: (slug: string) => void
   onBlur?: () => void
@@ -240,18 +247,19 @@ export function CategorySelect({
   const showNote = notListed && !current
   return (
     <LaField
-      label="Category"
+      label={label}
       htmlFor={id}
       error={error}
       hint={unmapped ? UNMAPPED_CATEGORY_HINT : showNote ? <span data-testid={`${id}-not-listed-note`}>{NOT_LISTED_NOTE}</span> : own ? OWN_WORDS_HINT : hint}
       needsInput={unmapped && !error}
-      source={current ? { kind: 'you' } : undefined}
+      source={current && showSource ? { kind: 'you' } : undefined}
       submitCount={submitCount}
       required={showNote ? false : required}
       confirmFix
     >
       <CategoryCombobox
         id={id}
+        placeholder={placeholder}
         value={current}
         choices={choices}
         notListed={notListed}

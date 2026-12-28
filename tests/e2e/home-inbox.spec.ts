@@ -128,6 +128,7 @@ test.describe('home', () => {
       await expect(page.getByTestId('first-run-draft')).toHaveCount(saved ? 1 : 0)
       await expect(page.getByRole('heading', { name: saved ? 'Add another product' : 'Fastest ways to your first listing' })).toBeVisible()
       // The first-run buttons open the V1 add screens.
+      await expect(page.getByTestId('route-photos')).toContainText('You add the price and what is on the label.')
       await page.getByTestId('route-photos').click()
       await page.getByTestId('first-run-add').click()
       await expect(page).toHaveURL(/\/add\/guided\?(.*&)?start=photos/)
