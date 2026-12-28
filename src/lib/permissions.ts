@@ -129,6 +129,8 @@ export const OP_ACTION = {
   'GET /catalog/categories': 'tenant:read',
   'POST /catalog/category-suggestions': 'product:import',
   'GET /catalog/category-suggestions/{suggestion_id}': 'tenant:read',
+  'POST /catalog/photo-checks': 'product:import',
+  'GET /catalog/photo-checks/{check_id}': 'tenant:read',
   'GET /skus/availability': 'tenant:read',
   'POST /skus/availability-check': 'tenant:read',
   'POST /skus/suggestion': 'product:import',
