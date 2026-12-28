@@ -12,6 +12,11 @@ describe('product page deep links (prod QA 9 Nov, item 13)', () => {
     expect(DETAIL_TABS).toEqual(['overview', 'variants', 'media', 'marketplaces', 'content', 'validation', 'activity'])
   })
 
+  it('?ask=photo opens the question about a photo; any other value is dropped', () => {
+    expect(detailSearch.parse({ tab: 'media', ask: 'photo' })).toEqual({ tab: 'media', ask: 'photo' })
+    expect(detailSearch.parse({ ask: 'x' })).toEqual({ ask: undefined })
+  })
+
   it('opens the editor at the barcode or an attribute by ?edit=; a malformed value is dropped', () => {
     expect(detailSearch.parse({ edit: 'barcode' })).toEqual({ edit: 'barcode' })
     expect(detailSearch.parse({ edit: 'sleeve_length' })).toEqual({ edit: 'sleeve_length' })

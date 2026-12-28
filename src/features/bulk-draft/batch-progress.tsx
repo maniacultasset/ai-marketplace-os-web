@@ -7,6 +7,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { describeError, isApiError } from '@/api/errors'
+import { GoToPhotos } from '@/features/products/photo-clash-link'
 import { useIntentKey } from '@/api/idempotency'
 import { Banner, CardHead, Icon, LaCard, ProgressBar, StatusChip, UnavailableButton } from '@/components/la'
 import { ErrorState } from '@/components/states/error-state'
@@ -22,7 +23,7 @@ import { toastError } from '@/lib/toast'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { downloadFailedCsv, useBatch, useFailedItems, useRetryFailed } from './api'
-import { batchView, costText, type BatchView } from './model'
+import { batchView, costText, type BatchView, type FailedItem } from './model'
 
 const OUTCOME_CHIP: Record<BatchView['outcome'], { status: Parameters<typeof StatusChip>[0]['status']; label: string }> = {
   running: { status: 'working', label: 'Writing' },
@@ -138,7 +139,9 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
                   Item {r.position + 1} · {r.sku ?? 'No SKU'} · {mpName(r.marketplace)}
                 </p>
                 <p className="mt-0.5 [overflow-wrap:anywhere] text-ink">{r.reason}</p>
-                <p className="mt-0.5 [overflow-wrap:anywhere] text-ink-2">Next step: {r.next_step}</p>
+                <p className="mt-0.5 [overflow-wrap:anywhere] text-ink-2">
+                  Next step: {r.next_step} {photoWay(r)}
+                </p>
                 {r.retryable ? <p className="mt-0.5 text-caption text-ink-3">Temporary: tried {r.attempts} times.</p> : null}
               </li>
             ))}
@@ -167,7 +170,9 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
                     {r.reason}
                     {r.retryable ? <span className="block text-caption text-ink-3">Temporary: tried {r.attempts} times.</span> : null}
                   </td>
-                  <td className="px-4 py-3 text-ink-2">{r.next_step}</td>
+                  <td className="px-4 py-3 text-ink-2">
+                    {r.next_step} {photoWay(r)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -178,6 +183,9 @@ function FailedRows({ batchId, view, onRetried, filename }: { batchId: string; v
     </LaCard>
   )
 }
+
+/** The front photo and the details of this row do not agree: the way to its question. */
+const photoWay = (r: Pick<FailedItem, 'error_code' | 'product_id'>) => (r.error_code === 'IMAGE_NON_COMPLIANT' ? <GoToPhotos productId={r.product_id} /> : null)
 
 /**
  * A bulk run that did not start. Expected states (nothing left, another run going, today's

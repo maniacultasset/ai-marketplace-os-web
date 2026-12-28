@@ -62,6 +62,7 @@ import { useMe } from '@/lib/auth'
 import { listingChip, needsYourInfo, onlyWaitsForFormat, STATUS_WORD, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
+import { GoToPhotos, useSayNotStarted } from '@/features/products/photo-clash-link'
 import { toast, toastError } from '@/lib/toast'
 import { useListingResolution, useProductListings } from './api'
 import { clock, DRAFT_HINT, mpName } from './format'
@@ -283,6 +284,7 @@ function RunBody({
         {jobFailed ? (
           <Banner tone="danger" role="alert" className="animate-page-in" title={`${JOB_KIND_LABEL[job.kind] ?? 'The job'} failed.`}>
             <span className="block">{job.error?.errors?.[0]?.message ?? 'Kuinn stopped before it finished.'}</span>
+            {job.error?.error_code === 'IMAGE_NON_COMPLIANT' && job.kind === 'listing_generate' && listing ? <GoToPhotos productId={listing.product_id} /> : null}
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
         ) : null}
@@ -409,6 +411,7 @@ function FailedJobAction({
   const navigate = useNavigate()
   const regenerate = useRegenerateListing(listing.id)
   const regenKey = useIntentKey()
+  const sayNotStarted = useSayNotStarted()
   const retry = useRetryFields(listing.id)
   const retryKey = useIntentKey()
   const publish = usePublishListings()
@@ -445,7 +448,7 @@ function FailedJobAction({
                 },
                 onError: (e) => {
                   keepOnNetwork(regenKey)(e)
-                  toastError(e, 'Kuinn couldn’t start writing')
+                  sayNotStarted(e, 'Kuinn couldn’t start writing', listing.product_id)
                 },
               },
             )

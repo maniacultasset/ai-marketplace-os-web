@@ -251,6 +251,16 @@ describe('redraft', () => {
     expect(s.retry).toEqual(['l0', 'l1', 'l2', 'l3', 'l4'])
     expect(redraftSummary([{ listingId: 'a', outcome: 'accepted' }]).started).toBe('Writing 1 listing again.')
   })
+  it('a photo that does not agree with the details is named by itself, and never offered to try again', () => {
+    const s = redraftSummary([
+      { listingId: 'a', outcome: 'accepted' },
+      { listingId: 'p', outcome: 'photo' },
+      { listingId: 'f', outcome: 'failed' },
+    ])
+    expect(s.photo).toBe('1 listing is not written again. Your photo and your details do not match. Answer the question on the photo first.')
+    expect([s.photos, s.retry]).toEqual([['p'], ['f']])
+    expect(redraftSummary([{ listingId: 'a', outcome: 'accepted' }]).photo).toBeNull()
+  })
   it('a re-check says how many items closed', () => {
     expect(recheckSummary(20)).toBe('Checked again. 20 items are done. Write the rest again to use your answer.')
     expect(recheckSummary(0)).toBe('Checked again. Nothing closed yet. Write the listings again to use your answer.')
@@ -276,6 +286,7 @@ describe('redraft', () => {
     expect(limited.map((r) => r.outcome)).toEqual(['limited', 'accepted', 'waiting', 'limited', 'limited'])
     expect(sent.some((x) => x.startsWith('after'))).toBe(false)
     expect(redraftOutcome(err(409, 'LISTING_BUSY'))).toEqual({ outcome: 'busy', stop: false })
+    expect(redraftOutcome(err(409, 'IMAGE_NON_COMPLIANT'))).toEqual({ outcome: 'photo', stop: false })
     expect(redraftOutcome(err(402, 'AI_CREDIT_EXHAUSTED'))).toEqual({ outcome: 'failed', stop: true })
   })
 

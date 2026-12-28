@@ -3,7 +3,7 @@
  * "Edit" (a human edit creates a new version; the editor can no longer approve it).
  */
 import { useRef, useState } from 'react'
-import { describeError, isApiError } from '@/api/errors'
+import { describeError, isApiError, PHOTO_CLASH_TEXT } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import type { Versioned } from '@/api/etag'
 import { fieldHintId, LaField } from '@/components/la'
@@ -85,7 +85,8 @@ export function SendBackDialog({
           key.reset()
           const out = summarizeBatch(res)
           const failed = out.failed[0]
-          if (failed) setRefusal({ message: failed.message, ref: failed.requestId })
+          // Sent back without writing again is always allowed: only the new writing waits for the photo.
+          if (failed) setRefusal({ message: v.rewrite && failed.code === 'IMAGE_NON_COMPLIANT' ? PHOTO_CLASH_TEXT : failed.message, ref: failed.requestId })
           else if (out.ok[0]) onDone(out.ok[0], v.rewrite)
         },
         onError: (e) => {

@@ -9,7 +9,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
-import { isApiError, isNotImplemented } from '@/api/errors'
+import { isApiError, isNotImplemented, isPhotoClash } from '@/api/errors'
+import { GoToPhotos } from '@/features/products/photo-clash-link'
 import { useIntentKey } from '@/api/idempotency'
 import { startWork } from '@/api/work'
 import { Banner } from '@/components/la'
@@ -213,7 +214,7 @@ export function AddMarketplaceDialog({
                   {failed.map((f) =>
                     f.kind === 'failed' ? (
                       <li key={f.item.key} className="text-small">
-                        <b>{f.item.product.sku}</b> on {API_NAMES[f.item.marketplace]}: {f.message}
+                        <b>{f.item.product.sku}</b> on {API_NAMES[f.item.marketplace]}: {f.message} {isPhotoClash(f.error) ? <GoToPhotos productId={f.item.product.id} /> : null}
                       </li>
                     ) : null,
                   )}

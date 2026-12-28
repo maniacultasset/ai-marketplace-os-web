@@ -10,7 +10,8 @@
  */
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { describeError, isApiError } from '@/api/errors'
+import { describeError, isApiError, isPhotoClash } from '@/api/errors'
+import { GoToPhotos } from '@/features/products/photo-clash-link'
 import { useIntentKey } from '@/api/idempotency'
 import { CONCEPT_ICON, fieldHintId, Icon, IconGlyph, LaCard, StatusChip, TagChip } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
@@ -102,6 +103,8 @@ interface Refusal {
   message: string
   ref: string | null
   path: string | null
+  /** The photo and the details do not agree: the product whose Photos tab asks about it. */
+  photosOf?: string
 }
 
 function useSectionActions(section: Section, { listing, etag, onSaved }: Pick<Shared, 'listing' | 'etag' | 'onSaved'>) {
@@ -121,6 +124,7 @@ function useSectionActions(section: Section, { listing, etag, onSaved }: Pick<Sh
             : describeError(e),
       ref: isApiError(e) ? e.correlationId : null,
       path,
+      ...(isPhotoClash(e) ? { photosOf: listing.product_id } : {}),
     })
   }
 
@@ -205,7 +209,7 @@ function FindingLine({ f }: { f: ErrorItem }) {
 function RefusalLine({ refusal, className }: { refusal: Refusal; className?: string }) {
   return (
     <p role="alert" className={cn('text-small font-semibold text-danger', className)}>
-      {refusal.message} <ReferenceId id={refusal.ref} className="ml-1 font-normal" />
+      {refusal.message} {refusal.photosOf ? <GoToPhotos productId={refusal.photosOf} /> : null} <ReferenceId id={refusal.ref} className="ml-1 font-normal" />
     </p>
   )
 }

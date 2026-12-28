@@ -11,6 +11,11 @@
  * writing costs money, so it starts from `saveAndWrite` only. On opening, a save left unfinished is only read
  * again, to drop what was done elsewhere since, and sizes that were being added are followed to their end.
  *
+ * Before a listing is asked for, the photo and the answers must agree (@/features/products/photo-clash.ts). While
+ * they clash the listings stay noted as left to write, and `clash` is the question. Its answer goes on to the
+ * writing by itself (`answerClash`, `changePhoto`): the person already pressed the button that writes. The question
+ * is never kept here: the product says it, also after a reload or a switch of brand.
+ *
  * A save goes on when its form is left (./running-save.ts). A form opened meanwhile only follows it (`follow`),
  * and is opened anew with what it ended with (`end`).
  *
@@ -20,21 +25,23 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, unwrap } from '@/api/client'
-import { isApiError, isNotFound } from '@/api/errors'
+import { describeError, isApiError, isNotFound, isPhotoClash } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { getSession } from '@/api/session'
 import { startWork, type Work } from '@/api/work'
 import { fetchListingsPage, invalidateListingWork } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
-import { fetchProduct } from '@/features/products/api'
+import { fetchProduct, removePhoto } from '@/features/products/api'
 import { bodyErrorKey } from '@/features/products/intake-model'
+import { matchFailed, matchMayCome, openClash, photosSettled, sameClash, storedClash, type PhotoClash } from '@/features/products/photo-clash'
+import { sendClashAnswer, type ClashAnswer } from '@/features/products/photo-clash-answer'
 import { SKU_PATTERN } from '@/features/products/schema'
 import { useKeys } from '@/lib/query-keys'
 import { useAllProducts } from './catalog'
 import type { Marketplace, Product } from './catalog-model'
 import { generateMany, generateOne, planGenerate, type ItemOutcome } from './generate'
 import { newSizesLeft, notSent, readSizesResult, sendSizesFile, sizesFile, sizesLacking, sizesOpen, waitForSizes } from './add-sizes'
-import { changedSince, changeUnfinished, letGoUnfinished, madeBy, newAttempt, withType, writeUnfinished, type NoteChange, type SavedProduct, type SizesLeft, type UnfinishedSave, type WriteLeft } from './guided-draft'
+import { changedSince, changeUnfinished, letGoUnfinished, madeBy, newAttempt, withSaved, writeUnfinished, type NoteChange, type SavedProduct, type SizesLeft, type UnfinishedSave, type WriteLeft } from './guided-draft'
 import { errorOrder, mapCreateErrors, toProductCreate, validateGuided, type GuidedErrors, type GuidedValues, type ProductCreateBody } from './guided-model'
 import { inTime } from './in-time'
 import { holdsOne, photoRef, samePlace, type PhotoRef } from './new-images-model'
@@ -46,7 +53,7 @@ import type { DraftKeeper } from './use-guided-draft'
 import type { GuidedPhotos, SendAlone } from './use-guided-photos'
 
 /** What saving is doing right now. */
-export type SavePhase = { kind: 'saving' } | { kind: 'images'; done: number; total: number } | { kind: 'sizes'; count: number } | { kind: 'checking' } | { kind: 'drafts'; done: number; total: number }
+export type SavePhase = { kind: 'saving' } | { kind: 'images'; done: number; total: number } | { kind: 'sizes'; count: number } | { kind: 'answer' } | { kind: 'checking' } | { kind: 'drafts'; done: number; total: number }
 
 export const phaseText = (p: SavePhase) =>
   p.kind === 'saving'
@@ -55,11 +62,13 @@ export const phaseText = (p: SavePhase) =>
       ? `Uploading photos ${p.done + 1}/${p.total}…`
       : p.kind === 'sizes'
         ? `Adding ${p.count} ${p.count === 1 ? 'size' : 'sizes'}…`
-        : p.kind === 'checking'
-          ? 'Checking photos…'
-          : p.total === 1
-            ? 'Starting the listing…'
-            : `Starting listings ${p.done}/${p.total}…`
+        : p.kind === 'answer'
+          ? 'Saving your answer…'
+          : p.kind === 'checking'
+            ? 'Checking the photo against your details…'
+            : p.total === 1
+              ? 'Starting the listing…'
+              : `Starting listings ${p.done}/${p.total}…`
 
 /** The product that already has the SKU. `mine`: a try of this form made it, and its answer was lost. */
 export interface SkuConflict {
@@ -77,6 +86,8 @@ export interface SaveOutcome {
   sizesLeft: boolean
   /** Listings asked for in this press, with each answer. */
   written: ItemOutcome[]
+  /** The photo could not be checked against the answers, and writing went on. */
+  unchecked: boolean
 }
 
 /** What a save says when something is in the way. */
@@ -87,8 +98,12 @@ export interface SaveSaid {
   writeErrors: Partial<Record<Marketplace, string>>
   /** Answers that were refused, by field. */
   errors: GuidedErrors
+  /** The photo and the answers do not agree: nothing more is written until the person says which is right. */
+  clash: PhotoClash | null
+  /** Why the last answer to that did not go through. */
+  clashError: string | null
 }
-const NOTHING_SAID: SaveSaid = { formError: null, conflict: null, writeErrors: {}, errors: {} }
+const NOTHING_SAID: SaveSaid = { formError: null, conflict: null, writeErrors: {}, errors: {}, clash: null, clashError: null }
 
 /** How long the save waits for the last SKU check before it goes ahead (the create still refuses a taken SKU). */
 const SKU_CHECK_WAIT_MS = 2500
@@ -114,25 +129,37 @@ async function checkSizeSkus(sku: string, sizes: readonly string[]): Promise<str
   }
 }
 
-export const PHOTO_CHECK_LIMIT_MS = 20_000
+/** For the upload checks and the photo match together. */
+export const PHOTO_CHECK_LIMIT_MS = 30_000
 const PHOTO_CHECK_EVERY_MS = 1500
 
 /**
- * Waits until no photo check of the product is running, so the first listing sees the photos. Never longer than
- * the limit, and one failed read does not end the wait: writing then starts anyway. `off`: stop looking.
+ * Waits until no photo check of the product is running, and until its front photo was looked at beside the
+ * answers, so a clash is asked about before anything is written. Never longer than the limit, and one failed read
+ * does not end the wait. Returns the product as it was last read; null when it never could be. `off`: stop looking.
+ * `sent`: photos went up just now, so a product that shows none yet is read again.
  */
-export async function waitForImageChecks(
+export async function waitForImageChecks<P extends Pick<Product, 'image_details'>>(
   productId: string,
-  read: (id: string) => Promise<Pick<Product, 'image_details'>> = fetchProduct,
+  read: (id: string) => Promise<P>,
   off: () => boolean = () => false,
-): Promise<void> {
+  sent = true,
+): Promise<P | null> {
   const until = Date.now() + PHOTO_CHECK_LIMIT_MS
+  let last: P | null = null
+  let looked = false
   while (!off() && Date.now() < until) {
     const product = await inTime(() => read(productId), until - Date.now()).catch(() => null)
-    const details = product?.image_details ?? []
-    if (details.length && !details.some((d) => d.compliance_status === 'pending')) return
+    last = product ?? last
+    if (product && !sent && !product.image_details?.length) return product
+    if (product && photosSettled(product)) {
+      // The match starts a moment after the checks end: one more look before it counts as not coming.
+      if (looked || !matchMayCome(product)) return product
+      looked = true
+    }
     await new Promise((r) => setTimeout(r, PHOTO_CHECK_EVERY_MS))
   }
+  return last
 }
 
 const asSaved = (p: SavedProduct): SavedProduct => ({ id: p.id, sku: p.sku, title: p.title, category: p.category, created_at: p.created_at, parent_product_id: p.parent_product_id })
@@ -181,6 +208,8 @@ export function useGuidedSave({
   const [saved, setSaved] = useState<UnfinishedSave | null>(restored)
   const savedRef = useRef(saved)
   const [busy, setBusy] = useState<'save' | 'write' | null>(null)
+  /** One key for one question, so an answer sent again is one answer. */
+  const clashKey = useRef<{ clash: PhotoClash; key: string } | null>(null)
   /** Set in the same tick as the press, so a second press never starts a second save. */
   const running = useRef(false)
   const [phase, setPhase] = useState<SavePhase | null>(null)
@@ -265,6 +294,8 @@ export function useGuidedSave({
     } finally {
       job.end({ saved: savedRef.current, said: saidRef.current, out: null })
     }
+    // It may be the photo that was asked about.
+    if (saidRef.current.clash) void look()
   }
   const { alone } = photos
   useEffect(() => {
@@ -285,7 +316,7 @@ export function useGuidedSave({
   const keepSizes = (sizes: SizesLeft | null) => change((now) => (sizesOpen(now.sizes) ? { sizes } : {}))
 
   /** What was done since on the product: the change it makes to the note, and the photos it has. Throws when the product cannot be read. */
-  const lookAgain = async (): Promise<{ change: NoteChange; has: NonNullable<Product['image_details']> }> => {
+  const lookAgain = async (): Promise<{ change: NoteChange; has: NonNullable<Product['image_details']>; clash: PhotoClash | null }> => {
     const s = savedRef.current!
     const open = sizesOpen(s.sizes)
     const [product, listings, all] = await Promise.allSettled([
@@ -299,12 +330,13 @@ export function useGuidedSave({
     const variants = (all.status === 'fulfilled' ? (all.value?.data?.rows ?? []) : []).filter((x) => x.parent_product_id === p.id)
     return {
       has: p.image_details ?? [],
+      clash: openClash(p),
       change: (now) => {
         // The type that was chosen meanwhile may have no sizes at all.
         const left = sizesOpen(now.sizes) ? sizesLacking(now.sizes.left, p, variants) : []
         return {
           product: asSaved(p),
-          values: withType(now.values, p),
+          values: withSaved(now.values, p),
           // A listing asked for on the product page is not offered again here, and leaves the open sizes out.
           asked: now.asked || started.length > 0,
           writes: now.writes.filter((w) => !started.some((l) => l.marketplace === w.marketplace)),
@@ -370,11 +402,20 @@ export function useGuidedSave({
     return true
   }
 
-  /** The type, sizes and listings may have changed on the product page. A save that runs reads them itself. */
+  /** A question only while a listing waits for its answer: a save that wrote nothing asks nothing. */
+  const ask = (clash: PhotoClash | null) => {
+    const waits = savedRef.current!.writes.length > 0 ? clash : null
+    const was = saidRef.current.clash
+    say({ clash: waits, ...(waits && was && sameClash(waits, was) ? {} : { clashError: null }) })
+  }
+
+  /** The type, sizes and listings may have changed on the product page, and its question may be answered. A save that runs reads them itself. */
   const look = async () => {
     if (running.current) return
     const now = await lookAgain().catch(() => null)
-    if (now && !gone.current && !running.current) change(now.change)
+    if (!now || gone.current || running.current) return
+    change(now.change)
+    ask(now.clash)
   }
 
   // Opened with an unfinished save: read what was done since, on the product page or by a request whose answer was lost.
@@ -389,12 +430,13 @@ export function useGuidedSave({
       return
     }
     void (async () => {
-      const now = await lookAgain().catch((err: unknown) => (isNotFound(err) ? null : { change: () => ({}), has: [] }))
+      const now = await lookAgain().catch((err: unknown) => (isNotFound(err) ? null : { change: () => ({}), has: [], clash: null }))
       if (off) return
       if (now) {
         change((note) => ({ ...now.change(note), photos: note.photos.filter((p) => !(holdsOne(p) && now.has.some((d) => samePlace(p, { slot: d.slot, role: d.role ?? null })))) }))
         // Reading it again showed which photos the product still misses.
         photos.kept.setLost(savedRef.current!.photos)
+        ask(now.clash)
       }
       const { photos: left, writes, sizes } = savedRef.current!
       if (!now || (!left.length && !writes.length && !sizes)) {
@@ -410,14 +452,14 @@ export function useGuidedSave({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for what was read on opening.
   }, [])
 
-  // Waiting for a type: one chosen in another tab counts once the person is back in this one.
-  const typeWaits = !!saved && !saved.product.category
+  // Waiting for a type or an answer: one given in another tab counts once the person is back in this one.
+  const waits = !!saved && (!saved.product.category || said.clash !== null)
   useEffect(() => {
-    if (!typeWaits) return
+    if (!waits) return
     window.addEventListener('focus', look)
     return () => window.removeEventListener('focus', look)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `look` only reads and stores what is saved now.
-  }, [typeWaits])
+  }, [waits])
 
   /** A create that is too slow is a lost answer: the next press finds its product, and offers "Continue with it". */
   const create = async (body: ProductCreateBody): Promise<Product> => {
@@ -525,14 +567,25 @@ export function useGuidedSave({
     }
   }
 
-  /** Ask for the listings that are still to write, each under its own kept key. */
-  const write = async (session: Work): Promise<ItemOutcome[]> => {
+  /**
+   * Ask for the listings that are still to write, each under its own kept key. `again`: the product was there
+   * before this press, so it may have photos that this form does not hold.
+   */
+  const write = async (session: Work, again: boolean): Promise<SaveOutcome> => {
     const s = savedRef.current!
-    if (!s.writes.length || !mayWrite) return []
-    // Kuinn reads photos once their check has prepared them: wait for that (briefly), so the first listing has them.
-    if (photos.current().some((i) => i.stage.kind === 'done')) {
+    if (!s.writes.length || !mayWrite) return outcome([])
+    let unchecked = false
+    // Kuinn reads photos once their check has prepared them, and nothing is written over a photo that clashes with
+    // the answers: wait for both (briefly).
+    const sent = photos.current().some((i) => i.stage.kind === 'done')
+    if (sent || again) {
       show({ kind: 'checking' })
-      await waitForImageChecks(s.product.id, undefined, session.isOver)
+      const product = await waitForImageChecks(s.product.id, fetchProduct, session.isOver, sent)
+      if (!session.isOver()) {
+        ask(openClash(product))
+        if (saidRef.current.clash) return outcome([])
+        unchecked = matchFailed(product)
+      }
     }
     const { send } = planGenerate([s.product], s.writes.map((w) => w.marketplace), () => ({}), (_, m) => s.writes.find((w) => w.marketplace === m)!.key)
     show({ kind: 'drafts', done: 0, total: send.length })
@@ -551,12 +604,14 @@ export function useGuidedSave({
     change(() => ({ writes }))
     say({ writeErrors: Object.fromEntries(failed.map((o) => [o.item.marketplace, o.message])) })
     invalidateListingWork(qc, keys, out.flatMap((o) => (o.kind === 'accepted' && o.accepted.listing_id ? [o.accepted.listing_id] : [])))
-    return out
+    // The server saw a clash that ended its check after the wait here, or could not check a changed name: its question is on the product now.
+    if (failed.some((o) => isPhotoClash(o.error))) ask(await session.send(() => inTime(() => fetchProduct(s.product.id))).then(storedClash, () => null))
+    return outcome(out, unchecked)
   }
 
-  const outcome = (written: ItemOutcome[]): SaveOutcome => {
+  const outcome = (written: ItemOutcome[], unchecked = false): SaveOutcome => {
     const s = savedRef.current!
-    return { product: s.product, written, sizesLeft: sizesOpen(s.sizes), unfinished: s.writes.length > 0 || lost.length > 0 || photosLeft().length > 0 }
+    return { product: s.product, written, unchecked, sizesLeft: sizesOpen(s.sizes), unfinished: s.writes.length > 0 || lost.length > 0 || photosLeft().length > 0 }
   }
 
   const run = async (kind: 'save' | 'write', work: (session: Work) => Promise<SaveOutcome | null>): Promise<SaveOutcome | null> => {
@@ -584,6 +639,30 @@ export function useGuidedSave({
     }
   }
 
+  /**
+   * Send what answers the question, then go on to the writing. `send` returns what is wrong, to be said on the
+   * question ('' when the page says it already); then nothing is written.
+   */
+  const answered = (send: (session: Work, clash: PhotoClash) => Promise<string | null>) =>
+    run('write', async (session) => {
+      const { clash } = saidRef.current
+      if (!clash || !savedRef.current) return null
+      say({ clashError: null, writeErrors: {} })
+      show({ kind: 'answer' })
+      try {
+        const problem = await send(session, clash)
+        if (problem !== null) {
+          say({ clashError: problem || null })
+          return outcome([])
+        }
+      } catch (err) {
+        if (session.isOver()) throw err
+        say({ clashError: describeError(err) })
+        return outcome([])
+      }
+      return write(session, true)
+    })
+
   return {
     /** The product exists. Its answers are locked from here on. */
     saved: followed ? followed.saved : saved,
@@ -595,6 +674,9 @@ export function useGuidedSave({
     conflict: said.conflict,
     clearConflict: () => say({ conflict: null }),
     writeErrors: said.writeErrors,
+    /** What the person must say before anything more is written. */
+    clash: said.clash,
+    clashError: said.clashError,
     /** The restored save is being read again: what is left is not known yet. */
     rechecking,
 
@@ -625,7 +707,7 @@ export function useGuidedSave({
         // Never a listing while a size may still come: the server would refuse the size after it.
         if (sizesOpen(savedRef.current!.sizes) || (waiting && left())) return outcome([])
         if (waiting && was && !was.asked) return outcome([])
-        return outcome(await write(session))
+        return write(session, !!was)
       }),
 
     /** The person goes on without the sizes that were not added. First that is noted, then the listing is asked for. */
@@ -636,7 +718,7 @@ export function useGuidedSave({
         keepSizes({ ...s.sizes, closed: true })
         if (!s.asked) change(() => ({ asked: true, writes: newWrites() }))
         say({ writeErrors: {} })
-        return outcome(await write(session))
+        return write(session, true)
       }),
 
     /** The lost answer's product is this one: go on with it. Its missing photos go up now. */
@@ -649,6 +731,32 @@ export function useGuidedSave({
         await sendPhotos(p.id, session, { keepFront: hasFront })
         await addSizes(session, false)
         return outcome([])
+      }),
+
+    /** Keep the photo, or change the Colour. */
+    answerClash: (answer: ClashAnswer) =>
+      answered(async (session, clash) => {
+        if (!clashKey.current || !sameClash(clashKey.current.clash, clash)) clashKey.current = { clash, key: newIdempotencyKey() }
+        const product = await sendClashAnswer(savedRef.current!.product.id, clash, answer, { send: (step) => session.send(() => inTime(step)), key: clashKey.current.key })
+        change((now) => ({ values: withSaved(now.values, product) }))
+        void qc.invalidateQueries({ queryKey: keys.products.all() })
+        return null
+      }),
+
+    /** Another photo in the place of the one that was asked about. */
+    changePhoto: (file: File) =>
+      answered(async (session, clash) => {
+        const problem = await photos.swap(file, clash.slot, clash.role ?? null)
+        if (problem) return problem
+        await sendPhotos(savedRef.current!.product.id, session)
+        // It is named under what is left to do, with its reason.
+        if (photos.current().some((i) => i.stage.kind === 'failed' && samePlace(i, { slot: clash.slot, role: clash.role ?? null }))) return ''
+        // A new front takes the place of the old one by itself. Elsewhere the old photo stays beside it, and would be asked about again.
+        if (clash.slot !== 'main')
+          await session.send(() => inTime(() => removePhoto(clash.imageId))).catch((err: unknown) => {
+            if (!isNotFound(err)) throw err
+          })
+        return null
       }),
 
     letGo,

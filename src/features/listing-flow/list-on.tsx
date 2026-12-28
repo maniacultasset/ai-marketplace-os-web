@@ -6,7 +6,7 @@
  * an honest "not yet" button until the brand has it connected (marketplaces/meta `draftOpen`).
  */
 import type { ComponentProps } from 'react'
-import { isApiError } from '@/api/errors'
+import { isApiError, isPhotoClash } from '@/api/errors'
 import { UnavailableButton } from '@/components/la/unavailable'
 import { Button } from '@/components/ui/button'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
@@ -14,6 +14,7 @@ import { draftClosedReason, draftOpen } from '@/features/marketplaces/meta'
 import { mapGenerateErrors } from '@/features/listings/generate-form'
 import type { Marketplace } from '@/features/listings/model'
 import { useCan } from '@/lib/permissions'
+import { useSayNotStarted } from '@/features/products/photo-clash-link'
 import { AI_PAUSED_REASON, isAiPausedError } from '@/features/ai-credit/model'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { toastError } from '@/lib/toast'
@@ -42,6 +43,7 @@ export function ListOnButton({
   const listOn = useListOn()
   const accounts = useCurrentMarketplaceAccounts()
   const paused = useAiPaused()
+  const sayNotStarted = useSayNotStarted()
   if (!can('listing:generate')) return null
   if (paused) {
     const { size, variant, className } = props
@@ -79,7 +81,8 @@ export function ListOnButton({
             // The app-wide banner explains a pause; no toast.
             if (isAiPausedError(e)) return
             const msg = generateRefusal(e)
-            if (msg) toastError(e, msg)
+            if (isPhotoClash(e)) sayNotStarted(e, '', productId)
+            else if (msg) toastError(e, msg)
             else toastError(e, `Kuinn couldn’t start writing for ${mpName(marketplace)}`)
           },
         })

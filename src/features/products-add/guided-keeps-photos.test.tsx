@@ -406,10 +406,10 @@ describe('leaving the add form and coming back in the same tab', () => {
   })
 
   describe('left while it is saved, and opened again before that has ended', () => {
-    const SAVED = { id: 'minted', sku: 'BK-1', title: 'Blue kurta', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:01:00Z', parent_product_id: null, image_details: [] as { slot: string; role: string | null; compliance_status: string }[] }
+    const SAVED = { id: 'minted', sku: 'BK-1', title: 'Blue kurta', category: 'ethnic_wear_kurta_sets', created_at: '2026-12-26T10:01:00Z', parent_product_id: null, image_details: [] as { slot: string; role: string | null; compliance_status: string; photo_match: { status: string } }[] }
     let product: typeof SAVED
     const asked = (path: string) => post.mock.calls.filter(([p]) => p === path)
-    const wrong = /photos? again|did not start|not added yet|unfinished product/i
+    const wrong = /photos? again\b|did not start|not added yet|unfinished product/i
     const status = () => screen.getByTestId('guided-status').textContent
     const send_ = () => screen.getByTestId<HTMLButtonElement>('guided-send')
     /** An answer that the test gives. */
@@ -434,7 +434,7 @@ describe('leaving the add form and coming back in the same tab', () => {
         return never()
       })
       send.mockImplementation(({ slot, role }: { slot: string; role: string | null }) => {
-        product.image_details = [...product.image_details, { slot, role, compliance_status: 'passed' }]
+        product.image_details = [...product.image_details, { slot, role, compliance_status: 'passed', photo_match: { status: 'match' } }]
         return Promise.resolve({})
       })
     })
@@ -492,10 +492,10 @@ describe('leaving the add form and coming back in the same tab', () => {
       const answerGet = get.getMockImplementation()!
       get.mockImplementation((path: string) => (path === '/products/{product_id}' ? read.answer : answerGet(path)))
       await press('guided-send')
-      await waitFor(() => expect(status()).toBe('Saved. Checking photos…'))
+      await waitFor(() => expect(status()).toBe('Saved. Checking the photo against your details…'))
       leave()
       open()
-      expect(status()).toBe('Saved. Checking photos…')
+      expect(status()).toBe('Saved. Checking the photo against your details…')
       expect(document.body.textContent).not.toMatch(wrong)
       get.mockImplementation(answerGet)
       await read.give(answerGet('/products/{product_id}'))
