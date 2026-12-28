@@ -61,6 +61,39 @@ describe('sentView: the one line on top', () => {
   })
 })
 
+describe('sentView: a difference the seller kept', () => {
+  const KEPT = '2026-12-24T06:00:00Z'
+  const fabric = field('Fabric', 'different', ['Cotton'], ['Silk'], { kept_at: KEPT })
+
+  it('is no difference to solve, and is not told as the same', () => {
+    const v = view(answer([item('A', [same('Title'), fabric])]))
+    expect([v.kind, v.line]).toEqual(['kept', 'You kept what Amazon has for 1 field. Everything else Kuinn can compare is the same.'])
+    expect(names(v.kept.groups)).toEqual([['A', 'Fabric']])
+    expect(v.differ.fields).toBe(0)
+    expect(v.clean).toEqual([])
+    expect(view(answer([item('A', [fabric])])).line).toBe('You kept what Amazon has for 1 field.')
+    expect(view(answer([item('A', [same('Title'), fabric]), item('B', [], { read_at: null })])).line).toBe('You kept what Amazon has for 1 field. The rest of what Kuinn has read since the send is the same.')
+  })
+
+  it('another difference beside it is still told', () => {
+    const v = view(answer([item('A', [fabric, field('Title', 'different', ['a'], ['b'])])]))
+    expect([v.kind, v.line, v.kept.fields]).toEqual(['differ', '1 field is different on Amazon.', 1])
+  })
+
+  it('a time without a difference means nothing', () => {
+    expect(view(answer([item('A', [{ ...same('Title'), kept_at: KEPT }])])).kind).toBe('same')
+  })
+})
+
+describe('sentView: your version is going out again', () => {
+  it('waits for the marketplace, whatever the last send says', () => {
+    for (const state of ['waiting', 'last_send_unfinished']) {
+      const v = view(answer([], { state, resend: { state: 'sending', listing_version_id: 'v2' } }))
+      expect([v.kind, v.line]).toEqual(['sending', 'Waiting for Amazon. Your version is going out again. Kuinn reads the listing after that and shows both sides here.'])
+    }
+  })
+})
+
 describe('sentView: the groups', () => {
   it('a listing of one item has one group, the differences apart from the rest', () => {
     const v = view(answer([item('A', [same('Title'), field('Fabric', 'different', ['Cotton'], ['Silk']), field('Pattern', 'only_on_amazon', [], ['Solid']), field('Size', 'later', ['M'], ['M'])])]))

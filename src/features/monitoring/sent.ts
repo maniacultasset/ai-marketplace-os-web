@@ -5,7 +5,8 @@
  * and tells a row that several items share once.
  *
  * Only `different` and `missing_on_amazon` are a difference. `only_on_amazon` and `not_known` are no fault,
- * so "the same" is said of what can be compared, never of the photos. A word this build does not know is
+ * so "the same" is said of what can be compared, never of the photos. A difference the seller kept
+ * (`kept_at`) is no difference to solve any more, and never "the same". A word this build does not know is
  * read as the contract says: a state as `waiting`, a result as `not_known`.
  */
 import type { Schema } from '@/api/types'
@@ -16,8 +17,11 @@ type SentItem = NonNullable<SentAnswer['items']>[number]
 export type SentField = NonNullable<SentItem['fields']>[number]
 
 const PARTS = { different: 'differ', missing_on_amazon: 'differ', same: 'same', only_on_amazon: 'only' } as const
-type Part = 'differ' | 'same' | 'only' | 'unsure'
-const partOf = (result: string): Part => (Object.hasOwn(PARTS, result) ? PARTS[result as keyof typeof PARTS] : 'unsure')
+type Part = 'differ' | 'kept' | 'same' | 'only' | 'unsure'
+const partOf = (f: Pick<SentField, 'result' | 'kept_at'>): Part => {
+  const part = Object.hasOwn(PARTS, f.result) ? PARTS[f.result as keyof typeof PARTS] : 'unsure'
+  return part === 'differ' && f.kept_at ? 'kept' : part
+}
 
 /** Rows that the same items share. `all`: every item of the listing. */
 export interface SentGroup {
@@ -36,6 +40,7 @@ const REASON = {
   not_sent: () => 'Kuinn has not sent this listing, so there is nothing to compare.',
   not_recorded: () => 'Kuinn has no copy of what it sent for this listing. It keeps one from the next send on.',
   waiting: (mp: string) => `Waiting for ${mp}. Both sides show here once ${mp} is done with what was sent and Kuinn has read the listing again.`,
+  sending: (mp: string) => `Waiting for ${mp}. Your version is going out again. Kuinn reads the listing after that and shows both sides here.`,
   last_send_unfinished: (mp: string) => `The last send is not finished, or ${mp} did not take all of it. Kuinn compares after a send that ${mp} took in full.`,
   not_available: () => 'Kuinn could not open its copy of what was sent just now.',
 } as const
@@ -46,9 +51,11 @@ export interface SentView {
    * `nothing`: it was read, and no field of it can be compared. `gone`: the marketplace did not show it,
    * or one item of it, at the last look. That look stores no read, so the answer is from an older one.
    */
-  kind: 'same' | 'differ' | 'nothing' | 'gone' | Reason
+  kind: 'same' | 'differ' | 'kept' | 'nothing' | 'gone' | Reason
   line: string
   differ: SentPart
+  /** Differences where the seller kept what the marketplace has. */
+  kept: SentPart
   same: SentPart
   only: SentPart
   unsure: SentPart
@@ -64,14 +71,14 @@ export interface SentView {
 
 const valueKey = (v: SentField['sent']) => [v.state, v.texts ?? [], v.cut ?? false]
 /** All that the screen shows of a row; the time of its read is not part of it. */
-const rowKey = (f: SentField) => JSON.stringify([f.field, f.label, f.kind, f.result, valueKey(f.sent), valueKey(f.amazon)])
+const rowKey = (f: SentField) => JSON.stringify([f.field, f.label, f.kind, f.result, valueKey(f.sent), valueKey(f.amazon), dayTime(f.kept_at)])
 
 /** The rows of one part by the items that share them: what most items share comes first. */
 function grouped(items: readonly SentItem[], part: Part): SentPart {
   const rows = new Map<string, { row: SentField; skus: string[] }>()
   for (const item of items)
     for (const row of item.fields ?? []) {
-      if (partOf(row.result) !== part) continue
+      if (partOf(row) !== part) continue
       const key = rowKey(row)
       const held = rows.get(key)
       if (!held) rows.set(key, { row, skus: [item.seller_sku] })
@@ -105,22 +112,26 @@ function differLine(part: SentPart, mp: string): string {
 /** `mp`: the name of the listing's marketplace. `gone`: the page knows that it was not found there at the last look. */
 export function sentView(a: SentAnswer, mp: string, gone = false): SentView {
   const items = a.items ?? []
-  const parts = { differ: grouped(items, 'differ'), same: grouped(items, 'same'), only: grouped(items, 'only'), unsure: grouped(items, 'unsure') }
-  const has = (i: SentItem, part: Part) => (i.fields ?? []).some((f) => partOf(f.result) === part)
+  const parts = { differ: grouped(items, 'differ'), kept: grouped(items, 'kept'), same: grouped(items, 'same'), only: grouped(items, 'only'), unsure: grouped(items, 'unsure') }
+  const has = (i: SentItem, part: Part) => (i.fields ?? []).some((f) => partOf(f) === part)
   const unread = items.filter((i) => !i.read_at).map((i) => i.seller_sku)
   const rest = {
     ...parts,
     several: items.length > 1,
-    clean: items.filter((i) => has(i, 'same') && !has(i, 'differ')).map((i) => i.seller_sku),
+    clean: items.filter((i) => has(i, 'same') && !has(i, 'differ') && !has(i, 'kept')).map((i) => i.seller_sku),
     unread,
     cut: items.some((i) => i.cut),
   }
   if (a.state !== 'compared' || (items.length > 0 && unread.length === items.length)) {
-    const reason: Reason = Object.hasOwn(REASON, a.state) ? (a.state as Reason) : 'waiting'
+    const reason: Reason = a.resend?.state === 'sending' ? 'sending' : Object.hasOwn(REASON, a.state) ? (a.state as Reason) : 'waiting'
     return { ...rest, kind: reason, line: REASON[reason](mp) }
   }
   if (gone) return { ...rest, kind: 'gone', line: `Kuinn did not find this listing, or one item of it, on ${mp}. Both sides show here once Kuinn finds and reads it again.` }
   if (parts.differ.fields) return { ...rest, kind: 'differ', line: differLine(parts.differ, mp) }
+  if (parts.kept.fields) {
+    const same = !parts.same.fields ? '' : unread.length ? ' The rest of what Kuinn has read since the send is the same.' : ' Everything else Kuinn can compare is the same.'
+    return { ...rest, kind: 'kept', line: `You kept what ${mp} has for ${fieldCount(parts.kept.fields)}.${same}` }
+  }
   if (!parts.same.fields) return { ...rest, kind: 'nothing', line: 'Kuinn read this listing, but found nothing it can compare.' }
   return { ...rest, kind: 'same', line: unread.length ? `What Kuinn has read since the send is the same on ${mp}.` : `Everything Kuinn can compare is the same on ${mp}.` }
 }

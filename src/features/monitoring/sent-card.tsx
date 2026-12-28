@@ -19,7 +19,7 @@ import { mpName } from '@/features/listing-flow/format'
 import { cn } from '@/lib/utils'
 import { useListingSent } from './api'
 import { dayTime, sentWords, type PairWords } from './changes'
-import { fieldCount, isEarly, readSpan, sentRow, sentView, type SentAnswer, type SentGroup, type SentPart, type SentView } from './sent'
+import { fieldCount, isEarly, readSpan, sentRow, sentView, type SentAnswer, type SentField, type SentGroup, type SentPart, type SentView } from './sent'
 import { goToSent, SENT_HASH } from './sent-place'
 import { useFold } from './use-fold'
 import { ValueRow, WideHead } from './value-row'
@@ -31,10 +31,17 @@ const MARK: Partial<Record<SentView['kind'], { glyph: ChipStatus; tone: string }
   same: { glyph: 'live', tone: 'text-success' },
   differ: { glyph: 'needs-you', tone: 'text-attention' },
   waiting: { glyph: 'working', tone: 'text-brand' },
+  sending: { glyph: 'working', tone: 'text-brand' },
 }
 const NO_MARK = { glyph: 'not-listed', tone: 'text-ink-2' } as const
 
 const itemsLabel = (g: SentGroup) => (g.all ? `All ${g.skus.length} items` : g.skus.length > 1 ? `${g.skus.length} items: ${g.skus.join(', ')}` : `SKU ${g.skus[0]}`)
+
+/** What a row says of itself: a difference to solve, or one the seller kept. */
+function RowChip({ field, missing }: { field: SentField; missing: boolean }) {
+  if (field.kept_at) return <StatusChip status="not-listed">Kept {dayTime(field.kept_at)}</StatusChip>
+  return <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip>
+}
 
 function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWords; level: 4 | 5; chips: boolean }) {
   const fold = useFold(group.rows, FOLD)
@@ -51,7 +58,7 @@ function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWor
               words={words}
               level={level}
               wide
-              chip={chips ? <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip> : null}
+              chip={chips ? <RowChip field={f} missing={missing} /> : null}
               headRef={fold.refAt(i)}
               testId="sent-row"
             />
@@ -96,7 +103,7 @@ function Part({ part, several, words, chips = false }: { part: SentPart; several
   )
 }
 
-function Folded({ title, intro, part, several, words }: { title: string; intro?: string; part: SentPart; several: boolean; words: PairWords }) {
+function Folded({ title, intro, part, several, words, chips }: { title: string; intro?: string; part: SentPart; several: boolean; words: PairWords; chips?: boolean }) {
   if (!part.fields) return null
   return (
     <Collapsible className="rounded-control border border-line">
@@ -106,7 +113,7 @@ function Folded({ title, intro, part, several, words }: { title: string; intro?:
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pt-1 pb-3">
         {intro ? <p className="pb-3 text-small text-ink-2">{intro}</p> : null}
-        <Part part={part} several={several} words={words} />
+        <Part part={part} several={several} words={words} chips={chips} />
       </CollapsibleContent>
     </Collapsible>
   )
@@ -125,8 +132,8 @@ function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp:
   const v = sentView(answer, mp, gone)
   const words = sentWords(mp)
   const mark = MARK[v.kind] ?? NO_MARK
-  const compared = v.kind === 'same' || v.kind === 'differ' || v.kind === 'nothing'
-  const sentAt = v.kind === 'last_send_unfinished' ? null : dayTime(answer.sent_at)
+  const compared = v.kind === 'same' || v.kind === 'differ' || v.kind === 'kept' || v.kind === 'nothing'
+  const sentAt = v.kind === 'last_send_unfinished' || v.kind === 'sending' ? null : dayTime(answer.sent_at)
   const readAt = compared ? readSpan(answer) : null
   return (
     <>
@@ -163,6 +170,7 @@ function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp:
           {v.kind === 'differ' && v.clean.length ? <p className="text-small wrap-anywhere text-ink-2">No difference found on {v.clean.join(', ')}.</p> : null}
           {v.unread.length ? <p className="text-small wrap-anywhere text-ink-2">Not read since the send: {v.unread.join(', ')}.</p> : null}
           {v.cut ? <p className="text-small text-ink-2">Not every field is here. The ones with a difference come first.</p> : null}
+          <Folded title={`${fieldCount(v.kept.fields)} kept as on ${mp}`} intro={`You kept what ${mp} has here. Kuinn tells you again when ${mp} shows something else.`} part={v.kept} several={v.several} words={words} chips />
           <Folded title={`${fieldCount(v.same.fields)} ${v.same.fields === 1 ? 'is' : 'are'} the same`} part={v.same} several={v.several} words={words} />
           <Folded title={`${fieldCount(v.only.fields)} only on ${mp}`} intro="You did not send these. That is no fault." part={v.only} several={v.several} words={words} />
           <Folded title={`${fieldCount(v.unsure.fields)} not compared`} intro={unsureIntro(v.unsure, mp)} part={v.unsure} several={v.several} words={words} />
