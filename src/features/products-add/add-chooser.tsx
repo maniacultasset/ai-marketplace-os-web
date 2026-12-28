@@ -1,9 +1,9 @@
 /**
  * Add products: choose how (hi-fi p08). Three real routes:
- *   Guided form         → /add/guided (POST /products)
+ *   From photos          → /add/guided (POST /products) with the photos first. The card promises no
+ *                         reading: the price and the label are always the seller's to give.
+ *   By hand              → the same form with the name first.
  *   Upload a spreadsheet → /add/bulk (POST /products/bulk)
- *   Photos and basics   → the guided form opened on its Photos section; Kuinn reads facts
- *                         from the photos when it drafts, and the seller confirms them.
  * Catalog export, product URL and PIM/ERP intake have no API and no V1 value, so they are not shown.
  */
 import { useNavigate } from '@tanstack/react-router'
@@ -26,9 +26,9 @@ interface RouteDef {
 }
 
 const ROUTES: readonly RouteDef[] = [
-  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', body: 'One product at a time. Kuinn asks only for what a listing needs.' },
-  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once: fill in the template, then upload it.' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', body: 'Start with photos, a name and a SKU. Kuinn reads fabric, colour and more from photos of clothes, and you confirm.' },
+  { id: 'photos', icon: 'image', title: 'From photos', body: 'Fewest questions. You add the price and what is on the label.' },
+  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'By hand', body: 'No photos yet? Describe it.' },
+  { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', body: 'Many products at once.' },
 ]
 
 /** Beside every step that only writes: what the seller fears does not happen here. */
@@ -60,15 +60,18 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
         onClick={onSelect}
         data-testid={`route-${def.id}`}
         className={cn(
-          'focus-ring tactile flex cursor-pointer flex-col rounded-card border p-5 text-left',
+          // On a phone the icon stands beside the words, so all three ways and "Sell on" clear the bar below.
+          'focus-ring tactile flex cursor-pointer rounded-card border p-5 text-left max-sm:gap-4 max-sm:p-4 sm:flex-col',
           selected
             ? 'border-brand bg-brand-bg/40 shadow-selected-inset'
             : 'lift border-line bg-surface shadow-raised-md hover:border-line-strong active:shadow-pressed',
         )}
       >
         <IconTile icon={def.icon} size="lg" tone={selected ? 'brand' : 'neutral'} />
-        <h3 className="mt-3 text-h3 text-ink">{def.title}</h3>
-        <p className="mt-1 text-small text-ink-2">{def.body}</p>
+        <div className="min-w-0">
+          <h3 className="text-h3 text-ink sm:mt-3">{def.title}</h3>
+          <p className="mt-1 text-small text-ink-2">{def.body}</p>
+        </div>
       </button>
       {selected ? (
         <p id={ruleId} className="px-1 pt-2 text-caption text-ink-2" data-testid="route-sku-rule">
@@ -82,7 +85,7 @@ function RouteCard({ def, selected, onSelect }: { def: RouteDef; selected: boole
 export function AddChooser() {
   const navigate = useNavigate()
   const aiPaused = useAiPaused()
-  const [route, setRoute] = useState<RouteId>('guided')
+  const [route, setRoute] = useState<RouteId>('photos')
   const { connected, error: accountsError } = useConnectedMarketplaces()
   // The default is ticked until the person changes the choice; unticking all is kept (`on=none`).
   const [picked, setListOn] = useState<Marketplace[] | null>(null)
@@ -126,7 +129,7 @@ export function AddChooser() {
               : 'No marketplace ticked: the product is saved, no listing is written.'
         }
       >
-        <Button onClick={go} disabled={loadingMarketplaces} data-testid="add-continue">
+        <Button className="max-sm:min-h-11!" onClick={go} disabled={loadingMarketplaces} data-testid="add-continue">
           Continue
         </Button>
       </FooterBar>

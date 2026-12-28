@@ -68,11 +68,11 @@ test.describe('products', () => {
       const { access_token } = await loginAs(page, email, '/products')
       await expectFirstPage(page, access_token)
       await expect(page.getByTestId('new-product')).toHaveCount(0)
-      // The old single-product form redirects to the guided form, which needs product:import.
+      // The old single-product form redirects to the add form, which needs product:import.
       await page.goto('/products/new')
       await expect(page).toHaveURL(/\/add\/guided$/)
       await expect(page.getByText("You don't have access to this page")).toBeVisible()
-      await expect(page.getByLabel('SKU', { exact: true })).toHaveCount(0)
+      await expect(page.getByTestId('guided-card')).toHaveCount(0)
     }
   })
 

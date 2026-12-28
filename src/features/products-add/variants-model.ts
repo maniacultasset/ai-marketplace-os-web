@@ -13,10 +13,9 @@
  * every child row without a barcode; "No barcodes" alone sends nothing (Chrome pass B5).
  */
 import { gtinValid } from '@/features/products/barcode'
-import { codePoints } from '@/features/products/schema'
+import { codePoints, skuProblem } from '@/features/products/schema'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import { CONTROL_MSG, hasControlChars, money, parseMoney } from '@/lib/validation'
-import { skuProblem } from './guided-model'
 
 export const SIZE_KEY_PATTERN = /^[a-z0-9][a-z0-9 ./+-]{0,31}$/
 export const MONEY_PATTERN = /^[0-9]{1,10}(\.[0-9]{1,2})?$/

@@ -29,16 +29,25 @@ const view = () =>
 describe('AddChooser', () => {
   it('shows only routes that work, with no Coming soon cards', () => {
     view()
-    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('data-testid'))).toEqual(['route-guided', 'route-bulk', 'route-photos'])
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('data-testid'))).toEqual(['route-photos', 'route-guided', 'route-bulk'])
     for (const gone of ['Catalog export', 'Product page URL', 'PIM or ERP']) expect(screen.queryByText(gone)).toBeNull()
     expect(screen.getByRole('radiogroup').textContent).not.toContain('Coming soon')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['From photos', 'By hand', 'Upload a spreadsheet'])
   })
 
-  it('"Photos and basics" opens the guided form on its photos', () => {
+  it('"From photos" is chosen at first and opens the add form on its photos; "By hand" on the name', () => {
     view()
-    fireEvent.click(screen.getByTestId('route-photos'))
     fireEvent.click(screen.getByTestId('add-continue'))
-    expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
+    fireEvent.click(screen.getByTestId('route-guided'))
+    fireEvent.click(screen.getByTestId('add-continue'))
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+  })
+
+  it('the photo way promises only what is true: the price and the label are the seller’s to give', () => {
+    view()
+    expect(screen.getByTestId('route-photos').textContent).toContain('Fewest questions. You add the price and what is on the label.')
+    expect(screen.getByTestId('route-photos').textContent).not.toMatch(/reads|fabric/i)
   })
 
   it('a brand with nothing connected starts with Amazon ticked, so its first product gets a draft', () => {
@@ -47,7 +56,7 @@ describe('AddChooser', () => {
     expect(screen.getByRole('checkbox', { name: 'Amazon (not connected)' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByTestId('list-on-connect-later-amazon')).toBeTruthy()
     fireEvent.click(screen.getByTestId('add-continue'))
-    expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon' } })
+    expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
   })
 
   it('promises no draft now while AI drafting is paused', () => {
@@ -95,8 +104,8 @@ describe('AddChooser', () => {
     view()
     const group = screen.getByRole('radiogroup')
     fireEvent.keyDown(group, { key: 'ArrowLeft' })
-    expect(screen.getByTestId('route-photos').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('route-bulk').getAttribute('aria-checked')).toBe('true')
     fireEvent.keyDown(group, { key: 'ArrowRight' })
-    expect(screen.getByTestId('route-guided').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('route-photos').getAttribute('aria-checked')).toBe('true')
   })
 })

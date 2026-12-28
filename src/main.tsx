@@ -9,6 +9,7 @@ import { Page } from '@/components/app/page-header'
 import { PANE_RESET_SELECTOR } from '@/components/app/split-layout'
 import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
+import { dropOldKeptForms } from '@/lib/kept-forms'
 import { queryClient } from '@/lib/query-client'
 import { toast } from '@/lib/toast'
 import { installChunkReload } from '@/lib/chunk-reload'
@@ -54,6 +55,9 @@ onSessionEnd((reason) => {
     .navigate({ to: '/login', search: reason === 'expired' ? { redirect: here } : {}, replace: true })
     .then(() => queryClient.clear())
 })
+
+// Forms nobody came back to are not kept for ever.
+dropOldKeptForms()
 
 // A save was still running when the brand or person changed: its last steps were not sent.
 onWorkStopped(() =>

@@ -45,6 +45,9 @@ import { cn } from '@/lib/utils'
 import { decimal, digitsOnly, filterInput, focusFirstInvalid } from '@/lib/validation'
 import { useAllProducts } from './catalog'
 import type { Marketplace } from './catalog-model'
+import { dropSizesLeft, readUnfinished } from './guided-draft'
+import { asVariants } from './sizes-model'
+import { useSession } from '@/lib/auth'
 import { serializeListOn, useConnectedMarketplaces } from './list-on'
 import {
   addTag,
@@ -524,11 +527,11 @@ function ProductPicker({ listOn }: { listOn: Marketplace[] | null }) {
             icon="box"
             tone="brand"
             title="No products yet"
-            description="Save a product with the guided form first."
+            description="Add a product first."
             actions={
               <Button size="sm" asChild>
                 <Link to="/add/guided" search={on ? { on } : {}}>
-                  Open the guided form
+                  Add a product
                 </Link>
               </Button>
             }
@@ -576,6 +579,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
   // when the tenant's Amazon account is connected, as the product page's "Sell on" works it out.
   const amazon = listOn ? listOn.includes('amazon') : !!connected?.includes('amazon')
   const navigate = useNavigate()
+  const { tenantId } = useSession()
   const q = useProduct(productId)
   const all = useAllProducts()
   const imagesLive = useCapability('images')
@@ -605,7 +609,15 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
     const exempt = p?.identifier_exemption === true
     return { ...emptyVariants(), sizes, sizeSystem: startingSizeSystem(p?.category, sizes, p?.attributes?.['size_system']), exempt, noBarcodes: exempt }
   }, [p])
-  const s = own ?? saved ?? fresh
+  // Ticked on the add form and not added yet: they are the start here, with their barcodes. The type may be chosen since.
+  const [kept] = useState(() => readUnfinished(tenantId, productId))
+  const ticked = useMemo(() => (kept?.sizes && !kept.sizes.closed ? asVariants(kept.sizes.left, kept.values, p?.category) : null), [kept, p?.category])
+  const start = useMemo(() => {
+    if (!saved || !ticked || saved.colours.length) return saved ?? ticked ?? fresh
+    // Some of them are added: the rest join them.
+    return { ...saved, sizes: ticked.sizes.reduce(addTag, saved.sizes), commercial: { ...ticked.commercial, ...saved.commercial } }
+  }, [saved, ticked, fresh])
+  const s = own ?? start
   const edited = own !== null
   const rows = useMemo(() => (p ? buildVariants(p.sku, s) : []), [p, s])
   const allErrors = useMemo(() => (p ? validateVariants(p.sku, s) : {}), [p, s])
@@ -636,6 +648,7 @@ function VariantsEditor({ productId, listOn }: { productId: string; listOn: Mark
     },
     onSuccess: (res, csvText) => {
       intent.reset()
+      dropSizesLeft(tenantId, productId)
       markJobLive(res.job_id, res.import_id)
       history.add({ import_id: res.import_id, job_id: res.job_id, filename: `${p!.sku}-variants.csv`, size: new Blob([csvText]).size, created_at: new Date().toISOString() })
       void navigate({ to: '/add/bulk', search: { import: res.import_id, job: res.job_id, ...(on ? { on } : {}) } })

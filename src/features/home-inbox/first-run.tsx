@@ -12,7 +12,7 @@
  * no listing: its draft, on the product's own page (or Products, when there are several), or its
  * category first when it was saved without one, because no draft starts before that; the ways to
  * add stay, as "Add another product" with a secondary button. The other steps are quiet link rows.
- * The route cards open the V1 add screens (guided form, its photo-first start, bulk spreadsheet),
+ * The route cards open the V1 add screens (the add form by hand or photos first, bulk spreadsheet),
  * with the default marketplaces chosen (`defaultListOn`: the connected ones, else those that allow a
  * draft before connecting), so the first product always gets a draft.
  */
@@ -48,8 +48,8 @@ const STEP_LINK: Record<SetupStep['id'], StepLink> = {
 
 type RouteId = 'guided' | 'photos' | 'bulk'
 const ROUTES: readonly { id: RouteId; icon: IconSource; title: string; sub: string; cta: string }[] = [
-  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'Guided form', sub: 'One product, step by step.', cta: 'Start guided form' },
-  { id: 'photos', icon: 'image', title: 'Photos and basics', sub: 'Start from photos. Kuinn reads the rest.', cta: 'Start with photos' },
+  { id: 'guided', icon: CONCEPT_ICON.guidedForm, title: 'By hand', sub: 'No photos yet? Describe it.', cta: 'Start by hand' },
+  { id: 'photos', icon: 'image', title: 'From photos', sub: 'Start with photos. You add the price and what is on the label.', cta: 'Start with photos' },
   { id: 'bulk', icon: 'table', title: 'Upload a spreadsheet', sub: 'Many products at once.', cta: 'Upload a spreadsheet' },
 ]
 

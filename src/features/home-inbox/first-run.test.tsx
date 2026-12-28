@@ -58,11 +58,14 @@ describe('FirstRun', () => {
     s.amazon = true
   })
 
-  it('"Photos and basics" is live and opens the guided form on its photos', () => {
+  it('"From photos" is live and opens the add form on its photos', () => {
     view()
     const photos = screen.getByTestId('route-photos')
     expect(photos.getAttribute('aria-disabled')).toBeNull()
     expect(photos.textContent).not.toContain('Coming soon')
+    // It says only what is true: Kuinn never reads the price or the label from a photo.
+    expect(photos.textContent).toContain('Start with photos. You add the price and what is on the label.')
+    expect(photos.textContent).not.toMatch(/reads/i)
     fireEvent.click(photos)
     fireEvent.click(screen.getByTestId('first-run-add'))
     expect(navigate).toHaveBeenCalledWith({ to: '/add/guided', search: { on: 'amazon', start: 'photos' } })
@@ -147,7 +150,7 @@ describe('FirstRun: one next step', () => {
     expect(header()).toContain('Add your first product. Kuinn writes the listing. The other steps are needed before it is sent.')
     expect(screen.getAllByText('Next')).toHaveLength(1)
     expect(screen.getByTestId('setup-product').textContent).toContain('Next')
-    expect(primary().map((b) => b.textContent)).toEqual(['Start guided form'])
+    expect(primary().map((b) => b.textContent)).toEqual(['Start by hand'])
     // The brand profile is optional and is not one of the steps left.
     expect(screen.getByTestId('setup-brand').textContent).toBe('Brand profileOptional')
     expect(screen.getByRole('link', { name: 'Brand profile' }).getAttribute('href')).toBe('/setup/brand')
