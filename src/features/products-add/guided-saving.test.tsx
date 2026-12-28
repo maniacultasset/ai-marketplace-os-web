@@ -718,7 +718,7 @@ describe('waiting for the photo check', () => {
   it('it never waits longer than the limit, not even for a read with no answer', async () => {
     vi.useFakeTimers()
     let done = false
-    void waitForImageChecks('p1', () => new Promise(() => {})).then(() => (done = true))
+    void waitForImageChecks('p1', () => new Promise<never>(() => {})).then(() => (done = true))
     await vi.advanceTimersByTimeAsync(PHOTO_CHECK_LIMIT_MS - 1_000)
     expect(done).toBe(false)
     await vi.advanceTimersByTimeAsync(3_000)

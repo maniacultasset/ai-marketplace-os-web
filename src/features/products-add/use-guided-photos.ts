@@ -16,7 +16,7 @@ import { useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { startWork, type Work } from '@/api/work'
-import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
+import { checkImageReadable, validateImageFile, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
 import { useKeys } from '@/lib/query-keys'
 import { useKeptPhotos } from './kept-photos'
@@ -138,6 +138,17 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     return run
   }
 
+  /**
+   * Another photo in the place of one the saved product has. It is only put in its place here: the save that asks
+   * for it sends it (`join`). Returns why the file cannot be used, or null.
+   */
+  const swap = async (file: File, slot: ImageSlot, role: ImageRole | null): Promise<string | null> => {
+    const problem = validateImageFile(file) ?? (await checkImageReadable(file))
+    if (problem) return problem
+    if (!kept.isDropped()) kept.update((l) => placePending(l, [newPendingImage(file, slot, role)]).next)
+    return null
+  }
+
   const remove = (localId: string) => kept.update((l) => l.filter((i) => i.localId !== localId))
 
   const retry = (localId: string) => {
@@ -188,7 +199,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), work, onProgress)
   }
 
-  return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join, alone }
+  return { kept, images, lost, leftOut, reading: reading > 0, current, add, swap, remove, retry, ready, staged, unstage, belongTo, join, alone }
 }
 
 export type GuidedPhotos = ReturnType<typeof useGuidedPhotos>

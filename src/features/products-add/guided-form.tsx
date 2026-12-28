@@ -26,6 +26,7 @@ import { Banner } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { PhotoClashCard } from '@/features/analytics-images/images/photo-clash-card'
 import type { ImageRole, ImageSlot } from '@/features/analytics-images/images/report'
 import { newProductGaps, requirementFor, tilesFor } from '@/features/analytics-images/images/photo-views'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
@@ -36,6 +37,7 @@ import { useBrandManufacturer } from '@/features/products/api'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { categoryLabel } from '@/features/products/categories'
 import { hasSizeRows } from '@/features/products/intake-model'
+import { nameAgainstColour, NOT_CHECKED } from '@/features/products/photo-clash'
 import { attrNeededBy, marketplaceNames, missingNeeds, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
 import { categoryText, offersOwnWords, OTHER_CLOTHING } from '@/features/products/own-words'
 import { sizeProfileFor } from '@/features/products/size-profile'
@@ -172,7 +174,7 @@ const NARROW_BAR =
   'max-[380px]:[&_[data-testid=guided-send]]:px-3 max-[380px]:[&:has([data-testid=guided-send])_[data-icon]]:hidden max-[350px]:px-2 max-[350px]:[&_button]:min-w-11 max-[350px]:[&_button]:px-2 max-[350px]:[&_button]:text-small max-[350px]:[&_[data-testid=guided-step]]:px-4 max-[350px]:[&>:first-child]:ml-0'
 
 /** Where focus goes once the screen has rendered. */
-type FocusOn = 'title' | 'wrong'
+type FocusOn = 'title' | 'wrong' | 'question'
 
 function GuidedFields({
   tenantId,
@@ -254,6 +256,8 @@ function GuidedFields({
   }
   const cardRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  /** The question about the photo, while it is on the page. */
+  const questionRef = useRef<HTMLDivElement>(null)
   const storeName = tenantName(useMe().data)
 
   // The brand's default manufacturer: every product inherits it unless it sets its own.
@@ -492,7 +496,7 @@ function GuidedFields({
   // The save that was followed was refused: its reasons are on their fields, on another screen.
   useEffect(() => {
     if (end && !end.saved) showErrors(end.said.errors)
-    else if (end) focusOn('title')
+    else if (end) focusOn('question')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for what the form opened with.
   }, [])
 
@@ -529,9 +533,20 @@ function GuidedFields({
     if (!save.isSaved()) setSubmitCount((n) => n + 1)
     const out = await save.saveAndWrite()
     if (!out) return
+    onWritten(out)
+  }
+
+  /** Says what this press did. A question comes first, else the title says it. */
+  const onWritten = (out: SaveOutcome) => {
     setWrote((n) => n + accepted(out))
     setLast({ kind: 'write', out })
-    focusOn('title')
+    focusOn('question')
+  }
+
+  /** The question about the photo is answered: the writing goes on by itself. */
+  const onAnswered = async (answer: Promise<SaveOutcome | null>) => {
+    const out = await answer
+    if (out) onWritten(out)
   }
 
   /** Saves the product and its photos. Nothing is written, so nothing is paid. */
@@ -546,21 +561,19 @@ function GuidedFields({
   /** Asks for the listing without the sizes that were not added. */
   const onWriteAnyway = async () => {
     const out = await save.writeAnyway()
-    if (!out) return
-    setWrote((n) => n + accepted(out))
-    setLast({ kind: 'write', out })
-    focusOn('title')
+    if (out) onWritten(out)
   }
 
   // SI14: no type yet, so no writing can start. Kuinn's suggestion waits on the product page. With sizes
   // left the listing is not mentioned: asked for there, it would leave them out.
   const suggesting = !!saved && !saved.product.category && values.kuinnSuggests
+  const notChecked = last?.out.unchecked ? ` ${NOT_CHECKED}` : ''
   const outcome = !last
     ? null
     : last.kind === 'save'
       ? 'No listing is written yet.'
       : accepted(last.out)
-        ? 'Nothing is sent until you approve.'
+        ? `Nothing is sent until you approve.${notChecked}`
         : suggesting
           ? `Kuinn is suggesting a type.${last.out.sizesLeft ? '' : ' Choose it on the product page, then ask for the listing.'}`
           : noWriting
@@ -570,6 +583,8 @@ function GuidedFields({
   // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
   // may ask for it, and the type is not left for later.
   const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && mayWrite
+  /** The photo and the answers do not agree, and a listing waits for the answer. After the sizes, as the writing itself. */
+  const clash = saved?.writes.length && !sizesOpen(saved.sizes) && !save.rechecking ? save.clash : null
   const left = saved
     ? leftToDo({
         images,
@@ -578,6 +593,7 @@ function GuidedFields({
         typed: !!saved.product.category,
         writes: saved.writes,
         writeErrors: save.writeErrors,
+        asks: clash !== null,
         cannotWrite: mayWrite ? undefined : (noWriting ?? undefined),
       })
     : []
@@ -585,7 +601,7 @@ function GuidedFields({
   const sizesLeft = !!saved && sizesOpen(saved.sizes)
   const canAsk = !!saved && !saved.asked && willWrite && !sizesLeft
   const photosFailed = images.some((i) => i.stage.kind === 'failed')
-  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed || (sizesLeft && !!saved.product.category))
+  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0 && !clash) || photosFailed || (sizesLeft && !!saved.product.category))
   /** Sizes that waited for a type were never sent: that is no second try. */
   const firstSizes = sizesLeft && !saved.asked && !photosFailed && !saved.sizes!.file && !saved.sizes!.job && !saved.sizes!.reason && !Object.keys(saved.sizes!.why).length
   /** Not while the sizes may still be added: the listing would close the door on them. */
@@ -721,6 +737,7 @@ function GuidedFields({
     const what = pendingFocus.current
     pendingFocus.current = null
     if (what === 'wrong' && focusFirstInvalid(cardRef.current)) return
+    if (what === 'question' && questionRef.current) return questionRef.current.focus()
     titleRef.current?.focus()
   }, [focusTick, busy])
 
@@ -828,6 +845,7 @@ function GuidedFields({
             ...(readsPhotos && willWrite ? ['Kuinn reads the fit from your photos. You confirm it after.'] : []),
             ...(values.barcode.none && !values.barcode.exempt && listOn.includes('amazon') ? ['Amazon may ask for a barcode, or its approval to list without one.'] : []),
           ],
+          twoColours: nameAgainstColour(values.title, values.attrs.color),
           reason: listOnPending ? null : noWriting,
           locked: bar.saved,
         }}
@@ -992,6 +1010,22 @@ function GuidedFields({
             </h1>
             {subtitle[step] ? <p className="mt-1 text-body text-pretty text-ink-2">{subtitle[step]}</p> : null}
             <div key={step} className="mt-5 flex flex-1 animate-page-in flex-col gap-4">
+              {clash && step === 'check' ? (
+                <PhotoClashCard
+                  key={`${clash.imageId} ${clash.checkedAt}`}
+                  ref={questionRef}
+                  clash={clash}
+                  mayAnswer={can(OP_ACTION['PATCH /products/{product_id}'])}
+                  note="Kuinn writes after you answer."
+                  busy={cannotSave}
+                  error={save.clashError}
+                  onAnswer={(answer) => void onAnswered(save.answerClash(answer))}
+                  onPhoto={(file) => void onAnswered(save.changePhoto(file))}
+                  // The answers are locked here. The listing stays noted, so the person can come back to it.
+                  onDetails={(edit) => void navigate({ to: '/products/$productId', params: { productId: saved!.product.id }, search: { edit } })}
+                  onPress={onPress}
+                />
+              ) : null}
               {saved && bar.saved ? (
                 <SavedStatus
                   product={saved.product}
@@ -999,7 +1033,7 @@ function GuidedFields({
                   short={result !== null && !writing}
                   left={isPending ? [] : left}
                   checking={save.rechecking}
-                  said={isPending ? null : wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.` : outcome}
+                  said={isPending ? null : wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.${notChecked}` : outcome}
                   onWriteAnyway={canWriteAnyway && step === 'check' && !isPending ? onPress(onWriteAnyway) : undefined}
                   onSizes={step === 'sizes' && !saved.asked && !isPending ? onPress(onVariants) : undefined}
                   onPhotos={(lost.length || photosFailed) && step !== 'photos' && !isPending ? () => onStep('photos', { replace: false }) : undefined}

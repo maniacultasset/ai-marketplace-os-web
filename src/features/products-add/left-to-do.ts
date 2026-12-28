@@ -23,6 +23,7 @@ export function leftToDo({
   typed,
   writes,
   writeErrors,
+  asks = false,
   cannotWrite,
 }: {
   images: readonly PendingImage[]
@@ -32,6 +33,8 @@ export function leftToDo({
   typed: boolean
   writes: readonly WriteLeft[]
   writeErrors: Partial<Record<Marketplace, string>>
+  /** The question about the photo waits for its answer. */
+  asks?: boolean
   /** Why this person cannot ask for the listing now, when they cannot. */
   cannotWrite?: string
 }): string[] {
@@ -48,6 +51,8 @@ export function leftToDo({
   // The listing is asked for after the sizes, so it did not fail: it waits.
   if (sizes && !sizes.closed) {
     if (writes.length) out.push('Kuinn writes once the sizes are added.')
+  } else if (writes.length && asks) {
+    out.push('Kuinn writes once you answer the question about the photo.')
   } else if (writes.length) {
     const why = cannotWrite ? [cannotWrite] : [...new Set(writes.map((w) => writeErrors[w.marketplace]).filter(Boolean))]
     out.push([`Writing did not start for ${marketplaceNames(writes.map((w) => w.marketplace))}.`, ...why].join(' '))

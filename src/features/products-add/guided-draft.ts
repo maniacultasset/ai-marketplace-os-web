@@ -252,8 +252,11 @@ export function madeBy(product: Pick<Product, 'id' | 'sku' | 'title' | 'category
   )
 }
 
-/** The answers of a saved product, with the type it has now: one chosen on its own page counts here too. */
-export function withType(values: GuidedValues, p: Pick<Product, 'category' | 'product_type'>): GuidedValues {
+/** The answers of a saved product, with the type and the colour it has now: one changed on its own page counts here too. */
+export function withSaved(given: GuidedValues, p: Pick<Product, 'category' | 'product_type' | 'attributes'>): GuidedValues {
+  const color = p.attributes?.color
+  // An empty Colour stays empty: what Kuinn read from a photo is not the person's answer.
+  const values = typeof color === 'string' && color.trim() && given.attrs.color?.trim() && color !== given.attrs.color ? { ...given, attrs: { ...given.attrs, color } } : given
   if (!p.category || p.category === values.category) return values
   return { ...values, category: p.category, productType: p.category === OTHER_CLOTHING ? (p.product_type ?? '') : '', kuinnSuggests: false, notListed: false }
 }
