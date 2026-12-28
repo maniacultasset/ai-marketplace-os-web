@@ -46,7 +46,8 @@ interface Access {
 type BroadcastMsg =
   | { type: 'tokens'; access_token: string }
   | { type: 'login'; access_token: string }
-  | { type: 'logout' }
+  /** `expired`: the server ended the session; nobody signed out. */
+  | { type: 'logout'; expired?: boolean }
   | { type: 'switch'; tenant_id: string }
 
 let access: Access | null = null
@@ -157,15 +158,18 @@ export function adoptStepUpToken(token: string): boolean {
   return true
 }
 
-/** Drop everything locally. `broadcast` tells other tabs to do the same. */
-export function clearSession(reason: EndReason, opts: { broadcast?: boolean } = {}) {
+/**
+ * Drop everything locally. `broadcast` tells other tabs to do the same. `fromOtherTab`: that tab has
+ * dropped the refresh token already, and by now a new sign-in may have stored its own.
+ */
+export function clearSession(reason: EndReason, opts: { broadcast?: boolean; fromOtherTab?: boolean } = {}) {
   const wasAuthed = state.status === 'authenticated'
   access = null
   if (refreshTimer) clearTimeout(refreshTimer)
   refreshTimer = null
-  if (reason !== 'remote-logout') writeRt(null)
+  if (reason !== 'remote-logout' && !opts.fromOtherTab) writeRt(null)
   setState({ status: 'anonymous', tenantId: null, userId: null, endReason: reason })
-  if (opts.broadcast) post({ type: 'logout' })
+  if (opts.broadcast) post({ type: 'logout', expired: reason === 'expired' })
   if (wasAuthed) endListeners.forEach((fn) => fn(reason))
 }
 
@@ -196,7 +200,7 @@ channel?.addEventListener('message', (ev: MessageEvent<BroadcastMsg>) => {
       if (state.status !== 'authenticated') adoptAccess(msg.access_token)
       break
     case 'logout':
-      if (state.status === 'authenticated') clearSession('remote-logout')
+      if (state.status === 'authenticated') clearSession(msg.expired ? 'expired' : 'remote-logout', { fromOtherTab: true })
       break
     case 'switch':
       // Deep links are tenant-scoped; reload at the root under the new tenant.

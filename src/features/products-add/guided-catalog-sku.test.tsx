@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { forgetPage } from '@/test/forget-page'
+import { signInAs } from '@/test/forget-page'
 import { emptyGuided } from './guided-model'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -13,6 +15,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => vi.fn(),
+  useBlocker: () => ({ status: 'idle' }),
 }))
 vi.mock('@/lib/auth', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth')>()),
@@ -34,6 +37,9 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 
 const { GuidedForm } = await import('./guided-form')
+const { QUIET_MS } = await import('./use-late-press')
+// No person is this fast: guided-press.test.tsx has the real times.
+Object.assign(QUIET_MS, { pressed: 0, moved: 0, last: 0 })
 
 const answer = (body: unknown) => Promise.resolve({ data: body, error: undefined, response: new Response(JSON.stringify(body), { status: 200 }) })
 const never = () => new Promise(() => {})
@@ -53,15 +59,15 @@ const CATALOG = {
 }
 
 function draft(values: Partial<ReturnType<typeof emptyGuided>>) {
-  localStorage.setItem('la.guided-draft.t1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: new Date().toISOString() }))
+  localStorage.setItem('la.guided-draft.t1.u1', JSON.stringify({ values: { ...emptyGuided(), ...values }, savedAt: new Date().toISOString() }))
 }
 
-function setup(startAt: 'identity' | 'category') {
+function setup(step: 'what' | 'check') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <GuidedForm listOn={['amazon', 'flipkart']} startAt={startAt} />
+        <GuidedForm listOn={['amazon', 'flipkart']} step={step} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -69,6 +75,7 @@ function setup(startAt: 'identity' | 'category') {
 
 beforeEach(() => {
   localStorage.clear()
+  signInAs('t1')
   get.mockReset()
   post.mockReset()
   post.mockImplementation(never)
@@ -76,15 +83,25 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture ??= () => {}
   Element.prototype.scrollIntoView ??= () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // A save that a test leaves without its answer would go on into the next one.
+  forgetPage()
+})
 
 describe('Guided form: backend categories and the SKU check (client feedback 11 Nov)', () => {
   it('shows what each marketplace is sent for the chosen category, and offers Suggest', async () => {
     get.mockImplementation((path: string) => (path === '/catalog/categories' ? answer(CATALOG) : never()))
     draft({ title: 'Cotton kurta set', sku: 'KS-1', category: 'ethnic_wear_kurta_sets' })
-    setup('category')
+    setup('what')
+    await userEvent.click(screen.getByTestId('more-details'))
     expect((await screen.findByTestId('g-category-mapping')).textContent).toBe('On Amazon: Kurta (KURTA) · On Flipkart: Kurta')
-    expect(screen.getByTestId('category-suggest-ask')).toBeTruthy()
+    // Help with the type goes once there is one.
+    expect(screen.queryByTestId('category-suggest-ask')).toBeNull()
+    cleanup()
+    draft({ title: 'Cotton kurta set' })
+    setup('what')
+    expect(await screen.findByTestId('category-suggest-ask')).toBeTruthy()
   })
 
   it('catches a SKU already in the brand before the save', async () => {
@@ -95,8 +112,8 @@ describe('Guided form: backend categories and the SKU check (client feedback 11 
       return never()
     })
     draft({ title: 'Cotton kurta set', sku: 'KS-1', category: 'ethnic_wear_kurta_sets' })
-    setup('category')
-    await screen.findByTestId('g-category-mapping')
+    setup('check')
+    await screen.findByText('Kurta sets')
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(screen.getAllByText('KS-1 is already used by “Old kurta”. Use another, or let Kuinn make one.').length).toBeGreaterThan(0))
     expect(post.mock.calls.some(([p]) => p === '/products')).toBe(false)
@@ -106,9 +123,8 @@ describe('Guided form: backend categories and the SKU check (client feedback 11 
     const amazonOnly = { ...CATALOG, items: [{ ...CATALOG.items[0]!, marketplaces: [CATALOG.items[0]!.marketplaces[0]!] }] }
     get.mockImplementation((path: string) => (path === '/catalog/categories' ? answer(amazonOnly) : never()))
     draft({ title: 'Cotton kurta set', sku: 'KS-1', category: 'ethnic_wear_kurta_sets' })
-    setup('category')
-    expect((await screen.findByTestId('g-category-mapping')).textContent).toBe('On Amazon: Kurta (KURTA)')
-    expect(screen.getByTestId('g-category-unmapped').textContent).toBe('Flipkart can’t list this category yet.')
+    setup('what')
+    expect((await screen.findByTestId('g-category-unmapped')).textContent).toBe('Flipkart can’t list this category yet.')
   })
 
   it('after a create that got no answer, the taken SKU offers "Continue with it"', async () => {
@@ -138,10 +154,11 @@ describe('Guided form: backend categories and the SKU check (client feedback 11 
       return Promise.resolve({ data: undefined, error: body, response: new Response(JSON.stringify(body), { status: 409 }) })
     })
     draft({ title: 'Cotton kurta set', sku: 'KS-1', category: 'ethnic_wear_kurta_sets' })
-    setup('category')
-    await screen.findByTestId('g-category-mapping')
+    setup('check')
+    await screen.findByText('Kurta sets')
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(post.mock.calls.filter(([p]) => p === '/products')).toHaveLength(1))
+    await waitFor(() => expect((screen.getByTestId('guided-send') as HTMLButtonElement).disabled).toBe(false))
     await userEvent.click(screen.getByTestId('guided-send'))
     await waitFor(() => expect(post.mock.calls.filter(([p]) => p === '/products')).toHaveLength(2))
     expect(await screen.findByText('Continue with it')).toBeTruthy()

@@ -8,7 +8,7 @@
  */
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { API_URL, FAKE_MARKETPLACE_URL } from './env'
-import { ACCOUNT_STATUS, apiLogin, expect, loginViaUi, openUploads, test, USERS } from './fixtures'
+import { ACCOUNT_STATUS, apiLogin, expect, goOn, loginViaUi, openUploads, pressWhenSettled, test, USERS } from './fixtures'
 
 const FAKE = FAKE_MARKETPLACE_URL
 const RUN = Date.now().toString(36).toUpperCase()
@@ -77,22 +77,23 @@ test.describe('journey', () => {
     const sku = `JRNY-${RUN}-1`
     await nav(page, 'Products').click()
     await expect(page.getByRole('table', { name: 'Products' })).toBeVisible()
-    // "Add products" opens the chooser (/add); Guided form is the single-product form.
+    // "Add products" opens the chooser (/add); "By hand" is the single-product form.
     await page.getByTestId('new-product').click()
     await expect(page).toHaveURL(/\/add$/)
     await page.getByTestId('route-guided').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided/)
-    await page.getByRole('textbox', { name: 'SKU', exact: true }).fill(sku)
-    await page.getByLabel('Product name').fill('Journey cotton kurta')
-    await page.getByRole('button', { name: /^Category/ }).click()
+    await page.getByLabel('Name', { exact: true }).fill('Journey cotton kurta')
     await page.getByTestId('g-category-trigger').click()
     await page.getByRole('option', { name: 'Kurta sets' }).click()
-    await page.getByRole('button', { name: /^Variants/ }).click()
+    await page.getByTestId('sku-change').click()
+    await page.getByRole('textbox', { name: 'SKU', exact: true }).fill(sku)
+    for (const id of ['guided-step', 'guided-skip', 'guided-skip', 'guided-skip'] as const) await goOn(page, id)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Which sizes do you sell?')
     const created = page.waitForResponse(
       (r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST' && r.status() !== 401,
     )
-    await page.getByTestId('guided-next').click()
+    await pressWhenSettled(page, 'more-sizes')
     const res = await created
     expect(res.status()).toBe(201)
     const productId = ((await res.json()) as { id: string }).id

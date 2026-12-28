@@ -5,7 +5,7 @@
  * `<main id="main">` is the scroll container for ordinary pages. Below 768px the page keeps the
  * normal document scroll.
  *
- * Split screens (Inbox list | detail, Settings nav | page, the guided add form) render a
+ * Split screens (Inbox list | detail, Settings nav | page) render a
  * `<SplitLayout>` from 1024px. It fills `<main>` (main stops scrolling while one is on screen) and
  * every `<ScrollPane>` inside it scrolls on its own, so a short pane stays where it is while a long
  * one scrolls. Below 1024px the panes stack and scroll with the page.

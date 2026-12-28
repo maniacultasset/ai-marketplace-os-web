@@ -11,7 +11,7 @@
  *   Competitors link has a place to show.
  * Week 3-4 paths are the ones added to the contract since Week 2 web (5e98d61). Pages: Home (AI
  * spend link), Settings (Fee tables), the Live page (Profit check), the health page (Competitors),
- * the guided form after "My category isn’t here" (category request input), and the four Week 3-4
+ * the add form after "My category isn’t here" (category request input), and the four Week 3-4
  * pages opened directly.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -30,7 +30,7 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 
-// cmdk (the category search on the guided form) measures its list; jsdom has none of these.
+// cmdk (the category search on the add form) measures its list; jsdom has none of these.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -116,9 +116,7 @@ function setup(path: string, on: readonly string[]) {
 
 async function pickNotListed() {
   const user = userEvent.setup()
-  // The form opens on Identity; the next section is Category.
-  await user.click(await screen.findByTestId('guided-step', {}, { timeout: 5000 }))
-  await user.click(await screen.findByTestId('g-category-trigger'))
+  await user.click(await screen.findByTestId('g-category-trigger', {}, { timeout: 5000 }))
   await user.click(await screen.findByTestId('category-not-listed'))
 }
 
@@ -202,7 +200,7 @@ describe('W4-U12: Week 3-4 screens are silent with their switches false', () => 
       }
     })
 
-    it('the guided form offers no category request input after "My category isn’t here"', async () => {
+    it('the add form offers no category request input after "My category isn’t here"', async () => {
       const { calls } = setup('/add/guided', on)
       await pickNotListed()
       expect(screen.getByTestId('g-category-not-listed-note')).toBeTruthy()

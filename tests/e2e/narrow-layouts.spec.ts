@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, showBars, test, USERS } from './fixtures'
+import { apiLogin, expect, goOn, loginAs, showBars, test, USERS } from './fixtures'
 
 /**
  * Pages whose columns and buttons once took all the room from the text beside them: the sidebar takes
@@ -109,12 +109,15 @@ test('pages keep their words readable beside the sidebar', { tag: '@smoke' }, as
       if (path === '/imports/new') await page.locator('input[type=file]').first().setInputFiles({ name: 'summer-collection-2027-kurta-sets.csv', mimeType: 'text/csv', buffer: Buffer.from('sku,title,category\nA-1,Kurta,kurta_sets\n') })
       await look(path)
       if (path !== '/add/guided') continue
-      const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button')
-      for (let i = 1; i < (await sections.count()); i++) {
-        await sections.nth(i).click()
-        await expect(page.getByText(`Section ${i + 1} of`)).toBeVisible()
-        await page.waitForTimeout(250) // the section fades in
-        await look(`${path} section ${i + 1}`)
+      await page.getByLabel('Name', { exact: true }).fill('Narrow kurta')
+      const notSure = page.getByTestId('g-not-sure')
+      if ((await notSure.getAttribute('aria-pressed')) !== 'true') await notSure.click() // the draft is kept between widths
+      const title = page.getByRole('heading', { level: 1 })
+      for (const next of ['What does it look like?', 'What does it cost?', 'What is on the label?', 'Which sizes do you sell?', 'How is it packed?', 'Do you have photos yet?', 'Check and finish']) {
+        await goOn(page)
+        await expect(title).toHaveText(next)
+        await page.waitForTimeout(250) // the screen fades in
+        await look(`${path}: ${next}`)
       }
     }
   }

@@ -58,6 +58,7 @@ export function TextField({
   quiet,
   required,
   suggestions,
+  onPick,
 }: ChipProps & {
   id: string
   label: ReactNode
@@ -68,6 +69,8 @@ export function TextField({
   critical?: boolean
   /** Tap suggestions under the box: a tap fills it with that value; the seller can still type. */
   suggestions?: readonly string[]
+  /** A suggestion was tapped (after `onChange`). */
+  onPick?: () => void
   /** A quiet "Required" mark beside the label (LaField `required`); a string replaces the word. */
   required?: boolean | string
   placeholder?: string
@@ -124,6 +127,7 @@ export function TextField({
                 onClick={() => {
                   onChange(s)
                   onBlur?.()
+                  onPick?.()
                 }}
                 className={cn(
                   'min-h-8 rounded-full border px-3 py-1 text-small transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand motion-reduce:transition-none',
@@ -214,6 +218,7 @@ export function PickOrOtherField({
   label,
   value,
   onChange,
+  onPick,
   onBlur,
   options,
   error,
@@ -230,6 +235,8 @@ export function PickOrOtherField({
   label: ReactNode
   value: string
   onChange: (v: string) => void
+  /** A value was chosen from the list (after `onChange`), not typed. */
+  onPick?: () => void
   onBlur?: () => void
   options: readonly string[]
   error?: string
@@ -266,6 +273,7 @@ export function PickOrOtherField({
             } else {
               setOther(false)
               onChange(v)
+              onPick?.()
             }
             onBlur?.()
           }}
@@ -321,6 +329,8 @@ const FIBRE_SUGGESTIONS = ['Cotton', 'Polyester', 'Elastane', 'Spandex', 'Lycra'
  */
 export function CompositionEditor({
   id,
+  label = 'Fabric composition',
+  hint = 'Each fibre and its percent, as on the label. Only you can give this.',
   rows,
   onChange,
   errors,
@@ -333,6 +343,8 @@ export function CompositionEditor({
   quiet,
 }: ChipProps & {
   id: string
+  label?: string
+  hint?: string
   rows: readonly FibreRow[]
   onChange: (rows: FibreRow[]) => void
   /** Keyed `rows.<i>.fibre` / `rows.<i>.percent`. */
@@ -358,10 +370,10 @@ export function CompositionEditor({
   const tone = total === 1000 ? 'ok' : total > 1000 ? 'over' : 'under'
   return (
     <LaField
-      label="Fabric composition"
+      label={label}
       htmlFor={`${id}-0-fibre`}
       error={totalError}
-      hint={filled ? undefined : 'Each fibre and its percent, as on the label. Only you can give this.'}
+      hint={filled ? undefined : hint}
       critical={critical}
       {...chipFor(filled, { source, needed, quiet }, critical, totalError)}
       submitCount={submitCount}

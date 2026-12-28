@@ -88,11 +88,13 @@ export function PhotoTile({
   showLevel,
   neededText,
   action,
+  low = false,
 }: {
   /** Feedback 7: a control over the photo's top corner (the saved photo's "Change view" menu). */
   action?: ReactNode
   def: PhotoSlotDef
   state: TileState
+  /** Every file that was dropped or chosen, a refused type too. The tile holds one: the caller says which were left out. */
   onFiles: (files: File[]) => void
   onRemove?: () => void
   disabled?: boolean
@@ -100,6 +102,8 @@ export function PhotoTile({
   onPreviewError?: () => void
   /** The Front tile: full width, 4:3. */
   large?: boolean
+  /** Wider, lower tiles with no hint, so the four fit one short screen (the add form). */
+  low?: boolean
   /**
    * Feedback 7: the tiles come from the category checklist, so an empty tile names its own level
    * (Recommended, Optional) instead of the row caption. Required shows either way.
@@ -114,7 +118,7 @@ export function PhotoTile({
   const dz = useDropzone({
     onDrop: (files: File[], rejected: FileRejection[]) => {
       const all = [...files, ...rejected.map((r) => r.file)]
-      if (all.length) onFiles(all.slice(0, 1))
+      if (all.length) onFiles(all)
     },
     multiple: false,
     accept: Object.fromEntries(IMAGE_CONTENT_TYPES.map((t) => [t, []])),
@@ -135,7 +139,7 @@ export function PhotoTile({
           className: cn(
             'focus-ring group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-card border text-left',
             'transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none',
-            large ? 'aspect-[4/3]' : 'aspect-square',
+            low ? (large ? 'aspect-[2/1] sm:aspect-[5/2]' : 'aspect-[5/4] sm:aspect-[9/5]') : large ? 'aspect-[4/3]' : 'aspect-square',
             state.filled
               ? 'border-line bg-sunken shadow-raised-sm hover:border-line-strong'
               : 'border-[1.5px] border-dashed border-line-strong bg-field shadow-inset-sm hover:border-edge-hover',
@@ -177,7 +181,7 @@ export function PhotoTile({
                     </>
                   )}
                 </span>
-                <span className="hidden max-w-xs text-caption text-ink-3 sm:block">{def.hint}</span>
+                {low ? null : <span className="hidden max-w-xs text-caption text-ink-3 sm:block">{def.hint}</span>}
               </>
             ) : null}
           </span>

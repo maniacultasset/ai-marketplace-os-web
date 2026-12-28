@@ -19,6 +19,10 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { BrandPartyCard, type PartyEdit } from '@/features/brand/party-card'
 import { isShortcut } from '@/lib/shortcut'
+import { cn } from '@/lib/utils'
+
+/** On a phone every field and button here is at least 44px high, as on the add form. */
+const TAP = 'max-sm:[&_:is(button,input)]:min-h-11! max-sm:[&_[data-size^=icon]]:min-w-11!'
 
 export function BrandManufacturerDialog({
   open,
@@ -42,7 +46,7 @@ export function BrandManufacturerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
-        className="sm:max-w-xl"
+        className={cn('sm:max-w-xl', TAP)}
         onFocusCapture={(e) => {
           if (e.target.matches('input, [role=combobox]')) lastField.current = e.target
         }}
@@ -84,15 +88,17 @@ function DiscardQuestion({
   onReturnFocus: () => void
 }) {
   const unsaved = edit !== 'clean'
-  // A session that ended goes to sign-in without a question.
-  const leaves = (from: string, to: string) => to !== from && to !== '/login'
+  // Another screen of the add form leaves too: it has the same path and its own `step`. A session that ended
+  // goes to sign-in without a question.
+  const leaves = ({ current, next }: Record<'current' | 'next', { pathname: string; search: object }>) =>
+    next.pathname !== '/login' && (next.pathname !== current.pathname || JSON.stringify(next.search) !== JSON.stringify(current.search))
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => edit === 'typed' && leaves(current.pathname, next.pathname),
+    shouldBlockFn: (to) => edit === 'typed' && leaves(to),
     enableBeforeUnload: () => unsaved,
     withResolver: true,
   })
   useBlocker({
-    shouldBlockFn: ({ current, next }) => edit === 'saving' && leaves(current.pathname, next.pathname),
+    shouldBlockFn: (to) => edit === 'saving' && leaves(to),
     enableBeforeUnload: false,
   })
   // The command palette opens over this dialog, and its brand switch and sign out ask nothing.
@@ -113,6 +119,7 @@ function DiscardQuestion({
   return (
     <AlertDialog open={asking || blocker.status === 'blocked'} onOpenChange={(next) => !next && stay()}>
       <AlertDialogContent
+        className={TAP}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           onReturnFocus()

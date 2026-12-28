@@ -37,6 +37,8 @@ export interface UploadInput {
   colourwayId?: string | null
   /** Idempotency-Key for the multipart path; reused when the same upload is retried. */
   multipartKey: string
+  /** Stops the upload (a time limit): it then rejects, and nothing falls back to another path. */
+  signal?: AbortSignal
 }
 
 /** Whether a failed upload-url call should fall back to multipart (the signed step is not served). */
@@ -47,11 +49,12 @@ export function signedStepUnavailable(err: unknown): boolean {
 
 class StorePutFailed extends Error {}
 
-async function putToStore(url: string, headers: Record<string, string>, file: File): Promise<void> {
+async function putToStore(url: string, headers: Record<string, string>, file: File, signal?: AbortSignal): Promise<void> {
   let res: Response
   try {
-    res = await fetch(url, { method: 'PUT', headers, body: file, credentials: 'omit' })
-  } catch {
+    res = await fetch(url, { method: 'PUT', headers, body: file, credentials: 'omit', signal })
+  } catch (err) {
+    if (signal?.aborted) throw err
     throw new StorePutFailed('The browser could not reach the image store.')
   }
   // 412: `If-None-Match: *` found the object already there (a retried PUT); the key is usable.
@@ -70,28 +73,30 @@ export function uploadForm(b: Schema<'Body_images_upload'>, file?: File): FormDa
   return fd
 }
 
-function registerKey(productId: string, slot: ImageSlot, role: ImageRole | null, colourwayId: string | null, storageKey: string, idemKey: string) {
+function registerKey(productId: string, slot: ImageSlot, role: ImageRole | null, colourwayId: string | null, storageKey: string, idemKey: string, signal?: AbortSignal) {
   return unwrap(
     api.POST('/images/upload', {
       params: { header: idempotencyHeader(idemKey) },
       body: { product_id: productId, slot, role, colourway_id: colourwayId, storage_key: storageKey },
       bodySerializer: (b) => uploadForm(b),
+      signal,
     }),
   )
 }
 
-function uploadMultipart({ file, productId, slot, role, colourwayId, multipartKey }: UploadInput) {
+function uploadMultipart({ file, productId, slot, role, colourwayId, multipartKey, signal }: UploadInput) {
   return unwrap(
     api.POST('/images/upload', {
       params: { header: idempotencyHeader(multipartKey) },
       body: { product_id: productId, slot, role: role ?? null, colourway_id: colourwayId ?? null },
       bodySerializer: (b) => uploadForm(b, file),
+      signal,
     }),
   )
 }
 
 export async function uploadImage(input: UploadInput): Promise<ImageAccepted> {
-  const { file, productId, slot } = input
+  const { file, productId, slot, signal } = input
   const work = startWork()
   const colourwayId = input.colourwayId ?? null
   if (!signedUnavailable && isImageContentType(file.type)) {
@@ -100,16 +105,18 @@ export async function uploadImage(input: UploadInput): Promise<ImageAccepted> {
       minted = await unwrap(
         api.POST('/images/upload-url', {
           body: { product_id: productId, slot, content_type: file.type, bytes: file.size },
+          signal,
         }),
       )
     } catch (err) {
+      if (signal?.aborted) throw err
       // 404 product, 422 slot, 403 role: the multipart path would fail the same way.
       if (!signedStepUnavailable(err)) throw err
       signedUnavailable = true
     }
     if (minted) {
       try {
-        await putToStore(minted.upload_url, minted.headers ?? {}, file)
+        await putToStore(minted.upload_url, minted.headers ?? {}, file, signal)
       } catch (err) {
         if (!(err instanceof StorePutFailed)) throw err
         signedUnavailable = true
@@ -118,7 +125,7 @@ export async function uploadImage(input: UploadInput): Promise<ImageAccepted> {
     }
     // A fresh signed key is a fresh body, so it gets its own Idempotency-Key.
     const stored = minted
-    if (stored) return work.send(() => registerKey(productId, slot, input.role ?? null, colourwayId, stored.storage_key, newIdempotencyKey()))
+    if (stored) return work.send(() => registerKey(productId, slot, input.role ?? null, colourwayId, stored.storage_key, newIdempotencyKey(), signal))
   }
   return work.send(() => uploadMultipart(input))
 }

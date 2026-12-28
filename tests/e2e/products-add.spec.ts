@@ -4,7 +4,7 @@
  * screen is proven to show real data, never invented numbers.
  */
 import type { APIRequestContext, Page } from '@playwright/test'
-import { apiLogin, expect, loginAs, test, USERS } from './fixtures'
+import { apiLogin, expect, goOn, loginAs, pressWhenSettled, test, USERS } from './fixtures'
 import { capabilities } from './v2-support'
 
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
@@ -35,6 +35,63 @@ async function walk<T>(request: APIRequestContext, token: string, path: string, 
 
 /** By role, not label text: the label also shows a "Required" mark that is not part of the field's name. */
 const skuField = (page: Page) => page.getByRole('textbox', { name: 'SKU', exact: true })
+const title = (page: Page) => page.getByRole('heading', { level: 1 })
+/** "What is it?" of the add form, with a SKU of our own. */
+async function whatIsIt(page: Page, { sku, name }: { sku: string; name: string }) {
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByTestId('g-category-trigger').click()
+  await page.getByRole('option', { name: 'Kurta sets' }).click()
+  await page.getByTestId('sku-change').click()
+  await skuField(page).fill(sku)
+}
+
+/** A photo that Kuinn takes. */
+async function jpegOf(page: Page) {
+  const data = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 1200
+    const g = c.getContext('2d')!
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, 1200, 1200)
+    g.fillStyle = '#245'
+    g.fillRect(300, 200, 600, 800)
+    return c.toDataURL('image/jpeg').split(',')[1]!
+  })
+  return Buffer.from(data, 'base64')
+}
+/** A product saved with the sizes M and L ticked and no type yet, so the sizes wait. Skips where suggested types are off. */
+async function savedWithWaitingSizes(page: Page, sku: string) {
+  const types = page.waitForResponse('**/api/v1/catalog/categories*')
+  const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
+  const auth = { Authorization: `Bearer ${tokens.access_token}` }
+  const suggests = page.getByTestId('g-not-sure')
+  // Whether it is offered is known once the types are read.
+  await types
+  await page.waitForTimeout(300)
+  test.skip(!(await suggests.isVisible()), 'the switch for suggested types is off here')
+  await page.getByLabel('Name', { exact: true }).fill('PW waiting cotton kurta')
+  await suggests.click()
+  await page.getByTestId('sku-change').click()
+  await skuField(page).fill(sku)
+  await goOn(page)
+  for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
+    await goOn(page, 'guided-skip')
+    await expect(title(page)).toHaveText(next)
+  }
+  for (const size of ['M', 'L']) await page.getByTestId('size-taps').getByRole('button', { name: size, exact: true }).click()
+  await goOn(page, 'guided-skip-rest')
+  await pressWhenSettled(page, 'guided-send')
+  const said = page.getByTestId('saved-status')
+  await expect(said).toContainText('2 sizes wait for a type: M and L. Choose the type on the product page, then come back here to add them.')
+  await expect(said).not.toContainText('ask for the listing')
+  return { tokens, auth }
+}
+/** The type of a saved product, chosen on the server: which one Kuinn suggests is not the point here. */
+async function chooseType(page: Page, auth: Record<string, string>, id: string, category: string) {
+  const now = await page.request.get(`/api/v1/products/${id}`, { headers: auth })
+  const chosen = await page.request.patch(`/api/v1/products/${id}`, { headers: { ...auth, 'If-Match': now.headers().etag! }, data: { category } })
+  expect(chosen.status(), await chosen.text()).toBe(200)
+}
 
 /** The bulk upload's file input, once the page has read the brand's switches: it takes Excel too with listing health on. */
 const bulkFile = (page: Page, caps: Record<string, boolean>) =>
@@ -70,11 +127,11 @@ test('on a touch phone the filters and the menu rows are 44 px high', async ({ b
   }
 })
 
-test('on a phone the guided form keeps its last field clear of the bottom bar', async ({ page }) => {
+test('on a phone the add form keeps its last field clear of the bottom bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await loginAs(page, USERS.acme.owner, '/add/guided')
   const bar = page.locator('[data-slot="footer-bar"]')
-  await expect(bar).toHaveAttribute('data-tall-on-phone', 'true')
+  await expect(bar).toBeVisible()
   const reserved = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom))
   expect(reserved).toBeGreaterThanOrEqual((await bar.boundingBox())!.height)
 })
@@ -405,8 +462,11 @@ test.describe('add products (p08-p11)', () => {
     await page.getByTestId('route-photos').click()
     await page.getByTestId('add-continue').click()
     await expect(page).toHaveURL(/\/add\/guided\?.*start=photos/)
-    await expect(page.getByRole('heading', { name: 'Photos', level: 2 })).toBeVisible()
-    await expect(page.getByTestId('guided-step')).toContainText('Next: Name and SKU')
+    await expect(title(page)).toHaveText('Add your photos')
+    await goOn(page)
+    await expect(title(page)).toHaveText('What is it?')
+    await page.goBack()
+    await expect(title(page)).toHaveText('Add your photos')
     await page.goto('/add')
     await page.getByTestId('route-bulk').click()
     await page.getByTestId('add-continue').click()
@@ -414,10 +474,10 @@ test.describe('add products (p08-p11)', () => {
     await expect(page.getByTestId('category-codes')).toContainText('tshirts')
   })
 
-  test('the old single-product form is retired: /products/new opens the guided form', async ({ page }) => {
+  test('the old single-product form is retired: /products/new opens the add form', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/products/new')
     await expect(page).toHaveURL(/\/add\/guided$/)
-    await expect(skuField(page)).toBeVisible()
+    await expect(title(page)).toHaveText('What is it?')
   })
 
   test('reviewer cannot open the add screens', async ({ page }) => {
@@ -425,23 +485,23 @@ test.describe('add products (p08-p11)', () => {
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
   })
 
-  test('guided form creates the product with only the filled attributes, then opens variants', { tag: '@smoke' }, async ({ page }) => {
+  test('the add form creates the product with only the filled attributes, then opens variants', { tag: '@smoke' }, async ({ page }) => {
     const tokens = await loginAs(page, USERS.acme.operator, '/add/guided')
     const sku = `PW-G-${RUN}`
-    await skuField(page).fill(sku)
-    await page.getByLabel('Product name').fill('PW guided kurta')
-    await page.getByRole('button', { name: /^Category/ }).click()
-    // A dropdown of the categories Kuinn can list (lamps only because the seed sells one).
-    await page.getByTestId('g-category-trigger').click()
-    await expect(page.getByRole('option', { name: 'T-shirts' })).toBeVisible()
-    await page.getByRole('option', { name: 'Kurta sets' }).click()
-    await page.getByRole('button', { name: /^Fabric and colour/ }).click()
-    await page.getByRole('combobox', { name: /Fabric type/ }).click()
+    await whatIsIt(page, { sku, name: 'PW guided kurta' })
+    await goOn(page)
+    for (const next of ['What does it look like?', 'What does it cost?']) {
+      await expect(title(page)).toHaveText(next)
+      await goOn(page, 'guided-skip')
+    }
+    await expect(title(page)).toHaveText('What is on the label?')
+    await page.getByRole('combobox', { name: /Main fabric/ }).click()
     await page.getByRole('option', { name: 'Other…' }).click()
-    await page.getByLabel('Fabric type, your own words').fill('organic cotton')
-    await page.getByRole('button', { name: /^Variants/ }).click()
+    await page.getByLabel('Main fabric, your own words').fill('organic cotton')
+    await goOn(page)
+    await expect(title(page)).toHaveText('Which sizes do you sell?')
     const created = page.waitForResponse((r) => r.url().endsWith('/api/v1/products') && r.request().method() === 'POST' && r.status() !== 401)
-    await page.getByTestId('guided-next').click()
+    await pressWhenSettled(page, 'more-sizes')
     const res = await created
     expect(res.status()).toBe(201)
     const body = (await res.json()) as ProductOut & { attributes: Record<string, unknown> }
@@ -452,19 +512,230 @@ test.describe('add products (p08-p11)', () => {
     expect(stored.status()).toBe(200)
   })
 
-  test('guided form shows a SKU conflict on the field', async ({ page }) => {
+  test('sizes tapped on the add form are saved before one listing is asked for', async ({ page }) => {
+    const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?on=amazon')
+    const auth = { Authorization: `Bearer ${tokens.access_token}` }
+    const sku = `PW-Z-${RUN}`
+    const sent: string[] = []
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname.replace('/api/v1', '')
+      if (r.method() === 'POST' && ['/products', '/products/bulk', '/listings/generate'].includes(path)) sent.push(path)
+    })
+    await whatIsIt(page, { sku, name: 'PW sized kurta' })
+    await goOn(page)
+    await expect(title(page)).toHaveText('What does it look like?')
+    for (const next of ['What does it cost?', 'What is on the label?', 'Which sizes do you sell?']) {
+      await goOn(page, 'guided-skip')
+      await expect(title(page)).toHaveText(next)
+    }
+    const sizes = page.getByTestId('size-taps')
+    for (const size of ['L', 'S', 'M']) await sizes.getByRole('button', { name: size, exact: true }).click()
+    await expect(page.getByTestId('one-size')).toHaveAttribute('aria-pressed', 'false')
+    await goOn(page, 'guided-skip-rest')
+    await expect(page.getByTestId('check-rows')).toContainText('S, M, L')
+    expect(sent).toEqual([])
+    const generated = page.waitForRequest((r) => r.url().endsWith('/api/v1/listings/generate'))
+    await pressWhenSettled(page, 'guided-send')
+    await generated
+    // At the moment the listing is asked for, every size is a product of its own.
+    const all = await walk<ProductOut>(page.request, tokens.access_token, '/products')
+    const product_id = all.find((p) => p.sku === sku)?.id
+    const kids = all.filter((p) => p.parent_product_id === product_id)
+    expect(kids.map((p) => p.sku).sort()).toEqual([`${sku}-L`, `${sku}-M`, `${sku}-S`])
+    await expect(page.getByTestId('guided-send')).toHaveText('See it')
+    expect(sent).toEqual(['/products', '/products/bulk', '/listings/generate'])
+    const stored = await page.request.get(`/api/v1/products/${product_id}`, { headers: auth })
+    expect(await stored.json()).toMatchObject({ sku, title: 'PW sized kurta', variation_theme: 'size', size_run: ['s', 'm', 'l'] })
+  })
+
+  test('the form left while photos go up and opened again waits for them, and each photo is on the product once', async ({ page }) => {
+    const tokens = await loginAs(page, USERS.acme.operator, '/add/guided?start=photos&on=amazon')
+    const asked: string[] = []
+    page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/v1/listings/generate') && asked.push(r.url()))
+    let slow = 0
+    await page.route('**/api/v1/images/upload', async (route) => {
+      if (route.request().method() === 'POST') {
+        slow += 1
+        await new Promise((r) => setTimeout(r, 4000))
+      }
+      await route.continue()
+    })
+    const jpg = await jpegOf(page)
+    const photo = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: jpg })
+    await page.getByLabel('Front photo file').setInputFiles(photo('front.jpg'))
+    await page.getByLabel('Back photo file').setInputFiles(photo('back.jpg'))
+    await page.getByTestId('more-photos-toggle').click()
+    await page.getByLabel('Photo files').setInputFiles(photo('more.jpg'))
+    await expect(page.getByTestId('new-images').getByRole('listitem')).toHaveCount(1)
+    await goOn(page)
+    const sku = `PW-L-${RUN}`
+    await whatIsIt(page, { sku, name: 'PW left kurta' })
+    await goOn(page)
+    await goOn(page, 'guided-skip-rest')
+    await pressWhenSettled(page, 'guided-send')
+    await expect(page.getByTestId('guided-status')).toContainText('Uploading photos')
+    // Away and back by the menu, so the page is never loaded again.
+    const menu = page.getByRole('navigation', { name: 'Main navigation' })
+    await menu.getByRole('link', { name: 'Home', exact: true }).click()
+    await expect(page).toHaveURL(/\/home/)
+    await menu.getByRole('link', { name: 'Add products', exact: true }).click()
+    await page.getByTestId('add-continue').click()
+    await expect(page.getByTestId('guided-status')).toContainText('Uploading photos')
+    await expect(page.getByText(/photos? again|did not start|not added yet/)).toHaveCount(0)
+    await expect(title(page)).toHaveText('Kuinn is writing your listing', { timeout: 40_000 })
+    await expect(page.getByText(/photos? again|did not start|not added yet/)).toHaveCount(0)
+    expect([slow, asked.length]).toEqual([2, 1])
+    const made = (await walk<ProductOut>(page.request, tokens.access_token, '/products')).filter((p) => p.sku === sku)
+    expect(made).toHaveLength(1)
+    const stored = await page.request.get(`/api/v1/products/${made[0]!.id}`, { headers: { Authorization: `Bearer ${tokens.access_token}` } })
+    const { image_details } = (await stored.json()) as { image_details: { slot: string; role: string | null }[] }
+    expect(image_details.map((d) => `${d.slot}/${d.role ?? '-'}`).sort()).toEqual(['main/-', 'secondary/-', 'secondary/back'])
+  })
+
+  test('sizes that wait for a type: the messages followed word for word add them before the listing', async ({ page }) => {
+    const sku = `PW-W-${RUN}`
+    const { tokens, auth } = await savedWithWaitingSizes(page, sku)
+    await page.getByTestId('guided-send').click()
+    const note = page.getByTestId('waiting-sizes')
+    await expect(note).toContainText('2 sizes wait for a category: M and L')
+    const id = new URL(page.url()).pathname.split('/').at(-1)!
+    await chooseType(page, auth, id, 'tshirts')
+    await page.reload()
+    await expect(note).toContainText('Add them before you ask for the listing.')
+    await note.getByRole('link', { name: 'Add the sizes' }).click()
+    await expect(page.getByTestId('check-rows')).toContainText('T-shirts')
+    await expect(page.getByTestId('guided-send')).toHaveText('Add the sizes')
+    await pressWhenSettled(page, 'guided-send')
+    await expect(page.getByTestId('guided-send')).toHaveText('Write my listing', { timeout: 30_000 })
+    const kids = (await walk<ProductOut>(page.request, tokens.access_token, '/products')).filter((p) => p.parent_product_id === id)
+    expect(kids.map((p) => p.sku).sort()).toEqual([`${sku}-L`, `${sku}-M`])
+    const listings = await page.request.get('/api/v1/listings', { params: { product_id: id }, headers: auth })
+    expect(((await listings.json()) as { data: unknown[] }).data).toHaveLength(0)
+    const generated = page.waitForRequest((r) => r.url().endsWith('/api/v1/listings/generate'))
+    await pressWhenSettled(page, 'guided-send')
+    await generated
+    await expect(title(page)).toHaveText('Kuinn is writing your listing')
+  })
+
+  test('"Add another" with sizes that wait: the next product starts empty, and the first one still asks for its sizes', async ({ page }) => {
+    const sku = `PW-K-${RUN}`
+    const { tokens, auth } = await savedWithWaitingSizes(page, sku)
+    await page.getByTestId('start-new-product').click()
+    await expect(title(page)).toHaveText('What is it?')
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('')
+    const all = () => walk<ProductOut>(page.request, tokens.access_token, '/products')
+    const { id } = (await all()).find((p) => p.sku === sku)!
+    await chooseType(page, auth, id, 'tshirts')
+    await page.goto(`/products/${id}`)
+    const note = page.getByTestId('waiting-sizes')
+    await expect(note).toContainText('2 sizes are not added yet: M and L')
+    await note.getByRole('link', { name: 'Add the sizes' }).click()
+    await expect(page).toHaveURL(new RegExp(`/add/variants\\?product=${id}`))
+    await page.getByTestId('variants-save').click()
+    await expect(page).toHaveURL(/\/add\/bulk\?import=/)
+    await expect.poll(async () => (await all()).filter((p) => p.parent_product_id === id).map((p) => p.sku).sort(), { timeout: 30_000 }).toEqual([`${sku}-L`, `${sku}-M`])
+    await page.goto(`/products/${id}`)
+    await expect(page.getByTestId('product-title')).toBeVisible()
+    await expect(page.getByTestId('header-list-on')).toBeVisible()
+    await expect(note).toHaveCount(0)
+  })
+
+  test('a photo that is still going up does not bring its product back after "Add another"', async ({ page }) => {
+    await loginAs(page, USERS.acme.operator, '/add/guided?start=photos&on=amazon')
+    let n = 0
+    await page.route('**/api/v1/images/upload', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      n += 1
+      if (n === 1) return route.abort()
+      await new Promise((r) => setTimeout(r, 5000))
+      await route.continue()
+    })
+    const jpg = await jpegOf(page)
+    await page.getByLabel('Back photo file').setInputFiles({ name: 'back.jpg', mimeType: 'image/jpeg', buffer: jpg })
+    await goOn(page)
+    await whatIsIt(page, { sku: `PW-P-${RUN}`, name: 'PW first kurta' })
+    await goOn(page)
+    await goOn(page, 'guided-skip-rest')
+    await pressWhenSettled(page, 'guided-save-only')
+    await expect(page.getByTestId('saved-status')).toContainText('This photo is not added yet: Back.')
+    await page.getByRole('button', { name: 'Go to photos' }).click()
+    const sent = page.waitForResponse((r) => r.url().endsWith('/api/v1/images/upload') && r.request().method() === 'POST')
+    await page.getByTestId('photo-problem-back').getByRole('button', { name: 'Try again' }).click()
+    await page.goBack()
+    await page.getByTestId('start-new-product').click()
+    await expect(title(page)).toHaveText('Add your photos')
+    await goOn(page)
+    await page.getByLabel('Name', { exact: true }).fill('PW second kurta')
+    expect((await sent).ok()).toBe(true)
+    await page.waitForTimeout(1000)
+    await page.goto('/add/guided?start=photos&on=amazon')
+    await expect(page.getByTestId('unfinished-draft')).toContainText('PW second kurta')
+    await expect(page.getByText(/PW first kurta|photos? again/)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Start new' }).click()
+  })
+
+  test('on a phone a tap meant for Next never saves or pays on the last screen', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+    try {
+      const page = await context.newPage()
+      const posts: string[] = []
+      page.on('request', (r) => {
+        const path = new URL(r.url()).pathname
+        if (r.method() === 'POST' && /\/(products|products\/bulk|listings\/generate)$/.test(path)) posts.push(path)
+      })
+      await loginAs(page, USERS.acme.operator, '/add/guided?start=photos&on=amazon')
+      await expect(title(page)).toHaveText('Add your photos')
+      await goOn(page)
+      await whatIsIt(page, { sku: `PW-T-${RUN}`, name: 'PW late tap kurta' })
+      for (const id of ['guided-step', 'guided-skip', 'guided-skip', 'guided-skip'] as const) await goOn(page, id)
+      await expect(title(page)).toHaveText('How is it packed?')
+      const spot = async (id: string) => {
+        const b = (await page.getByTestId(id).boundingBox())!
+        return [b.x + b.width / 2, b.y + b.height / 2] as const
+      }
+      // Two taps on Next: the second lands on the button that writes.
+      await expect(page.getByTestId('guided-card')).toHaveAttribute('data-settled', 'true')
+      const next = await spot('guided-step')
+      await page.touchscreen.tap(...next)
+      await page.waitForTimeout(250)
+      await expect(title(page)).toHaveText('Check and finish')
+      const write = (await page.getByTestId('guided-send').boundingBox())!
+      expect(next[0]).toBeGreaterThan(write.x)
+      expect(next[1]).toBeGreaterThan(write.y)
+      expect(next[1]).toBeLessThan(write.y + write.height)
+      await page.touchscreen.tap(...next)
+      await page.waitForTimeout(1500)
+      expect(posts).toEqual([])
+
+      // A new visit, so the packing screen is new: its last answer opens the last screen by itself, just before the tap on Next.
+      await page.goto('/add/guided?start=photos&on=amazon&step=sizes')
+      await expect(title(page)).toHaveText('Which sizes do you sell?')
+      await goOn(page)
+      for (const [k, v] of [['length', '32'], ['breadth', '26'], ['height', '5'], ['weight', '650']] as const) await page.locator(`#g-package-${k}`).fill(v)
+      const at = await spot('guided-step')
+      await page.locator('#g-country').tap()
+      await page.getByRole('option', { name: 'India', exact: true }).tap()
+      await page.waitForTimeout(700)
+      await expect(title(page)).toHaveText('Check and finish')
+      await page.touchscreen.tap(...at)
+      await page.waitForTimeout(1500)
+      expect(posts).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('the add form shows a SKU conflict on the field', async ({ page }) => {
     await loginAs(page, USERS.acme.operator, '/add/guided')
-    await skuField(page).fill('KURTA-001')
-    await page.getByLabel('Product name').fill('Duplicate')
-    await page.getByRole('button', { name: /^Category/ }).click()
-    await page.getByTestId('g-category-trigger').click()
-    await page.getByRole('option', { name: 'Kurta sets' }).click()
-    await page.getByRole('button', { name: /^Variants/ }).click()
+    await whatIsIt(page, { sku: 'KURTA-001', name: 'Duplicate' })
+    await goOn(page)
+    await expect(title(page)).toHaveText('What does it look like?')
+    await goOn(page, 'guided-skip-rest')
     let creates = 0
     page.on('request', (r) => {
       if (r.url().endsWith('/api/v1/products') && r.method() === 'POST') creates += 1
     })
-    await page.getByTestId('guided-next').click()
+    await pressWhenSettled(page, 'guided-send')
     // Caught before anything is sent: back on the SKU itself, with the product that has it.
     await expect(skuField(page)).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByRole('alert').filter({ hasText: 'KURTA-001 is already used by' })).toBeVisible()
