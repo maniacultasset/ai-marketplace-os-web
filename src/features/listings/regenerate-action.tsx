@@ -21,10 +21,12 @@ import { useProductListings } from '@/features/listing-flow/api'
 import { ActionButton } from '@/features/listing-flow/ui'
 import { useCan } from '@/lib/permissions'
 import { regenerable, regenerateLabel } from './regenerate-model'
-import { toastError } from '@/lib/toast'
+import { useSayNotStarted } from '@/features/products/photo-clash-link'
 
 type RegenerableListing = Pick<Listing, 'id' | 'status' | 'status_reason' | 'current_version_id' | 'approved_version_id'> & {
   validation?: Pick<ValidationSummary, 'passed' | 'listing_version_id'> | null
+  /** Where its photos are, when the photo and the details do not agree. */
+  product_id?: string | null
 }
 
 export function RegenerateAction({
@@ -47,6 +49,7 @@ export function RegenerateAction({
   const regenerate = useRegenerateListing(listing.id)
   const key = useIntentKey()
   const paused = useAiPaused()
+  const sayNotStarted = useSayNotStarted()
   const base = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] }).regenerate
   const state = paused && base.show ? { show: true, enabled: false, reason: AI_PAUSED_REASON } : base
   return (
@@ -70,7 +73,7 @@ export function RegenerateAction({
               if (isApiError(e) && !e.isNetwork) key.reset()
               // A pause shows in the app-wide banner instead.
               if (isAiPausedError(e)) return
-              toastError(e, 'Kuinn couldn’t start writing')
+              sayNotStarted(e, 'Kuinn couldn’t start writing', listing.product_id)
             },
           },
         )

@@ -13,7 +13,7 @@ import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
 import { useRegenerateListing } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
 import type { ActionState, ListingDetail } from '@/features/listings/model'
-import { toastError } from '@/lib/toast'
+import { useSayNotStarted } from '@/features/products/photo-clash-link'
 import { SKIPPED_COMES_BACK } from './resolution-model'
 import { sectionList, type Section } from './sections-model'
 import { ActionButton } from './ui'
@@ -37,7 +37,7 @@ export function AnswersBanner({
   /** An answer is known. Off: no question is open, and it may have been skipped. */
   answers?: boolean
 }) {
-  const writing = useStartWriting(listing.id)
+  const writing = useStartWriting(listing)
   if (!shown) return null
   return (
     <Banner
@@ -73,8 +73,9 @@ export function AnswersBanner({
 }
 
 /** One start of Kuinn's writing (POST /listings/{id}/regenerate). It lives as long as the component that calls this. */
-function useStartWriting(listingId: string) {
+function useStartWriting({ id: listingId, product_id: productId }: Pick<ListingDetail, 'id' | 'product_id'>) {
   const navigate = useNavigate()
+  const sayNotStarted = useSayNotStarted()
   const regenerate = useRegenerateListing(listingId)
   const key = useIntentKey()
   const start = (sections?: readonly Section[]) =>
@@ -90,7 +91,7 @@ function useStartWriting(listingId: string) {
           if (isApiError(e) && !e.isNetwork) key.reset()
           // A pause shows in the app-wide banner instead.
           if (isAiPausedError(e)) return
-          toastError(e, 'Kuinn couldn’t start writing')
+          sayNotStarted(e, 'Kuinn couldn’t start writing', productId)
         },
       },
     )
@@ -108,7 +109,7 @@ interface StartButtonProps {
 
 /** "Write again" after a photo value was removed here. */
 export function RegenerateButton({ listing, ...props }: { listing: ListingDetail } & StartButtonProps) {
-  return <StartButton writing={useStartWriting(listing.id)} {...props} />
+  return <StartButton writing={useStartWriting(listing)} {...props} />
 }
 
 function StartButton({

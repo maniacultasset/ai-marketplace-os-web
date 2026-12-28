@@ -11,6 +11,7 @@
  *     what the header, the tabs or the sidebar badge count. `count` is a group's items, `members`
  *     its rows: one per question, one per listing for an issue group (`items` the issues on it).
  */
+import { PHOTO_CLASH_TEXT } from '@/api/errors'
 import type { Schema } from '@/api/types'
 import { MARKETPLACE_LABEL } from '@/features/inbox/model'
 import { fieldLabel } from '@/features/listing-flow/format'
@@ -386,22 +387,27 @@ export function otherSkips(r: Pick<GroupAnswerOut, 'skipped'>): GroupSkipped[] {
 
 /* ------------------------------------------------------------------------------ Redraft */
 
-export type RedraftOutcome = 'accepted' | 'waiting' | 'busy' | 'limited' | 'failed'
+/** `photo`: the front photo and the details do not agree, so the seller answers on the photo first. */
+export type RedraftOutcome = 'accepted' | 'waiting' | 'busy' | 'limited' | 'photo' | 'failed'
 export type RedraftResult = { listingId: string; outcome: RedraftOutcome }
 
 /** Lines for the redraft result: started, waiting, busy, and what could not start. */
-export function redraftSummary(results: readonly RedraftResult[]): { started: string | null; busy: string | null; failed: string | null; retry: string[] } {
+export function redraftSummary(results: readonly RedraftResult[]): { started: string | null; busy: string | null; photo: string | null; photos: string[]; failed: string | null; retry: string[] } {
   const count = (o: RedraftOutcome) => results.filter((r) => r.outcome === o).length
   const accepted = count('accepted')
   const waiting = count('waiting')
   const busy = count('busy')
   const retry = results.filter((r) => r.outcome === 'limited' || r.outcome === 'failed').map((r) => r.listingId)
+  const photos = results.filter((r) => r.outcome === 'photo').map((r) => r.listingId)
   const started = accepted + waiting
   return {
     started: started
       ? `Writing ${n(started)} ${started === 1 ? 'listing' : 'listings'} again.${waiting ? ` ${n(waiting)} ${waiting === 1 ? 'is' : 'are'} waiting for a free slot.` : ''}`
       : null,
     busy: busy ? `${busy === 1 ? 'One is' : `${n(busy)} are`} already being written.` : null,
+    // Trying again changes nothing here, so these are not in `retry`.
+    photo: photos.length ? `${n(photos.length)} ${photos.length === 1 ? 'listing is' : 'listings are'} not written again. ${PHOTO_CLASH_TEXT}` : null,
+    photos,
     failed: retry.length ? `Couldn’t start writing ${n(retry.length)} ${retry.length === 1 ? 'listing' : 'listings'} again. Try again in a few minutes.` : null,
     retry,
   }
