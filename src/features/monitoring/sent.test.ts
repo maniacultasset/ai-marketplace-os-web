@@ -6,7 +6,7 @@ const SENT = '2026-12-20T18:40:00Z'
 const READ = '2026-12-24T04:00:00Z'
 type Side = SentField['sent']
 const side = (texts: string[] | null, at: string): Side => ({ state: texts === null ? 'not_known' : texts.length ? 'known' : 'none', texts: texts ?? [], cut: false, read_at: at })
-const field = (name: string, result: string, sent: string[] | null, amazon: string[] | null, over: Partial<SentField> = {}): SentField => ({ field: name, label: name, kind: 'text', result, sent: side(sent, SENT), amazon: side(amazon, READ), ...over })
+const field = (name: string, result: string, sent: string[] | null, amazon: string[] | null, over: Partial<SentField> = {}): SentField => ({ field: name, label: name, kind: 'text', result, sent: side(sent, SENT), amazon: side(amazon, READ), can_resend: false, can_keep: false, ...over })
 const same = (name: string, v = 'a') => field(name, 'same', [v], [v])
 const item = (seller_sku: string, fields: SentField[], over: Partial<SentAnswer['items'] extends (infer T)[] | undefined ? T : never> = {}) => ({ seller_sku, read_at: READ, cut: false, fields, ...over })
 const answer = (items: ReturnType<typeof item>[], over: Partial<SentAnswer> = {}): SentAnswer => ({ state: 'compared', sent_at: SENT, read_at: READ, alert_after: '2026-12-23T18:40:00Z', unsent_edits: false, items, ...over })

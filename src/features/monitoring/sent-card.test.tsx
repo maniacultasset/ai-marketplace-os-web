@@ -25,7 +25,7 @@ const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role: 'owner' as co
 
 type Side = SentField['sent']
 const side = (texts: string[] | null, at: string): Side => ({ state: texts === null ? 'not_known' : texts.length ? 'known' : 'none', texts: texts ?? [], cut: false, read_at: at })
-const field = (label: string, result: string, sent: string[] | null, amazon: string[] | null, over: Partial<SentField> = {}): SentField => ({ field: label, label, kind: 'text', result, sent: side(sent, SENT), amazon: side(amazon, READ), ...over })
+const field = (label: string, result: string, sent: string[] | null, amazon: string[] | null, over: Partial<SentField> = {}): SentField => ({ field: label, label, kind: 'text', result, sent: side(sent, SENT), amazon: side(amazon, READ), can_resend: false, can_keep: false, ...over })
 const title = field('Title', 'same', ['Cotton kurta'], ['Cotton kurta'])
 const fabric = field('Fabric', 'different', ['Cotton'], ['Polyester'])
 const photo = field('Main image', 'not_known', null, ['https://img.test/a.jpg'], { kind: 'image' })
