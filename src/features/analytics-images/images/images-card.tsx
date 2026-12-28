@@ -613,7 +613,7 @@ function TileWithMenu({
   state: TileState
   menu: (imageId: string | undefined, variant: 'ghost' | 'secondary', className?: string) => ReactNode
   onFiles: (files: File[]) => void
-  onPreviewError?: () => void
+  onPreviewError?: (address: string) => void
   showLevel?: boolean
 }) {
   return <PhotoTile def={def} large={def.id === 'front'} state={state} action={state.filled ? menu(state.imageId, 'secondary') : null} {...rest} />
@@ -817,7 +817,7 @@ function Dropzone({
 /* ---------------------------------------------------------------- Rows */
 
 /** A row's 40 px photo: this visit's local preview, else the saved photo's signed view. */
-function Thumb({ src, alt, onError }: { src?: string | null; alt: string; onError?: () => void }) {
+function Thumb({ src, alt, onError }: { src?: string | null; alt: string; onError?: (address: string) => void }) {
   return <SavedPhoto src={src} alt={alt} onError={onError} testId="image-thumb" className="size-10 rounded-md ring-1 ring-border" />
 }
 
@@ -894,7 +894,7 @@ function ImageRow({
   /** The saved photo's signed view from the product read (shown when this visit has no local preview). */
   viewUrl?: string | null
   /** The saved photo failed to load: its link may have expired. */
-  onViewError?: () => void
+  onViewError?: (address: string) => void
   live: boolean
   productId: string
   /** Every row's report has answered (the card waits, so badges land together). */
