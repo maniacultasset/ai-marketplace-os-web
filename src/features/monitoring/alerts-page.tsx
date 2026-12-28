@@ -38,9 +38,9 @@ import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { AlertChanges } from './alert-changes'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
-import { AlertAnswers } from './sent-actions'
 import { ListingLines } from './listing-lines'
 import { aboutSent, ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { AlertAnswers } from './sent-actions'
 import { SENT_HASH } from './sent-place'
 
 function LifecycleChip({ lifecycle }: { lifecycle: string }) {
@@ -214,7 +214,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
           )}
         </Button>
         {canAck && canAcknowledge(a) ? (
-          <Button variant="secondary" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
+          <Button variant="secondary" className="max-sm:min-h-11!" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
             {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             Mark as seen
           </Button>

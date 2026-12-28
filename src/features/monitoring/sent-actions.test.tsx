@@ -158,7 +158,8 @@ describe('send my version again', () => {
     expect(calls.filter((c) => c.method === 'POST').map((c) => [c.path, c.body])).toEqual([['/monitoring/listings/l1/sent/resend', { listing_version_id: V1, difference_ids: [id(1), id(3)] }]])
     expect(posts()[0]!.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(card().textContent).toContain(resent.note)
+    // Said once: the line of the send has it.
+    expect(card().textContent!.match(/Nothing is sent yet/g)).toHaveLength(1)
     expect(button(SEND_IT)).toBeNull()
     expect(document.activeElement).toBe(screen.getByTestId('sent-answers'))
     // Which field waits is told, and the other one can still be kept.

@@ -134,7 +134,8 @@ function AnswerDialog({ act, answer, choices, listingId, mp, lead, onDone }: { a
       if (own.isOver()) return
       done.current = true
       setOpen(false)
-      onDone(out.note)
+      // The way of a send again is told by its own line; what a kept field means is told by the server.
+      onDone(act === 'keep' ? out.note : '')
     } catch (e) {
       // Only a lost answer is asked for again with the same key.
       if (!isLost(e)) intent.current = null
@@ -275,7 +276,7 @@ export function SentActions({ answer, listingId, mp, open, lead = true, both = f
   const [note, setNote] = useState<string | null>(null)
   const place = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (note) place.current?.focus()
+    if (note !== null) place.current?.focus()
   }, [note])
 
   const state = answer.resend?.state
