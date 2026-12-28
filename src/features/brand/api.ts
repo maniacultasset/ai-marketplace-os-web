@@ -7,7 +7,7 @@
  *                                 listings.all() when owner_self_approval changed (approve_hint, self_approval)
  *   POST/DELETE /brand/documents -> brand.documents()
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { ifMatchHeader, unwrapVersioned, type Versioned } from '@/api/etag'
@@ -15,7 +15,7 @@ import { idempotencyHeader } from '@/api/idempotency'
 import type { Me } from '@/api/types'
 import { PAGE_SIZE, useCursorList } from '@/hooks/use-cursor-list'
 import { tenantName } from '@/lib/auth'
-import { useKeys } from '@/lib/query-keys'
+import { useKeys, type QueryKeys } from '@/lib/query-keys'
 import { isPendingDocument, type BrandDocument, type ChunkType } from './documents-model'
 import type { TenantOut, TenantPatch } from './profile-model'
 
@@ -49,9 +49,10 @@ export function useAmazonPublishing(): { paused: boolean; known: boolean } {
 }
 
 /** GET /tenants/me with its ETag (`Versioned<TenantOut>`). */
+export const brandProfileQuery = (keys: QueryKeys) => queryOptions({ queryKey: keys.brand.profile(), queryFn: fetchProfile })
+
 export function useBrandProfile() {
-  const keys = useKeys()
-  return useQuery({ queryKey: keys.brand.profile(), queryFn: fetchProfile })
+  return useQuery(brandProfileQuery(useKeys()))
 }
 
 /**

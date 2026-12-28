@@ -1,7 +1,7 @@
 /**
  * Navigation registry: one entry per feature (with `capability` for endpoints the backend has
  * not shipped yet). An item appears when (1) its route exists in the generated route tree,
- * (2) the current role holds `action`, and (3) its optional `capability` is BUILT and probed live.
+ * (2) the current role holds `action`, and (3) its optional `capability` is BUILT.
  */
 import type { LucideIcon } from 'lucide-react'
 import { useRouter } from '@tanstack/react-router'
@@ -11,7 +11,6 @@ import { CONCEPT_ICON } from '@/components/la/concept-icons'
 import type { IconName } from '@/components/la/icons'
 import type { Schema } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
-import { useCapabilityProbe } from '@/hooks/use-capabilities'
 import { LISTINGS_ON_AMAZON } from '@/lib/page-names'
 import { useCan, type Policy } from '@/lib/permissions'
 
@@ -25,7 +24,7 @@ export interface NavItem {
   action: Policy
   /** 'main' = sidebar; 'user' = user menu. Both appear in the command palette. */
   placement: 'main' | 'user'
-  /** Pending backend capability; hidden until BUILT and live. */
+  /** Pending backend capability; hidden until BUILT. */
   capability?: Capability
   /**
    * A V2 switch from GET /tenants/me `capabilities`: the item shows only once the read says true
@@ -255,27 +254,20 @@ export function useRouteExists() {
   }, [router])
 }
 
-/** Nav items visible to the current user (route exists + role allows + capability live). */
+/** Nav items visible to the current user (route exists + role allows + capability built). */
 export function useNavItems(placement?: NavItem['placement']) {
   const can = useCan()
   const exists = useRouteExists()
-  const needsProbe = NAV_ITEMS.some((i) => i.capability && BUILT[i.capability])
-  const probe = useCapabilityProbe({ enabled: needsProbe })
-  const probed = probe.data
   const flags = useBrandProfile().data?.data.capabilities
   return useMemo(() => {
-    // Hidden only once the probe says the route is a stub (501). While it is pending, or when it
-    // failed (500, 429, offline), the item stays: the page shows its own error, the menu never
-    // shifts or loses Inbox for the session.
-    const live = (c: Capability) => BUILT[c] && probed?.find((p) => p.capability === c)?.result !== 'stub'
     return NAV_ITEMS.filter(
         (item) =>
           (!placement || item.placement === placement) &&
           (!item.devOnly || import.meta.env.DEV) &&
-          (!item.capability || live(item.capability)) &&
+          (!item.capability || BUILT[item.capability]) &&
           tenantFlagOn(item, flags) &&
           exists(item.to) &&
         can(item.action),
     )
-  }, [can, exists, placement, probed, flags])
+  }, [can, exists, placement, flags])
 }

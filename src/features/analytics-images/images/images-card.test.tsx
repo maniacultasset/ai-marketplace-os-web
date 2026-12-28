@@ -8,7 +8,7 @@ import { signInTo } from '@/test/two-brands'
 const uploadImage = vi.fn()
 vi.mock('./upload', async (orig) => ({ ...(await orig<typeof import('./upload')>()), uploadImage: (...a: unknown[]) => uploadImage(...a) }))
 let live = false
-vi.mock('@/hooks/use-capabilities', () => ({ useCapability: () => live, useCapabilityProbe: () => ({ isPending: false, data: [] }) }))
+vi.mock('@/hooks/use-capabilities', () => ({ useCapability: () => live }))
 // Reports stay loading unless a test answers a path: these look at grouping, the upload call and the fixes.
 const answers = new Map<string, () => Promise<unknown>>()
 const get = vi.fn((path: string, ..._rest: unknown[]) => answers.get(path)?.() ?? new Promise(() => {}))
@@ -30,7 +30,6 @@ const refuse = (status: number) => {
 const CANDIDATES = '/products/{product_id}/image-candidates'
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
-vi.mock('@/api/capabilities', async (orig) => ({ ...(await orig<typeof import('@/api/capabilities')>()), BUILT: new Proxy({}, { get: () => false }) }))
 
 const { ProductImagesCard } = await import('./images-card')
 

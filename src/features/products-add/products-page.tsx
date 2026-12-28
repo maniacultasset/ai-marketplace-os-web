@@ -115,7 +115,7 @@ export function ProductThumb({
   src?: string | null
   /** The product's name for the photo; empty when the row beside it already says it. */
   alt?: string
-  onError?: () => void
+  onError?: (address: string) => void
 }) {
   return (
     <span className="inline-flex shrink-0" style={{ width: size, height: size }} aria-hidden={alt ? undefined : true}>

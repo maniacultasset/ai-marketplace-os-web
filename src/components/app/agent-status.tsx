@@ -1,97 +1,25 @@
 /**
- * Sidebar "Agent" card (hi-fi p06): derived only from real data, the listings in progress right now
- * (GET /listings?status=generating|publishing|published, counted like Home's "In progress").
+ * Sidebar "Agent" card (hi-fi p06): the listings in progress right now, from the same
+ * GET /home/summary the Inbox badge and Home read (`listings.in_progress`: being written, being
+ * sent, or sent and waiting on the marketplace). No read of its own.
  */
-import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { api, unwrap } from '@/api/client'
 import { IconTile } from '@/components/la/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useHomeSummary } from '@/features/home-inbox/api'
 import { cn } from '@/lib/utils'
-import type { Schema } from '@/api/types'
-import { listingBucket, type ListingsSnapshot } from '@/features/home-inbox/model'
-import { useKeys } from '@/lib/query-keys'
 
-const LIMIT = 100
-/** Once a minute: the three reads share the brand's rate limit with every teammate's tab. */
-const REFRESH_MS = 60_000
-
-/**
- * Same definition as Home's "In progress" tile (listingBucket === 'working'): generating,
- * publishing, and published listings still waiting on the marketplace. The API cannot filter by
- * marketplace_state, so published rows are fetched and filtered here.
- */
-const WORKING_STATUSES = ['generating', 'publishing', 'published'] as const satisfies readonly Schema<'ListingStatus'>[]
-
-/** Count of "working" listings in the loaded pages. `more` when any page was cut short. */
-export function countWorking(pages: readonly ({ data: readonly Pick<Schema<'ListingOut'>, 'status' | 'marketplace_state'>[]; page: { has_more: boolean } } | undefined)[]) {
-  let count = 0
-  let more = false
-  for (const p of pages) {
-    if (!p) continue
-    count += p.data.filter((l) => listingBucket(l) === 'working').length
-    more ||= p.page.has_more
-  }
-  return { count, more }
+/** `failed` also when a re-read failed after a good one: an old count is never shown as current. */
+function useAgentWork() {
+  const summary = useHomeSummary()
+  return { pending: summary.isPending, failed: summary.isError, count: summary.data?.listings.in_progress ?? 0 }
 }
 
-/**
- * Which source the card reads: Home's snapshot only when it is newer than every agent-card read
- * (`agentAt` holds each read's dataUpdatedAt, 0 while it has no data). While the card's own reads
- * have not all answered, a snapshot from the last minute stands in rather than "Checking…".
- */
-function pickFresher(agentAt: readonly number[], snapshotAt: number, now: number): 'agent' | 'snapshot' {
-  if (!snapshotAt) return 'agent'
-  const ownComplete = agentAt.length > 0 && agentAt.every((t) => t > 0)
-  if (!ownComplete) return now - snapshotAt < 2 * REFRESH_MS ? 'snapshot' : 'agent'
-  return snapshotAt > Math.max(...agentAt) ? 'snapshot' : 'agent'
-}
-
-export function useAgentWork() {
-  const keys = useKeys()
-  const client = useQueryClient()
-  // Home already walks every listing: while that snapshot is fresh, the card reads it and makes
-  // no calls of its own.
-  const home = client.getQueryState<ListingsSnapshot>([...keys.listings.lists(), 'home-snapshot'])
-  // A clock that moves every 15 s, so freshness is read from state, not from Date.now in render.
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 15_000)
-    return () => clearInterval(t)
-  }, [])
-  const homeFresh = !!home?.data && now - home.dataUpdatedAt < REFRESH_MS
-  const results = useQueries({
-    queries: WORKING_STATUSES.map((status) => ({
-      enabled: !homeFresh,
-      queryKey: [...keys.listings.list({ status }), 'agent-card'] as const,
-      queryFn: () => unwrap(api.GET('/listings', { params: { query: { status, limit: LIMIT } } })),
-      refetchInterval: REFRESH_MS,
-      refetchIntervalInBackground: false,
-      meta: { toast: false },
-    })),
-  })
-  // Two sources count the same thing: these three reads, and Home's full listings walk when it is
-  // in the cache (read only, never fetched here). Use whichever read the API last, so moving between
-  // pages never changes the line without a real data change. A refetch in flight keeps its data, so
-  // the previous line stays until the new answer lands.
-  const state = client.getQueryState<ListingsSnapshot>([...keys.listings.lists(), 'home-snapshot'])
-  const source = pickFresher(
-    results.map((r) => (r.data ? r.dataUpdatedAt : 0)),
-    state?.data ? state.dataUpdatedAt : 0,
-    Date.now(),
-  )
-  if (source === 'snapshot' && state?.data) return { pending: false, failed: false, count: state.data.working, more: !state.data.complete }
-  const pending = results.some((r) => r.isPending)
-  const failed = results.some((r) => r.isError)
-  return { pending, failed, ...countWorking(results.map((r) => r.data)) }
-}
-
-export function agentLine(w: { pending: boolean; failed: boolean; count: number; more: boolean }): string {
+export function agentLine(w: { pending: boolean; failed: boolean; count: number }): string {
   if (w.pending) return 'Checking…'
   if (w.failed) return 'Status unavailable'
   if (w.count === 0) return 'Idle'
-  return `Working on ${w.count}${w.more ? '+' : ''} listing${w.count === 1 && !w.more ? '' : 's'}`
+  return `Working on ${w.count} listing${w.count === 1 ? '' : 's'}`
 }
 
 /** 6px brand dot shown while Kuinn is working; pulses only when motion is allowed. */

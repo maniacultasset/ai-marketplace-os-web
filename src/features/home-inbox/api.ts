@@ -113,6 +113,12 @@ export function summaryChangeClock() {
 
 const unchangedFor = summaryChangeClock()
 
+export const homeSummaryQuery = (keys: QueryKeys) =>
+  queryOptions({
+    queryKey: homeSummaryKey(keys),
+    queryFn: ({ signal }) => unwrap(api.GET('/home/summary', { signal })),
+  })
+
 /**
  * Home's one read (client feedback 11 Nov, item 6): exact counts, what needs the caller, the
  * agent's recent work and each marketplace's next step. Under `listings.lists()`, so every
@@ -124,8 +130,7 @@ const unchangedFor = summaryChangeClock()
 export function useHomeSummary() {
   const keys = useKeys()
   return useQuery({
-    queryKey: homeSummaryKey(keys),
-    queryFn: ({ signal }) => unwrap(api.GET('/home/summary', { signal })),
+    ...homeSummaryQuery(keys),
     refetchInterval: (q) => summaryRefreshMs(q.state.data, unchangedFor(q, q.state.data)),
     refetchIntervalInBackground: false,
   })

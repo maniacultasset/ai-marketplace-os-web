@@ -2,7 +2,7 @@
  * A product photo from a signed link: a calm, fixed-size placeholder that the photo fades into once
  * it has loaded, so nothing moves. A fresh link (the old one expired) loads behind the photo already
  * shown and swaps in only when ready. A link that fails keeps the placeholder and calls `onError`
- * once for it, so the caller can read a fresh link.
+ * once for it, so the caller can read a fresh link. The browser loads a photo once it is on or near the screen.
  */
 import { useState } from 'react'
 import { Icon } from '@/components/la/icons'
@@ -24,7 +24,8 @@ export function SavedPhoto({
   className?: string
   iconSize?: number
   fit?: 'cover' | 'contain'
-  onError?: () => void
+  /** Called with the link that failed. */
+  onError?: (src: string) => void
   testId?: string
 }) {
   const [shown, setShown] = useState<string | null>(null)
@@ -45,13 +46,15 @@ export function SavedPhoto({
       {want !== null && want !== failed ? (
         <img
           key={want}
+          // Before src: the browser reads it when src is set.
+          loading="lazy"
           src={want}
           alt={alt}
           decoding="async"
           onLoad={() => setShown(want)}
           onError={() => {
             setFailed(want)
-            onError?.()
+            onError?.(want)
           }}
           className={cn(img, fitClass, want === shown ? 'opacity-100' : 'opacity-0')}
         />

@@ -28,7 +28,7 @@ function store(key: string, value: ProbeOutcome[]) {
   }
 }
 
-/** Runtime capability probe: once per session per tenant, never refetched. */
+/** Runtime capability probe for the Diagnostics page only: once per session per tenant, never refetched. */
 export function useCapabilityProbe(opts: { enabled?: boolean } = {}) {
   const keys = useKeys()
   const queryKey = keys.capabilities()
@@ -49,8 +49,7 @@ export function useCapabilityProbe(opts: { enabled?: boolean } = {}) {
   })
 }
 
-/** True when a pending capability is both built into this app and live on the backend. */
-export function useCapability(capability: Capability) {
-  const probe = useCapabilityProbe({ enabled: BUILT[capability] })
-  return BUILT[capability] && probe.data?.find((p) => p.capability === capability)?.result === 'live'
+/** True when this build has the feature. No request: every one is served by the live backend. */
+export function useCapability(capability: Capability): boolean {
+  return BUILT[capability]
 }
