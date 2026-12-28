@@ -291,7 +291,11 @@ export function PickOrOtherField({
           <Input
             id={otherId}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              // It may have opened by itself (a value the new list lacks): typing keeps it open, also on a listed word.
+              setOther(true)
+              onChange(e.target.value)
+            }}
             onBlur={onBlur}
             placeholder={otherPlaceholder ?? 'Type it'}
             maxLength={2000 * 2}
