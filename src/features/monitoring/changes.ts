@@ -1,5 +1,6 @@
 /**
  * What an alert says changed, pure: each changed field before and now, in the words of the screen.
+ * With `sentWords`, the same for what was sent beside what the marketplace has.
  *
  * The server names the field and says what it knows of each side (`MonitoringChangeOut`, only in the
  * answer of one alert). This file claims nothing beyond that: a state it does not know is "Not
@@ -19,20 +20,21 @@ export const FOLD_ENTRIES = 10
 
 export interface Entry {
   text: string
-  mark: 'Removed' | 'Added' | null
+  mark: string | null
 }
 export interface SideView {
   /** The value; empty when `words` says why there is none to show. */
   entries: Entry[]
   /** Its first part; the same as `entries` when that is all. */
   short: Entry[]
-  words: 'Not known' | 'No value' | 'No longer there' | null
+  words: string | null
   /** The server sent only the first part of the value. */
   cut: boolean
-  readAt: string | null
+  at: string | null
 }
+type Kind = 'text' | 'list' | 'image'
 export interface ChangeView {
-  kind: 'text' | 'list' | 'image'
+  kind: Kind
   before: SideView
   after: SideView
   /** Said under the two values when they alone do not show the change. */
@@ -42,13 +44,62 @@ export interface ChangeView {
   foldNote: string | null
 }
 
+/** How the two sides are told. `first` is the left one: before, or what was sent. */
+export interface PairWords {
+  names: { first: string; second: string }
+  /** When a value was read, or sent. */
+  time: { first: (iso: string | null) => string; second: (iso: string | null) => string }
+  /** An entry of a list that the other side does not have. */
+  mark: { first: string; second: string }
+  /** A side with no value; `other`: the other side has one. */
+  none: { first: string; second: (other: boolean) => string }
+  unknown: { first: (kind: Kind) => string; second: string }
+  /** The difference, as the sentences call it. */
+  noun: 'change' | 'difference'
+  /** Two entries with the same key are the same one. */
+  key: (text: string) => string
+}
+
+export const CHANGE_WORDS: PairWords = {
+  names: { first: 'Before', second: 'Now' },
+  time: { first: (iso) => readTime(iso), second: (iso) => readTime(iso) },
+  mark: { first: 'Removed', second: 'Added' },
+  none: { first: 'No value', second: (other) => (other ? 'No longer there' : 'No value') },
+  unknown: { first: () => 'Not known', second: 'Not known' },
+  noun: 'change',
+  key: (t) => t,
+}
+
+/** Case, spaces, markup and the shape of a quote or a dash are no difference to the server. */
+const loose = (t: string) =>
+  t
+    .normalize('NFKC')
+    .replace(/<\/?[a-z][^<>]*>/gi, ' ')
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c-\u201e\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+/** What was sent beside what the marketplace has; `mp` is its name. Kuinn keeps no address of a photo it sent. */
+export const sentWords = (mp: string): PairWords => ({
+  names: { first: 'You sent', second: `On ${mp}` },
+  time: { first: (iso) => timeOf('Sent', iso) ?? 'Send time not known', second: (iso) => readTime(iso) },
+  mark: { first: `Not on ${mp}`, second: 'Not sent' },
+  none: { first: 'Not sent', second: () => 'Not there' },
+  unknown: { first: (kind) => (kind === 'image' ? 'A photo' : 'Kuinn cannot show this value'), second: 'Not known' },
+  noun: 'difference',
+  key: loose,
+})
+
 const textsOf = (v: Value) => (v.state === 'known' ? (v.texts ?? []).filter((t) => t.trim()) : [])
 
 /** The entries of `own` that `other` does not have, each as often as it is missing there. */
-function missingFrom(own: readonly string[], other: readonly string[]): boolean[] {
+function missingFrom(own: readonly string[], other: readonly string[], key: PairWords['key']): boolean[] {
   const left = new Map<string, number>()
-  for (const t of other) left.set(t, (left.get(t) ?? 0) + 1)
-  return own.map((t) => {
+  for (const t of other.map(key)) left.set(t, (left.get(t) ?? 0) + 1)
+  return own.map(key).map((t) => {
     const n = left.get(t) ?? 0
     if (n) left.set(t, n - 1)
     return !n
@@ -80,51 +131,60 @@ function shorten(entries: Entry[]): Entry[] {
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, i) => t === b[i])
 const plainSpaces = (texts: readonly string[]) => texts.map((t) => t.replace(/\s+/g, ' ').trim())
 
-function noteOf(before: Value, after: Value, was: string[], is: string[], kind: ChangeView['kind']): string | null {
+function noteOf(before: Value, after: Value, was: string[], is: string[], kind: Kind, { noun, key }: PairWords): string | null {
   const nothing = (v: Value, texts: string[]) => !texts.length && v.state !== 'none'
-  if (nothing(before, was) && nothing(after, is)) return 'Kuinn saw a change here but cannot show the values.'
+  if (nothing(before, was) && nothing(after, is)) return `Kuinn saw a ${noun} here but cannot show the values.`
   if (!was.length || !is.length) return null
-  if (before.cut || after.cut) return same(was, is) ? 'What you see here is the same. The rest is cut, so the change is not shown.' : null
+  if (before.cut || after.cut) return same(was, is) ? `What you see here is the same. The rest is cut, so the ${noun} is not shown.` : null
   if (same(was, is)) return 'These two look the same. Kuinn cannot show what is different.'
   if (same(plainSpaces(was), plainSpaces(is))) return 'Only spaces or line breaks are different.'
-  if (kind === 'list' && same([...was].sort(), [...is].sort())) return 'Only the order is different.'
+  if (kind === 'list' && same(was.map(key).sort(), is.map(key).sort())) return 'Only the order is different.'
   return null
 }
 
-export function changeView(c: MonitoringChange): ChangeView {
+export function changeView(c: Pick<MonitoringChange, 'kind' | 'before' | 'after'>, words: PairWords = CHANGE_WORDS): ChangeView {
   const kind = c.kind === 'list' || c.kind === 'image' ? c.kind : 'text'
   const was = textsOf(c.before)
   const is = textsOf(c.after)
   const whole = kind === 'list' && was.length > 0 && is.length > 0 && !c.before.cut && !c.after.cut
-  const side = (v: Value, own: string[], other: string[], word: 'Removed' | 'Added'): SideView => {
-    const missing = whole ? missingFrom(own, other) : []
-    const entries = own.map((text, i): Entry => ({ text, mark: missing[i] ? word : null }))
-    const gone = word === 'Added' && was.length > 0 ? 'No longer there' : 'No value'
+  const side = (v: Value, own: string[], other: string[], place: 'first' | 'second'): SideView => {
+    const missing = whole ? missingFrom(own, other, words.key) : []
+    const entries = own.map((text, i): Entry => ({ text, mark: missing[i] ? words.mark[place] : null }))
+    const none = place === 'first' ? words.none.first : words.none.second(other.length > 0)
+    const unknown = place === 'first' ? words.unknown.first(kind) : words.unknown.second
     return {
       entries,
       short: kind === 'image' ? entries : shorten(entries),
-      words: own.length ? null : v.state === 'none' ? gone : 'Not known',
+      words: own.length ? null : v.state === 'none' ? none : unknown,
       cut: own.length > 0 && v.cut === true,
-      readAt: v.read_at ?? null,
+      at: v.read_at ?? null,
     }
   }
-  const before = side(c.before, was, is, 'Removed')
-  const after = side(c.after, is, was, 'Added')
-  const note = noteOf(c.before, c.after, was, is, kind)
+  const before = side(c.before, was, is, 'first')
+  const after = side(c.after, is, was, 'second')
+  const note = noteOf(c.before, c.after, was, is, kind, words)
   const foldable = before.short !== before.entries || after.short !== after.entries
   const texts = (entries: Entry[]) => entries.map((e) => e.text)
   const hidden = foldable && !note && same(texts(before.short), texts(after.short))
-  return { kind, before, after, note, foldable, foldNote: hidden ? 'The first part is the same. Show more to see the change.' : null }
+  return { kind, before, after, note, foldable, foldNote: hidden ? `The first part is the same. Show more to see the ${words.noun}.` : null }
+}
+
+/** "today, 12:10", "23 Dec, 12:10", with the year once it is another one; null when not known. */
+export function dayTime(iso: string | null | undefined, now: Date = new Date()): string | null {
+  const at = clock(iso, now)
+  if (!iso || !at) return null
+  const year = new Date(iso).getFullYear()
+  if (!at.includes(',')) return `today, ${at}`
+  return year === now.getFullYear() ? at : at.replace(',', ` ${year},`)
+}
+
+const timeOf = (verb: string, iso: string | null | undefined, now?: Date) => {
+  const at = dayTime(iso, now)
+  return at && `${verb} ${at}`
 }
 
 /** When a value was read, never when it changed: Kuinn does not know that. */
-export function readTime(iso: string | null | undefined, now: Date = new Date()): string {
-  const at = clock(iso, now)
-  if (!iso || !at) return 'Read time not known'
-  const year = new Date(iso).getFullYear()
-  if (!at.includes(',')) return `Read today, ${at}`
-  return `Read ${year === now.getFullYear() ? at : at.replace(',', ` ${year},`)}`
-}
+export const readTime = (iso: string | null | undefined, now?: Date): string => timeOf('Read', iso, now) ?? 'Read time not known'
 
 /** An image from outside is loaded from an https address only; null for anything else. */
 export function safeImage(address: string): string | null {

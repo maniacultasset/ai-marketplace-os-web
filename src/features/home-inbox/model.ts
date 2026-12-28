@@ -604,7 +604,7 @@ const CODE_TITLE: Partial<Record<Issue['error_code'], string>> = {
 type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path' | 'kind'>>
 
 /** The field an issue names, in words; null when it is about the whole listing. */
-const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
+const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' && path !== 'sent_version' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
 
 const says = (text: string, field: string) => text.toLowerCase().includes(field.toLowerCase())
 

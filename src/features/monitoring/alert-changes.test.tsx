@@ -285,6 +285,34 @@ describe.each(PLACES)('the client’s list of changes, on the %s page', (place) 
   })
 })
 
+describe.each(PLACES)('an alert about what was sent, on the %s page', (place) => {
+  const about = { field_path: 'sent_version', message: 'Amazon still shows this listing differently from what you sent. Open the listing to see both side by side.' }
+
+  it('names the two sides as sent and on the marketplace, never as before and now', async () => {
+    const changes = [change('content.title', 'Title', 'text', ['Cotton kurta'], ['Kurta']), change('attributes.fabric_type', 'Fabric', 'text', ['Cotton'], [])]
+    open(place, alert({ ...about, changes }), about)
+    expect(await screen.findByRole('heading', { name: 'What is different' })).toBeTruthy()
+    expect(screen.queryByText('What changed')).toBeNull()
+    const title = await field('Title')
+    expect(title.names).toEqual([expect.stringMatching(/^You sent · Sent 21 Dec( 2026)?, 12:10$/), expect.stringMatching(/^On Amazon · Read 23 Dec( 2026)?, 12:12$/)])
+    expect([title.before.textContent, title.after.textContent]).toEqual(['Cotton kurta', 'Kurta'])
+    expect((await field('Fabric')).after.textContent).toBe('Not there')
+  })
+
+  it('a photo that is not there was still sent', async () => {
+    const c = change('images[0]', 'Main image', 'image', [], [])
+    open(place, alert({ ...about, changes: [{ ...c, before: { state: 'not_known', texts: [], cut: false, read_at: T1 } }] }), about)
+    const image = await field('Main image')
+    expect([image.before.textContent, image.after.textContent]).toEqual(['A photo', 'Not there'])
+  })
+
+  it('shows no made-up field name when the values are gone', async () => {
+    open(place, alert({ ...about, changes: null }), about)
+    expect((await card(place)).textContent).not.toMatch(/Sent version|sent_version/)
+    expect(within(await card(place)).queryByText('Field')).toBeNull()
+  })
+})
+
 describe('the name of the field when the values are gone', () => {
   it.each([
     ['asin', 'Product number (ASIN)'],
