@@ -198,7 +198,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {/* The way to the problem leads: marking an alert as seen fixes nothing. */}
-        <Button asChild>
+        <Button asChild className={aboutSent(a) ? 'max-sm:min-h-11!' : undefined}>
           {aboutSent(a) ? (
             <Link to="/listings/$listingId/live" params={{ listingId: a.listing_id }} hash={SENT_HASH}>
               See both side by side

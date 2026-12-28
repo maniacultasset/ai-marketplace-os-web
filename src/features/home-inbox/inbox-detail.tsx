@@ -842,7 +842,7 @@ function MonitoringLink({ issue }: { issue: Issue }) {
   if (!on) return null
   if (aboutSent(issue))
     return (
-      <Button asChild variant="ghost">
+      <Button asChild variant="ghost" className="max-sm:min-h-11!">
         <Link to="/listings/$listingId/live" params={{ listingId: issue.listing_id }} hash={SENT_HASH} data-testid="open-sent">
           See both side by side
         </Link>

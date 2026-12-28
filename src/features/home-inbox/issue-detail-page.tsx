@@ -193,7 +193,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
               </Button>
             ) : null}
             {bothSides ? (
-              <Button asChild>
+              <Button asChild className="max-sm:min-h-11!">
                 <Link to="/listings/$listingId/live" params={{ listingId }} hash={SENT_HASH}>
                   See both side by side
                 </Link>

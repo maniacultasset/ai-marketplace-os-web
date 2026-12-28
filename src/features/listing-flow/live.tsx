@@ -482,7 +482,7 @@ function ProblemLink({ listingId, issueId, notAsSent, stockSteps }: { listingId:
   const { absent } = useListingSent(listingId)
   if (notAsSent && !absent)
     return (
-      <Button variant="warn" onClick={goToSent}>
+      <Button variant="warn" className="max-sm:min-h-11!" onClick={goToSent}>
         See both side by side
       </Button>
     )
