@@ -16,7 +16,7 @@ import {
 import { at, attempt, resolution } from '@/test/resolution-fixtures'
 
 const ctx = { marketplace: 'amazon' }
-const headline = (over: Partial<Resolution>, c: { marketplace: string; marketplaceState?: string | null } = ctx) => resolutionHeadline(resolution(over), c)
+const headline = (over: Partial<Resolution>, c: { marketplace: string; marketplaceState?: string | null; needsYou?: boolean } = ctx) => resolutionHeadline(resolution(over), c)
 
 describe('resolutionHeadline: one calm line per state', () => {
   it('checking', () => {
@@ -55,19 +55,37 @@ describe('resolutionHeadline: one calm line per state', () => {
 
   it('fix_ready never asks for a teammate when the viewer may approve it (owner approval on)', () => {
     const h = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true })
-    expect(h.line).toBe('Kuinn changed the text. You can approve it, then it is sent again.')
+    expect(h.line).toBe('A new version is ready. You can approve it, then it is sent again.')
     const paused = resolutionHeadline(resolution({ state: 'fix_ready' }), { marketplace: 'amazon', ownApproval: true, publishingPaused: true })
-    expect(paused.line).toBe('Kuinn changed the text. You can approve it. Sending to Amazon is paused for now, so nothing is sent.')
+    expect(paused.line).toBe('A new version is ready. You can approve it. Sending to Amazon is paused for now, so nothing is sent.')
   })
 
   it('needs_you', () => {
     expect(headline({ state: 'needs_you' }).title).toBe('Needs you')
   })
 
-  it('needs_marketplace names the marketplace and the resume step', () => {
+  it('an edit is the next step: the server’s own sentence, not a question that is not there', () => {
+    const v = (over: object) => resolutionView(resolution(over as never), { marketplace: 'amazon' })
+    const text = 'This version was approved before, so it cannot be approved again.'
+    const e = v({ state: 'needs_you', next_step: { kind: 'edit_content', task_ids: [], text } })
+    expect(e.action).toEqual({ kind: 'edit_content' })
+    expect(e.headline).toMatchObject({ title: 'Needs an edit', line: text })
+    expect(v({ state: 'needs_you', next_step: { kind: 'edit_content', task_ids: [], text: '' } }).headline.line).toBe('Edit the text and save it as a new version.')
+  })
+
+  it('no step in Kuinn, but the server says why: its sentence is shown', () => {
+    const text = 'The marketplace accepted only a part of this listing.'
+    const v = resolutionView(resolution({ state: 'idle', next_step: { kind: 'none', task_ids: [], text } }), { marketplace: 'amazon' })
+    expect(v.headline).toMatchObject({ title: 'No fix is running', line: text })
+    // Live keeps its own line, and shows the sentence under it.
+    const live = resolutionView(resolution({ state: 'live', next_step: { kind: 'none', task_ids: [], text } }), { marketplace: 'amazon', marketplaceState: 'live' })
+    expect(live.headline.line).toBe('Amazon reports the listing live.')
+  })
+
+  it('needs_marketplace claims no approval: a weekly limit or a barcode proof is no approval', () => {
     const h = headline({ state: 'needs_marketplace' })
-    expect(h.title).toBe('Needs Amazon approval')
-    expect(h.line).toMatch(/then resume/)
+    expect(h.title).toBe('Needs a step outside Kuinn')
+    expect(h.line).toBe('This needs a step outside Kuinn first. The task says what to do.')
   })
 
   it('stopped after the three automatic tries', () => {
@@ -234,6 +252,12 @@ describe('QA 2026-11-09: truthful resolution copy', () => {
     const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive' })
     expect(h.title).toBe('On Amazon, but cannot be bought yet')
     expect(h.line).not.toContain('Waiting')
+  })
+  it('an inactive listing with an open problem is the seller’s to fix, not "done"', () => {
+    const h = headline({ state: 'live' }, { marketplace: 'amazon', marketplaceState: 'inactive', needsYou: true })
+    expect(h.title).toBe('Needs you')
+    expect(h.tone).toBe('attention')
+    expect(h.line).toBe('Amazon is not selling it because of an open problem. Open the problem to see what to do.')
   })
   it('a reviewer is not told the answer is theirs to give', () => {
     expect(resolutionHeadline(resolution({ state: 'needs_you' }), { marketplace: 'amazon', canAnswer: false }).line).toContain('operator or owner')

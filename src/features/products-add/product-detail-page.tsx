@@ -95,7 +95,7 @@ import { marketplaceLink } from '@/features/listings/external-link'
 import { recategorizeState } from '@/features/products/recategorize'
 import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
-import { isNotBuyable, NOT_BUYABLE_NEXT, needsYourInfo, needsYourInfoLabel, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
+import { isNotBuyable, isStoppedByProblem, needsYourInfo, needsYourInfoLabel, notBuyableNext, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
 import { WaitingLine } from '@/features/listing-flow/waiting-line'
 
 const TAB_LABEL: Record<DetailTab, string> = {
@@ -813,7 +813,8 @@ function MarketplaceCard({
     )
   const live = l.marketplace_state === 'live' || l.marketplace_state === 'partially_live'
   const notBuyable = isNotBuyable(l)
-  const link = live || notBuyable ? marketplaceLink(l) : null
+  const stopped = isStoppedByProblem(l)
+  const link = live || notBuyable || stopped ? marketplaceLink(l) : null
   const busy = isBusy(l.status)
   const runJob = busy ? recallJob(l.id) : null
   const Frame = chip.status === 'needs-you' || chip.status === 'blocked' ? AttentionCard : LaCard
@@ -889,7 +890,12 @@ function MarketplaceCard({
       ) : null}
       {notBuyable && !busy ? (
         <p className="mt-3 text-small text-pretty text-ink-2" data-testid={`not-buyable-${id}`}>
-          {id === 'amazon' ? NOT_BUYABLE_NEXT : `${m.name} has the product page but is not selling it yet.`}
+          {notBuyableNext(id)}
+        </p>
+      ) : null}
+      {stopped ? (
+        <p className="mt-3 text-small text-pretty text-ink-2" data-testid={`stopped-${id}`}>
+          {m.name} is not selling it because of an open problem. Open the problem to see what to do.
         </p>
       ) : null}
       {busy ? (

@@ -226,6 +226,7 @@ export function ResolutionActionLink({
         </Button>
       )
     case 'change':
+    case 'edit_content':
       return (
         <Button size={size} variant={look('secondary')} asChild data-testid={testId('resolution-change')}>
           <Link to="/listings/$listingId/review" params={{ listingId }}>
@@ -249,6 +250,14 @@ export function ResolutionActionLink({
           </Link>
         </Button>
       )
+    case 'recategorize':
+      return productId ? (
+        <Button size={size} variant={look('secondary')} asChild data-testid={testId('resolution-recategorize')}>
+          <Link to="/products/$productId" params={{ productId }}>
+            Change the category
+          </Link>
+        </Button>
+      ) : null
     case 'edit_identifier':
       return (
         <span className="flex flex-col items-start gap-2">

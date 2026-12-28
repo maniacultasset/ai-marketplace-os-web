@@ -18,6 +18,7 @@ import {
   issueLane,
   issueFixTrail,
   issueNextStep,
+  kuinnLane,
   issuePlainLabel,
   issueTrailLink,
   withAiRewrites,
@@ -137,6 +138,8 @@ describe('listingBucket', () => {
     // open blocking issues: not "to approve" (prod QA 9 Nov: Home said 1 to approve)
     expect(listingBucket({ status: 'validated', marketplace_state: 'not_submitted', display_state: 'needs_you' })).toBe('problem')
     expect(listingBucket({ status: 'validated', marketplace_state: 'not_submitted', display_state: 'ready_to_approve' })).toBe('approve')
+    // not sold because of an open problem (the server's Home counts it so too)
+    expect(listingBucket({ status: 'published', marketplace_state: 'inactive', display_state: 'needs_you' })).toBe('problem')
     expect(listingBucket({ status: 'published', marketplace_state: 'processing' })).toBe('working')
     expect(listingBucket({ status: 'published', marketplace_state: 'pending_review' })).toBe('working')
     expect(listingBucket({ status: 'published', marketplace_state: 'partially_live' })).toBe('partly')
@@ -282,7 +285,7 @@ describe('photo questions on Home (never blocking)', () => {
     // What Kuinn has is not the seller's to do, and a hidden listing is not optional.
     expect(rowHeadings(['blocks', 'kuinn', 'live', 'improves', 'done'])).toEqual([
       first,
-      'Kuinn is working on these: nothing to do yet',
+      'Kuinn is working on these',
       'Look at these next: a listing has a serious problem',
       optional,
       'Done just now',
@@ -298,10 +301,10 @@ describe('photo questions on Home (never blocking)', () => {
     expect(blockingComeFirst(['blocks', 'done'])).toBe(false)
   })
 
-  it('an error Kuinn or our team has comes after the ones the seller can act on', () => {
+  it('an error Kuinn is fixing comes after the ones a person must look at', () => {
     const issue = (n: number, over: Partial<Issue>) => ({ id: U(n), status: 'open', severity: 'error', source: 'amazon_adapter', marketplace: 'amazon', last_seen_at: `2026-10-0${n}T09:30:00Z`, ...over }) as Issue
     const rows = mergeInbox([], [issue(5, { severity: 'warning' }), issue(4, { source: 'monitor' }), issue(3, { lane: 'ai_field' }), issue(2, { lane: 'staff' }), issue(1, { lane: 'seller' })])
-    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'kuinn', 'kuinn', 'live', 'improves'])
+    expect(rows.map((r) => itemKind(r))).toEqual(['blocks', 'blocks', 'kuinn', 'live', 'improves'])
   })
 
   it('the Inbox lists photo questions after errors and before warnings', () => {
@@ -656,10 +659,10 @@ describe('SI11 lanes: who settles an issue', () => {
       ['auto_repair', 'Kuinn is fixing', 'working'],
       ['auto_content', 'Kuinn is fixing', 'working'],
       ['ai_field', 'Kuinn is rewriting', 'working'],
-      ['retry', 'Trying again', 'working'],
+      ['retry', 'Needs a look', 'needs-you'],
       ['seller', 'Needs you', 'needs-you'],
       ['marketplace', 'Marketplace', 'paused'],
-      ['staff', 'Kuinn team', 'working'],
+      ['staff', 'Needs a look', 'needs-you'],
     ]
     for (const [lane, label, status] of cases) expect(issueChip(open(lane)), lane).toEqual({ status, label })
   })
@@ -667,10 +670,16 @@ describe('SI11 lanes: who settles an issue', () => {
   it('the next step says who acts, in plain words', () => {
     expect(issueNextStep(open('ai_field'))).toBe('Kuinn is rewriting this field. A person approves the new text before it is sent.')
     expect(issueNextStep(open('seller'))).toMatch(/^Needs your answer/)
-    expect(issueNextStep(open('marketplace'))).toBe('Only Amazon can approve this. Follow the step in the task, then resume.')
-    expect(issueNextStep(open('staff'))).toBe('Our team is checking this. Nothing is needed from you yet.')
+    expect(issueNextStep(open('marketplace'))).toBe('This needs a step outside Kuinn first. The task says what to do.')
+    expect(issueNextStep(open('staff'))).toBe('Kuinn can’t fix this by itself. Read what Amazon said, correct the product or the listing if you can, or ask support.')
+    // A fault at Amazon: nothing sends it again, and the server refuses a plain second send.
+    expect(issueNextStep(open('retry'))).toBe('A fault at Amazon. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.')
+    expect(kuinnLane(open('retry'))).toBeNull()
+    expect(kuinnLane(open('auto_repair'))).toBeTruthy()
     // Only a value-format repair goes out again on its own; a text change waits for a teammate.
     expect(issueNextStep(open('auto_repair'))).toMatch(/only how this value is sent to Amazon/)
+    // A published listing is not sent again by itself.
+    expect(issueNextStep(open('auto_repair'))).toMatch(/already published, the change goes out with your next update/)
     expect(issueNextStep(open('auto_content'))).toMatch(/A person approves the change before it is sent/)
   })
 
@@ -701,7 +710,7 @@ describe('SI11 lanes: who settles an issue', () => {
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected')]))).toEqual({ status: 'ready', label: 'Fix ready, needs approval' })
       expect(issueNextStep(text, ctx([]))).toMatch(/A teammate who did not make the change approves it/)
       // Item 17: an owner who may approve it is never sent to a teammate.
-      expect(issueNextStep(text, { ...ctx([]), ownApproval: true })).toBe('Kuinn changed the text. You can approve it, then it is sent.')
+      expect(issueNextStep(text, { ...ctx([]), ownApproval: true })).toBe('A new version is ready. You can approve it, then it is sent.')
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected'), send('2026-11-07T09:20:00Z', 'pending')], true)).label).toBe('Resent, waiting for Amazon')
       expect(issueChip(text, ctx([send('2026-11-07T09:00:00Z', 'rejected'), send('2026-11-07T09:20:00Z', 'live')], true)).label).toBe('Fixed for you')
       // Never sent: approved is enough, no resend was needed.
@@ -732,22 +741,24 @@ describe('SI11 lanes: who settles an issue', () => {
     expect(issueChip({ status: 'auto_fixed', severity: 'error' }).label).toBe('Auto-fixed')
     expect(issueNextStep({ status: 'open', retry_class: 'user_action' })).toBe('Needs a person. Retrying alone will not fix it.')
     const unsellable = { retry_class: 'user_action', error_code: 'LISTING_NOT_BUYABLE' } as const
-    expect(issueNextStep({ ...unsellable, status: 'open' })).toBe('Check price, stock and listing issues in Seller Central.')
+    expect(issueNextStep({ ...unsellable, status: 'open' })).toBe('Check the stock in Seller Central first, then the price and listing issues.')
     expect(issueNextStep({ ...unsellable, status: 'resolved' })).toBe('Nothing. This is resolved.')
   })
 
-  it('an unknown future lane reads as our team, never as fixed', () => {
-    expect(issueChip({ status: 'open', severity: 'error', lane: 'brand_new' as Lane, marketplace: 'amazon' }).label).toBe('Kuinn team')
+  it('an unknown future lane needs a look, never reads as fixed', () => {
+    expect(issueChip({ status: 'open', severity: 'error', lane: 'brand_new' as Lane, marketplace: 'amazon' }).label).toBe('Needs a look')
   })
 
-  it('never claims Flipkart publishing: the marketplace lane names who approves', () => {
-    expect(issueNextStep(open('marketplace', 'flipkart'))).toBe('Only Flipkart can approve this. Follow the step in the task, then resume.')
+  it('never claims Flipkart publishing: the marketplace lane points to the task', () => {
+    expect(issueNextStep(open('marketplace', 'flipkart'))).toBe('This needs a step outside Kuinn first. The task says what to do.')
   })
 
   it('cause in plain words', () => {
     expect(issueCause({ cause: 'seller_fact', marketplace: 'amazon' })).toBe('A product fact')
     expect(issueCause({ cause: 'mapping', marketplace: 'amazon' })).toBe('How the value is sent to Amazon')
     expect(issueCause({ cause: null })).toBeNull()
+    // A fault at Amazon: which part of the listing played a role, if any, is not known.
+    expect(issueCause({ cause: 'mapping', marketplace: 'amazon', lane: 'retry' })).toBeNull()
   })
 })
 
@@ -810,6 +821,11 @@ describe('QA 2026-11-09: one problem, one item', () => {
     expect(showSuggestion({ suggestion: agent, status: 'open' })).toBe(false)
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'open' })).toBe(true)
     expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'resolved' })).toBe(false)
+    // Kuinn can't settle it: a stored text may still promise a check by the team.
+    expect(showSuggestion({ suggestion: 'Kuinn\'s team checks the original SKU.', status: 'open', lane: 'staff' })).toBe(false)
+    // The next step already says it, so the page says it once.
+    expect(showSuggestion({ suggestion: 'Send it again.', status: 'open', lane: 'retry' })).toBe(false)
+    expect(showSuggestion({ suggestion: 'Shorten the title.', status: 'open', lane: 'auto_content' })).toBe(true)
   })
 
   it('a barcode question is answered on the product', () => {

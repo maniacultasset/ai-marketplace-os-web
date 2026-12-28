@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { isApiError, isNotFound } from '@/api/errors'
 import type { ErrorCode, Schema } from '@/api/types'
+import { cantFixAlone } from '@/features/listing-flow/lanes'
 import type { IssuesFilters, IssueStatus, Marketplace, TaskStatus } from '@/lib/query-keys'
 import { withAcronyms, withoutApiText } from '@/lib/seller-text'
 
@@ -344,13 +345,15 @@ const SELLER_PORTAL: Record<Issue['marketplace'], string> = {
  * What the person does about an account task, in plain words. `publishingPaused`: Amazon publishing
  * is switched off (publishGate), so the listing is not sent again yet.
  */
-export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['marketplace'] | null, publishingPaused = false): string {
+export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['marketplace'] | null, publishingPaused = false, target?: string | null): string | null {
+  // A barcode proof or a weekly limit is no category approval: the task's own words say what to do.
+  if (kind === 'permission_decision' && target && !target.startsWith('account.category_approvals')) return null
   const mp = marketplace ? MARKETPLACE_LABEL[marketplace] : 'The marketplace'
   if (kind === 'permission_decision')
     return `${mp} needs an approval on your seller account for this category. Ask for it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. ${
       publishingPaused ? `Sending to ${mp} is paused for now, so the listing waits after that.` : 'Once it is approved, open the listing to send it again.'
     }`
-  return `Kuinn doesn’t know this ${marketplace ? `${mp} ` : ''}error yet, so it can’t fix it on its own. Read what ${marketplace ? mp : 'the marketplace'} said, change the product or the listing, then write the listing again.`
+  return `${cantFixAlone(marketplace)} After a change, write the listing again.`
 }
 
 /**

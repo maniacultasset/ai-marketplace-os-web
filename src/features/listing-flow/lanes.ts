@@ -4,7 +4,7 @@
  * detail and the "What Kuinn did" timeline.
  *
  * Four groups the seller sees:
- *   Fixed for you   Kuinn's own lanes (a value-format repair, a text fix, an AI rewrite, a retry);
+ *   Fixed for you   Kuinn's own lanes (a value-format repair, a text fix, an AI rewrite);
  *                   "Kuinn is fixing" while open. Once closed, "Fixed for you" only when Amazon
  *                   accepted the corrected version, or when the fix needed no resend (the listing
  *                   was never sent; a text fix also needs its approval). Otherwise a text fix reads
@@ -12,7 +12,9 @@
  *                   Amazon". Without the listing's attempts the chip says only "Kuinn changed this".
  *   Needs you       a fact only the seller knows, or a photo
  *   Marketplace     only the marketplace can approve it (brand or category approval)
- *   Kuinn team      our team checks it
+ *   Needs a look    Kuinn can't fix it by itself: a person reads it, or asks support. An open fault at
+ *                   the marketplace (`retry`) is here too: nothing sends it again. It says nothing
+ *                   about our team, because nothing here proves that someone was told.
  * Truthful: only a value-format repair is sent again without a new approval; a text change waits
  * for a teammate who did not make it. A missing lane (an older API) returns null, and the caller
  * keeps today's label.
@@ -75,7 +77,18 @@ export interface LaneView {
   next: string
 }
 
-/** A lane we do not know yet (a newer API) is read as our team's: never as "fixed". */
+/** The one sentence for a problem Kuinn can't settle: the same on the listing and in the Inbox. */
+export const cantFixAlone = (marketplace: string | null) =>
+  `Kuinn can’t fix this by itself. Read what ${marketplace ? mpName(marketplace) : 'the marketplace'} said, correct the product or the listing if you can, or ask support.`
+
+/** A fault at the marketplace. Kuinn does not send it again by itself. A plain second send is refused for some codes; a changed, approved version is always taken. */
+export const faultAt = (marketplace: string) =>
+  `A fault at ${mpName(marketplace)}. If it is still here after a few minutes, make a small change to the listing, approve it and send it, or ask support.`
+
+/** A step at the marketplace: an approval, a proof or a limit. Only the task knows which. */
+export const OUTSIDE_STEP = 'This needs a step outside Kuinn first. The task says what to do.'
+
+/** A lane we do not know yet (a newer API) needs a look: never reads as "fixed". */
 const known = (lane: string): lane is Lane => lane in LANE_GROUP
 
 export function laneView(
@@ -96,8 +109,8 @@ export function laneView(
           'ready',
           'Fix ready, needs approval',
           opts.ownApproval
-            ? 'Kuinn changed the text. You can approve it, then it is sent.'
-            : 'Kuinn changed the text. A teammate who did not make the change approves it, then it is sent.',
+            ? 'A new version is ready. You can approve it, then it is sent.'
+            : 'A new version is ready. A teammate who did not make the change approves it, then it is sent.',
         )
       case 'waiting':
         return v('working', `Resent, waiting for ${mp}`, `Kuinn sent the corrected listing to ${mp}. Waiting for ${mp} to accept it.`)
@@ -107,19 +120,19 @@ export function laneView(
   }
   switch (l) {
     case 'auto_repair':
-      return v('working', 'Kuinn is fixing', `Kuinn changes only how this value is sent to ${mp}, then sends it again. Your product facts stay the same.`)
+      return v('working', 'Kuinn is fixing', `Kuinn changes only how this value is sent to ${mp}. If the listing is already published, the change goes out with your next update. Your product facts stay the same.`)
     case 'auto_content':
       return v('working', 'Kuinn is fixing', 'Kuinn is fixing the text. A person approves the change before it is sent.')
     case 'ai_field':
       return v('working', 'Kuinn is rewriting', 'Kuinn is rewriting this field. A person approves the new text before it is sent.')
     case 'retry':
-      return v('working', 'Trying again', `A temporary problem at ${mp}. Kuinn sends the same listing again.`)
+      return { ...v('needs-you', 'Needs a look', faultAt(opts.marketplace)), group: 'staff' }
     case 'seller':
       return v('needs-you', 'Needs you', 'Needs your answer. Kuinn fixes the listing once you answer.')
     case 'marketplace':
-      return v('paused', 'Marketplace', `Only ${mp} can approve this. Follow the step in the task, then resume.`)
+      return v('paused', 'Marketplace', OUTSIDE_STEP)
     case 'staff':
-      return v('working', 'Kuinn team', 'Our team is checking this. Nothing is needed from you yet.')
+      return v('needs-you', 'Needs a look', cantFixAlone(opts.marketplace))
   }
 }
 

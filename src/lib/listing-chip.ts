@@ -65,13 +65,32 @@ const BY_STATUS: Record<Exclude<ListingStatus, 'published'>, ChipView> = {
   failed: { status: 'error', label: STATUS_WORD.failed },
 }
 
-/** SI9: on the marketplace (it has its ID) but not buyable yet. */
-export const isNotBuyable = (l: { status: ListingStatus; marketplace_state: MarketplaceState }) =>
-  l.status === 'published' && l.marketplace_state === 'inactive'
+type Published = { status: ListingStatus; marketplace_state: MarketplaceState } & DisplayFields
 
-/** The one next step for "Live but cannot be bought". */
-export const NOT_BUYABLE_NEXT =
-  'Amazon made the product page but is not selling it yet. This often clears within a day. If it does not, check price, stock and any listing issue in Seller Central, then check status here.'
+/** Published, and the marketplace does not sell it because of an open problem the seller must correct. */
+export const isStoppedByProblem = (l: Published) => l.status === 'published' && l.marketplace_state === 'inactive' && needsYourInfo(l)
+
+/** SI9: on the marketplace (it has its ID) but not buyable yet, with nothing for the seller to correct. */
+export const isNotBuyable = (l: Published) => l.status === 'published' && l.marketplace_state === 'inactive' && !needsYourInfo(l)
+
+const marketplaceName = (id: string) => MARKETPLACES.find((m) => m.id === id)?.name ?? 'the marketplace'
+
+/** The marketplace's own site, where the seller sets the stock. */
+export const sellerSite = (marketplace: string) => (marketplace === 'amazon' ? 'Seller Central' : marketplace === 'flipkart' ? 'Flipkart Seller Hub' : 'your seller account')
+
+/** Kuinn sends no stock or quantity to any marketplace (backend adapters, Amazon and Flipkart). */
+export const NO_STOCK_SENT = 'Kuinn does not send stock.'
+
+/** Beside a Send button, for listings the marketplace does not have yet; null when it has them all. */
+export function stockToAdd(rows: readonly { marketplace: string; external_id?: string | null; live_url?: string | null }[]): string | null {
+  const to = [...new Set(rows.filter((l) => !l.external_id && !l.live_url).map((l) => l.marketplace))]
+  if (!to.length) return null
+  return `${NO_STOCK_SENT} Once a new listing is on ${to.map(marketplaceName).join(' or ')}, add the quantity for each SKU in ${to.map(sellerSite).join(' or ')}.`
+}
+
+/** What to do for "Live but cannot be bought". The cause is not known: stock is only the first thing to check. */
+export const notBuyableNext = (marketplace: string) =>
+  `${marketplaceName(marketplace)} has the product page but is not selling it. ${NO_STOCK_SENT} First, add the quantity for each SKU in ${sellerSite(marketplace)} if it is missing. If it still cannot be bought, check the price and any listing problem there.`
 
 type DisplayFields = Partial<Pick<Schema<'ListingOut'>, 'display_state' | 'needs_you_count'>>
 
@@ -145,7 +164,7 @@ export const isApprovedPaused = (l: Pick<ChipInput, 'status' | 'marketplace'>, c
   !!ctx?.amazonPublishingPaused && l.marketplace === 'amazon' && l.status === 'approved'
 
 export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
-  if (l.status === 'published') {
+  if (l.status === 'published' && !isStoppedByProblem(l)) {
     const state = l.marketplace_state
     if (state === 'not_submitted' || state === 'processing') return { status: 'working', label: waitingFor(l.marketplace) }
     return BY_MARKETPLACE[state]
@@ -153,7 +172,7 @@ export function listingChip(l: ChipInput, ctx?: ChipContext): ChipView {
   if (needsYourInfo(l)) return { status: 'needs-you', label: needsYourInfoLabel(l) }
   if (onlyWaitsForFormat(l)) return { status: 'draft', label: STATUS_WORD.draft }
   if (isApprovedPaused(l, ctx)) return { status: 'paused', label: APPROVED_PAUSED_LABEL }
-  return BY_STATUS[l.status]
+  return BY_STATUS[l.status as Exclude<ListingStatus, 'published'>]
 }
 
 /** Listing statuses where Kuinn is actively working (drives the sidebar card). */

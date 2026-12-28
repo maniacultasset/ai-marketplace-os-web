@@ -24,7 +24,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useIssuesList, useTasksList } from '@/features/inbox/api'
 import { coveredLine, inboxCaption, inboxCounts, ISSUE_STATUS_LABEL, listsNewerThanSummary, MARKETPLACE_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, type Issue } from '@/features/inbox/model'
 import type { AnswerOutcome } from '@/features/photo-facts/answer-card'
-import { withAcronyms } from '@/lib/seller-text'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { useInboxGroups } from '@/features/inbox-groups/api'
@@ -34,6 +33,7 @@ import { useHomeSummary, useListingProductIds, useProductsById } from './api'
 import { InboxDetail } from './inbox-detail'
 import {
   blockingComeFirst,
+  taskQuestion,
   fieldBesideTitle,
   fmtCount,
   inboxStatuses,
@@ -371,7 +371,7 @@ function ItemCard({
   /** Answered (or found closed) on this screen. */
   answered?: AnswerOutcome['kind']
 }) {
-  const title = item.kind === 'task' ? withAcronyms(item.task.question) : issueTitle(item.issue)
+  const title = item.kind === 'task' ? taskQuestion(item.task) : issueTitle(item.issue)
   // What it holds back comes first, so the line's truncation never hides it. An answered question
   // or a closed issue holds nothing back: it says what became of it.
   const meta = (

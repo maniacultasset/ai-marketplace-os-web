@@ -75,7 +75,7 @@ export function listingBucket(l: Pick<Listing, 'status' | 'marketplace_state'> &
   if (ms === 'partially_live') return 'partly'
   if (ms === 'rejected') return 'problem'
   // Open blocking issues: nothing to approve yet. The issues themselves are counted (Inbox).
-  if (l.display_state === 'needs_you' && l.status !== 'published') return 'problem'
+  if (l.display_state === 'needs_you' && (l.status !== 'published' || ms === 'inactive')) return 'problem'
   if (onlyWaitsForFormat(l)) return 'idle'
   switch (l.status) {
     case 'generating':
@@ -298,15 +298,15 @@ export function itemStake(item: InboxItem, linked: readonly LinkedIssue[] = []):
   return isBlockingTask(item.task, linked) ? 'blocks' : 'improves'
 }
 
-/** An open issue's lane when Kuinn or our team has it, so nothing is asked of the seller yet; else null. */
+/** An open issue's lane when Kuinn is working on it, so nothing is asked of the seller yet; else null. */
 export function kuinnLane(i: Pick<Issue, 'status'> & LaneFields): LaneView | null {
   const lane = i.status === 'open' ? issueLane(i) : null
-  return lane && lane.group !== 'seller' && lane.group !== 'marketplace' ? lane : null
+  return lane?.group === 'kuinn' ? lane : null
 }
 
 /**
- * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn or our team
- * has. That one still holds a listing back, but it is not the seller's to do.
+ * What a row of the open list is to the seller: its stake, or `kuinn` for an error Kuinn is working
+ * on. That one still holds a listing back, but it is not the seller's to do.
  */
 export type RowKind = Stake | 'kuinn'
 
@@ -335,7 +335,7 @@ export function itemLead(item: InboxItem, linked: readonly LinkedIssue[] = []): 
 export function rowHeadings(rows: readonly (RowKind | 'done')[]): (string | null)[] {
   const text: Record<RowKind | 'done', string> = {
     blocks: 'Do these first: they block a listing',
-    kuinn: 'Kuinn is working on these: nothing to do yet',
+    kuinn: 'Kuinn is working on these',
     // "Next" needs something of the seller's before it.
     live: `Look at these ${rows.includes('blocks') ? 'next' : 'first'}: a listing has a serious problem`,
     improves: 'Optional: these improve a listing',
@@ -644,7 +644,9 @@ export function issueLane(i: Pick<Issue, 'status'> & LaneFields, ctx?: FixContex
 }
 
 /** "A product fact", "The listing text": why it failed, when the API says. */
-export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace'>>): string | null {
+export function issueCause(i: Partial<Pick<Issue, 'cause' | 'marketplace' | 'lane'>>): string | null {
+  // A fault at the marketplace: the API's cause names a part of the listing, and none is wrong.
+  if (i.lane === 'retry') return null
   return causeLabel(i.cause, i.marketplace ?? 'amazon')
 }
 
@@ -677,7 +679,7 @@ export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
  */
 export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code'>> & LaneFields, ctx?: FixContext | null): string {
   // Settled on the marketplace, whatever lane the row carries: nothing in Kuinn makes it buyable.
-  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check price, stock and listing issues in Seller Central.'
+  if (i.status === 'open' && i.error_code === 'LISTING_NOT_BUYABLE') return 'Check the stock in Seller Central first, then the price and listing issues.'
   const lane = issueLane(i, ctx)
   if (lane) return lane.next
   if (isAutoFix({ status: i.status, resolution: i.resolution })) return 'Nothing. Kuinn fixed this on its own.'
@@ -779,8 +781,8 @@ export function rawMarketplaceText(i: Pick<Issue, 'marketplace_code' | 'raw_mess
  * for the agent ("Set attributes.color from the product data ... flag the row rather than
  * guessing"): those name internal paths and stay hidden. Only while the issue is open.
  */
-export function showSuggestion(i: Pick<Issue, 'suggestion' | 'status'>): boolean {
-  return !!i.suggestion && i.status === 'open' && !isAgentText(i.suggestion)
+export function showSuggestion(i: Pick<Issue, 'suggestion' | 'status'> & LaneFields): boolean {
+  return !!i.suggestion && i.status === 'open' && !['staff', 'retry'].includes(issueLane(i)?.lane ?? '') && !isAgentText(i.suggestion)
 }
 
 
@@ -959,8 +961,17 @@ export const IMAGE_PROBLEMS: Readonly<Record<string, string>> = {
 const IMAGE_PROBLEM_DEFAULT = 'it does not meet the marketplace photo rules'
 const LEGACY_IMAGE_REASON = /^The current image failed these checks: (.+?)(?: \.\.\.)?\.?$/
 
+/**
+ * The task's title. An unknown refusal's stored words are for our staff ("only staff can act"), which
+ * is not what the page says next: the seller gets the page's own words, on old tasks too.
+ */
+export function taskQuestion(task: Pick<Task, 'kind' | 'question'>): string {
+  return task.kind === 'marketplace_error_review' ? 'A marketplace refused a listing, and Kuinn can’t fix it by itself' : withAcronyms(task.question)
+}
+
 /** A question's reason: MRP and the like in capitals, and an old image reason's raw check codes in plain words. */
 export function taskReason(task: Pick<Task, 'kind' | 'reason'>): string {
+  if (task.kind === 'marketplace_error_review') return 'Kuinn could not settle this by itself, so a person needs to look at it.'
   const reason = withAcronyms(task.reason ?? '')
   if (task.kind !== 'image_replacement') return reason
   const m = LEGACY_IMAGE_REASON.exec(reason.trim())

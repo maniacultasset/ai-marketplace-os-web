@@ -76,7 +76,7 @@ import { SavedPhoto } from '@/components/la/saved-photo'
 import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, waitingLine, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, stockToAdd, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { withAcronyms } from '@/lib/seller-text'
@@ -220,6 +220,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const [blockers, setBlockers] = useState<{ version: string | null | undefined; items: ErrorItem[] } | null>(null)
 
   const mp = mpName(listing.marketplace)
+  const stockLine = stockToAdd([listing])
   const refusedText = `${mp} would refuse this version. What to fix is listed on this page.`
   const product = checks.product.data
   // Client feedback 14: the sections the answered facts feed (the server's dependency map).
@@ -297,7 +298,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       ownApproval,
       approve: listingActions({ listing: saved, validation: saved.validation, can, canApprove: saved.can_approve, approveHint: saved.approve_hint, publishBuilt }).approve,
     })
-  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, canAnswer: can('product:import'), publishingPaused, ownApproval }) : null
+  const rview = resolution && hasResolution(resolution) ? resolutionView(resolution, { marketplace: listing.marketplace, marketplaceState: listing.marketplace_state, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), canEdit: can('listing:edit'), publishingPaused, ownApproval }) : null
   // "Approve all" approves the other marketplaces' fixes too: read them, and name them in the footer.
   const others = allTargets.filter((l) => l.id !== listing.id)
   const otherFixes = useFixCounts(others)
@@ -434,7 +435,10 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // A role that cannot approve learns why nothing here is for them (operators, admins).
   // Nobody can approve it yet: the footer's reason says so, and here it is said to those with no footer.
   const waiting = waitsForFormat(listing)
-  const waitingForReviewer = !waiting && !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
+  const mustEdit = resolution?.next_step?.kind === 'edit_content'
+  // No, with no reason named: this version was approved once, so no reviewer can approve it.
+  const approvedBefore = listing.can_approve === false && !listing.approve_hint
+  const waitingForReviewer = !waiting && !mustEdit && !approvedBefore && !can('listing:approve') && (listing.status === 'validated' || listing.status === 'needs_review')
   const approvalBanner = waiting ? (
     can('listing:approve') ? null : (
       <Banner tone="info" icon={CONCEPT_ICON.approval} className="mb-4" data-testid="waiting-for-format">
@@ -454,10 +458,15 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // Review offered Regenerate. A fact answered after this version was written shows it too.
   // An MRP or selling price added on the product leaves its question open until the listing is
   // generated again (the server closes it then), so it counts as answered here.
-  const answered =
-    questionAnswered ||
-    // An edit by hand uses no answer, so the text counts from the last version that is not one.
-    answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows))
+  // A skipped question leaves no answer to use: the server then asks for an edit, not for a paid
+  // rewrite, and after that edit it names no section an answer feeds.
+  // An edit by hand uses no answer, so the text counts from the last version that is not one.
+  const answerWaits = answeredAfter(appliedTasks.rows, listing.product_id, versions.isPending ? null : textWrittenAt(listing, versions.rows), listing.affected_sections)
+  const answered = !resolutionPending && !mustEdit && (questionAnswered || answerWaits)
+  // An answer is known when the server names what it feeds, when it is a size's own (named by none), or when a
+  // price asked for is on the product. Else the question may have been skipped, or closed by a value typed there.
+  const priceAdded = [...openTasks.rows, ...(allOpen.data?.rows ?? [])].some((q) => q.product_id === listing.product_id && priceGiven(q, product))
+  const answersKnown = listing.affected_sections?.length !== 0 || answerWaits || priceAdded
   const shownBlockers = blockers && blockers.version === listing.current_version_id && !waiting ? blockers.items : null
   // B15: the open question that keeps the listing blocked is the gate panel's blocking reason.
   const questions = blockingQuestions(listing, openTasks.data ? openTasks.rows : undefined).filter((q) => !priceGiven(q, product))
@@ -471,6 +480,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       case 'none':
         return null
       case 'change':
+      case 'edit_content':
         return actions.edit.show && actions.edit.enabled ? (
           <Button size="sm" variant={inline ? 'link' : 'secondary'} onClick={() => setEdit(true)} data-testid={inline ? 'approve-off-link' : 'resolution-edit'}>
             Edit the text
@@ -487,6 +497,17 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         )
       case 'answer':
         if (!can('product:import')) return null
+        break
+      case 'recategorize':
+        if (!canEditProduct) return null
+        // Its line names both halves, and this page has no other whole "Write again" for it.
+        if (!inline)
+          return (
+            <span className="flex flex-wrap gap-2">
+              <ResolutionActionLink action={action} listingId={listing.id} marketplace={listing.marketplace} productId={listing.product_id} />
+              <RegenerateButton listing={listing} state={actions.regenerate} variant="secondary" testId="resolution-regenerate" />
+            </span>
+          )
     }
     return (
       <ResolutionActionLink
@@ -560,7 +581,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         ) : null}
         {/* Mounted, not shown, while the questions are read again: a start made on it goes on. */}
         {(noneSeen || answered || affected.length > 0) && !busy ? (
-          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} />
+          <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} answers={answersKnown} />
         ) : null}
         {listing.status === 'approved' ? (
           <Banner
@@ -573,6 +594,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : actions.publish.show
                 ? `Only ${mp} gets this listing.`
                 : `An operator or owner sends it to ${mp}.`}
+            {stockLine && actions.publish.show ? (
+              <span className="mt-1 block" data-testid="stock-to-add">
+                {stockLine}
+              </span>
+            ) : null}
             {/* W3C-42: a calm label only; it never changes what the send button offers. */}
             <PublishNote category={listing.category} marketplace={listing.marketplace} className="mt-1" />
           </Banner>
@@ -753,7 +779,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
                 className="mb-0.5"
               />
               {/* No word on what approving does while nobody can approve. */}
-              {waiting ? null : publishingPaused ? (
+              {waiting || mustEdit ? null : publishingPaused ? (
                 <span data-testid="approve-bar-paused">
                   {resend.kind === 'teammate' ? <b className="text-ink">{TEAMMATE_TEXT}. </b> : null}
                   {AMAZON_PUBLISHING_PAUSED_TEXT}

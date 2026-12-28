@@ -57,7 +57,7 @@ import { useAllProducts } from '@/features/products-add/catalog'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
 import { healthBasis, isGradedHealth, type Product } from '@/features/products-add/catalog-model'
 import { useCursorList } from '@/hooks/use-cursor-list'
-import { listingChip, onlyWaitsForFormat, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, onlyWaitsForFormat, stockToAdd, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { useFixSelected, useFixSelectedShown } from './fix-api'
@@ -408,6 +408,7 @@ export function BulkReviewPage({
     void fix.run(rows)
   }
   const publishMarkets = [...new Set(publishE.eligible.map((r) => mpName(r.marketplace)))].join(' and ')
+  const stockLine = stockToAdd(publishE.eligible)
   const approvePrimary = filter !== 'approved'
   const toolbar = (
     <div className="flex flex-wrap items-center gap-3">
@@ -561,7 +562,7 @@ export function BulkReviewPage({
             <AlertDialogTitle>
               Send {publishE.eligible.length.toLocaleString('en-IN')} {publishE.eligible.length === 1 ? 'listing' : 'listings'} to {publishMarkets}?
             </AlertDialogTitle>
-            <AlertDialogDescription>A person approved each one. Kuinn sends them to the marketplace now, and each result is shown here.</AlertDialogDescription>
+            <AlertDialogDescription>A person approved each one. Kuinn sends them to the marketplace now, and each result is shown here.{stockLine ? ` ${stockLine}` : ''}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

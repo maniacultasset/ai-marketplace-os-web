@@ -4,7 +4,7 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { queryClient } from '@/lib/query-client'
@@ -388,4 +388,142 @@ describe('a price question goes straight to the field', () => {
     expect(screen.queryByTestId('gates-questions')).toBeNull()
     expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.')
   }, 20_000)
+})
+
+describe('the next step is an edit', () => {
+  const APPROVED_BEFORE = 'This version was approved before, so it cannot be approved again. Edit the text and save it as a new version.'
+  const approvedBefore = { ...ready, status: 'needs_review', can_approve: false, approve_hint: null }
+  const step = (text: string) => () => ({
+    'GET /listings/l1/resolution': () => json(200, resolution({ state: 'needs_you', attempts: [attempt({ outcome: 'rejected' })], next_step: { kind: 'edit_content', task_ids: [], text } })),
+  })
+
+  it('after a skipped question: no "Your answers are saved", no paid rewrite, and a button to edit', async () => {
+    const text = 'The question was skipped, so nothing changed. Edit the listing to go on. If the detail is still missing, the question comes back.'
+    open({ routes: step(text) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain(text)
+    expect(card.textContent).not.toContain('Kuinn needs an answer')
+    expect(within(card).getByTestId('resolution-edit').textContent).toBe('Edit the text')
+    expect(screen.queryByTestId('answered-regenerate')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Write again' })).toBeNull()
+    expect(screen.getByTestId('approve-off-link').textContent).toBe('Edit the text')
+  })
+
+  it('a version approved before: says so beside Approve, and never that a teammate approves it', async () => {
+    const text = APPROVED_BEFORE
+    open({ listing: { ...ready, status: 'needs_review', can_approve: false, approve_hint: null }, routes: step(text) })
+    expect((await screen.findByTestId('resolution', {}, wait)).textContent).toContain(text)
+    const off = screen.getByTestId('approve-off')
+    expect(off.textContent).toContain('This version was approved before. Edit the text to make a new one.')
+    expect(document.body.textContent).not.toContain('You made this version')
+    expect(document.body.textContent).not.toContain('Approving sends this version')
+    fireEvent.click(within(off).getByTestId('approve-off-link'))
+    expect(await screen.findByRole('textbox', { name: /title/i }, wait)).toBeTruthy()
+  })
+
+  it('a version approved before: an operator is not told to wait for a reviewer, who cannot approve it', async () => {
+    open({ role: 'operator', listing: approvedBefore, routes: step(APPROVED_BEFORE) })
+    expect((await screen.findByTestId('resolution', {}, wait)).textContent).toContain(APPROVED_BEFORE)
+    expect(screen.queryByTestId('waiting-for-reviewer')).toBeNull()
+  })
+
+  it('a version approved before, with no card to say so (Flipkart): no wait for a reviewer either', async () => {
+    open({ role: 'operator', listing: { ...approvedBefore, marketplace: 'flipkart' } })
+    await waitFor(() => expect(screen.getByTestId('review-product').textContent).toContain('KS-1'), wait)
+    expect(screen.queryByTestId('waiting-for-reviewer')).toBeNull()
+  })
+
+  it('tells a reviewer, who may not edit, who can', async () => {
+    open({ role: 'reviewer', listing: approvedBefore, routes: step(APPROVED_BEFORE) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain('Ask an operator or owner to edit the text')
+    expect(card.textContent).not.toContain('Edit the text and save it')
+    expect(screen.getByTestId('approve-off').textContent).toContain('This version was approved before. Ask an operator or owner to edit the text.')
+  })
+
+  it('after the edit a skipped question asked for: still no "Your answers are saved"', async () => {
+    const skipped = question('q1', { status: 'applied', answered_at: '2026-12-09T09:05:00Z' })
+    const versions = [
+      { id: 'v2', version: 2, origin: 'edit', written_by: 'person', created_at: '2026-12-09T09:10:00Z' },
+      { id: 'v1', version: 1, origin: 'generation', written_by: 'kuinn', created_at: AT },
+    ]
+    const routes = (named: unknown) => () => ({
+      'GET /tasks': (c: { query: string }) => json(200, page(c.query.includes('status=open') ? [] : [skipped])),
+      'GET /listings/l1': () => json(200, { ...saved, affected_sections: named }, { ETag: 'W/"1"' }),
+    })
+    const saved = { ...ready, id: 'l1', product_id: 'p1', marketplace: 'amazon', marketplace_state: 'not_submitted', current_version_id: 'v2', approved_version_id: null, category: 'kurtas', created_at: AT, updated_at: AT, status_changed_at: AT, validation: { passed: true, listing_version_id: 'v2', blocking_count: 0, warning_count: 0, stages: [] }, content: { version: 2, category: 'kurtas', images: [], claims: [], attributes: {}, keywords: { search_terms: [], backend_keywords: [] }, content: { title: 'Cotton kurta set', bullets: ['Soft cotton'], description: 'A kurta set.' } } }
+    open({ versions, routes: routes([]) as never })
+    await screen.findByRole('button', { name: /^Approve/ }, wait)
+    await new Promise((r) => setTimeout(r, 300))
+    expect(screen.queryByTestId('answered-regenerate')).toBeNull()
+    cleanup()
+    queryClient.clear()
+    // A real answer: the server names what it feeds.
+    open({ versions, routes: routes(['title']) as never })
+    expect(await screen.findByTestId('answered-regenerate', {}, wait)).toBeTruthy()
+  })
+})
+
+describe('a step that is not a question', () => {
+  const at = (kind: string, text: string) => () => ({
+    'GET /listings/l1/resolution': () => json(200, resolution({ state: 'needs_you', attempts: [attempt({ outcome: 'rejected' })], next_step: { kind, task_ids: [], text } as never })),
+  })
+
+  it.each([
+    ['regenerate', 'Your answers are saved. Generate the listing again to use them.', 'No question is open. Write the listing again to go on.'],
+    ['edit_identifier', 'Check the barcode on the product.', 'Check the barcode on the product.'],
+    ['recategorize', 'Choose the matching category, then regenerate the listing.', 'Choose the matching category'],
+  ])('%s never asks for an answer', async (kind, text, said) => {
+    open({ routes: at(kind, text) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain(said)
+    expect(card.textContent).not.toContain('needs an answer')
+    expect(card.textContent).not.toContain('Answer the question')
+  })
+
+  it.each(['operator', 'owner'] as const)('refused for its category, the %s gets both halves of the step: change it, then write again', async (role) => {
+    open({ role, routes: at('recategorize', 'Choose the matching category, then regenerate the listing.') })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect((await within(card).findByTestId('resolution-recategorize', {}, wait)).getAttribute('href')).toBe('/products/p1')
+    expect(within(card).getByTestId('resolution-regenerate').textContent).toBe('Write again')
+  })
+
+  it.each([
+    ['edit_identifier', 'Check the barcode on the product.'],
+    ['recategorize', 'Choose the matching category, then regenerate the listing.'],
+  ])('%s: a reviewer, who may not change the product, is told who can', async (kind, text) => {
+    open({ role: 'reviewer', routes: at(kind, text) })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain('Ask an operator or owner to change the product.')
+    expect(card.textContent).not.toContain(text)
+    expect(within(card).queryByRole('link', { name: /category|barcode/i })).toBeNull()
+  })
+
+  it('regenerate: a reviewer may write it again, and is not sent to someone else', async () => {
+    open({ role: 'reviewer', routes: at('regenerate', 'Your answers are saved. Generate the listing again to use them.') })
+    const card = await screen.findByTestId('resolution', {}, wait)
+    expect(card.textContent).toContain('No question is open. Write the listing again to go on.')
+    expect(card.textContent).not.toContain('Ask an operator')
+  })
+})
+
+describe('the only question was skipped, and the server asks for a new version', () => {
+  it('an answer about one size, for which the server names no section, still reads as saved', async () => {
+    const size = question('q1', { status: 'applied', answered_at: '2026-12-09T09:05:00Z', target_path: 'variants[KS-1-M].facts.size' })
+    open({
+      listing: { status: 'blocked', status_reason: 'human_task_open', affected_sections: [] },
+      versions: [{ id: 'v1', version: 1, origin: 'generation', written_by: 'kuinn', created_at: AT }],
+      routes: () => ({ 'GET /tasks': (c) => json(200, page(c.query.includes('status=applied') ? [size] : [])) }),
+    })
+    await waitFor(() => expect(screen.getByTestId('answered-regenerate').textContent).toContain('Your answers are saved.'), wait)
+    expect(screen.getByTestId('answered-regenerate').textContent).not.toContain('skipped')
+  })
+
+  it('says no answer is saved, that the question comes back, and what to do instead', async () => {
+    open({ listing: { status: 'blocked', status_reason: 'human_task_open', affected_sections: [] }, tasks: [] })
+    const banner = await screen.findByTestId('answered-regenerate', {}, wait)
+    expect(banner.textContent).toContain('No question is open.')
+    expect(banner.textContent).toContain('A question you skipped comes back. You can edit the text instead.')
+    expect(banner.textContent).not.toContain('Your answers are saved')
+  })
 })
