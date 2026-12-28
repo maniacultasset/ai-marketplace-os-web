@@ -89,7 +89,7 @@ export function outcomeOf(a: SentAnswer, asked: { rows: SentRow[] } | null, mp: 
   if (!asked || a.state !== 'compared' || (a.resend && a.resend.state !== 'none') || !a.sent_at) return null
   const sentAt = Date.parse(a.sent_at)
   if (asked.rows.some((r) => !r.readAt || !(Date.parse(r.readAt) > sentAt))) return null
-  const wrong = asked.rows.filter((r) => r.field.result === 'different' || r.field.result === 'missing_on_amazon')
+  const wrong = asked.rows.filter(({ field: f }) => !f.kept_at && (f.result === 'different' || f.result === 'missing_on_amazon'))
   if (wrong.length) return { kind: 'still', line: `Your version went out again, but ${mp} still shows something else for ${labels(wrong)}.` }
   if (asked.rows.some((r) => r.field.result !== 'same')) return null
   const seen = asked.rows.map((r) => r.readAt!).sort((x, y) => Date.parse(y) - Date.parse(x))[0]

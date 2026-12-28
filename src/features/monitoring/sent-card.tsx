@@ -165,7 +165,7 @@ function Comparison({ answer, listingId, mp, gone, retry, busy }: { answer: Sent
           Try again
         </Button>
       ) : null}
-      <SentActions answer={answer} listingId={listingId} mp={mp} open={v.kind === 'differ' || v.kind === 'kept'} className="mt-4" />
+      <SentActions answer={answer} listingId={listingId} mp={mp} open={v.kind === 'differ' || v.kind === 'kept'} gone={gone} className="mt-4" />
       {compared ? (
         <div className="mt-4 flex flex-col gap-3 empty:hidden">
           {v.kind === 'differ' ? <Part part={v.differ} several={v.several} words={words} chips /> : null}

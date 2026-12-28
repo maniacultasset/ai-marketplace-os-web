@@ -55,8 +55,10 @@ interface Setup {
   routes?: Record<string, Handler | Handler[]>
   /** The fields a request to send again named; it made version V2. */
   asked?: string
+  /** The marketplace did not show the listing at the last look. */
+  gone?: boolean
 }
-function setup({ sent = one, role = 'owner', routes = {}, asked }: Setup = {}) {
+function setup({ sent = one, role = 'owner', routes = {}, asked, gone }: Setup = {}) {
   const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const page = (data: unknown[]) => json(200, { data, page: { has_more: false, limit: 50, next_cursor: null } })
@@ -70,7 +72,7 @@ function setup({ sent = one, role = 'owner', routes = {}, asked }: Setup = {}) {
   })
   render(
     <QueryClientProvider client={queryClient}>
-      <SentCard listingId="l1" marketplace="amazon" />
+      <SentCard listingId="l1" marketplace="amazon" gone={gone} />
     </QueryClientProvider>,
   )
   const posts = () => api.fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.method === 'POST')
@@ -125,6 +127,23 @@ describe('who may answer', () => {
     expect(button(SEND_IT)).toBeNull()
     expect(button(KEEP_IT)).toBeTruthy()
     expect(card().textContent).toContain('Your earlier version cannot go out again while a change waits. Send or edit the change first.')
+  })
+})
+
+describe('a difference nobody can answer here', () => {
+  it('only the price is different: says where it is changed', async () => {
+    setup({ sent: answer([item('A', price, same('Title'))]) })
+    await settled()
+    expect(button(SEND_IT)).toBeNull()
+    expect(button(KEEP_IT)).toBeNull()
+    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Price. Edit the listing for it. A price is changed on the product.')
+  })
+
+  it('is told in the dialog, not twice, when another field can be sent', async () => {
+    setup({ sent: answer([item('A', price, row('Description', 1))]) })
+    await settled()
+    expect(button(SEND_IT)).toBeTruthy()
+    expect(screen.queryByTestId('sent-alone')).toBeNull()
   })
 })
 
@@ -365,6 +384,19 @@ describe('fixed', () => {
     expect((await screen.findByTestId('sent-outcome')).textContent).toBe('Your version went out again, but Amazon still shows something else for Description.')
     expect(card().textContent).not.toContain('Fixed')
     expect(button(SEND_IT)).toBeTruthy()
+  })
+
+  it('is not told beside "not found": the older read is not what Amazon shows now', async () => {
+    setup({ sent: after(same('Description')), asked: 'content.description of A', gone: true })
+    await settled()
+    expect(card().textContent).toContain('Kuinn did not find this listing')
+    expect(card().textContent).not.toContain('Fixed')
+  })
+
+  it('a field the seller kept after the send is not told as still wrong', async () => {
+    setup({ sent: after(row('Description', 5, { kept_at: READ })), asked: 'content.description of A' })
+    await settled()
+    expect(screen.queryByTestId('sent-outcome')).toBeNull()
   })
 
   it('is not told while Kuinn has not read the listing since, nor for a listing nobody sent again', async () => {

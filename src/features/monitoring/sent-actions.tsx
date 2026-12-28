@@ -267,8 +267,8 @@ function StatusLine({ glyph, tone, children, testId }: { glyph: ChipStatus; tone
 
 const labelsOf = (rows: readonly SentRow[]) => [...new Set(rows.map((r) => r.field.label))].join(', ')
 
-/** `open`: the comparison is of now and has a difference. `lead`: its first button leads the place it is in. `both`: with a way to the comparison. Nothing shows when there is nothing to say. */
-export function SentActions({ answer, listingId, mp, open, lead = true, both = false, className }: { answer: SentAnswer; listingId: string; mp: string; open: boolean; lead?: boolean; both?: boolean; className?: string }) {
+/** `gone`: the marketplace did not show the listing at the last look, so nothing is told as fixed. `open`: the comparison is of now and has a difference. `lead`: its first button leads the place it is in. `both`: with a way to the comparison. Nothing shows when there is nothing to say. */
+export function SentActions({ answer, listingId, mp, open, gone = false, lead = true, both = false, className }: { answer: SentAnswer; listingId: string; mp: string; open: boolean; gone?: boolean; lead?: boolean; both?: boolean; className?: string }) {
   const can = useCan()
   const compared = answer.state === 'compared'
   const history = useListingHistory(listingId, compared)
@@ -296,12 +296,14 @@ export function SentActions({ answer, listingId, mp, open, lead = true, both = f
   const toSolve = send.some((c) => !c.kept) || keep.length > 0
   const held = answer.unsent_edits === true
   const way = wayOf(state, may, waits ? labelsOf(waits) : '')
-  const outcome = outcomeOf(answer, asked, mp)
+  const outcome = gone ? null : outcomeOf(answer, asked, mp)
+  // The dialog says it when something else can be sent.
+  const alone = open && !onWay && !send.length ? notSendable(answer) : ''
   const who = whoCanLine({ send: send.length > 0 && !held, keep: keep.length > 0 }, may, mp)
   const sendNow = send.length > 0 && may.send && !held
   const keepNow = keep.length > 0 && may.keep
   const editNow = may.edit && !onWay && toSolve
-  if (!way && !outcome && !note && !send.length && !keep.length) return null
+  if (!way && !outcome && !note && !send.length && !keep.length && !alone) return null
   return (
     <div ref={place} tabIndex={-1} className={cn('flex flex-col gap-3 rounded-sm outline-none', className)} data-testid="sent-answers">
       {outcome ? (
@@ -320,6 +322,11 @@ export function SentActions({ answer, listingId, mp, open, lead = true, both = f
       {note ? (
         <p role="status" className="text-small text-ink-2">
           {note}
+        </p>
+      ) : null}
+      {alone ? (
+        <p className="text-small wrap-anywhere text-ink-2" data-testid="sent-alone">
+          Kuinn cannot send this alone: {alone}. Edit the listing for it. A price is changed on the product.
         </p>
       ) : null}
       {held && send.length ? <p className="text-small text-ink-2">Your earlier version cannot go out again while a change waits. Send or edit the change first.</p> : null}
