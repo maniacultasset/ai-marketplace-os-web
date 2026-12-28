@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { IMAGE_CONTENT_TYPES } from './report'
 
 /** A long colour name wraps in its button; on touch each button is 44px high. */
-const ANSWER = 'h-auto min-h-9 max-w-full py-1.5 whitespace-normal max-sm:min-h-11 pointer-coarse:min-h-11'
+const ANSWER = 'h-auto min-h-9 max-w-full py-1.5 whitespace-normal max-sm:min-h-11! pointer-coarse:min-h-11!'
 
 export function PhotoClashCard({
   clash,

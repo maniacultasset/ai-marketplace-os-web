@@ -110,7 +110,7 @@ interface GuidedFormProps {
   /** The screen in the address; any text. Without `onStep` the form keeps its own. */
   step?: string
   /** Null: no screen named, so the first one opens. */
-  onStep?: (step: StepId | null, how: { replace: boolean }) => void
+  onStep?: (step: StepId | null, how: { replace: boolean; resetScroll?: boolean }) => void
 }
 
 /** Each brand has its own form: a brand switch never carries one brand's answers or photos into another's draft. */
@@ -705,7 +705,8 @@ function GuidedFields({
     if (step === doubtStep) return focusOn(what)
     if (step === 'check') setChange({ step: doubtStep, group: null })
     arriveOn.current = what
-    onStep(doubtStep, { replace: false })
+    // The question is brought into view there, so the page does not go to its top after it.
+    onStep(doubtStep, { replace: false, resetScroll: false })
   }
 
   /* ----------------------------------------------------------------------------- Moving */
@@ -821,7 +822,12 @@ function GuidedFields({
     const what = pendingFocus.current
     pendingFocus.current = null
     if (what === 'wrong' && focusFirstInvalid(cardRef.current)) return
-    if (what === 'question' && questionRef.current) return questionRef.current.focus()
+    if (what === 'question' && questionRef.current) {
+      questionRef.current.focus()
+      // Focus alone does not move a card that is half in view: its answers would stay under the bar.
+      questionRef.current.scrollIntoView({ block: 'nearest' })
+      return
+    }
     const box = what === 'type' ? '#g-category' : what === 'color' ? ':is(#g-attr-color-other, #g-attr-color)' : null
     const at = box ? cardRef.current?.querySelector<HTMLElement>(box) : null
     if (at) return at.focus()
@@ -1139,7 +1145,7 @@ function GuidedFields({
               {doubt && step !== 'check' && step !== doubtStep ? (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-tile border border-attention-line bg-attention-bg px-3 py-2" data-testid="photo-clash-line">
                   <p className="min-w-0 text-small [overflow-wrap:anywhere] text-ink">{clashWords(doubt).title}</p>
-                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11 pointer-coarse:min-h-11" disabled={isPending} onClick={() => goToDoubt('question')} data-testid="photo-clash-open">
+                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11! pointer-coarse:min-h-11!" disabled={isPending} onClick={() => goToDoubt('question')} data-testid="photo-clash-open">
                     Answer
                   </Button>
                 </div>

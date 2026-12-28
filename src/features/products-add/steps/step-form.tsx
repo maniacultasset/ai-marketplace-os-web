@@ -92,7 +92,7 @@ export function AttrInputs({ f, keys, children }: { f: StepForm; keys: readonly 
       {fields.map((x) => (
         <div key={x.key} className={cn('min-w-0', (x.key === 'style' || (x.key === 'color' && f.clash?.at === 'color')) && '@sm:col-span-2')}>
           <AttrInput f={f} field={x} />
-          {x.key === 'color' && f.clash?.at === 'color' ? f.clash.card : null}
+          {x.key === 'color' && f.clash?.at === 'color' ? <div className="mt-3">{f.clash.card}</div> : null}
         </div>
       ))}
     </div>

@@ -53,8 +53,12 @@ let answer: (body: Body) => object | null
 let made: Body | null = null
 const bodies = (path: string) => post.mock.calls.filter(([p]) => p === path).map(([, i]) => i.body!)
 
+/** As newer browsers do: it answers with a promise, which must not end up as the clean-up of an effect. */
+const intoView = vi.fn(() => Promise.resolve())
 beforeEach(() => {
   localStorage.clear()
+  intoView.mockClear()
+  Element.prototype.scrollIntoView = intoView as unknown as Element['scrollIntoView']
   signInAs('t1')
   asked = []
   made = null
@@ -192,7 +196,8 @@ describe('a clash', () => {
     expect(at()).toBe('what')
     const card = await screen.findByTestId('photo-clash')
     await waitFor(() => expect(document.activeElement).toBe(card))
-    expect(card.parentElement!.querySelector('#g-attr-color')).toBeTruthy()
+    expect(intoView.mock.contexts).toEqual([card])
+    expect(card.closest('.min-w-0')!.querySelector('#g-attr-color')).toBeTruthy()
     expect(within(card).getByTestId('photo-clash-title').textContent).toBe('Your photo looks blue. You wrote Magenta.')
     await userEvent.click(within(card).getByRole('button', { name: 'Change colour to Blue' }))
     expect(screen.queryByTestId('photo-clash')).toBeNull()

@@ -39,7 +39,7 @@ function Guided() {
       onListOn={(next) => void navigate({ search: (s) => ({ ...s, on: serializeListOn(next) }), replace: true, resetScroll: false })}
       photosFirst={start === 'photos'}
       step={step}
-      onStep={(next, { replace }) => void navigate({ search: (s) => ({ ...s, step: next ?? undefined }), replace })}
+      onStep={(next, { replace, resetScroll }) => void navigate({ search: (s) => ({ ...s, step: next ?? undefined }), replace, resetScroll })}
     />
   )
 }
