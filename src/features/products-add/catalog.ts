@@ -190,7 +190,7 @@ export function useCatalog() {
   // Amazon publishing switched off: an approved Amazon listing reads "publishing paused", not "ready to list".
   const { amazonPublishingPaused } = useChipContext()
   const rows = useMemo(
-    () => (products.data ? buildCatalog(products.data.rows, listings.data?.rows ?? [], issues.data?.rows ?? [], { amazonPublishingPaused }) : []),
+    () => (products.data ? buildCatalog(products.data.rows, listings.data?.rows ?? [], issues.data?.rows ?? null, { amazonPublishingPaused }) : []),
     [products.data, listings.data, issues.data, amazonPublishingPaused],
   )
   const variantCount = useMemo(
@@ -204,11 +204,12 @@ export function useCatalog() {
     issues,
     variantCount,
     /**
-     * True until all three lists have answered (or failed), so the rows, their chips and their
-     * issue counts paint once together. A failed list is not pending: its cells show "?" and the
-     * page shows the banner.
+     * True until the products and the listings have answered (or failed), so the rows and their
+     * chips paint once together. The open issues are not waited for: a brand with hundreds of them
+     * takes seconds, and only the issue count needs them (`openIssues` is null until then). A
+     * failed list is not pending: its cells show "?" and the page shows the banner.
      */
-    isPending: products.isPending || listings.isPending || issues.isPending,
+    isPending: products.isPending || listings.isPending,
     /** Listing cells, Overall and the status filters are only true once this is 'ready'. */
     listingsState: loadState(listings),
     /** Issue counts are only true once this is 'ready'. */

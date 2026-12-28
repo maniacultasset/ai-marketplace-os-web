@@ -138,9 +138,10 @@ function RowThumb({ product }: { product: CatalogRow['product'] }) {
 }
 
 /**
- * Load state of the lists joined into each row. The table waits for all three lists (rows, chips
- * and issue counts paint once together); if one failed, the cells it feeds say "unknown" instead
- * of guessing "Not listed", "Draft" or 0.
+ * Load state of the lists joined into each row. The table waits for the products and the
+ * listings (rows and chips paint once together); the issue count says it is loading until every
+ * open issue is read. If a list failed, the cells it feeds say "unknown" instead of guessing "Not
+ * listed", "Draft" or 0.
  */
 const LoadCtx = createContext<{ listings: LoadState; issues: LoadState }>({ listings: 'ready', issues: 'ready' })
 
@@ -164,6 +165,14 @@ function IssuesCell({ row, card }: { row: CatalogRow; card?: boolean }) {
   const { issues, listings } = useContext(LoadCtx)
   if (issues === 'error' || listings === 'error') return card ? <>Issues unknown</> : <Unknown what="Open issues" />
   const n = row.openIssues
+  // Every page of open issues must be in: part of them would be a wrong count. The size of the number it becomes.
+  if (n === null)
+    return (
+      <>
+        <Skeleton className={card ? 'inline-block h-3 w-12 align-middle' : 'h-4 w-5'} />
+        <span className="sr-only">Open issues are loading</span>
+      </>
+    )
   return <>{card ? `${n} ${n === 1 ? 'issue' : 'issues'}` : n}</>
 }
 
@@ -600,7 +609,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const archivedList = useMemo(() => archivedRows(archived.data?.rows ?? [], q), [archived.data, q])
   const archivedTotal = useMemo(() => (archived.data ? archivedRows(archived.data.rows).length : undefined), [archived.data])
   const listingsReady = catalog.listingsState === 'ready'
-  // Every count appears at once, when the whole catalog has answered.
+  // Every count appears at once, when the products and the listings have answered.
   const countsReady = !catalog.isPending
   const load = useMemo(() => ({ listings: catalog.listingsState, issues: catalog.issuesState }), [catalog.listingsState, catalog.issuesState])
   const counts = useMemo(() => bucketCounts(catalog.rows), [catalog.rows])
@@ -617,7 +626,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
     const owners = new Set(matched.map((l) => l.product_id))
     const products = mergeById(catalog.products.data.rows, server.products)
     const listings = mergeById(catalog.listings.data?.rows ?? [], server.listings)
-    const rows = buildCatalog(products, listings, catalog.issues.data?.rows ?? [], ctx).filter((r) => owners.has(r.product.id))
+    const rows = buildCatalog(products, listings, catalog.issues.data?.rows ?? null, ctx).filter((r) => owners.has(r.product.id))
     return { rows, listings: matched.length }
   }, [listing, marketplace, server.state, server.listings, server.products, catalog.products.data, catalog.listings.data, catalog.issues.data, amazonPublishingPaused])
   const filterPending = (!!listing || !!marketplace) && server.state === 'pending'
