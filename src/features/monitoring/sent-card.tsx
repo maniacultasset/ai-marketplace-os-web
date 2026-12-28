@@ -1,8 +1,8 @@
 /**
  * What the seller sent beside what the marketplace has, field by field, on the page of one live listing
- * (V2 Week 2, T62). `sent.ts` words the server's answer. The differences are in view, with a row that
+ * (V2 Week 2, T62, T67). `sent.ts` words the server's answer. The differences are in view, with a row that
  * several sizes or colours share told once; everything else is behind a button, so a listing that is as
- * it was sent stays short. It only shows: there is no action on a difference here.
+ * it was sent stays short. What the seller can answer is in `sent-actions.tsx`.
  *
  * Nothing shows while monitoring is off and on a backend without the route. The alert that a listing is
  * not as it was sent opens this place (`sent-place.ts`).
@@ -19,6 +19,7 @@ import { mpName } from '@/features/listing-flow/format'
 import { cn } from '@/lib/utils'
 import { useListingSent } from './api'
 import { dayTime, sentWords, type PairWords } from './changes'
+import { SentActions } from './sent-actions'
 import { fieldCount, isEarly, readSpan, sentRow, sentView, type SentAnswer, type SentField, type SentGroup, type SentPart, type SentView } from './sent'
 import { goToSent, SENT_HASH } from './sent-place'
 import { useFold } from './use-fold'
@@ -128,7 +129,7 @@ function unsureIntro(part: SentPart, mp: string): string {
   return rows.some((r) => r.kind === 'image') ? `${photo} It could not read the other values well enough to compare them.` : value
 }
 
-function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp: string; gone: boolean; retry: () => void; busy: boolean }) {
+function Comparison({ answer, listingId, mp, gone, retry, busy }: { answer: SentAnswer; listingId: string; mp: string; gone: boolean; retry: () => void; busy: boolean }) {
   const v = sentView(answer, mp, gone)
   const words = sentWords(mp)
   const mark = MARK[v.kind] ?? NO_MARK
@@ -164,6 +165,7 @@ function Comparison({ answer, mp, gone, retry, busy }: { answer: SentAnswer; mp:
           Try again
         </Button>
       ) : null}
+      <SentActions answer={answer} listingId={listingId} mp={mp} open={v.kind === 'differ' || v.kind === 'kept'} className="mt-4" />
       {compared ? (
         <div className="mt-4 flex flex-col gap-3 empty:hidden">
           {v.kind === 'differ' ? <Part part={v.differ} several={v.several} words={words} chips /> : null}
@@ -212,7 +214,7 @@ export function SentCard({ listingId, marketplace, gone = false }: { listingId: 
               </Button>
             </div>
           ) : null}
-          <Comparison answer={q.data} mp={mp} gone={gone} retry={retry} busy={q.isFetching} />
+          <Comparison answer={q.data} listingId={listingId} mp={mp} gone={gone} retry={retry} busy={q.isFetching} />
         </>
       )}
     </LaCard>
