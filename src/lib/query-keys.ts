@@ -167,6 +167,8 @@ export function keysFor(tid: string) {
       keywords: (listingId: string) => [...T, 'listings', 'detail', listingId, 'keywords'] as const,
       /** V2 Week 2: GET /monitoring/listings/{listing_id}/timeline (change events, newest first). */
       monitoringTimeline: (listingId: string) => [...T, 'listings', 'detail', listingId, 'monitoring-timeline'] as const,
+      /** V2 Week 2: GET /monitoring/listings/{listing_id}/sent (what was sent beside what the marketplace has). */
+      monitoringSent: (listingId: string) => [...T, 'listings', 'detail', listingId, 'monitoring-sent'] as const,
       /** V2 Week 4: GET /competitors/listings/{listing_id} (the newest comparable set and the price position). */
       competitors: (listingId: string) => [...T, 'listings', 'detail', listingId, 'competitors'] as const,
     },
