@@ -10,7 +10,6 @@
  *   <DataTable list={list} columns={columns} getRowId={(p) => p.id} />
  */
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useQueryClient,
   type InfiniteData,
@@ -20,6 +19,7 @@ import {
 import { useEffect, useMemo } from 'react'
 import { isInvalidCursor } from '@/api/errors'
 import type { Page } from '@/api/types'
+import { keepPreviousOfBrand } from '@/lib/query-keys'
 
 export const PAGE_SIZE = 50
 
@@ -34,7 +34,7 @@ export interface UseCursorListOptions<T> {
     | ((query: Query<Page<T>, Error, InfiniteData<Page<T>, string | undefined>, QueryKey>) => number | false | undefined)
   /**
    * Keep showing the previous key's rows while a new filter loads (default true), so a filter
-   * change never flashes skeletons. `list.isPlaceholderData` is true meanwhile (DataTable dims).
+   * change never flashes skeletons. Never another brand's rows. `list.isPlaceholderData` is true meanwhile (DataTable dims).
    * Per-entity lists (one listing's history, one product's listings) must pass `false`: their key
    * changes to another entity, and the previous entity's rows must never show under the new one.
    */
@@ -58,7 +58,7 @@ export function useCursorList<T>({
     getNextPageParam: (last) => (last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined),
     enabled,
     refetchInterval,
-    placeholderData: keepPrevious ? keepPreviousData : undefined,
+    placeholderData: keepPrevious ? keepPreviousOfBrand(queryKey) : undefined,
   })
 
   const rows = useMemo<T[]>(() => query.data?.pages.flatMap((p) => p.data) ?? (EMPTY as T[]), [query.data])

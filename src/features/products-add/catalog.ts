@@ -7,14 +7,14 @@
  * Each walk stops at WALK_MAX_PAGES. When a walk stops early the screen says so ("first N loaded")
  * instead of presenting a partial count as the total.
  */
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { api, unwrap } from '@/api/client'
 import type { Page } from '@/api/types'
 import { BUSY_REFETCH_MS } from '@/features/listings/api'
 import { isBusy } from '@/features/listings/model'
 import { keepListViews, viewRefreshDelay } from '@/features/products/image-views'
-import { useKeys } from '@/lib/query-keys'
+import { keepPreviousOfBrand, useKeys } from '@/lib/query-keys'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { buildCatalog, SERVER_BUCKET, type Issue, type Listing, type ListingFilter, type Marketplace, type Product } from './catalog-model'
 
@@ -92,11 +92,11 @@ export function useAllListings(opts: { productId?: string } = {}) {
     queryKey: [...keys.listings.list({ productId: opts.productId }), 'all'] as const,
     staleTime: STALE_MS,
     // While any listing is drafting or publishing, re-read so cells flip from Working on their own.
-    // keepPreviousData: a poll never drops the cells back to skeletons. Not for one product's
+    // keepPreviousOfBrand: a poll never drops the cells back to skeletons. Not for one product's
     // listings: moving to another product must not show the last product's cards as its own.
     refetchInterval: (q) => (q.state.data?.rows.some((l) => isBusy(l.status)) ? BUSY_REFETCH_MS : false),
     refetchIntervalInBackground: false,
-    placeholderData: opts.productId ? undefined : keepPreviousData,
+    placeholderData: opts.productId ? undefined : keepPreviousOfBrand(keys.listings.all()),
     queryFn: () =>
       walkPages<Listing>((cursor) =>
         unwrap(

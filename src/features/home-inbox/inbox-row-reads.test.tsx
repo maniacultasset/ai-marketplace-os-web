@@ -18,7 +18,8 @@ vi.mock('@tanstack/react-router', () => ({
   ),
   useNavigate: () => vi.fn(),
 }))
-vi.mock('@/lib/auth', () => ({ useSession: () => ({ tenantId: 'tn' }) }))
+let brand = 'tn'
+vi.mock('@/lib/auth', () => ({ useSession: () => ({ tenantId: brand }) }))
 vi.mock('@/lib/permissions', () => ({ useCan: () => () => true }))
 // The right pane makes its own reads; this looks at the list's.
 let detail: { products: { map: ReadonlyMap<string, { sku: string }> } } | null = null
@@ -98,6 +99,8 @@ const server = {
   groups: null as null | (() => void),
   groupsOn: true,
   groupsFail: false,
+  /** The lists say there is a next page; that page is refused. */
+  more: false,
   /** The open lists: answered, refused, or not answered. */
   lists: 'ok' as 'ok' | 'wait' | 'refused',
   noSku: null as number | null,
@@ -112,16 +115,17 @@ const groups = () => {
   const questions = Array.from({ length: server.groupsHoldAll ? ROWS : 4 }, (_, i) => taskGroup(i, server.noSku === i ? null : `SKU-${i}`))
   return server.groupsHoldAll ? [...questions, issueGroup()] : questions
 }
-const page = { next_cursor: null, has_more: false, limit: 50 }
+const pageOf = () => ({ next_cursor: server.more ? 'c2' : null, has_more: server.more, limit: 50 })
 vi.mock('@/api/client', () => ({
   api: {
-    GET: (path: string, init?: { params?: { path?: Record<string, string> } }) => {
+    GET: (path: string, init?: { params?: { path?: Record<string, string>; query?: { cursor?: string } } }) => {
       const id = Object.values(init?.params?.path ?? {})[0]
       server.calls.push(id ? `${path} ${id}` : path)
       const ok = (data: unknown) => Promise.resolve({ data, response: new Response() })
+      if (init?.params?.query?.cursor) return Promise.reject(new Error('busy'))
       if ((path === '/tasks' || path === '/issues') && server.lists !== 'ok') return server.lists === 'wait' ? new Promise(() => {}) : Promise.reject(new Error('busy'))
-      if (path === '/tasks') return ok({ data: Array.from({ length: ROWS }, (_, i) => task(i)), page })
-      if (path === '/issues') return ok({ data: Array.from({ length: ROWS }, (_, i) => ({ ...issue(i), product_id: server.issueHasProduct ? `pi${i}` : null })), page })
+      if (path === '/tasks') return ok({ data: Array.from({ length: ROWS }, (_, i) => task(i)), page: pageOf() })
+      if (path === '/issues') return ok({ data: Array.from({ length: ROWS }, (_, i) => ({ ...issue(i), product_id: server.issueHasProduct ? `pi${i}` : null })), page: pageOf() })
       if (path === '/home/summary') return ok(summaryBody())
       if (path === '/inbox/groups')
         return new Promise((resolve, reject) => {
@@ -150,8 +154,9 @@ const { InboxPage } = await import('./inbox-page')
 
 let qc: QueryClient
 beforeEach(() => {
+  brand = 'tn'
   qc = createQueryClient()
-  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
+  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, more: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
 })
 afterEach(() => {
   cleanup()
@@ -373,6 +378,38 @@ describe('the Inbox reads per row', () => {
       await groupsAnswer()
     })
     expect(seen).toEqual(['4 rows, 4 named'])
+    // They are the last good read, so the page says they may be old.
+    expect(screen.getByTestId('inbox-not-refreshed')).toBeTruthy()
+  })
+
+  it('"Load more" fails: the rows stay, and the page says so', async () => {
+    Object.assign(server, { groupsOn: false, more: true })
+    open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    expect(texts()).toHaveLength(ROWS * 2)
+    await act(async () => screen.getByRole('button', { name: 'Load more' }).click())
+    await settle()
+    expect(texts()).toHaveLength(ROWS * 2)
+    expect(screen.getByTestId('inbox-not-refreshed')).toBeTruthy()
+  })
+
+  it.each([
+    ['groups', {}],
+    ['a list', { view: 'issues', status: 'resolved' }],
+  ])('another brand opens while %s of the first is on screen: no row of the first stays', async (_, search) => {
+    const { rerender } = open(search)
+    await settle()
+    server.groups?.()
+    await waitFor(() => expect(texts().length).toBeGreaterThan(0))
+    await settle()
+    // The new brand's reads have not answered.
+    Object.assign(server, { lists: 'wait' })
+    brand = 'tb'
+    qc.clear()
+    rerender(inbox(search))
+    await settle()
+    expect(texts()).toEqual([])
   })
 
   it('no groups: a product that could not be read is tried again without hiding the rows', async () => {

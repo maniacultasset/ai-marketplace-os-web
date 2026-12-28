@@ -20,7 +20,7 @@
  * questions refreshes it too; the page also re-reads it when the summary's counts move (an issue
  * dismissed elsewhere).
  */
-import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
@@ -32,7 +32,7 @@ import type { Task } from '@/features/inbox/model'
 import { invalidateListingWork, regenerateBody } from '@/features/listings/api'
 import { isWaitingForSlot, type JobAccepted } from '@/features/products-add/generate'
 import type { InboxView } from '@/features/home-inbox/model'
-import { useKeys } from '@/lib/query-keys'
+import { keepPreviousOfBrand, useKeys } from '@/lib/query-keys'
 import {
   chunks,
   mergeAnswers,
@@ -69,7 +69,7 @@ export function useInboxGroups(view: InboxView, opts: { enabled?: boolean } = {}
     // A failed read falls back to the ungrouped lists, quietly (an older backend has no groups).
     meta: { toast: false },
     retry: false,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOfBrand(keys.tasks.all()),
     staleTime: 10_000,
   })
 }
