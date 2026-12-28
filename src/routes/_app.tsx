@@ -9,6 +9,7 @@ import { useCallback } from 'react'
 import { ShellBusy } from '@/components/app/shell-busy'
 import { getSession, restoreSession, retryRestore } from '@/api/session'
 import { meQueryOptions } from '@/lib/auth'
+import { startFirstReads } from '@/lib/first-reads'
 import { ImportJobsWatcher } from '@/features/imports/import-jobs-watcher'
 import { StepUpHost } from '@/features/mfa/step-up-dialog'
 import { SoloShell } from '@/components/app/solo-shell'
@@ -19,13 +20,16 @@ class SessionUnreachable extends Error {}
 
 /** Authenticated layout: restores the session (refresh) and loads /auth/me before any child. */
 export const Route = createFileRoute('/_app')({
-  beforeLoad: async ({ location, context }) => {
+  beforeLoad: async ({ location, context, matches, preload }) => {
     const status = await restoreSession()
     if (status === 'unreachable') throw new SessionUnreachable("Can't reach the server.")
     if (status !== 'authenticated') {
       throw redirect({ to: '/login', search: { redirect: location.href }, replace: true })
     }
     const { tenantId } = getSession()
+    // Only on a full page load (/auth/me not read yet), and only for screens with the sidebar.
+    const cold = !preload && !context.queryClient.getQueryData(meQueryOptions(tenantId!).queryKey)
+    if (cold && !matches.some((m) => m.staticData.solo)) startFirstReads(context.queryClient, tenantId!)
     // A 429 is not retried here in silence behind the skeleton: ShellError counts it down at once.
     await context.queryClient.ensureQueryData({
       ...meQueryOptions(tenantId!),
