@@ -98,6 +98,8 @@ const server = {
   groups: null as null | (() => void),
   groupsOn: true,
   groupsFail: false,
+  /** The open lists: answered, refused, or not answered. */
+  lists: 'ok' as 'ok' | 'wait' | 'refused',
   noSku: null as number | null,
   /** The groups hold every row of the lists, not only the first four questions. */
   groupsHoldAll: false,
@@ -117,6 +119,7 @@ vi.mock('@/api/client', () => ({
       const id = Object.values(init?.params?.path ?? {})[0]
       server.calls.push(id ? `${path} ${id}` : path)
       const ok = (data: unknown) => Promise.resolve({ data, response: new Response() })
+      if ((path === '/tasks' || path === '/issues') && server.lists !== 'ok') return server.lists === 'wait' ? new Promise(() => {}) : Promise.reject(new Error('busy'))
       if (path === '/tasks') return ok({ data: Array.from({ length: ROWS }, (_, i) => task(i)), page })
       if (path === '/issues') return ok({ data: Array.from({ length: ROWS }, (_, i) => ({ ...issue(i), product_id: server.issueHasProduct ? `pi${i}` : null })), page })
       if (path === '/home/summary') return ok(summaryBody())
@@ -148,7 +151,7 @@ const { InboxPage } = await import('./inbox-page')
 let qc: QueryClient
 beforeEach(() => {
   qc = createQueryClient()
-  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
+  Object.assign(server, { calls: [], groups: null, groupsOn: true, groupsFail: false, lists: 'ok', noSku: null, groupsHoldAll: false, products: 'ok', issueHasProduct: true })
 })
 afterEach(() => {
   cleanup()
@@ -267,6 +270,133 @@ describe('the Inbox reads per row', () => {
     expect(texts()).toHaveLength(ROWS)
     expect(texts().every((t) => t!.includes('SKU-I'))).toBe(true)
     expect(products().length).toBeLessThanOrEqual(2)
+  })
+
+  /** Every state the list goes through while `run` runs: how many rows, and how many of them have a SKU. */
+  async function watched(run: () => Promise<void>, sku = /(SKU|READ)-/) {
+    const seen = new Set<string>()
+    const look = () => seen.add(`${texts().length} rows, ${texts().filter((t) => sku.test(t!)).length} named`)
+    look()
+    const watch = new MutationObserver(look)
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    await run()
+    watch.disconnect()
+    look()
+    return [...seen]
+  }
+  const reRead = (...area: string[]) => act(async () => void qc.invalidateQueries({ queryKey: ['t', 'tn', ...area] }))
+
+  it('groups keep failing on another tab: the names stay after the first tab leaves the cache', async () => {
+    // What nobody looks at leaves the cache after 40 ms here, not 5 minutes.
+    qc.setQueryDefaults(['t', 'tn'], { gcTime: 40 })
+    server.groupsHoldAll = true
+    const { rerender } = open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    Object.assign(server, { groupsFail: true, products: 'wait' })
+    rerender(inbox({ view: 'issues' }))
+    await settle()
+    await groupsAnswer()
+    server.calls = []
+    const seen = await watched(async () => {
+      await act(() => new Promise((r) => setTimeout(r, 80)))
+      await reRead('issues')
+      await settle()
+    })
+    expect(qc.getQueryData(['t', 'tn', 'tasks', 'inbox-groups', 'all'])).toBeUndefined()
+    expect(seen).toEqual([`${ROWS} rows, ${ROWS} named`])
+    expect(products()).toEqual([])
+  })
+
+  it('groups that failed on a tab are tried again: the rows stay meanwhile', async () => {
+    server.groupsHoldAll = true
+    const { rerender } = open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    server.groupsFail = true
+    rerender(inbox({ view: 'issues' }))
+    await settle()
+    await groupsAnswer()
+    const seen = await watched(async () => {
+      await reRead('tasks', 'inbox-groups')
+      await settle()
+      await groupsAnswer()
+      // The issues of this tab, not the questions of the last one.
+    }, /SKU-I|READ-pi/)
+    expect(seen).toEqual([`${ROWS} rows, ${ROWS} named`])
+  })
+
+  it('the Inbox is opened again after its groups failed: it waits for them, and reads no row meanwhile', async () => {
+    server.groupsFail = true
+    const { unmount } = open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    unmount()
+    qc.removeQueries({ queryKey: ['t', 'tn', 'products'] })
+    Object.assign(server, { groupsFail: false, calls: [] })
+    open()
+    await settle()
+    expect(products()).toEqual([])
+    await groupsAnswer()
+    expect(products()).toEqual(['pt0', 'pt1'])
+  })
+
+  it('every later read fails: the rows stay, and the page says the list may be old', async () => {
+    server.groupsHoldAll = true
+    open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    expect(screen.queryByTestId('inbox-not-refreshed')).toBeNull()
+    Object.assign(server, { groupsFail: true, lists: 'refused', products: 'refused' })
+    await reRead()
+    await settle()
+    await groupsAnswer()
+    expect(texts()).toHaveLength(ROWS * 2)
+    expect(screen.getByTestId('inbox-not-refreshed')).toBeTruthy()
+    expect(screen.queryByText("Couldn't load your Inbox")).toBeNull()
+    // Try again reads all of it, and the note goes when that works.
+    Object.assign(server, { groupsFail: false, lists: 'ok', products: 'ok' })
+    await act(async () => screen.getByRole('button', { name: 'Try again' }).click())
+    await groupsAnswer()
+    expect(screen.queryByTestId('inbox-not-refreshed')).toBeNull()
+  })
+
+  it.each(['wait', 'refused'] as const)('groups fail while the lists were never read (%s): the groups on screen stay', async (lists) => {
+    server.lists = lists
+    open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    server.groupsFail = true
+    const seen = await watched(async () => {
+      await reRead('tasks', 'inbox-groups')
+      await settle()
+      await groupsAnswer()
+    })
+    expect(seen).toEqual(['4 rows, 4 named'])
+  })
+
+  it('no groups: a product that could not be read is tried again without hiding the rows', async () => {
+    Object.assign(server, { groupsOn: false, products: 'refused' })
+    open()
+    await untilListsAnswered()
+    await groupsAnswer()
+    expect(texts()).toHaveLength(ROWS * 2)
+    server.products = 'wait'
+    const seen = await watched(async () => {
+      await reRead('products')
+      await settle()
+    })
+    expect(seen).toEqual([`${ROWS * 2} rows, 0 named`])
+  })
+
+  it('a groups answer that lands after the brand or person changed leaves nothing behind', async () => {
+    open()
+    await untilListsAnswered()
+    cleanup()
+    // What a brand switch and a sign-out do.
+    qc.clear()
+    await groupsAnswer()
+    expect(qc.getQueryCache().getAll()).toEqual([])
   })
 
   it('an issue without a product is still found through its listing', async () => {
