@@ -1,0 +1,211 @@
+/**
+ * What the seller sent beside what the marketplace has, field by field, on the page of one live listing
+ * (V2 Week 2, T62). `sent.ts` words the server's answer. The differences are in view, with a row that
+ * several sizes or colours share told once; everything else is behind a button, so a listing that is as
+ * it was sent stays short. It only shows: there is no action on a difference here.
+ *
+ * Nothing shows while monitoring is off and on a backend without the route. The alert that a listing is
+ * not as it was sent opens this place (`sent-place.ts`).
+ */
+import { useEffect, useRef } from 'react'
+import { CardHead, LaCard } from '@/components/la'
+import { Icon } from '@/components/la/icons'
+import { Glyph, StatusChip, type ChipStatus } from '@/components/la/status-chip'
+import { ErrorState } from '@/components/states/error-state'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Skeleton } from '@/components/ui/skeleton'
+import { mpName } from '@/features/listing-flow/format'
+import { cn } from '@/lib/utils'
+import { useListingSent } from './api'
+import { dayTime, sentWords, type PairWords } from './changes'
+import { fieldCount, isEarly, readSpan, sentRow, sentView, type SentAnswer, type SentGroup, type SentPart, type SentView } from './sent'
+import { goToSent, SENT_HASH } from './sent-place'
+import { useFold } from './use-fold'
+import { ValueRow, WideHead } from './value-row'
+
+/** Rows of one group, and groups, in view before the button. */
+const FOLD = 8
+
+const MARK: Partial<Record<SentView['kind'], { glyph: ChipStatus; tone: string }>> = {
+  same: { glyph: 'live', tone: 'text-success' },
+  differ: { glyph: 'needs-you', tone: 'text-attention' },
+  waiting: { glyph: 'working', tone: 'text-brand' },
+}
+const NO_MARK = { glyph: 'not-listed', tone: 'text-ink-2' } as const
+
+const itemsLabel = (g: SentGroup) => (g.all ? `All ${g.skus.length} items` : g.skus.length > 1 ? `${g.skus.length} items: ${g.skus.join(', ')}` : `SKU ${g.skus[0]}`)
+
+function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWords; level: 4 | 5; chips: boolean }) {
+  const fold = useFold(group.rows, FOLD)
+  return (
+    <>
+      <ul className="border-b border-line">
+        {fold.shown.map((f, i) => {
+          const { missing, view } = sentRow(f, words)
+          return (
+            <ValueRow
+              key={`${i}-${f.field}`}
+              label={f.label}
+              view={view}
+              words={words}
+              level={level}
+              wide
+              chip={chips ? <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip> : null}
+              headRef={fold.refAt(i)}
+              testId="sent-row"
+            />
+          )
+        })}
+      </ul>
+      {fold.rest ? (
+        <Button variant="secondary" size="sm" className="mt-2 max-sm:min-h-11!" onClick={fold.show}>
+          Show {fold.rest} more {fold.rest === 1 ? 'field' : 'fields'}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
+/** The rows of one part; with several items each group says which ones it is about. */
+function Part({ part, several, words, chips = false }: { part: SentPart; several: boolean; words: PairWords; chips?: boolean }) {
+  const fold = useFold(part.groups, FOLD)
+  return (
+    <div className="@container">
+      <WideHead words={words} />
+      {several ? (
+        <div className="flex flex-col gap-4">
+          {fold.shown.map((g, i) => (
+            <section key={g.skus.join('\n')} data-testid="sent-group">
+              <h4 ref={fold.refAt(i)} tabIndex={-1} className="focus-ring rounded-sm pb-2 font-sans text-small font-semibold wrap-anywhere text-ink-2">
+                {itemsLabel(g)}
+              </h4>
+              <Rows group={g} words={words} level={5} chips={chips} />
+            </section>
+          ))}
+          {fold.rest ? (
+            <Button variant="secondary" size="sm" className="self-start max-sm:min-h-11!" onClick={fold.show}>
+              Show more items
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        part.groups.map((g) => <Rows key={g.skus.join('\n')} group={g} words={words} level={4} chips={chips} />)
+      )}
+    </div>
+  )
+}
+
+function Folded({ title, intro, part, several, words }: { title: string; intro?: string; part: SentPart; several: boolean; words: PairWords }) {
+  if (!part.fields) return null
+  return (
+    <Collapsible className="rounded-control border border-line">
+      <CollapsibleTrigger className="group focus-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-small font-semibold text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink">
+        {title}
+        <Icon name="chev" size={16} className="shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="px-3 pt-1 pb-3">
+        {intro ? <p className="pb-3 text-small text-ink-2">{intro}</p> : null}
+        <Part part={part} several={several} words={words} />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** Why the values under "not compared" are not: a photo, a value in a form that cannot be read, or both. */
+function unsureIntro(part: SentPart, mp: string): string {
+  const rows = part.groups.flatMap((g) => g.rows)
+  const photo = `${mp} gives each photo an address of its own, so Kuinn cannot tell if it is the one you sent.`
+  const value = 'Kuinn could not read these values well enough to compare them.'
+  if (rows.every((r) => r.kind === 'image')) return photo
+  return rows.some((r) => r.kind === 'image') ? `${photo} It could not read the other values well enough to compare them.` : value
+}
+
+function Comparison({ answer, mp, retry, busy }: { answer: SentAnswer; mp: string; retry: () => void; busy: boolean }) {
+  const v = sentView(answer, mp)
+  const words = sentWords(mp)
+  const mark = MARK[v.kind] ?? NO_MARK
+  const compared = v.kind === 'same' || v.kind === 'differ' || v.kind === 'nothing'
+  const sentAt = v.kind === 'last_send_unfinished' ? null : dayTime(answer.sent_at)
+  const readAt = compared ? readSpan(answer) : null
+  return (
+    <>
+      <div className="mt-3 flex items-start gap-2.5">
+        <span className={cn('flex h-5 w-2.5 shrink-0 items-center justify-center', mark.tone)}>
+          <Glyph status={mark.glyph} />
+        </span>
+        <div className="min-w-0">
+          <p role="status" className="text-body text-ink" data-testid="sent-line">
+            {v.line}
+          </p>
+          {sentAt || readAt ? (
+            <p className="mt-0.5 flex flex-wrap gap-x-4 text-small text-ink-2" data-testid="sent-times">
+              {sentAt ? <span>Last sent: {sentAt}</span> : null}
+              {readAt ? (
+                <span>
+                  Last read on {mp}: {readAt}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          {v.kind === 'differ' && isEarly(answer) ? <p className="mt-1 text-small text-ink-2">{mp} can take a few days to show what you sent, so this can still change.</p> : null}
+          {answer.unsent_edits ? <p className="mt-1 text-small text-ink-2">This listing has changes in Kuinn that are not sent yet. They are not compared here.</p> : null}
+        </div>
+      </div>
+      {v.kind === 'not_available' ? (
+        <Button variant="secondary" size="sm" className="mt-3 max-sm:min-h-11!" onClick={retry} disabled={busy}>
+          Try again
+        </Button>
+      ) : null}
+      {compared ? (
+        <div className="mt-4 flex flex-col gap-3 empty:hidden">
+          {v.kind === 'differ' ? <Part part={v.differ} several={v.several} words={words} chips /> : null}
+          {v.kind === 'differ' && v.clean.length ? <p className="text-small wrap-anywhere text-ink-2">No difference found on {v.clean.join(', ')}.</p> : null}
+          {v.unread.length ? <p className="text-small wrap-anywhere text-ink-2">Not read since the send: {v.unread.join(', ')}.</p> : null}
+          {v.cut ? <p className="text-small text-ink-2">Not every field is here. The ones with a difference come first.</p> : null}
+          <Folded title={`${fieldCount(v.same.fields)} ${v.same.fields === 1 ? 'is' : 'are'} the same`} part={v.same} several={v.several} words={words} />
+          <Folded title={`${fieldCount(v.only.fields)} only on ${mp}`} intro="You did not send these. That is no fault." part={v.only} several={v.several} words={words} />
+          <Folded title={`${fieldCount(v.unsure.fields)} not compared`} intro={unsureIntro(v.unsure, mp)} part={v.unsure} several={v.several} words={words} />
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+export function SentCard({ listingId, marketplace }: { listingId: string; marketplace: string }) {
+  const q = useListingSent(listingId)
+  const mp = mpName(marketplace)
+  // A link to this place comes before the answer: move here once, when the card has its content.
+  const ready = !q.absent && !q.isPending
+  const moved = useRef(false)
+  useEffect(() => {
+    if (!ready || moved.current) return
+    moved.current = true
+    if (window.location.hash === `#${SENT_HASH}`) goToSent()
+  }, [ready])
+  if (q.absent) return null
+  const title = `What you sent and what ${mp} has`
+  const retry = () => void q.refetch()
+  return (
+    <LaCard id={SENT_HASH} role="region" aria-label={title} tabIndex={-1} aria-busy={q.isPending || undefined} className="mt-4 scroll-mt-24 outline-none max-sm:p-4 md:scroll-mt-4" data-testid="sent-card">
+      <CardHead title={title} />
+      {q.isPending ? (
+        <Skeleton className="mt-3 h-12 w-full" />
+      ) : !q.data ? (
+        <ErrorState compact error={q.error} title="Couldn’t load the comparison" onRetry={retry} className="max-sm:[&_button]:min-h-11!" />
+      ) : (
+        <>
+          {q.error ? (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-small text-ink-2">
+              Couldn’t refresh this. It is from the last time it worked.
+              <Button variant="outline" size="sm" className="max-sm:min-h-11!" onClick={retry} disabled={q.isFetching}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+          <Comparison answer={q.data} mp={mp} retry={retry} busy={q.isFetching} />
+        </>
+      )}
+    </LaCard>
+  )
+}

@@ -56,6 +56,8 @@ export interface PairWords {
   unknown: { first: (kind: Kind) => string; second: string }
   /** The difference, as the sentences call it. */
   noun: 'change' | 'difference'
+  /** The same value with other letters, units or extra words. */
+  rewritten: string | null
   /** Two entries with the same key are the same one. */
   key: (text: string) => string
 }
@@ -67,6 +69,7 @@ export const CHANGE_WORDS: PairWords = {
   none: { first: 'No value', second: (other) => (other ? 'No longer there' : 'No value') },
   unknown: { first: () => 'Not known', second: 'Not known' },
   noun: 'change',
+  rewritten: null,
   key: (t) => t,
 }
 
@@ -90,6 +93,7 @@ export const sentWords = (mp: string): PairWords => ({
   none: { first: 'Not sent', second: () => 'Not there' },
   unknown: { first: (kind) => (kind === 'image' ? 'A photo' : 'Kuinn cannot show this value'), second: 'Not known' },
   noun: 'difference',
+  rewritten: `Written in another way, but ${mp} has what you sent.`,
   key: loose,
 })
 

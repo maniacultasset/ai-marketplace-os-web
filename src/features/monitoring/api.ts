@@ -10,6 +10,7 @@
  *                                                       call answers the alert as it is
  *   GET  /monitoring/listings                           one plain answer per live listing, newest listing first
  *   GET  /monitoring/listings/{listing_id}/timeline     the listing's change events, newest first
+ *   GET  /monitoring/listings/{listing_id}/sent         what was sent beside what the marketplace has, field by field
  *   GET  /marketplaces/accounts                         is there an Amazon account to watch (shared cache)
  *
  * Every list is shown in the server's order, paged with its cursor.
@@ -113,6 +114,21 @@ export function useListingTimeline(listingId: string) {
         }),
       ),
   })
+}
+
+/**
+ * What was sent beside what the marketplace has. `absent`: the backend has no such route yet (404), or
+ * monitoring is off there (501).
+ */
+export function useListingSent(listingId: string) {
+  const keys = useKeys()
+  const enabled = useMonitoringEnabled()
+  const q = useQuery({
+    queryKey: keys.listings.monitoringSent(listingId),
+    enabled,
+    queryFn: () => unwrap(api.GET('/monitoring/listings/{listing_id}/sent', { params: { path: { listing_id: listingId } } })),
+  })
+  return { ...q, absent: !enabled || isNotFound(q.error) || isNotImplemented(q.error) }
 }
 
 /**
