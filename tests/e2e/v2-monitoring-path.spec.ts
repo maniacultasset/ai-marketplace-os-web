@@ -144,17 +144,14 @@ test.describe('V2 monitoring path', V2, () => {
     await test.step('back again', () => listing.comesBack('live'))
   })
 
-  test('not found, then found again: its page says so while Kuinn still has it stopped', async ({ page }, info) => {
+  test('not found once, then found again: it was never stopped', async ({ page }, info) => {
     test.setTimeout(900_000)
     const listing = await start(page, 'V2G', (n) => info.outputPath(n))
     await loginAs(page, OWNER, '/monitoring')
-    // The backend does not save a read that equals one of the last 24 hours, and the alert closes on a newer
-    // saved read. Daily reads are further apart; here a change before it keeps the last read different.
-    await test.step('hidden', () => listing.goesWrong(HIDDEN))
+    // One "not found" can be a slip of the marketplace: it is told at once, but Kuinn stops the listing only
+    // after a second look hours later. The first read that finds it again closes the alert.
     await test.step('not found', () => listing.goesWrong(NOT_FOUND))
-    await test.step('found again', () => listing.comesBack('back'))
-    const hero = page.getByTestId('live-hero')
-    await expect(hero.getByRole('heading')).toHaveText(/could be bought on Amazon at the last read$/)
-    await expect(hero).toContainText('In Kuinn this listing is still stopped.')
+    await test.step('found again', () => listing.comesBack('live'))
+    await expect(page.getByTestId('live-hero')).not.toContainText('still stopped')
   })
 })
