@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useListingIssues } from '@/features/home-inbox/api'
 import { HealthLink } from '@/features/listing-health/health-link'
 import { useMonitoringEnabled } from '@/features/monitoring/api'
+import { ALERT_KIND } from '@/features/monitoring/model'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useListingVersions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
@@ -84,14 +85,18 @@ export function LiveScreen({ listingId }: { listingId: string }) {
   return <LiveBody listing={listingQ.data.data} />
 }
 
-/** `hidden`, `changed`: reported live, with an open problem. `unknown`: reported live, and Kuinn cannot say how it is. */
-type LiveState = Proof['state'] | 'hidden' | 'changed' | 'unknown'
+/**
+ * `gone`: the marketplace no longer shows it, or one item of it. `hidden`, `changed`: reported live, with
+ * an open problem. `unknown`: reported live, and Kuinn cannot say how it is.
+ */
+type LiveState = Proof['state'] | 'gone' | 'hidden' | 'changed' | 'unknown'
 type Shown = Omit<Proof, 'state'> & { state: LiveState }
 
-const STATE_OF: Record<LiveProblem['kind'], LiveState> = { 'no-sale': 'not-buyable', hidden: 'hidden', other: 'changed' }
+const STATE_OF: Record<LiveProblem['kind'], LiveState> = { gone: 'gone', 'no-sale': 'not-buyable', hidden: 'hidden', other: 'changed' }
 
 const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
   live: { tone: 'success' },
+  gone: { tone: 'neutral' },
   hidden: { tone: 'neutral' },
   changed: { tone: 'neutral' },
   unknown: { tone: 'neutral' },
@@ -107,6 +112,9 @@ const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
 function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean }): { title: string; line: string } {
   const mp = mpName(marketplace)
   switch (p.state) {
+    case 'gone':
+      // True for the whole listing and for one item of it: the reason says which.
+      return { title: `${title} needs a check on ${mp}`, line: problemLine(view) }
     case 'hidden':
       return { title: `${title} is hidden from search on ${mp}`, line: problemLine(view) }
     case 'changed':
@@ -128,6 +136,8 @@ function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, 
         line: `${mp} reports ${p.variants ? `${p.variants.live} of ${p.variants.total} variants live` : 'some variants live and others not'}. Open the checks to see which ones need attention.`,
       }
     case 'not-buyable':
+      // The reason can be that the marketplace has no such product: the title does not say it is there.
+      if (view.problem?.told) return { title: `${title} cannot be bought on ${mp}`, line: problemLine(view) }
       return {
         title: `${title} is on ${mp} but cannot be bought yet`,
         // A reason that no alert tells yet is more exact than the usual steps.
@@ -183,19 +193,26 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   const issues = useListingIssues(listing.id)
   const view = liveView({ listing, issues: issues.data, issuesFailed: issues.isError, answer: status.data?.answer, answerOld: status.isError })
   const plain = reported.state === 'live'
-  const noSale = plain && view.problem?.kind === 'no-sale'
-  const proof: Shown = !plain
-    ? reported
+  // A reason the server names is true of any listing that is said to be there; partly live says itself
+  // that some are not on sale, so there only a missing listing takes the title.
+  const said = plain || reported.state === 'unconfirmed' || reported.state === 'not-buyable'
+  const gone = view.problem?.kind === 'gone' && (said || reported.state === 'partial')
+  const noSale = view.problem?.kind === 'no-sale' && (plain || (said && view.problem.told))
+  const told = gone || (noSale && !!view.problem?.told)
+  const proof: Shown = gone
+    ? { ...reported, state: 'gone' }
     : noSale
       ? { ...reported, state: 'not-buyable', marketplaceState: 'inactive' }
-      : { ...reported, state: view.problem ? STATE_OF[view.problem.kind] : view.doubt ? 'unknown' : 'live' }
-  const problemIssue = plain || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
+      : !plain
+        ? reported
+        : { ...reported, state: view.problem ? STATE_OF[view.problem.kind] : view.doubt ? 'unknown' : 'live' }
+  const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
   const approvedPaused = paused && listing.status === 'approved'
   const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved' })
-  const line = [hero.line, noSale ? (view.problem?.issue ? moreLine(view.more) : '') : heroNote(reported.state, view)].filter(Boolean).join(' ')
+  const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view)].filter(Boolean).join(' ')
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 
@@ -230,8 +247,8 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           <Skeleton className="size-11 shrink-0 rounded-xl" />
         ) : (
           <IconTile
-            icon={proof.state === 'live' ? 'check' : proof.state === 'problem' ? 'x' : proof.state === 'hidden' || proof.state === 'changed' ? 'alert' : 'clock'}
-            tone={proof.state === 'live' ? 'ok' : proof.state === 'problem' ? 'fail' : proof.state === 'hidden' || proof.state === 'changed' ? 'warn' : 'brand'}
+            icon={proof.state === 'live' ? 'check' : proof.state === 'problem' ? 'x' : gone || proof.state === 'hidden' || proof.state === 'changed' ? 'alert' : 'clock'}
+            tone={proof.state === 'live' ? 'ok' : proof.state === 'problem' ? 'fail' : gone || proof.state === 'hidden' || proof.state === 'changed' ? 'warn' : 'brand'}
             size="lg"
             className="animate-page-in"
           />
@@ -248,13 +265,13 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
-          {problemIssue ? <ProblemLink listingId={listing.id} issueId={problemIssue.id} noSale={view.problem?.kind === 'no-sale'} /> : null}
+          {problemIssue ? <ProblemLink listingId={listing.id} issueId={problemIssue.id} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
           {proof.state === 'unknown' && issues.isError ? (
             <Button variant="secondary" onClick={() => void issues.refetch()} disabled={issues.isFetching}>
               Try again
             </Button>
           ) : null}
-          {(plain || proof.state === 'not-buyable' || (proof.state === 'problem' && isStoppedByProblem(listing))) && proof.liveUrl ? (
+          {(plain || told || proof.state === 'not-buyable' || (proof.state === 'problem' && isStoppedByProblem(listing))) && proof.liveUrl ? (
             <Button variant="secondary" asChild>
               <a href={proof.liveUrl} target="_blank" rel="noreferrer noopener" data-testid="view-live">
                 {proof.state === 'live' || proof.state === 'changed' ? 'View live listing' : `Open on ${mp}`}
@@ -324,7 +341,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             <KeyValues
               className="mt-4"
               rows={[
-                { term: 'Marketplace status', value: proof.state === 'not-buyable' ? STATUS_WORD.liveNotBuyable : proof.state === 'hidden' ? 'Hidden from search' : proof.state === 'unknown' && view.unread ? 'Live at the last read' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
+                { term: 'Marketplace status', value: gone ? STATUS_WORD.needsCheck : proof.state === 'not-buyable' ? (told ? ALERT_KIND.not_for_sale : STATUS_WORD.liveNotBuyable) : proof.state === 'hidden' ? 'Hidden from search' : proof.state === 'unknown' && view.unread ? 'Live at the last read' : MARKETPLACE_STATE_META[proof.marketplaceState].label, testId: 'proof-state' },
                 {
                   term: 'Listing ID',
                   value: proof.externalId ? <span title={proof.externalId}>{maskId(proof.externalId)}</span> : <span className="text-ink-2">Not received yet</span>,
@@ -340,7 +357,8 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
                     <span className="text-ink-2">{product.data?.sku ?? '—'}</span>
                   ),
                 },
-                { term: 'Variants live', value: proof.variants ? `${proof.variants.live} of ${proof.variants.total}` : <span className="text-ink-2">Not reported</span> },
+                // The item states can be older than the reason: "1 of 1" would say that all is on sale.
+                { term: 'Variants live', value: told && proof.variants?.live === proof.variants?.total ? <span className="text-ink-2">Not known now</span> : proof.variants ? `${proof.variants.live} of ${proof.variants.total}` : <span className="text-ink-2">Not reported</span> },
                 {
                   term: 'Live link',
                   value: proof.liveUrl ? (
@@ -369,7 +387,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
         </LaCard>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <WhatKuinnDid listing={listing} marketplaceState={proof.marketplaceState} inDoubt={plain && proof.state !== 'live'} />
+          <WhatKuinnDid listing={listing} marketplaceState={proof.marketplaceState} inDoubt={plain && proof.state !== 'live'} told={told} />
           <ListingIssuesAndFixes
             listingId={listing.id}
             marketplace={listing.marketplace}
@@ -437,14 +455,14 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
 /**
  * The way to the open problem. Its alert on Monitoring has the reason, the dates and the listing's other
- * open alerts. "Cannot be bought" keeps its issue page, which has the stock steps; so has a brand
- * without monitoring.
+ * open alerts. "Cannot be bought" with no reason named keeps its issue page, which has the stock steps; so
+ * has a brand without monitoring.
  */
-function ProblemLink({ listingId, issueId, noSale }: { listingId: string; issueId: string; noSale: boolean }) {
+function ProblemLink({ listingId, issueId, stockSteps }: { listingId: string; issueId: string; stockSteps: boolean }) {
   const monitoring = useMonitoringEnabled()
   return (
     <Button variant="warn" asChild>
-      {monitoring && !noSale ? (
+      {monitoring && !stockSteps ? (
         <Link to="/monitoring" search={{ listing: listingId, alert: issueId }} data-testid="live-see-issue">
           See the problem
         </Link>
@@ -459,9 +477,10 @@ function ProblemLink({ listingId, issueId, noSale }: { listingId: string; issueI
 
 /**
  * SI11: the resolution read, Amazon only. Nothing when the backend has no route or nothing to say.
- * `inDoubt`: the hero does not say a plain "live", so this card does not either.
+ * `inDoubt`: the hero does not say a plain "live", so this card does not either. `told`: nor that it is
+ * on the marketplace.
  */
-function WhatKuinnDid({ listing, marketplaceState, inDoubt }: { listing: ListingDetail; marketplaceState: ListingDetail['marketplace_state']; inDoubt: boolean }) {
+function WhatKuinnDid({ listing, marketplaceState, inDoubt, told }: { listing: ListingDetail; marketplaceState: ListingDetail['marketplace_state']; inDoubt: boolean; told: boolean }) {
   const amazon = listing.marketplace === 'amazon'
   const q = useListingResolution(listing.id, { enabled: amazon })
   const { paused } = usePublishGate(listing.marketplace)
@@ -471,7 +490,7 @@ function WhatKuinnDid({ listing, marketplaceState, inDoubt }: { listing: Listing
   if (q.isPending) return <ResolutionSkeleton />
   if (!q.data || !hasResolution(q.data)) return null
   // The same (fresher) state the hero uses, so the two cards never disagree after a status check.
-  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, inDoubt, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), canEdit: can('listing:edit'), publishingPaused: paused, ownApproval })
+  const view = resolutionView(q.data, { marketplace: listing.marketplace, marketplaceState, inDoubt, told, needsYou: needsYourInfo(listing), canAnswer: can('product:import'), canEdit: can('listing:edit'), publishingPaused: paused, ownApproval })
   return (
     <ResolutionCard
       view={view}

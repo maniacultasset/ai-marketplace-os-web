@@ -39,6 +39,9 @@ const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 20, n
 const AT = '2026-12-24T04:00:00Z' // 24 Dec, 09:30 in the pinned zone
 const HIDDEN = 'Amazon is hiding this listing from search. Check the listing on Amazon to see why.'
 const CHANGED = 'This listing changed on Amazon, and the change did not come from Kuinn.'
+const GONE = 'Amazon no longer shows this listing. Check it in your Amazon seller account.'
+const GONE_ONE = 'Amazon no longer shows one item of this listing, SKU K1-M. Check it in your Amazon seller account.'
+const CATALOGUE = 'Amazon removed this product from its catalogue, so nobody can buy it. Check it in your Amazon seller account.'
 const row = (over: Row): Row => ({ id: 'i1', listing_id: 'l1', status: 'open', source: 'monitor', severity: 'warning', field_path: 'listing', last_seen_at: AT, ...over })
 const hidden = (over: Row = {}) => row({ id: 'h1', error_code: 'LISTING_SUPPRESSED', severity: 'error', message: HIDDEN, ...over })
 const changed = (over: Row = {}) => row({ id: 'c1', error_code: 'CONTENT_DRIFT', field_path: 'attributes', message: CHANGED, ...over })
@@ -306,9 +309,81 @@ describe('Live page: the status answer', () => {
     expectNotGreen()
   })
 
-  it.each(['removed', 'inactive'] as const)('a listing Amazon reports %s gets the reason too when no alert has it yet', async (market) => {
-    setup({ state: market, answer: { answer: 'needs_you', kind: 'gone', reason: 'Amazon no longer shows this listing.', last_read_at: AT } })
-    await at(market === 'removed' ? 'problem' : 'not-buyable')
-    await waitFor(() => expect(hero().textContent).toContain('Amazon no longer shows this listing.'))
+  it('a listing Amazon reports removed gets the reason too when no alert has it yet', async () => {
+    setup({ state: 'removed', answer: { answer: 'needs_you', kind: 'gone', reason: GONE, last_read_at: AT } })
+    await at('problem')
+    await waitFor(() => expect(hero().textContent).toContain(GONE))
+    expect((await titled()).textContent).toBe('Kurta set is not live on Amazon')
+  })
+})
+
+describe('Live page: the server says why it is not on sale', () => {
+  const answered = (kind: string, reason: string): Answer => ({ answer: 'needs_you', kind, reason, last_read_at: AT })
+  const noClaim = async () => {
+    await screen.findByTestId('resolution')
+    // Not in the title, the status row, the stock steps or the card of what Kuinn did.
+    expect(text()).not.toMatch(/is on Amazon|On Amazon|Live but|has the product page|add the quantity|Check the quantity|reports Kurta set live|[Hh]idden from search|1 of 1/)
+    expectNotGreen()
+  }
+
+  describe.each([
+    ['the listing', GONE],
+    ['one of its sizes', GONE_ONE],
+  ])('Amazon no longer shows %s', (_name, reason) => {
+    it.each([
+      ['its alert', { issues: [noSale({ kind: 'gone', message: reason })] }],
+      ['the status answer', { answer: answered('gone', reason) }],
+      ['the status answer, and the open problems could not be read', { answer: answered('gone', reason), failed: true }],
+      ['its alert, reported not on sale', { issues: [noSale({ kind: 'gone', message: reason })], state: 'inactive' }],
+      ['the status answer, reported not on sale', { answer: answered('gone', reason), state: 'inactive' }],
+      ['its alert, not confirmed', { issues: [noSale({ kind: 'gone', message: reason })], confirmed: false }],
+      ['its alert, reported partly live', { issues: [noSale({ kind: 'gone', message: reason })], state: 'partially_live' }],
+    ] as [string, Setup][])('from %s: never says it is there', async (_from, over) => {
+      setup(over)
+      await at('gone')
+      // True for the whole listing and for one size.
+      expect((await titled()).textContent).toBe('Kurta set needs a check on Amazon')
+      expect(hero().textContent).toContain(reason)
+      expect((await screen.findByTestId('proof-state')).textContent).toBe('Needs a check')
+      await noClaim()
+    })
+  })
+
+  it.each([
+    ['its alert', { issues: [noSale({ kind: 'not_for_sale', message: CATALOGUE })] }],
+    ['a hidden alert with the new text', { issues: [hidden({ kind: 'not_for_sale', message: CATALOGUE })] }],
+    ['the status answer', { answer: answered('not_for_sale', CATALOGUE) }],
+    ['its alert, reported not on sale', { issues: [noSale({ kind: 'not_for_sale', message: CATALOGUE })], state: 'inactive' }],
+    ['the status answer, reported not on sale', { answer: answered('not_for_sale', CATALOGUE), state: 'inactive' }],
+    ['its alert, not confirmed', { issues: [noSale({ kind: 'not_for_sale', message: CATALOGUE })], confirmed: false }],
+  ] as [string, Setup][])('removed from the catalogue, from %s: says why, never that it is there', async (_from, over) => {
+    setup(over)
+    await at('not-buyable')
+    expect((await titled()).textContent).toBe('Kurta set cannot be bought on Amazon')
+    expect(hero().textContent).toContain(CATALOGUE)
+    expect((await screen.findByTestId('proof-state')).textContent).toBe('Cannot be bought')
+    await noClaim()
+  })
+
+  it('a missing listing is told before a size that cannot be bought, and the rest is counted once', async () => {
+    setup({ issues: [noSale({ kind: 'not_for_sale' }), noSale({ id: 'g1', kind: 'gone', message: GONE_ONE })] })
+    await at('gone')
+    expect(hero().textContent).toContain(GONE_ONE)
+    expect(text().match(/1 more open problem/g)).toHaveLength(1)
+  })
+
+  it.each([
+    ['gone', noSale({ kind: 'gone', message: GONE })],
+    ['stopped', hidden({ kind: 'not_for_sale', message: 'Amazon stopped buyers from buying this listing. Check it in your Amazon seller account.' })],
+  ])('its one button opens the alert, which has the same words (%s)', async (_name, issue) => {
+    setup({ issues: [issue] })
+    await waitFor(() => expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe(`/monitoring?listing=l1&alert=${issue.id}`))
+    expect(screen.getAllByTestId('live-see-issue')).toHaveLength(1)
+  })
+
+  it('with monitoring off for the brand it opens its issue page', async () => {
+    setup({ issues: [noSale({ kind: 'gone', message: GONE })], monitoring: false })
+    await at('gone')
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/n1?listing=l1')
   })
 })

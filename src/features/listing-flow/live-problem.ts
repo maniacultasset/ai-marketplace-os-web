@@ -10,11 +10,22 @@
  */
 import type { Schema } from '@/api/types'
 import type { Issue } from '@/features/inbox/model'
-import { listingLine } from '@/features/monitoring/model'
+import { ALERT_KIND, listingLine } from '@/features/monitoring/model'
+import { listingChip, STATUS_WORD, type ChipContext, type ChipView } from '@/lib/listing-chip'
 
-/** `no-sale`: buyers cannot buy it. `hidden`: not in search. `other`: changed, or a detail refused. */
+/**
+ * `gone`: the marketplace no longer shows the listing, or one item of it. `no-sale`: buyers cannot buy
+ * it. `hidden`: not in search. `other`: changed, or a detail refused.
+ */
+export type ProblemKind = 'gone' | 'no-sale' | 'hidden' | 'other'
+
 export interface LiveProblem {
-  kind: 'no-sale' | 'hidden' | 'other'
+  kind: ProblemKind
+  /**
+   * The server names the kind of a listing that is not on sale, so `text` is its real reason: out of
+   * stock, stopped, or removed from the marketplace's catalogue. No fixed words fit all of these.
+   */
+  told: boolean
   text: string
   /** When it was last found, or for a problem with no alert yet, last read. */
   at: string | null
@@ -32,11 +43,17 @@ export interface LiveView {
   unread: string | null
 }
 
-const KIND_OF: Record<string, LiveProblem['kind']> = { hidden: 'hidden', not_for_sale: 'no-sale', gone: 'no-sale' }
+const KIND_OF: Record<string, ProblemKind> = { hidden: 'hidden', not_for_sale: 'no-sale', gone: 'gone' }
+const isTold = (kind: string | null | undefined) => kind === 'not_for_sale' || kind === 'gone'
 
-/** The kind of an open row and its place among the problems, the worst first; null for advice. */
-function placed(i: Issue): { kind: LiveProblem['kind']; rank: number } | null {
-  if (i.error_code === 'LISTING_NOT_BUYABLE') return { kind: 'no-sale', rank: 0 }
+/** What a row says of the listing and its place among the problems, the worst first; null for advice. */
+export function problemOf(i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'kind' | 'field_path'>>): { kind: ProblemKind; told: boolean; rank: number } | null {
+  const found = placed(i)
+  return found && { ...found, told: isTold(i.kind) }
+}
+
+function placed(i: Parameters<typeof problemOf>[0]): { kind: ProblemKind; rank: number } | null {
+  if (i.error_code === 'LISTING_NOT_BUYABLE') return i.kind === 'gone' ? { kind: 'gone', rank: -1 } : { kind: 'no-sale', rank: 0 }
   if (i.source !== 'monitor') return null
   switch (i.error_code) {
     case 'LISTING_SUPPRESSED':
@@ -63,21 +80,33 @@ export function liveView(c: {
   const rows = (c.issues ?? [])
     .filter((i) => i.status === 'open' && i.listing_id === c.listing.id)
     .flatMap((issue) => {
-      const p = placed(issue)
+      const p = problemOf(issue)
       return p ? [{ issue, ...p }] : []
     })
     .sort((a, b) => a.rank - b.rank)
   const none = { problem: null, more: 0, doubt: null, unread: null }
   if (rows.length) {
-    const { issue, kind } = rows[0]!
-    return { ...none, problem: { kind, text: issue.message, at: issue.last_seen_at, issue }, more: rows.length - 1 }
+    const { issue, kind, told } = rows[0]!
+    return { ...none, problem: { kind, told, text: issue.message, at: issue.last_seen_at, issue }, more: rows.length - 1 }
   }
   const a = c.answer
   const line = a ? listingLine({ answer: a, marketplace: c.listing.marketplace }) : null
   if (a && line?.state === 'needs')
-    return { ...none, problem: { kind: KIND_OF[a.kind ?? ''] ?? 'other', text: a.reason || 'Kuinn found a problem with this listing.', at: a.last_read_at ?? null, issue: null } }
+    return { ...none, problem: { kind: KIND_OF[a.kind ?? ''] ?? 'other', told: isTold(a.kind), text: a.reason || 'Kuinn found a problem with this listing.', at: a.last_read_at ?? null, issue: null } }
   if (line?.state === 'unread') return { ...none, doubt: 'unread', unread: line.text }
   // "Good" says that no problem is open, so it stands in for the issues.
   if (c.issuesFailed && !(line?.state === 'good' && !c.answerOld)) return { ...none, doubt: 'issues' }
   return none
+}
+
+/** The listing's chip with its worst open problem: the marketplace can still report it live. */
+export function chipWithProblem(l: Parameters<typeof listingChip>[0], problem: Pick<LiveProblem, 'kind' | 'told'> | null, ctx?: ChipContext): ChipView {
+  const live = l.marketplace_state === 'live'
+  const chip = listingChip(live && problem?.kind === 'no-sale' ? { ...l, marketplace_state: 'inactive' } : l, ctx)
+  // Only a chip that says it is on the marketplace is corrected; "Needs you" and Kuinn's own steps stay.
+  if (!problem || l.status !== 'published' || chip.status === 'needs-you') return chip
+  if (problem.kind === 'gone') return live || l.marketplace_state === 'partially_live' || l.marketplace_state === 'inactive' ? { status: 'needs-you', label: STATUS_WORD.needsCheck } : chip
+  if (problem.kind === 'no-sale') return problem.told && chip.label === STATUS_WORD.liveNotBuyable ? { ...chip, label: ALERT_KIND.not_for_sale } : chip
+  if (!live) return chip
+  return { status: 'needs-you', label: problem.kind === 'hidden' ? ALERT_KIND.hidden : STATUS_WORD.liveWithProblem }
 }
