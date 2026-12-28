@@ -124,6 +124,13 @@ const NEXT: Record<string, Refusal['next']> = {
   not_sendable: 'edit',
 }
 
+/**
+ * The server says "busy" while the listing is written or sent, and while a Listing Health fix of it is
+ * open: a sent one stays open until the marketplace shows it, or for 3 days. It does not say which, so
+ * the words hold for both. An edit is the way on: a reload would show the same difference again.
+ */
+const BUSY = 'Kuinn is still working on this listing, or still checking the last fix it sent. That check can take up to 3 days. You can wait, or edit the listing.'
+
 /** No answer, or one that says nothing of the request: it may have been done. */
 export const isLost = (e: unknown): boolean => isApiError(e) && (e.isNetwork || (e.status >= 500 && e.status !== 501))
 
@@ -136,8 +143,8 @@ export function answerRefusal(e: unknown): Refusal {
     return { text: e.message, next: Object.hasOwn(NEXT, cause) ? NEXT[cause]! : 'reload', again: false }
   }
   if (e.type === 'STALE_VERSION') return { text: e.message, next: 'reload', again: false }
-  if (e.type === 'LISTING_BUSY' || e.type === 'LISTING_PAUSED' || e.type === 'LISTING_ARCHIVED')
-    return { text: ITEM_ERROR_COPY[e.type]!, next: e.type === 'LISTING_BUSY' ? 'reload' : 'open', again: false }
+  if (e.type === 'LISTING_BUSY') return { text: BUSY, next: 'edit', again: false }
+  if (e.type === 'LISTING_PAUSED' || e.type === 'LISTING_ARCHIVED') return { text: ITEM_ERROR_COPY[e.type]!, next: 'open', again: false }
   if (e.status === 422) return { text: describeError(e), next: 'edit', again: false }
   return { text: describeError(e), next: null, again: true }
 }

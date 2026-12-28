@@ -246,6 +246,20 @@ describe('send my version again', () => {
     expect(within(box).getByRole('link', { name: 'Edit the listing' })).toBeTruthy()
   })
 
+  it('a listing that is busy, for days while a sent fix is checked: true words and a way on that is not a reload', async () => {
+    const { user } = setup({ routes: { [SEND]: () => envelope(409, 'LISTING_BUSY', 'The request conflicts with the current state.') } })
+    await ready()
+    await user.click(await screen.findByRole('button', { name: SEND_IT }))
+    const box = await dialog()
+    await user.click(within(box).getByRole('button', { name: 'Ask to send again' }))
+    const words = (await within(box).findByRole('alert')).textContent
+    expect(words).toContain('still checking the last fix it sent. That check can take up to 3 days.')
+    expect(words).not.toContain('right now')
+    expect(within(box).getByRole('link', { name: 'Edit the listing' }).getAttribute('href')).toBe('/listings/l1/review')
+    expect(within(box).queryByRole('button', { name: 'Show the newest' })).toBeNull()
+    expect(within(box).getByRole('button', { name: 'Close' })).toBeTruthy()
+  })
+
   it('a difference that moved is read again before the seller chooses', async () => {
     let now = one
     const { user, calls } = setup({ sent: () => now, routes: { [SEND]: () => ((now = answer([item('A', row('Description', 7, { amazon: side('Rough') }))])), envelope(409, 'STALE_VERSION', 'It has changed. Open it again, then choose.')) } })

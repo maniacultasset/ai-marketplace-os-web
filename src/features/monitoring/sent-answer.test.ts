@@ -150,7 +150,8 @@ describe('answerRefusal: the server’s words and a next step', () => {
   })
 
   it.each([
-    ['LISTING_BUSY', 'Kuinn is writing or sending it right now.', 'reload'],
+    // Also the answer while a sent Listing Health fix is still checked: a reload shows the same card for days.
+    ['LISTING_BUSY', 'Kuinn is still working on this listing, or still checking the last fix it sent. That check can take up to 3 days. You can wait, or edit the listing.', 'edit'],
     ['LISTING_PAUSED', 'The listing is paused.', 'open'],
     ['LISTING_ARCHIVED', 'The listing is archived.', 'open'],
   ] as const)('%s has no sentence of the server, so it has ours', (type, text, next) => {
