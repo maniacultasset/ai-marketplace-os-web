@@ -221,6 +221,7 @@ export function PickOrOtherField({
   critical,
   submitCount,
   otherPlaceholder,
+  otherHint,
   source,
   needed,
   quiet,
@@ -236,6 +237,8 @@ export function PickOrOtherField({
   critical?: boolean
   submitCount?: number
   otherPlaceholder?: string
+  /** Shown in place of `hint` while "Other" is open. */
+  otherHint?: ReactNode
 }) {
   const listed = options.find((o) => o.toLocaleLowerCase('en') === value.trim().toLocaleLowerCase('en'))
   const [other, setOther] = useState(() => value.trim() !== '' && !listed)
@@ -247,7 +250,7 @@ export function PickOrOtherField({
       label={label}
       htmlFor={showOther ? otherId : id}
       error={error}
-      hint={hint}
+      hint={showOther && otherHint ? otherHint : hint}
       critical={critical}
       {...chipFor(filled, { source, needed, quiet }, critical, error)}
       submitCount={submitCount}

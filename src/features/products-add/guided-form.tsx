@@ -52,11 +52,11 @@ import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/a
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
 import { fetchProduct, useBrandManufacturer } from '@/features/products/api'
 import { BarcodeField } from '@/features/products/barcode-field'
+import { coloursFor, otherColour } from '@/features/products/colours'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import {
   bodyErrorKey,
-  COLOURS,
   discountPercent,
   FABRIC_TYPES,
   hasSizeRows,
@@ -762,6 +762,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
     else bodyRef.current?.scrollTo?.({ top: 0 })
   }, [section])
 
+  const typedColour = otherColour(values.category)
   const attrField = (f: AttrField) =>
     f.pick ? (
       <PickOrOtherField
@@ -769,7 +770,7 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
         id={`g-attr-${f.key}`}
         label={f.label}
         critical={f.critical}
-        options={f.pick === 'fabric' ? FABRIC_TYPES : COLOURS}
+        options={f.pick === 'fabric' ? FABRIC_TYPES : coloursFor(values.category)}
         value={values.attrs[f.key] ?? ''}
         onChange={(v) => setAttr(f.key, v)}
         onBlur={() => touch(`attr.${f.key}`)}
@@ -778,7 +779,8 @@ function BrandGuidedForm({ listOn, listOnPending = false, photosFirst = false, s
         hint={f.hint}
         needed={need(f.key as NeededKey)}
         quiet
-        otherPlaceholder={f.pick === 'fabric' ? 'For example Cotton Flex' : 'For example Rani Pink'}
+        otherPlaceholder={f.pick === 'fabric' ? 'For example Cotton Flex' : typedColour.example && `For example ${typedColour.example}`}
+        otherHint={f.pick === 'colour' ? typedColour.hint : undefined}
       />
     ) : (
       <TextField

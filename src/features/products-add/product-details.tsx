@@ -24,11 +24,11 @@ import { CategoryCombobox } from '@/features/products/category-select'
 import { type ProductDetail } from '@/features/products/api'
 import { formatBarcode, styleExemption, type BarcodeHolder } from '@/features/products/barcode'
 import { BarcodeField } from '@/features/products/barcode-field'
+import { coloursFor, otherColour } from '@/features/products/colours'
 import { editableAttrs, type ManufacturerSource } from '@/features/products/edit-model'
 import { CompositionEditor, MoneyField, PartyFields, PickOrOtherField, SizeChartEditor, TextField } from '@/features/products/intake-fields'
 import { sizeProfileFor } from '@/features/products/size-profile'
 import {
-  COLOURS,
   discountPercent,
   FABRIC_TYPES,
   hasSizeRows,
@@ -666,13 +666,14 @@ export function ProductDetailsEditor({
         id={`e-attr-${k}`}
         label={f.label}
         critical={f.critical}
-        options={f.pick === 'fabric' ? FABRIC_TYPES : COLOURS}
+        options={f.pick === 'fabric' ? FABRIC_TYPES : coloursFor(d.category)}
         value={d.attrs[k]}
         onChange={(v) => setAttr(k, v)}
         onBlur={() => touch(`attr.${k}`)}
         error={errors[`attr.${k}`]}
         submitCount={submitted}
         hint={hint}
+        otherHint={f.pick === 'colour' ? otherColour(d.category).hint : undefined}
         {...chip}
       />
     ) : (

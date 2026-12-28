@@ -127,6 +127,34 @@ describe('Guided form: optional groups', () => {
   })
 })
 
+describe('Guided form: a colour the marketplaces may not take', () => {
+  const OWN_LIST = 'Marketplaces take one main colour from their own list. Kuinn will ask you if this one is not on it.'
+  const typed = () => box('g-attr-color-other')
+
+  it.each([
+    ['tshirts', 'Sky Blue', 'For example Rust'],
+    ['home_decor_lamps', 'Teal', 'For example Brass'],
+  ])('%s: %s is no longer in the list, stays as typed, and the field says there is a list', (category, value, example) => {
+    setup('fabric', { category, attrs: { color: value } })
+    expect(typed()!.value).toBe(value)
+    expect(typed()!.placeholder).toBe(example)
+    expect(document.getElementById(typed()!.getAttribute('aria-describedby')!)!.textContent).toContain(OWN_LIST)
+  })
+
+  it('a listed colour keeps the plain hint', () => {
+    setup('fabric', { category: 'tshirts', attrs: { color: 'Teal' } })
+    expect(typed()).toBeNull()
+    expect(document.body.textContent).toContain('The main colour, as customers see it.')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+
+  it('other clothing takes any colour, so nothing is said about a list', () => {
+    setup('fabric', { category: 'other_clothing', attrs: { color: 'Sky Blue' } })
+    expect(typed()!.value).toBe('Sky Blue')
+    expect(document.body.textContent).not.toContain(OWN_LIST)
+  })
+})
+
 describe('Guided form: a home product (lamps)', () => {
   const LAMP = 'home_decor_lamps'
   const lampNeeds = (levels: object = {}) =>

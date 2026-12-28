@@ -497,8 +497,8 @@ export function partyPlace(p: Pick<PartyOut, 'city' | 'state_code' | 'postal_cod
 /* --------------------------------------------------------------------------------- Pick-lists */
 
 /**
- * Suggestions only: the backend stores the seller's own words for `fabric_type` and `color`
- * (no vocabulary in attribute_dictionary.json). Marketplace value maps are applied later (SI2).
+ * Suggestions only: the backend stores the seller's own words for `fabric_type` (no vocabulary in
+ * attribute_dictionary.json). Marketplace value maps are applied later (SI2). Colours: ./colours.ts.
  */
 export const FABRIC_TYPES = [
   'Cotton',
@@ -523,36 +523,6 @@ export const FABRIC_TYPES = [
   'Organza',
   'Velvet',
   'Net',
-] as const
-
-export const COLOURS = [
-  'Black',
-  'White',
-  'Off White',
-  'Cream',
-  'Beige',
-  'Brown',
-  'Grey',
-  'Navy Blue',
-  'Blue',
-  'Sky Blue',
-  'Teal',
-  'Green',
-  'Olive',
-  'Mint',
-  'Yellow',
-  'Mustard',
-  'Orange',
-  'Peach',
-  'Red',
-  'Maroon',
-  'Pink',
-  'Magenta',
-  'Purple',
-  'Lavender',
-  'Gold',
-  'Silver',
-  'Multicolour',
 ] as const
 
 /* --------------------------------------------------------------------------------- 422 paths */
