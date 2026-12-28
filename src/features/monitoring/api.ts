@@ -3,10 +3,12 @@
  * Behind GET /tenants/me `capabilities.monitoring_enabled` (backend MONITORING_ENABLED and
  * LISTING_HEALTH_ENABLED): while it is false nothing here is read, and the routes answer 501.
  *
- *   GET  /monitoring/alerts?listing_id&state=open|all   newest first; `open` includes acknowledged
+ *   GET  /monitoring/alerts?listing_id&state=open|all&kind   newest first; `open` includes acknowledged. With
+ *                                                       `kind` a page can be short or empty while more follow
  *   GET  /monitoring/alerts/{alert_id}                  one alert and its lifecycle
  *   POST /monitoring/alerts/{alert_id}/acknowledge      idempotent on the server (no key): a second
  *                                                       call answers the alert as it is
+ *   GET  /monitoring/listings                           one plain answer per live listing, newest listing first
  *   GET  /monitoring/listings/{listing_id}/timeline     the listing's change events, newest first
  *   GET  /marketplaces/accounts                         is there an Amazon account to watch (shared cache)
  *
@@ -14,11 +16,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
+import { isNotFound, isNotImplemented } from '@/api/errors'
+import type { Page } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { PAGE_SIZE, useCursorList } from '@/hooks/use-cursor-list'
 import { useKeys, type MonitoringAlertsFilters } from '@/lib/query-keys'
-import type { MonitoringAlert, MonitoringEvent } from './model'
+import type { MonitoringAlert, MonitoringEvent, MonitoringListing } from './model'
 
 /** Monitoring is on for this brand (GET /tenants/me). False until the read lands. */
 export function useMonitoringEnabled(): boolean {
@@ -34,11 +38,38 @@ export function useMonitoringAlerts(f: MonitoringAlertsFilters) {
     fetchPage: (cursor) =>
       unwrap(
         api.GET('/monitoring/alerts', {
-          params: { query: { state: f.state ?? 'open', listing_id: f.listingId, limit: PAGE_SIZE, cursor } },
+          params: { query: { state: f.state ?? 'open', listing_id: f.listingId, kind: f.kind, limit: PAGE_SIZE, cursor } },
         }),
       ),
   })
 }
+
+/** `absent`: the backend has no such route yet. */
+type ListingsPage = Page<MonitoringListing> & { absent?: true }
+
+/**
+ * One plain answer per live listing. A backend without the route (404, or 501) is an answer, not an
+ * error: `absent` is then true, and it is not asked for again until the answer is old.
+ */
+export function useMonitoringListings() {
+  const keys = useKeys()
+  const enabled = useMonitoringEnabled()
+  const list = useCursorList<MonitoringListing>({
+    queryKey: keys.monitoring.listings(),
+    enabled,
+    keepPrevious: false,
+    fetchPage: async (cursor): Promise<ListingsPage> => {
+      try {
+        return await unwrap(api.GET('/monitoring/listings', { params: { query: { limit: PAGE_SIZE, cursor } } }))
+      } catch (e) {
+        if (!isNotFound(e) && !isNotImplemented(e)) throw e
+        return { data: [], page: { has_more: false, limit: PAGE_SIZE }, absent: true }
+      }
+    },
+  })
+  return { ...list, absent: (list.data?.pages[0] as ListingsPage | undefined)?.absent === true }
+}
+export type MonitoringListings = ReturnType<typeof useMonitoringListings>
 
 export function useMonitoringAlert(alertId: string | null | undefined) {
   const keys = useKeys()

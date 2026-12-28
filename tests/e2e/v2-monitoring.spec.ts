@@ -11,7 +11,8 @@ import { auth, expectNoAlert, onPhoneAs, session, V2, watchApi, type Capabilitie
  *
  * Switch: capabilities.monitoring_enabled (true only with listing_health_enabled). Off: no nav
  * item, no Home row, a calm "not on" page and 501 from the API. On: every count is checked
- * against the same GET /monitoring/alerts read the page makes. The three alert tests share one
+ * against the same GET /monitoring/alerts read the page makes, and every listing line against
+ * GET /monitoring/listings (a backend without that route has no lines). The three alert tests share one
  * alert that v2-alert.ts makes on the fake marketplace; what that needs is listed there and in
  * README "End-to-end tests", and they skip by name without it. The Home row sits on the
  * dashboard only (a brand with listings).
@@ -28,8 +29,24 @@ async function amazonStatus(request: APIRequestContext, token: string): Promise<
   const rows = ((await res.json()) as PageBody<{ marketplace: string; status: string }>).data
   return rows.find((a) => a.marketplace === 'amazon' && a.status !== 'revoked')?.status ?? 'none'
 }
-/** What an empty list says to an owner, by that status. */
-const EMPTY_LIST: Record<string, string> = { none: 'Connect Amazon so Kuinn can watch your listings', needs_reconnect: 'No open alerts', active: 'Nothing needs a look' }
+interface ListingAnswer {
+  listing_id: string
+  answer?: { answer: string; last_read_at?: string | null } | null
+}
+/** The first page of listing answers; null on a backend without the route. */
+async function listingAnswers(request: APIRequestContext, token: string): Promise<PageBody<ListingAnswer> | null> {
+  const res = await request.get('/api/v1/monitoring/listings?limit=50', { headers: auth(token) })
+  if (res.status() === 404) return null
+  expect(res.status()).toBe(200)
+  return (await res.json()) as PageBody<ListingAnswer>
+}
+/** What an empty alert list says to an owner. The all-clear needs every listing read and good. */
+function emptyList(amazon: string, listings: PageBody<ListingAnswer> | null): string {
+  if (amazon === 'none' && !listings?.data.length) return 'Connect Amazon so Kuinn can watch your listings'
+  if (amazon !== 'active') return 'No open alerts'
+  const clear = !listings || (listings.data.length > 0 && !listings.page.has_more && listings.data.every((l) => l.answer?.answer === 'good' && l.answer.last_read_at))
+  return clear ? 'Nothing needs a look' : 'No open alerts'
+}
 const EMPTY_ROW: Record<string, string> = {
   none: 'Connect Amazon so Kuinn can watch your listings.',
   needs_reconnect: 'Connect Amazon again so Kuinn can watch your listings.',
@@ -130,11 +147,12 @@ test.describe('V2 monitoring', V2, () => {
     expect(res.status()).toBe(200)
     const open = (await res.json()) as PageBody<Alert>
     const amazon = await amazonStatus(page.request, token)
+    const listings = await listingAnswers(page.request, token)
 
     await loginAs(page, OWNER, '/monitoring')
     await expect(page.getByRole('heading', { level: 1, name: 'Monitoring' })).toBeVisible()
     expect(await visibleNavIds(page)).toContain('monitoring')
-    if (open.data.length === 0) await expect(page.getByTestId('alerts-empty')).toContainText(EMPTY_LIST[amazon]!)
+    if (open.data.length === 0) await expect(page.getByTestId('alerts-empty')).toContainText(emptyList(amazon, listings))
     else {
       await expect(page.getByTestId('alert-row')).toHaveCount(open.data.length)
       await expect(page.getByTestId('alerts-more')).toHaveCount(open.page.has_more ? 1 : 0)
@@ -145,6 +163,27 @@ test.describe('V2 monitoring', V2, () => {
     await all
     await expect(page).toHaveURL(/state=all/)
     await expectNoAlert(page)
+  })
+
+  test('one line per live listing, as GET /monitoring/listings answers, each leading to its listing', async ({ page, browser }) => {
+    const { token, caps } = await session(page.request, OWNER)
+    test.skip(caps.monitoring_enabled !== true, 'monitoring_enabled is off for this brand')
+    const listings = await listingAnswers(page.request, token)
+    test.skip(!listings?.data.length, 'no listing has been live in this brand, or the backend has no answers yet')
+
+    await loginAs(page, OWNER, '/monitoring')
+    const lines = page.getByTestId('listing-line')
+    await expect(lines).toHaveCount(Math.min(8, listings!.data.length))
+    await expect(page.getByTestId('lines-rest')).toHaveCount(listings!.page.has_more ? 1 : 0)
+    const needs = listings!.data.filter((l) => l.answer?.answer === 'needs_you')
+    if (needs.length) {
+      await expect(lines.first()).toContainText('Needs you: ')
+      await expect(lines.first().getByRole('link')).toHaveAttribute('href', `/listings/${needs[0]!.listing_id}/live`)
+    }
+    await expectNoAlert(page)
+    await onPhoneAs(browser, OWNER, '/monitoring', async (p) => {
+      await expect(p.getByTestId('listing-line').first()).toBeVisible()
+    })
   })
 
   test('Home row: the open alert count from the same read, and a link to /monitoring', async ({ page }) => {
