@@ -208,7 +208,6 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
 
 type AmazonWatch = ReturnType<typeof useAmazonWatch>
 
-/** The way to the account, only for a role that may connect it. */
 /** Above the list: Kuinn is not reading the listings now, so any alert is from the last read. */
 function AmazonConnection({ watch, hasAlerts }: { watch: AmazonWatch; hasAlerts: boolean }) {
   const canConnect = useCan()('marketplace:connect')
