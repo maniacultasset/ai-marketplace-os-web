@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { LAMPS } from '@/features/assist/flags'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
 import { useListing } from '@/features/listings/api'
@@ -64,6 +65,9 @@ import {
 
 /** The Search terms card on Review, where a seller removes some. */
 const TERMS_CARD = 'section-keywords'
+
+/** Types Kuinn has no keyword data for: a scan never finds a term for them. */
+const NO_KEYWORDS_FOR: readonly string[] = [OTHER_CLOTHING, LAMPS]
 
 /** A glyph and a word, so a status never rests on its colour alone. */
 function GlyphChip({ glyph, label, tone, ...rest }: { glyph: string; label: string; tone: keyof typeof CHIP_TONE; 'data-relevance'?: string }) {
@@ -451,8 +455,8 @@ export function KeywordsPage({ listingId }: { listingId: string }) {
                 <ErrorState error={read.error} title="Couldn’t load the keywords" onRetry={() => void read.refetch()} />
               </LaCard>
             )
-          ) : !set && detail?.category === OTHER_CLOTHING ? (
-            // Kuinn does not score this type, so a scan is no way on. A set from another category still shows.
+          ) : !set && detail?.category && NO_KEYWORDS_FOR.includes(detail.category) ? (
+            // Kuinn finds none for this type, so a scan is no way on. A set from another category still shows.
             <LaCard pad="none" data-testid="keywords-not-for-type">
               <EmptyState
                 icon="search"

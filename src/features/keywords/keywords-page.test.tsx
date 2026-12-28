@@ -162,6 +162,27 @@ describe('KeywordsPage', () => {
     expect(within(none).queryByText('Go to listing health')).toBeNull()
   })
 
+  it.each([
+    ['never scanned', readNow(null)],
+    ['scanned, with nothing found', readNow(null, { scanned_without_keywords: true })],
+  ])('a lamp with search terms (%s) says Kuinn finds none for it, and offers no scan', async (_, body) => {
+    const lamp = { ...listing, category: 'home_decor_lamps', content: { ...listing.content, keywords: { search_terms: ['brass table lamp'], hidden_terms: [] } } }
+    setup({ [READ]: () => json(200, body), 'GET /listings/l1': () => json(200, lamp, { ETag: 'W/"1"' }) })
+    const none = await screen.findByTestId('keywords-not-for-type')
+    expect(none.textContent).toContain('Kuinn does not find keywords for this type yet')
+    expect(none.textContent).toContain('Your listing keeps the search terms it has.')
+    expect(none.textContent).not.toMatch(/scan|wrong category/i)
+    expect(within(none).getByRole('link').getAttribute('href')).toBe(REVIEW_TERMS)
+    expect(screen.queryByTestId('keywords-empty')).toBeNull()
+    expect(screen.queryByTestId('keywords-none-found')).toBeNull()
+  })
+
+  it('a lamp with a keyword set from before still shows the set', async () => {
+    setup({ [READ]: () => json(200, readNow(keywordSet())), 'GET /listings/l1': () => json(200, { ...listing, category: 'home_decor_lamps' }, { ETag: 'W/"1"' }) })
+    expect((await screen.findAllByTestId('keyword-cluster')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('keywords-not-for-type')).toBeNull()
+  })
+
   it('other clothing with a keyword set from before still shows the set', async () => {
     setup({ [READ]: () => json(200, readNow(keywordSet())), 'GET /listings/l1': () => json(200, { ...listing, category: 'other_clothing' }, { ETag: 'W/"1"' }) })
     expect((await screen.findAllByTestId('keyword-cluster')).length).toBeGreaterThan(0)
