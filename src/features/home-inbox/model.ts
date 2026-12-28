@@ -568,6 +568,11 @@ export function visibleItems(view: InboxView, items: readonly InboxItem[]): Inbo
   return [...items]
 }
 
+/** The item "Next question" opens after the one at `at`: the next in the list that is still open. */
+export function nextOpenItem(items: readonly InboxItem[], at: number, done: Readonly<Record<string, unknown>>): InboxItem | undefined {
+  return items.slice(at + 1).find((i) => i.kind === 'issue' || (i.task.status === 'open' && !done[i.task.id]))
+}
+
 /** "Question 2 of 5" / "Issue 1 of 3": position among items of the same kind in the visible list. */
 export function positionLabel(items: readonly InboxItem[], key: string): string | null {
   const it = items.find((i) => itemKey(i) === key)
