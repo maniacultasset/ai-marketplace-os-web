@@ -16,7 +16,8 @@
 import type { Schema } from '@/api/types'
 import { imageLabel } from '@/features/analytics-images/images/report'
 import type { Product } from './api'
-import { COLOURS } from './intake-model'
+import { coloursFor } from './colours'
+import { OTHER_CLOTHING } from './own-words'
 
 type Photo = NonNullable<Product['image_details']>[number]
 type PhotoMatch = Schema<'PhotoMatchOut'>
@@ -27,29 +28,11 @@ const MISMATCH_BELOW = 0.3
 
 /* ---------------------------------------------------------------------------- Colour words */
 
-/** Colours a photo or a name may hold that the pick-list does not offer. */
-const MORE_COLOURS = ['Charcoal', 'Indigo', 'Turquoise', 'Rust', 'Coral'] as const
-type Colour = (typeof COLOURS)[number] | (typeof MORE_COLOURS)[number]
-
-/** Other words for the same colours, as the server reads them. */
-const SAME: Record<string, Colour> = {
-  navy: 'Navy Blue',
-  'dark blue': 'Navy Blue',
-  gray: 'Grey',
-  offwhite: 'Off White',
-  wine: 'Maroon',
-  burgundy: 'Maroon',
-  golden: 'Gold',
-  multi: 'Multicolour',
-  multicolor: 'Multicolour',
-  'multi colour': 'Multicolour',
-  'multi color': 'Multicolour',
-  violet: 'Purple',
-  'mustard yellow': 'Mustard',
-}
-
-/** The kinds a colour belongs to. Two colours that share one may be the same shade in other words. */
-const KINDS: Record<Colour, readonly string[]> = {
+/**
+ * The colours a photo or a name may hold, also those Kuinn does not offer (./colours), and the kinds each
+ * belongs to. Two colours that share a kind may be the same shade in other words.
+ */
+const KINDS = {
   Black: ['black'],
   Charcoal: ['black', 'grey'],
   Grey: ['grey'],
@@ -82,12 +65,31 @@ const KINDS: Record<Colour, readonly string[]> = {
   Purple: ['purple'],
   Lavender: ['purple'],
   Multicolour: [],
+} satisfies Record<string, readonly string[]>
+type Colour = keyof typeof KINDS
+const kindsOf = (c: Colour): readonly string[] => KINDS[c]
+
+/** Other words for the same colours, as the server reads them. */
+const SAME: Record<string, Colour> = {
+  navy: 'Navy Blue',
+  'dark blue': 'Navy Blue',
+  gray: 'Grey',
+  offwhite: 'Off White',
+  wine: 'Maroon',
+  burgundy: 'Maroon',
+  golden: 'Gold',
+  multi: 'Multicolour',
+  multicolor: 'Multicolour',
+  'multi colour': 'Multicolour',
+  'multi color': 'Multicolour',
+  violet: 'Purple',
+  'mustard yellow': 'Mustard',
 }
 
 /** Lower case, with every dash and underscore as a space. */
 const fold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\p{Pd}_\u2212]/gu, ' ').replace(/\s+/g, ' ').trim()
 
-const BY_WORD = new Map<string, Colour>([...([...COLOURS, ...MORE_COLOURS] as Colour[]).map((c) => [fold(c), c] as const), ...Object.entries(SAME)])
+const BY_WORD = new Map<string, Colour>([...(Object.keys(KINDS) as Colour[]).map((c) => [fold(c), c] as const), ...Object.entries(SAME)])
 /** The longest first, so "navy blue" is one colour and never also "blue". */
 const ANY_COLOUR = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${[...BY_WORD.keys()].sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}\\p{N}])`, 'gu')
 
@@ -114,7 +116,8 @@ export function nameAgainstColour(title: string, colour: string | null | undefin
   const [inName, answer] = [oneColourIn(title), oneColourIn(colour)]
   if (!inName || !answer || inName === answer) return null
   // Many colours at once agree with any one of them.
-  if (!KINDS[inName].length || !KINDS[answer].length || KINDS[inName].some((k) => KINDS[answer].includes(k))) return null
+  const [a, b] = [kindsOf(inName), kindsOf(answer)]
+  if (!a.length || !b.length || a.some((k) => b.includes(k))) return null
   return `The name says ${inName}. Colour says ${answer}.`
 }
 
@@ -133,7 +136,7 @@ export interface PhotoClash {
   typed: string | null
   seen: string | null
   reason: string | null
-  /** The Colour to change to; null when the photo does not say one clearly, or the colour is not the product's own. */
+  /** The Colour to change to; null when the photo does not say one clearly, Kuinn does not offer it for the category, or the colour is not the product's own. */
   changeTo: string | null
   /** The field that says it, for the product editor; null when no field does (one of several colours). */
   field: 'color' | 'title' | null
@@ -148,10 +151,13 @@ export function askedPhotos(p: WithPhotos | null | undefined): Photo[] {
   return fronts.length ? fronts : all.filter((d) => d.slot === 'secondary' || d.slot === 'lifestyle')
 }
 
-type Asked = WithPhotos & Partial<Pick<Product, 'attributes' | 'parent_product_id' | 'title'>> & { colourways?: readonly unknown[] }
+type Asked = WithPhotos & Partial<Pick<Product, 'attributes' | 'category' | 'parent_product_id' | 'title'>> & { colourways?: readonly unknown[] }
 
 /** The Colour answer is the colour that was checked. */
 const isColourAnswer = (p: Asked, typed: string) => typeof p.attributes?.color === 'string' && fold(p.attributes.color) === fold(typed)
+
+/** One press must not save a colour that a marketplace refuses for the category. */
+const offered = (p: Asked, colour: string) => p.category === OTHER_CLOTHING || coloursFor(p.category ?? '').includes(colour)
 
 /** The colour that was checked came from the name, and the name does not give it any more. In doubt, no. */
 function nameChangedSince(p: Asked, d: Photo, typed: string | null): boolean {
@@ -179,7 +185,7 @@ function clashOf(p: Asked, d: Photo, m: PhotoMatch): PhotoClash {
     typed,
     seen,
     reason: m.reason?.trim() || null,
-    changeTo: about === 'colour' && own && colour && fold(colour) !== fold(typed ?? '') ? colour : null,
+    changeTo: about === 'colour' && own && colour && fold(colour) !== fold(typed ?? '') && offered(p, colour) ? colour : null,
     field: about === 'product' ? 'title' : own ? 'color' : d.colourway_id ? null : 'title',
     checkedAt: m.checked_at ?? null,
   }

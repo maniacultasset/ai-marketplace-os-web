@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { ACCEPTED_COLOURS } from '@/test/accepted-colours'
+import { coloursFor } from './colours'
 import { clashWords, matchFailed, matchMayCome, nameAgainstColour, oneColourIn, openClash, openClashes, photosSettled, sameClash, storedClash } from './photo-clash'
 
 const match = (over: object = {}) => ({ status: 'mismatch', colour: 'Magenta', product_match: 0.9, colour_match: 0.05, seen_colour: 'blue', reason: 'The photo shows blue jeans.', question: null, checked_at: '2026-12-28T10:00:00Z', kept: false, ...over })
@@ -22,6 +24,11 @@ describe('the one colour in a text', () => {
     [null, null],
   ])('%s: %s', (text, colour) => {
     expect(oneColourIn(text)).toBe(colour)
+  })
+
+  it('knows every colour Kuinn offers', () => {
+    const offered = new Set(Object.keys(ACCEPTED_COLOURS.amazon).flatMap((c) => [...coloursFor(c)]))
+    expect([...offered].filter((c) => oneColourIn(c) !== c)).toEqual([])
   })
 })
 
@@ -63,6 +70,24 @@ describe('which photo stops the writing', () => {
   it('each colour has its own front, and its colour is not changed by the Colour answer', () => {
     const found = openClashes(product([photo({ photo_match: match({ status: 'match' }) }), photo({ image_id: 'i2', colourway_id: 'c2' }), photo({ image_id: 'i3', colourway_id: 'c3' })], { colourways: [{ id: 'c2' }, { id: 'c3' }] }))
     expect(found.map((c) => [c.imageId, c.changeTo])).toEqual([['i2', null], ['i3', null]])
+  })
+})
+
+describe('the one press to change the colour', () => {
+  const seen = (seen_colour: string, category?: string) => openClash(product([photo({ photo_match: match({ seen_colour }) })], { category }))
+  it('gives a colour Kuinn offers for the category', () => {
+    expect(seen('navy', 'jeans')?.changeTo).toBe('Navy Blue')
+    expect(seen('sky blue', 'other_clothing')?.changeTo).toBe('Sky Blue')
+  })
+  it.each([
+    ['sky blue', 'jeans'],
+    ['turquoise', 'tshirts'],
+    ['navy', 'home_decor_lamps'],
+    ['navy', undefined],
+  ])('gives none for %s in %s, which a marketplace may refuse: the seller opens the details', (colour, category) => {
+    const clash = seen(colour, category)
+    expect(clash).toMatchObject({ about: 'colour', seen: colour, changeTo: null, field: 'color' })
+    expect(clashWords(clash!).change).toBeNull()
   })
 })
 
