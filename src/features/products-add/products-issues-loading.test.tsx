@@ -1,5 +1,6 @@
 /**
- * Products shows its rows as soon as the products and listings are read. The open issues come page by
+ * Products shows its rows as soon as the products, the listings and the brand are read (the brand says
+ * whether sending to Amazon is paused, and whether listings have a score). The open issues come page by
  * page and can take seconds: until the last page is in, the Issues cell says it is loading, never 0 and
  * never the count of the pages so far. Everything else in a row comes from the listing itself.
  */
@@ -10,7 +11,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { clearSession, storeTokens } from '@/api/session'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query-client'
-import { envelope, installFetch, json, jwt } from '@/test/fake-api'
+import { keysFor } from '@/lib/query-keys'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import type { ProductsSearch } from './products-search'
 
 vi.hoisted(() => {
@@ -87,13 +89,15 @@ const answer = async (cursor: string, r: Response) => {
   await act(async () => issuePages.get(cursor)!(r))
 }
 
-function open(search: ProductsSearch = {}) {
+const brandRead = (capabilities: object = {}) => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities }, { ETag: 'W/"1"' })
+
+function open(search: ProductsSearch = {}, { listings = LISTINGS, brand = () => brandRead() }: { listings?: unknown[]; brand?: Handler } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   installFetch({
     'GET /auth/me': () => json(200, me),
-    'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
+    'GET /tenants/me': brand,
     'GET /products': (c) => json(200, page(c.query.includes('archived=true') ? [] : [product(1), product(2)])),
-    'GET /listings': () => json(200, page(LISTINGS)),
+    'GET /listings': () => json(200, page(listings)),
     'GET /issues': (c) => new Promise<Response>((resolve) => issuePages.set(new URLSearchParams(c.query).get('cursor') ?? 'first', resolve)),
   })
   render(
@@ -176,4 +180,63 @@ it('issues that cannot be read show as unknown, and the rows stay', async () => 
   await waitFor(() => expect(issuesCell('SKU-1').textContent).toContain('could not be loaded'))
   expect(row('SKU-1').textContent).toContain('Needs you')
   expect(screen.getByText('Open issues could not be loaded.')).toBeTruthy()
+})
+
+/** The brand's read, not answered until `answerBrand`. */
+function brandWaits() {
+  let go!: (r: Response) => void
+  const brand: Handler = () => new Promise<Response>((resolve) => (go = resolve))
+  return { brand, answerBrand: (r: Response) => act(async () => go(r)) }
+}
+/** Everything the page says until `run` is done, change by change. */
+async function said(run: () => Promise<void>) {
+  const seen = [document.body.textContent ?? '']
+  const watch = new MutationObserver(() => seen.push(document.body.textContent ?? ''))
+  watch.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+  await run()
+  watch.disconnect()
+  return seen
+}
+const settle = () => act(() => new Promise((r) => setTimeout(r, 60)))
+const tab = (name: string) => screen.getByRole('radiogroup', { name: 'Overall status' }).textContent?.match(new RegExp(`${name}\\s*(\\d*)`))?.[1]
+
+it('the brand answers last, and sending to Amazon is paused: the listing never shows as one to send', async () => {
+  const { brand, answerBrand } = brandWaits()
+  const approved = listing(1, { status: 'approved', display_state: 'approved', approved_version_id: 'v1' })
+  open({}, { listings: [approved], brand })
+  let before: unknown
+  const seen = await said(async () => {
+    await settle()
+    before = [screen.queryByText('SKU-1'), screen.getByTestId('products-count').textContent, tab('All'), tab('Needs you'), tab('In progress')]
+    await answerBrand(brandRead({ amazon_publishing_enabled: false }))
+    await rowsShown()
+  })
+  expect(row('SKU-1').textContent?.toLowerCase()).toContain('sending paused')
+  expect([tab('Needs you'), tab('In progress')]).toEqual(['0', '1'])
+  expect(seen.filter((t) => t.includes('Approved, not sent'))).toEqual([])
+  // Not known yet is not 0 either.
+  expect(before).toEqual([null, 'Loading products…', '', '', ''])
+})
+
+it('the brand answers last, on a link to the healthy listings: no other row shows meanwhile', async () => {
+  const { brand, answerBrand } = brandWaits()
+  const health = (band: string, score: number) => ({ latest_health: { band, score, confidence: 'high', scanned_at: AT, top_reasons: [] } })
+  open({ health: 'healthy' }, { listings: [listing(1, health('critical', 20)), listing(2, health('healthy', 92))], brand })
+  const seen = await said(async () => {
+    await settle()
+    await answerBrand(brandRead({ listing_health_enabled: true }))
+    await waitFor(() => expect(row('SKU-2')).toBeTruthy())
+  })
+  expect(within(table()).getAllByRole('row')).toHaveLength(2)
+  expect(seen.filter((t) => t.includes('SKU-1'))).toEqual([])
+})
+
+it('the brand cannot be read: the rows show, and stay while it is read again', async () => {
+  let reads = 0
+  open({}, { brand: () => (reads++ ? new Promise<Response>(() => {}) : envelope(403, 'FORBIDDEN')) })
+  await rowsShown()
+  await act(async () => void queryClient.refetchQueries({ queryKey: keysFor('t1').brand.profile() }))
+  await settle()
+  expect(reads).toBe(2)
+  expect(row('SKU-1').textContent).toContain('Needs you')
 })

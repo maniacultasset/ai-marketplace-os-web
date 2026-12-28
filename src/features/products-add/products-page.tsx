@@ -138,8 +138,8 @@ function RowThumb({ product }: { product: CatalogRow['product'] }) {
 }
 
 /**
- * Load state of the lists joined into each row. The table waits for the products and the
- * listings (rows and chips paint once together); the issue count says it is loading until every
+ * Load state of the lists joined into each row. The table waits for the products, the listings
+ * and the brand (rows and chips paint once together); the issue count says it is loading until every
  * open issue is read. If a list failed, the cells it feeds say "unknown" instead of guessing "Not
  * listed", "Draft" or 0.
  */
@@ -609,7 +609,7 @@ export function ProductsPage({ search, onSearch }: { search?: ProductsSearch; on
   const archivedList = useMemo(() => archivedRows(archived.data?.rows ?? [], q), [archived.data, q])
   const archivedTotal = useMemo(() => (archived.data ? archivedRows(archived.data.rows).length : undefined), [archived.data])
   const listingsReady = catalog.listingsState === 'ready'
-  // Every count appears at once, when the products and the listings have answered.
+  // Every count appears at once, when the products, the listings and the brand have answered.
   const countsReady = !catalog.isPending
   const load = useMemo(() => ({ listings: catalog.listingsState, issues: catalog.issuesState }), [catalog.listingsState, catalog.issuesState])
   const counts = useMemo(() => bucketCounts(catalog.rows), [catalog.rows])

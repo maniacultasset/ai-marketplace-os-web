@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { api, unwrap } from '@/api/client'
 import type { Page } from '@/api/types'
+import { useBrandProfile } from '@/features/brand/api'
 import { BUSY_REFETCH_MS } from '@/features/listings/api'
 import { isBusy } from '@/features/listings/model'
 import { keepListViews, viewRefreshDelay } from '@/features/products/image-views'
@@ -189,6 +190,9 @@ export function useCatalog() {
   }, [busy, refetchIssues])
   // Amazon publishing switched off: an approved Amazon listing reads "publishing paused", not "ready to list".
   const { amazonPublishingPaused } = useChipContext()
+  // Its first read here only: a failed one that is tried again does not take the rows away.
+  const brand = useBrandProfile()
+  const brandPending = brand.isPending && !brand.isFetchedAfterMount
   const rows = useMemo(
     () => (products.data ? buildCatalog(products.data.rows, listings.data?.rows ?? [], issues.data?.rows ?? null, { amazonPublishingPaused }) : []),
     [products.data, listings.data, issues.data, amazonPublishingPaused],
@@ -204,12 +208,13 @@ export function useCatalog() {
     issues,
     variantCount,
     /**
-     * True until the products and the listings have answered (or failed), so the rows and their
-     * chips paint once together. The open issues are not waited for: a brand with hundreds of them
+     * True until the products, the listings and the brand have answered (or failed), so the rows and
+     * their chips paint once together. The brand says whether sending to Amazon is paused (an approved
+     * listing reads differently then) and whether listings have a score (`?health=`). The open issues are not waited for: a brand with hundreds of them
      * takes seconds, and only the issue count needs them (`openIssues` is null until then). A
      * failed list is not pending: its cells show "?" and the page shows the banner.
      */
-    isPending: products.isPending || listings.isPending,
+    isPending: products.isPending || listings.isPending || brandPending,
     /** Listing cells, Overall and the status filters are only true once this is 'ready'. */
     listingsState: loadState(listings),
     /** Issue counts are only true once this is 'ready'. */
