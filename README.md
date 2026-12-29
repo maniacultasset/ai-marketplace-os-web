@@ -252,7 +252,7 @@ backend's API and worker restarted between them, cover every test but two
   selling it, imports the account again and runs the monitor pass once from `E2E_BACKEND_DIR`. That
   checkout's `.env`, or an exported `DATABASE_URL`, must name the database of the API under test. An
   open alert from an earlier run is used again.
-- That fixture and `v2-competitors.spec.ts` replace Acme's Amazon connection and revoke it at the end,
+- That fixture, `v2-competitors.spec.ts` and `v2-similar-products.spec.ts` replace Acme's Amazon connection and revoke it at the end,
   and refuse a backend that is not on this machine.
 - The import test in `v2-marketplace-listings.spec.ts` stays a named skip: it needs a brand with a live
   Amazon account at that moment, and `marketplaces.spec.ts` revokes Bharat Home's when it ends. Connect
