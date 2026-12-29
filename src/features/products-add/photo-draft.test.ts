@@ -24,6 +24,18 @@ describe('the question of a check before the save', () => {
   })
 })
 
+describe('with no colour known', () => {
+  it('asks about the product only', () => {
+    const none = { ...answer({ colour: null, colour_match: null, product_match: 0.05 }), asked: { ...asked, colour: '' } }
+    expect(draftClash(none)).toMatchObject({ about: 'product', typed: null, changeTo: null, field: 'title' })
+  })
+  it('a product kept then is not asked about in a colour chosen later; that colour still is', () => {
+    expect(draftClash(answer({ product_match: 0.05, colour_match: 0.95 }), true)).toBeNull()
+    expect(draftClash(answer({ product_match: 0.05, colour_match: null }), true)).toBeNull()
+    expect(draftClash(answer({ product_match: 0.05 }), true)).toMatchObject({ about: 'colour', typed: 'Magenta', changeTo: 'Blue' })
+  })
+})
+
 describe('a kept photo', () => {
   const values = { ...emptyGuided(), title: 'Denim jacket', sku: 'A-1', category: 'jeans', attrs: { ...emptyGuided().attrs, color: 'Magenta' } }
   const uploads = { id: 'p1', images: [{ storage_key: 'k', slot: 'main' as const }], kept: { checkId: 'c1', category: 'jeans', colour: ' magenta ' } }
@@ -34,6 +46,14 @@ describe('a kept photo', () => {
     expect(toProductCreate({ ...values, attrs: { ...values.attrs, color: 'Blue' } }, uploads)).not.toHaveProperty('kept_photo_check')
     expect(toProductCreate({ ...values, category: 'tshirts' }, uploads)).not.toHaveProperty('kept_photo_check')
     expect(toProductCreate(values)).not.toHaveProperty('kept_photo_check')
+  })
+  it('kept before a colour was known goes with any colour of the same type, and a later keep of a colour with that one', () => {
+    const before = { ...uploads, kept: { checkId: 'c1', category: 'jeans', colour: '', anyColour: 'c1' } }
+    expect(toProductCreate(values, before).kept_photo_check).toBe('c1')
+    expect(toProductCreate({ ...values, category: 'tshirts' }, before)).not.toHaveProperty('kept_photo_check')
+    const both = { ...uploads, kept: { checkId: 'c2', category: 'jeans', colour: 'Magenta', anyColour: 'c1' } }
+    expect(toProductCreate(values, both).kept_photo_check).toBe('c2')
+    expect(toProductCreate({ ...values, attrs: { ...values.attrs, color: 'Rust' } }, both).kept_photo_check).toBe('c1')
   })
   it('belongs to the seller’s own words too', () => {
     const own = { ...values, category: 'other_clothing', productType: 'Tank tops' }
@@ -46,4 +66,7 @@ describe('a kept photo', () => {
 it('a colour is the same in other letters and spaces', () => {
   expect(sameDetails({ colour: 'Sky  Blue', category: 'jeans' }, { colour: 'sky blue ', category: 'jeans' })).toBe(true)
   expect(sameDetails({ colour: 'Blue', category: 'jeans' }, { colour: 'Blue', category: 'shirts' })).toBe(false)
+  // With none chosen, the one the name says counts, as on the server.
+  expect(sameDetails({ colour: 'Blue', category: 'jeans' }, { colour: '', title: 'Slim blue jeans', category: 'jeans' })).toBe(true)
+  expect(sameDetails({ colour: '', title: 'Slim jeans', category: 'jeans' }, { colour: '', title: 'Slim blue jeans', category: 'jeans' })).toBe(false)
 })

@@ -1,7 +1,8 @@
 /**
  * Asks the photo check of the add form (./photo-draft.ts) once the person has left the questions it is about, and
- * holds its answer. Each photo, colour and type is asked once: what was answered is kept while the page is open, so
- * a colour put back shows its answer at once. A check costs money, so nothing is asked while they still type.
+ * holds its answer. It needs a photo, a name and a type; with no colour known only the product is asked about.
+ * Each photo, colour and type is asked once: what was answered is kept while the page is open, so a colour put back
+ * shows its answer at once. A check costs money, so nothing is asked while they still type.
  *
  * Slow, failed, switched off, refused or past a limit are all the same here: no answer, and nothing is said. The
  * check of the saved product asks before anything is written.
@@ -14,7 +15,7 @@ import { startWork } from '@/api/work'
 import type { PhotoClash } from '@/features/products/photo-clash'
 import { useKeys } from '@/lib/query-keys'
 import { inTime } from './in-time'
-import { CHECK_POLL_MS, CHECK_WAIT_MS, draftClash, sameColour, sameDetails, typeToCheck, wordsToCheck, type DraftAnswer, type DraftAsk, type KeptCheck } from './photo-draft'
+import { CHECK_POLL_MS, CHECK_WAIT_MS, draftClash, productKept, sameColour, sameDetails, typeToCheck, wordsToCheck, type DraftAnswer, type DraftAsk, type KeptCheck } from './photo-draft'
 
 async function askCheck(asked: DraftAsk, formId: string): Promise<DraftAnswer> {
   const work = startWork()
@@ -22,7 +23,7 @@ async function askCheck(asked: DraftAsk, formId: string): Promise<DraftAnswer> {
   const { storageKey: storage_key, title, category, colour } = asked
   const product_type = wordsToCheck(asked)
   try {
-    let check = await inTime(() => unwrap(api.POST('/catalog/photo-checks', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { form_id: formId, storage_key, title, category, colour, ...(product_type !== null && { product_type }) } })))
+    let check = await inTime(() => unwrap(api.POST('/catalog/photo-checks', { params: { header: idempotencyHeader(newIdempotencyKey()) }, body: { form_id: formId, storage_key, title, category, ...(colour && { colour }), ...(product_type !== null && { product_type }) } })))
     const id = check.check_id
     while (id && check.status === 'queued' && Date.now() < until) {
       await new Promise((r) => setTimeout(r, CHECK_POLL_MS))
@@ -55,13 +56,13 @@ export function usePhotoDraft({
   category: string
   productType: string
   colour: string
-  /** The person is past the photo, the type and the colour, and the product is not saved yet. */
+  /** The person is past the photo, the type and the question about the colour, and the product is not saved yet. */
   away: boolean
 }): { clash: PhotoClash | null; checkId: string | null; running: boolean } {
   const keys = useKeys()
   // A draft from before it had an id goes by a time: the server wants an id.
   const [ownId] = useState(newIdempotencyKey)
-  const asked: DraftAsk | null = front && title.trim() && typeToCheck({ category, productType }) && colour.trim() ? { storageKey: front.storageKey, title: title.trim(), category: category.trim(), productType, colour: colour.trim() } : null
+  const asked: DraftAsk | null = front && title.trim() && typeToCheck({ category, productType }) ? { storageKey: front.storageKey, title: title.trim(), category: category.trim(), productType, colour: colour.trim() } : null
   const about = asked && ([asked.storageKey, typeToCheck(asked), sameColour(asked.colour)] as const)
   const kept = !!asked && !!front?.kept && sameDetails(front.kept, asked)
   const answer = useQuery({
@@ -77,7 +78,7 @@ export function usePhotoDraft({
     refetchOnReconnect: false,
   })
   return {
-    clash: asked && !kept ? draftClash(answer.data) : null,
+    clash: asked && !kept ? draftClash(answer.data, productKept(front?.kept, asked)) : null,
     checkId: answer.data?.check?.check_id ?? null,
     running: away && !kept && answer.isFetching,
   }
