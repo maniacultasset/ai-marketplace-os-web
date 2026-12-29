@@ -802,6 +802,8 @@ describe('QA 2026-11-09: one problem, one item', () => {
     expect(t({ error_code: 'VALUE_NOT_ALLOWED', error_class: undefined as never })).toBe('Value not allowed')
     // The line under a title names the field only when the title does not.
     expect(fieldBesideTitle({ error_code: 'HEALTH_CONTENT_WEAK', source: 'health', field_path: 'content.title' })).toBe('Title')
+    // About the whole listing: its path is no field.
+    expect(fieldBesideTitle({ error_code: 'CONTENT_DRIFT', source: 'monitor', field_path: 'sent_version' })).toBeNull()
     expect(fieldBesideTitle({ error_code: 'FIELD_TOO_LONG', field_path: 'content.title' })).toBeNull()
   })
 
@@ -843,4 +845,10 @@ describe('what the marketplace said (client pass 2, B13 review)', () => {
     expect(isMarketplaceResponse({ source: 'amazon_adapter', marketplace_code: ' ' })).toBe(false)
     expect(isMarketplaceResponse({ source: 'rules_engine', marketplace_code: '1' })).toBe(false)
   })
+})
+
+it('the next step of a listing that is not as it was sent is to compare both sides', () => {
+  const issue = { status: 'open', retry_class: 'ai_correct', error_code: 'CONTENT_DRIFT', source: 'monitor', marketplace: 'amazon' } as const
+  expect(issueNextStep({ ...issue, field_path: 'sent_version' })).toBe('Compare both sides on the page of the listing.')
+  expect(issueNextStep({ ...issue, field_path: 'attributes' })).toMatch(/^Check this listing in Seller Central/)
 })

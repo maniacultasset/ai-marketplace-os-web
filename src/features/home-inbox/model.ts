@@ -22,7 +22,7 @@ export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
 import { problemOf } from '@/features/listing-flow/live-problem'
-import { ALERT_KIND } from '@/features/monitoring/model'
+import { aboutSent, ALERT_KIND } from '@/features/monitoring/model'
 import { needsYourInfoLabel, onlyWaitsForFormat, sellerSite } from '@/lib/listing-chip'
 import { questionText, withAcronyms } from '@/lib/seller-text'
 
@@ -604,7 +604,7 @@ const CODE_TITLE: Partial<Record<Issue['error_code'], string>> = {
 type TitleFields = Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'source' | 'error_class' | 'field_path' | 'kind'>>
 
 /** The field an issue names, in words; null when it is about the whole listing. */
-const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
+const namedField = (path: string | null | undefined) => (path && path !== 'listing' && path !== 'attributes' && path !== 'sent_version' ? fieldLabel(path.replace(/\[\]/g, '')) : null)
 
 const says = (text: string, field: string) => text.toLowerCase().includes(field.toLowerCase())
 
@@ -679,7 +679,8 @@ export const RETRY_CLASS_TEXT: Record<Issue['retry_class'], string> = {
  * "Next step" for an issue. Only an open issue asks anything of a person; a closed one says
  * plainly that nothing is left, so an auto-fixed issue never reads as "needs you".
  */
-export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code' | 'source' | 'kind'>> & LaneFields, ctx?: FixContext | null): string {
+export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial<Pick<Issue, 'error_code' | 'source' | 'kind' | 'field_path'>> & LaneFields, ctx?: FixContext | null): string {
+  if (i.status === 'open' && aboutSent(i)) return 'Compare both sides on the page of the listing.'
   // Found on the marketplace, so it is looked at there first, whatever lane the row carries. The stock
   // is the first thing to check only while the server names no reason.
   const problem = i.status === 'open' && i.error_code ? problemOf({ ...i, error_code: i.error_code }) : null

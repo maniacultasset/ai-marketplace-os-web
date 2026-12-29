@@ -19,6 +19,13 @@ describe('reviewDetail (prod QA 9 Nov, item 15)', () => {
   })
 })
 
+describe('a request to send a version again', () => {
+  it('is named, and its list of field paths stays out', () => {
+    expect(historyLabel('listing.resend_requested')).toBe('Asked to send your version again')
+    for (const reason of ['content.title of K-1, content.description of K-1', 'product_type of K-1']) expect(historyReason({ action: 'listing.resend_requested', reason })).toBeNull()
+  })
+})
+
 describe('validationBlocking (prod QA 9 Nov, item 14)', () => {
   it('counts the server blockers when the rules passed, so the tab agrees with Review', () => {
     const passed = { passed: true, blocking_count: 0 }

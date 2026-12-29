@@ -23,6 +23,8 @@ import { factKey, isBlockingTask, isPhotoQuestion, taskImageId } from '@/feature
 import { fieldLabel } from '@/features/listing-flow/format'
 import { HealthLink } from '@/features/listing-health/health-link'
 import { useMonitoringEnabled } from '@/features/monitoring/api'
+import { aboutSent } from '@/features/monitoring/model'
+import { SENT_HASH } from '@/features/monitoring/sent-place'
 import { usePublishGate } from '@/features/listing-flow/publishing'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useRefreshProductViews } from '@/features/products/image-views'
@@ -834,10 +836,18 @@ function DetailSkeleton() {
   )
 }
 
-/** This listing's alerts, for an issue the monitor raised. A closed issue asks for the fixed alerts too. */
+/** This listing's alerts, for an issue the monitor raised; for one that is not as it was sent, both sides. A closed issue asks for the fixed alerts too. */
 function MonitoringLink({ issue }: { issue: Issue }) {
   const on = useMonitoringEnabled()
   if (!on) return null
+  if (aboutSent(issue))
+    return (
+      <Button asChild variant="ghost" className="max-sm:min-h-11!">
+        <Link to="/listings/$listingId/live" params={{ listingId: issue.listing_id }} hash={SENT_HASH} data-testid="open-sent">
+          See both side by side
+        </Link>
+      </Button>
+    )
   return (
     <Button asChild variant="ghost">
       <Link to="/monitoring" search={{ listing: issue.listing_id, ...(issue.status === 'open' ? {} : { state: 'all' as const }) }} data-testid="open-monitoring">

@@ -39,7 +39,9 @@ import { cn } from '@/lib/utils'
 import { AlertChanges } from './alert-changes'
 import { useAcknowledgeAlert, useAmazonWatch, useMonitoringAlert, useMonitoringAlerts, useMonitoringEnabled, useMonitoringListings } from './api'
 import { ListingLines } from './listing-lines'
-import { ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { aboutSent, ALERT_FILTERS, ALERT_KIND, ALERT_KINDS, alertOfReason, alertSeverity, canAcknowledge, kindLabel, lifecycleMeta, lifecycleSteps, listingLine, notAllClear, stateNotHere, type AlertKind, type MonitoringAlert, type MonitoringSearch } from './model'
+import { AlertAnswers } from './sent-actions'
+import { SENT_HASH } from './sent-place'
 
 function LifecycleChip({ lifecycle }: { lifecycle: string }) {
   const m = lifecycleMeta(lifecycle)
@@ -137,6 +139,8 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
   const once = firstFound === lastFound
   // The changes name their own fields, in better words than the alert's one path.
   const told = !!a.changes?.length
+  // Something is another value there: the seller can answer it here too.
+  const answers = (aboutSent(a) || a.kind === 'changed') && (a.lifecycle === 'open' || a.lifecycle === 'acknowledged')
   return (
     <LaCard data-testid="alert-detail">
       <CardHead title={a.message} sub={[sev.label, kindLabel(a.kind), MARKETPLACE_LABEL[a.marketplace] ?? a.marketplace].filter(Boolean).join(' · ')} />
@@ -146,6 +150,7 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
         {a.reraised ? ' It was raised again by a new change after someone marked it as seen.' : ''}
       </p>
       <AlertChanges alert={a} className="mt-4" />
+      {answers ? <AlertAnswers key={a.listing_id} listingId={a.listing_id} marketplace={a.marketplace} both={!aboutSent(a)} className="mt-4" /> : null}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
         {/* "Listing" names no field: the alert is about the whole listing. */}
         {a.field_path && field !== 'Listing' && !told ? (
@@ -197,13 +202,19 @@ function AlertDetail({ alertId, onClose }: { alertId: string; onClose: () => voi
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {/* The way to the problem leads: marking an alert as seen fixes nothing. */}
-        <Button asChild>
-          <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
-            Open listing health
-          </Link>
+        <Button asChild className={aboutSent(a) ? 'max-sm:min-h-11!' : undefined}>
+          {aboutSent(a) ? (
+            <Link to="/listings/$listingId/live" params={{ listingId: a.listing_id }} hash={SENT_HASH}>
+              See both side by side
+            </Link>
+          ) : (
+            <Link to="/listings/$listingId/health" params={{ listingId: a.listing_id }}>
+              Open listing health
+            </Link>
+          )}
         </Button>
         {canAck && canAcknowledge(a) ? (
-          <Button variant="secondary" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
+          <Button variant="secondary" className="max-sm:min-h-11!" onClick={() => ack.mutate(a.id, { onSuccess: () => lifeLine.current?.focus() })} disabled={ack.isPending} data-testid="acknowledge">
             {ack.isPending ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             Mark as seen
           </Button>

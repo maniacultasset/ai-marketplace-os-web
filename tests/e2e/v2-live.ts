@@ -37,6 +37,17 @@ export async function fakeControl(request: APIRequestContext, body: Record<strin
   expect(res.status(), 'the fake marketplace refused a control call').toBe(200)
 }
 
+/** The writes of one SKU the fake marketplace took, in order, each with the attributes it named. */
+export async function writesOf(request: APIRequestContext, sku: string): Promise<string[][]> {
+  const calls = (await (await request.get(`${FAKE}/__calls`)).json()) as { method: string; path: string; body?: string; query?: string }[]
+  return calls
+    .filter((c) => (c.method === 'PUT' || c.method === 'PATCH') && decodeURIComponent(c.path).endsWith(`/${sku}`) && !c.query?.includes('VALIDATION_PREVIEW'))
+    .map((c) => {
+      const sent = JSON.parse(c.body ?? '{}') as { attributes?: Record<string, unknown>; patches?: { path: string }[] }
+      return (sent.patches?.map((p) => p.path.replace('/attributes/', '')) ?? Object.keys(sent.attributes ?? {})).sort()
+    })
+}
+
 export async function body<T>(res: APIResponse, status: number, step: string): Promise<T> {
   expect(res.status(), `${step}: ${await res.text()}`).toBe(status)
   return (await res.json()) as T
@@ -186,8 +197,8 @@ type Detail = {
   content?: { content?: { title?: string | null } | null; keywords?: { search_terms?: string[] } | null } | null
 }
 
-/** One published, buyable listing on the connected fake account, read back once from the fake. */
-export async function publishListing(request: APIRequestContext, label: string, price = '499.00'): Promise<LiveListing> {
+/** One published, buyable listing on the connected fake account, read back once from the fake. `beforeRead`: what happens there between the send and that read. */
+export async function publishListing(request: APIRequestContext, label: string, price = '499.00', beforeRead?: (sku: string) => Promise<void>): Promise<LiveListing> {
   resetRateLimits()
   const operator = await tokenOf(request, USERS.acme.operator)
   const reviewer = await tokenOf(request, USERS.acme.reviewer)
@@ -222,6 +233,7 @@ export async function publishListing(request: APIRequestContext, label: string, 
     'publish the listing',
   )
   expect(await waitForJob(request, operator, sent.items[0]!.job_id), 'the publish job').toBe('succeeded')
+  await beforeRead?.(sku)
   const sync = await body<{ job_id: string }>(await request.post(`/api/v1/listings/${id}/refresh-status`, { headers: keyed(operator) }), 202, 'read its status')
   expect(await waitForJob(request, operator, sync.job_id), 'the status read').toBe('succeeded')
 

@@ -52,6 +52,9 @@ export const IDEMPOTENT_OPS = [
   'POST /listing-health/listings/{listing_id}/refresh-snapshot',
   // V2 Week 2: keyword apply. Acknowledging an alert needs no key: the server makes it idempotent.
   'POST /keywords/listings/{listing_id}/apply',
+  // V2 Week 2: the seller's two answers to a difference between what was sent and what is there.
+  'POST /monitoring/listings/{listing_id}/sent/resend',
+  'POST /monitoring/listings/{listing_id}/sent/keep',
   // V2 Week 2: catalog import and bulk "Fix selected".
   'POST /listing-health/catalog-imports',
   'POST /listing-health/fixes',
