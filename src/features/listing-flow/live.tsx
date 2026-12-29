@@ -307,7 +307,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
             </Button>
           ) : null}
           {neverSent ? (
-            <Button variant="secondary" asChild>
+            <Button variant="secondary" className="max-sm:min-h-11!" asChild>
               <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
                 {openListingLabel(mp)}
               </Link>
@@ -503,7 +503,7 @@ function ProblemLink({ listingId, marketplace, issueId, notAsSent, ownPage }: { 
       </Button>
     )
   return (
-    <Button variant="warn" asChild>
+    <Button variant="warn" className="max-sm:min-h-11!" asChild>
       {monitoring && !ownPage ? (
         <Link to="/monitoring" search={{ listing: listingId, alert: issueId }} data-testid="live-see-issue">
           See the problem

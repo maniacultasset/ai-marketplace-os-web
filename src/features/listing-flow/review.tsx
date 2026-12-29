@@ -763,6 +763,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               {/* Its own key: a focused Send back button never turns into Send when a teammate approves. */}
               <ActionButton
                 key="publish"
+                className="max-sm:min-h-11!"
                 state={send}
                 disabled={publishing}
                 aria-disabled={sendHeld || !send.enabled || undefined}

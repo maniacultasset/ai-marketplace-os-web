@@ -486,6 +486,7 @@ function FailedJobAction({
       return (
         <ActionButton
           state={actions.publish}
+          className="max-sm:min-h-11!"
           size={size}
           variant={variant}
           disabled={publish.isPending}
