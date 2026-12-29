@@ -21,7 +21,9 @@ import { isApiError } from '@/api/errors'
 import { idempotencyHeader } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
+import { useAllListings } from '@/features/products-add/catalog'
 import { useKeys } from '@/lib/query-keys'
+import type { Insights } from './insights'
 import type { CompetitorsRead } from './model'
 import { FOLLOW_MS, lastRead, type ResearchRead } from './research'
 
@@ -37,6 +39,8 @@ export function useListingCompetitors(listingId: string) {
   return useQuery({
     queryKey: keys.listings.competitors(listingId),
     enabled,
+    // Read again on opening: the advice is worked out from the product, its text and its photos as they are now.
+    staleTime: 0,
     queryFn: (): Promise<CompetitorsRead> =>
       unwrap(api.GET('/competitors/listings/{listing_id}', { params: { path: { listing_id: listingId } } })),
   })
@@ -113,4 +117,11 @@ export function useReadSimilarProducts(productId: string) {
       void qc.invalidateQueries({ queryKey: keys.marketplaceAccounts.all() })
     },
   })
+}
+
+/** The product's own Amazon listing, whose text the server compares. The list leaves archived ones out. Asked for only when something opens it. */
+export function useListingToEdit(insights: Insights | null | undefined, productId: string): string | null {
+  const wanted = !!insights && (!!insights.advice?.some((a) => a.action === 'listing_text') || !!insights.gaps?.some((g) => g.result === 'not_in_text'))
+  const { data } = useAllListings({ productId, enabled: wanted })
+  return (wanted && data?.rows.find((l) => l.marketplace === 'amazon')?.id) || null
 }

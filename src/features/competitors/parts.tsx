@@ -2,9 +2,10 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { describeError, isApiError, isNotImplemented } from '@/api/errors'
-import { Banner, CardHead, LaCard } from '@/components/la'
+import { Banner, CardHead, Icon, LaCard } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Skeleton } from '@/components/ui/skeleton'
+import { amazonPage } from './insights'
 import { amountText, cannotMeasureLabel, gapReasons, positionLabel, pricingNote, refreshRefusal, type ComparableItem, type ComparableSet } from './model'
 
 export function Gaps({ reasons, testId }: { reasons: string[]; testId?: string }) {
@@ -20,9 +21,10 @@ export function Gaps({ reasons, testId }: { reasons: string[]; testId?: string }
   )
 }
 
-/** `quiet`: a reason that is the same for every row, said once by the page instead. */
-export function ItemRow({ item, quiet }: { item: ComparableItem; quiet?: string }) {
+/** `quiet`: a reason that is the same for every row, said once by the page instead. `onAmazon`: with the way to its page there. */
+export function ItemRow({ item, quiet, onAmazon = false }: { item: ComparableItem; quiet?: string; onAmazon?: boolean }) {
   const price = amountText(item.price)
+  const page = onAmazon ? amazonPage(item.asin) : null
   return (
     <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0" data-testid="comparable" data-asin={item.asin}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -31,9 +33,24 @@ export function ItemRow({ item, quiet }: { item: ComparableItem; quiet?: string 
           {price ?? <span className="font-normal text-ink-3">No price</span>}
         </span>
       </div>
-      <p className="text-caption break-words text-ink-3">
-        {[item.brand, `ASIN ${item.asin}`, item.sales_rank != null ? `Sales rank ${item.sales_rank}` : null].filter(Boolean).join(' · ')}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-caption break-words text-ink-3">
+          {[item.brand, `ASIN ${item.asin}`, item.sales_rank != null ? `Sales rank ${item.sales_rank}` : null].filter(Boolean).join(' · ')}
+        </p>
+        {page ? (
+          // 44px to press, in the room of its line.
+          <a
+            href={page}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`See on Amazon: ${item.title} (opens in a new tab)`}
+            className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm text-small font-semibold text-brand hover:underline"
+          >
+            See on Amazon
+            <Icon name="external" size={14} />
+          </a>
+        ) : null}
+      </div>
       <Gaps reasons={gapReasons(item.cannot_measure).filter((r) => r !== quiet)} />
     </li>
   )

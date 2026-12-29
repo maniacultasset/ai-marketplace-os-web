@@ -29,6 +29,7 @@ import { useAmazonWatch } from '@/features/monitoring/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
+import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
 import { competitorsView, connectWords, gapReasons, refreshJobView } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 
@@ -108,6 +109,9 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const working = refresh.isPending || !!jobView?.working
   // Nothing is claimed while the accounts are read, or when they could not be.
   const connect = watch.state === 'none' || watch.state === 'reconnect' ? connectWords(watch.state, can('marketplace:connect'), view?.kind === 'set') : null
+  // Null on a server that does not work it out yet: the page is then as it was.
+  const insights = view?.kind === 'set' ? view.set.insights : null
+  const places = { productId: detail?.product_id ?? null, listingId }
   const showRefresh = canRefresh && !!view && view.kind !== 'unsupported' && !connect
 
   return (
@@ -174,39 +178,44 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
             )}
           </LaCard>
         ) : (
-          <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <LaCard className="min-w-0" data-testid="comparables">
-              <CardHead title="Similar products" sub={view.set.query?.length ? `Searched for ${view.set.query.join(', ')}` : undefined} />
-              <Gaps reasons={gapReasons(read.data?.cannot_measure, view.set.cannot_measure)} testId="set-gaps" />
-              {view.set.items?.length ? (
-                <ul className="mt-2 flex flex-col" aria-label="Similar products">
-                  {view.set.items.map((item, i) => (
-                    <ItemRow key={`${i}:${item.asin}`} item={item} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-small text-ink-2" data-testid="no-comparables">
-                  No similar products found this time.
-                </p>
-              )}
-            </LaCard>
-            <div className="flex min-w-0 flex-col gap-4">
-              <PositionCard set={view.set} />
-              <LaCard data-testid="own-item">
-                <CardHead title="Your listing on Amazon" />
-                {view.set.own ? (
-                  <ul className="mt-2 flex flex-col">
-                    <ItemRow item={view.set.own} />
+          <>
+            {insights ? <NextSteps insights={insights} readAt={view.set.fetched_at} places={places} /> : null}
+            <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
+              <LaCard className="min-w-0" data-testid="comparables">
+                <CardHead title="Similar products" sub={view.set.query?.length ? `Searched for ${view.set.query.join(', ')}` : undefined} />
+                <Gaps reasons={gapReasons(read.data?.cannot_measure, view.set.cannot_measure)} testId="set-gaps" />
+                {view.set.items?.length ? (
+                  <ul className="mt-2 flex flex-col" aria-label="Similar products">
+                    {view.set.items.map((item, i) => (
+                      <ItemRow key={`${i}:${item.asin}`} item={item} onAmazon={!!insights} />
+                    ))}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-small text-ink-2">Amazon did not return your own item this time.</p>
+                  <p className="mt-3 text-small text-ink-2" data-testid="no-comparables">
+                    No similar products found this time.
+                  </p>
                 )}
               </LaCard>
-              <p className="text-caption text-ink-3">
-                Read {clock(view.set.fetched_at)}. Reviews and ratings are never read.
-              </p>
+              <div className="flex min-w-0 flex-col gap-4">
+                <PositionCard set={view.set} />
+                {insights ? <ShownByMost insights={insights} /> : null}
+                <LaCard data-testid="own-item">
+                  <CardHead title="Your listing on Amazon" />
+                  {view.set.own ? (
+                    <ul className="mt-2 flex flex-col">
+                      <ItemRow item={view.set.own} />
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-small text-ink-2">Amazon did not return your own item this time.</p>
+                  )}
+                </LaCard>
+                <p className="text-caption text-ink-3">
+                  Read {clock(view.set.fetched_at)}. {insights ? 'Amazon does not give ratings.' : 'Reviews and ratings are never read.'}
+                </p>
+              </div>
             </div>
-          </div>
+            {insights ? <ResearchMore insights={insights} places={places} /> : null}
+          </>
         )}
       </div>
     </Page>

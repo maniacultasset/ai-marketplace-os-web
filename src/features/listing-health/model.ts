@@ -80,7 +80,7 @@ export function scannedText(scan: Pick<HealthScanSummary, 'finished_at' | 'creat
 }
 
 /** Content older than this gets its date shown (tech lead plan, line 127). */
-const OLD_DATA_MS = 7 * 24 * 60 * 60 * 1000
+export const OLD_DATA_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
  * The date of the marketplace data a report read, once it is over 7 days old: the server's

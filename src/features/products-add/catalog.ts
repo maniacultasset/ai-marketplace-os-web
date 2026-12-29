@@ -87,10 +87,11 @@ export function useArchivedProducts(enabled = true) {
   })
 }
 
-export function useAllListings(opts: { productId?: string } = {}) {
+export function useAllListings(opts: { productId?: string; enabled?: boolean } = {}) {
   const keys = useKeys()
   return useQuery({
     queryKey: [...keys.listings.list({ productId: opts.productId }), 'all'] as const,
+    enabled: opts.enabled ?? true,
     staleTime: STALE_MS,
     // While any listing is drafting or publishing, re-read so cells flip from Working on their own.
     // keepPreviousOfBrand: a poll never drops the cells back to skeletons. Not for one product's

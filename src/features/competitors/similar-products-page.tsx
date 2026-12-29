@@ -24,7 +24,8 @@ import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
 import { useAmazonWatch } from '@/features/monitoring/api'
 import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useCompetitorsEnabled, useReadSimilarProducts, useSimilarProducts } from './api'
+import { useCompetitorsEnabled, useListingToEdit, useReadSimilarProducts, useSimilarProducts } from './api'
+import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
 import { amountText, connectWords, type ComparableSet } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 import { categoryMissing, categoryNeeded, FIRST_VIEW, lastRead, priceGaps, researchRefusal, researchView, sourcesOf, when } from './research'
@@ -271,13 +272,38 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
   const facts = sourcesOf(items.map((i) => i.facts_source))
   const prices = sourcesOf(items.map((i) => i.price_source))
   const own = sourcesOf([position?.own_source])
-  return (
+  // Null on a server that does not work it out yet: the page is then as it was.
+  const insights = set.insights
+  const places = { productId, listingId: useListingToEdit(insights, productId) }
+  const price = (
+    <PositionCard set={set} own={amountText(position?.own_price)} range={range}>
+      <Gaps reasons={priceGaps(set)} testId="price-gaps" />
+      {own ? (
+        <p className="mt-3 text-caption text-ink-2" data-testid="own-source">
+          Your price: {own}.
+        </p>
+      ) : null}
+      {range && !position ? (
+        <div className="mt-3 flex flex-col items-start gap-2 text-small text-ink-2" data-testid="no-own-price">
+          <p>This product has no single selling price, so Kuinn can’t say where yours sits.</p>
+          {canEdit ? <EditLink productId={productId} field="selling_price">Add a selling price</EditLink> : null}
+        </div>
+      ) : null}
+      {set.pricing === 'role_missing' ? (
+        <div className="mt-3 flex flex-col items-start gap-2 text-small text-ink-2" data-testid="no-price-access">
+          <p>{canConnect ? 'Connecting the same Amazon account again may turn prices on.' : 'An owner or admin can connect the same Amazon account again. That may turn prices on.'}</p>
+          {canConnect ? <ConnectAmazon label="Go to marketplaces" /> : null}
+        </div>
+      ) : null}
+    </PositionCard>
+  )
+  const grid = (
     <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
       <LaCard className="min-w-0" data-testid="similar-products">
         <CardHead title={countText(items.length)} sub={set.query?.length ? <span className="[overflow-wrap:anywhere]">Searched for {set.query.join(', ')}</span> : undefined} />
         <ul id="similar-list" className="mt-2 flex flex-col" aria-label="Similar products on Amazon">
           {items.slice(0, all ? undefined : FIRST_VIEW).map((item) => (
-            <ItemRow key={item.asin} item={item} quiet={ranked ? undefined : 'sales_rank'} />
+            <ItemRow key={item.asin} item={item} quiet={ranked ? undefined : 'sales_rank'} onAmazon={!!insights} />
           ))}
         </ul>
         {items.length > FIRST_VIEW ? (
@@ -289,29 +315,25 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
           {facts ? <p>{ranked ? 'Names, brands and ranks' : 'Names and brands'}: {facts}.</p> : null}
           {prices ? <p>Prices: {prices}.</p> : null}
           {facts || prices ? null : <p>Read {when(set.fetched_at)}.</p>}
-          <p>{ranked ? '' : 'No sales ranks for these products. '}Reviews and ratings are never read.</p>
+          <p>{ranked ? '' : 'No sales ranks for these products. '}{insights ? 'Amazon does not give ratings.' : 'Reviews and ratings are never read.'}</p>
         </div>
       </LaCard>
-      <PositionCard set={set} own={amountText(position?.own_price)} range={range}>
-        <Gaps reasons={priceGaps(set)} testId="price-gaps" />
-        {own ? (
-          <p className="mt-3 text-caption text-ink-2" data-testid="own-source">
-            Your price: {own}.
-          </p>
-        ) : null}
-        {range && !position ? (
-          <div className="mt-3 flex flex-col items-start gap-2 text-small text-ink-2" data-testid="no-own-price">
-            <p>This product has no single selling price, so Kuinn can’t say where yours sits.</p>
-            {canEdit ? <EditLink productId={productId} field="selling_price">Add a selling price</EditLink> : null}
-          </div>
-        ) : null}
-        {set.pricing === 'role_missing' ? (
-          <div className="mt-3 flex flex-col items-start gap-2 text-small text-ink-2" data-testid="no-price-access">
-            <p>{canConnect ? 'Connecting the same Amazon account again may turn prices on.' : 'An owner or admin can connect the same Amazon account again. That may turn prices on.'}</p>
-            {canConnect ? <ConnectAmazon label="Go to marketplaces" /> : null}
-          </div>
-        ) : null}
-      </PositionCard>
+      {insights ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          {price}
+          <ShownByMost insights={insights} />
+        </div>
+      ) : (
+        price
+      )}
+    </div>
+  )
+  if (!insights) return grid
+  return (
+    <div className="flex flex-col gap-4">
+      <NextSteps insights={insights} readAt={set.fetched_at} places={places} />
+      {grid}
+      <ResearchMore insights={insights} places={places} />
     </div>
   )
 }
