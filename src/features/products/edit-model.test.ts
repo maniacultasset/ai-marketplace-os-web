@@ -1,3 +1,4 @@
+import { CATEGORY_ATTR_FIELDS } from '@/features/products-add/guided-model'
 import { describe, expect, it } from 'vitest'
 import type { Schema } from '@/api/types'
 import { buildPatch, changedOnServer, editableAttrs, manufacturerSource, mapPatchErrors, rebaseDraft, toEditDraft, validateEdit, withHsnSuggestion } from './edit-model'
@@ -34,6 +35,8 @@ describe('product edit', () => {
   it('the fabric weight has a field for all clothes, so a similar product’s "add your GSM" lands on one; none for a lamp', () => {
     expect(editableAttrs(false, 'other_clothing')).toContain('gsm')
     expect(editableAttrs(false, 'home_decor_lamps')).not.toContain('gsm')
+    // Nothing needs it, so an empty one does not ask for input on every product.
+    expect(CATEGORY_ATTR_FIELDS.find((f) => f.key === 'gsm')?.critical).toBe(false)
     const base = toEditDraft(product({ category: 'tshirts', attributes: { gsm: 240 } }))
     expect(base.attrs.gsm).toBe('240')
     expect(buildPatch(base, { ...base, attrs: { ...base.attrs, gsm: '180' } }, false).attributes).toEqual({ gsm: '180' })
