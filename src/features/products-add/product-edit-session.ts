@@ -147,7 +147,7 @@ export function useProductEditSession(
       const after = await work.send(() => update.mutateAsync({ body: sent, etag: on.etag }))
       const changed = (f: PriceField) => pricesOnAmazon.includes(f) && !!after[f] && after[f] !== on[f]
       const newPrice = changed('selling_price') ? 'price' : changed('mrp') ? 'MRP' : null
-      if (newPrice) toast.success('Saved in Kuinn', { description: `Amazon keeps the old ${newPrice} until a new version is sent.` })
+      if (newPrice) toast.success('Saved in Kuinn', { description: `Amazon gets a changed ${newPrice} only when a new version is sent.` })
       else if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
       else toast.info('Nothing changed', { description: 'The product already had these values.' })
       stop()

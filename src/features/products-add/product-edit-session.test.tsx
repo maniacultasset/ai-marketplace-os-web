@@ -113,7 +113,7 @@ describe('product edit session', () => {
     ['a price', { sellingPrice: '899' }, { selling_price: '899.00' }, 'price'],
     ['an MRP', { mrp: '1199' }, { mrp: '1199.00' }, 'MRP'],
     ['both', { sellingPrice: '899', mrp: '1199' }, { selling_price: '899.00', mrp: '1199.00' }, 'price'],
-  ])('%s changed while Amazon has the listing: says that Amazon keeps the old one', async (_, mine, stored, word) => {
+  ])('%s changed while Amazon has the listing: says when Amazon gets it, true too for a price put back', async (_, mine, stored, word) => {
     const r = setup(product({ selling_price: '999.00' }))
     act(() => r.result.current.patch(mine))
     mutateAsync.mockResolvedValueOnce(product({ selling_price: '999.00', ...stored }))
@@ -121,7 +121,7 @@ describe('product edit session', () => {
       await r.result.current.save(BOTH)
     })
     expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', {
-      description: `Amazon keeps the old ${word} until a new version is sent.`,
+      description: `Amazon gets a changed ${word} only when a new version is sent.`,
     })
   })
 
@@ -147,7 +147,7 @@ describe('product edit session', () => {
     await act(async () => {
       await r.result.current.save(ONLY_MRP)
     })
-    expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', { description: 'Amazon keeps the old MRP until a new version is sent.' })
+    expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', { description: 'Amazon gets a changed MRP only when a new version is sent.' })
   })
 
   it('cancel with unsaved changes asks first', () => {

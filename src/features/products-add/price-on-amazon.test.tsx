@@ -1,4 +1,4 @@
-/** A price saved on a product whose listing Amazon has: which listings make the page say that Amazon keeps the old one. */
+/** A price saved on a product whose listing Amazon has: which listings make the page say when Amazon gets it. */
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -83,7 +83,7 @@ it.each([
   ['on Amazon, not for sale', { listing: { marketplace_state: 'inactive' } }],
   ['for sale, with a newer text not sent yet', { listing: { status: 'needs_review' } }],
   ['for sale in sizes, one of them at the style’s price', { sizes: [size('s', OWN), size('m', { mrp: '999.00' })] }],
-])('a sent listing that is %s: Amazon keeps the old price', async (_, over) => {
+])('a sent listing that is %s: says when Amazon gets the price', async (_, over) => {
   expect((await saveNewPrice(over)).title).toBe('Saved in Kuinn')
 }, 20_000)
 
