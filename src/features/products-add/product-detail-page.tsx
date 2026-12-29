@@ -46,6 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProductImagesCard } from '@/features/analytics-images/images/images-card'
+import { SimilarProductsButton } from '@/features/competitors/similar-products-link'
 import { useFixCounts } from '@/features/home-inbox/api'
 import { AutoFixedChip } from '@/features/listing-flow/auto-fix'
 import { DRAFT_HINT, draftLabel, openListingLabel } from '@/features/listing-flow/format'
@@ -487,6 +488,8 @@ function LoadedDetail({
               Edit
             </Button>
           ) : null}
+          {/* Once it is on Amazon its listing has a page for this, with its own item in it. */}
+          {data.isVariant || p.archived_at || data.listingsPending || data.listingsFailed || data.listings.amazon?.external_id ? null : <SimilarProductsButton productId={productId} />}
           {review ? (
             <Button asChild data-testid="header-review">
               <Link to="/listings/$listingId/review" params={{ listingId: review.id }}>

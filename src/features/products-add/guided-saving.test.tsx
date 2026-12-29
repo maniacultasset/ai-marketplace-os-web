@@ -725,3 +725,67 @@ describe('waiting for the photo check', () => {
     expect(done).toBe(true)
   })
 })
+
+/* ---------------------------------------------------------------- Similar products, at the end */
+
+describe('similar products are offered at the end, and nothing waits for them', () => {
+  const seen = (competitors: () => Promise<unknown>) => {
+    const before = get.getMockImplementation()!
+    get.mockImplementation((path, init) =>
+      path === '/tenants/me' ? ok({ capabilities: { competitors_enabled: true } }) : path === '/competitors/products/{product_id}' ? competitors() : before(path, init),
+    )
+  }
+  const research = (over: object = {}) => ok({ product_id: 'p1', comparables: null, cannot_measure: [], last_refresh: null, ...over })
+  const asked = () => get.mock.calls.filter(([p]) => p === '/competitors/products/{product_id}').length
+  /** Saves without writing; what was sent, and what the end of the form offers. */
+  const save = async () => {
+    keepDraft(JEANS)
+    open('check')
+    await waitFor(() => expect((screen.getByTestId('guided-save-only') as HTMLButtonElement).disabled).toBe(false))
+    expect(asked()).toBe(0)
+    await userEvent.click(screen.getByTestId('guided-save-only'))
+    await status()
+    await waitFor(() => expect(send().disabled).toBe(false))
+    return { sent: post.mock.calls.map(([p, i]) => [p, i.body]), title: title().textContent, button: send().textContent }
+  }
+
+  it('the saved product, the title and the next button are the same with the link, without it, and while its answer never comes', async () => {
+    const plain = await save()
+    expect(plain.sent.map(([p]) => p)).toEqual(['/products'])
+    for (const [answer, there] of [[() => research(), true], [never, false], [() => refuse(404, 'NOT_FOUND'), false], [() => refuse(500, 'INTERNAL_ERROR'), false]] as const) {
+      cleanup()
+      forgetPage()
+      localStorage.clear()
+      rows = []
+      post.mockClear()
+      seen(answer)
+      expect(await save()).toEqual(plain)
+      if (there) expect((await screen.findByTestId('see-similar')).getAttribute('href')).toBe('/products/p1/similar')
+      else {
+        await waitFor(() => expect(asked()).toBeGreaterThan(0))
+        expect(screen.queryByTestId('see-similar')).toBeNull()
+      }
+      get.mockClear()
+    }
+  })
+
+  it('it is left out where the page could only ask for a category', async () => {
+    seen(() => research({ cannot_measure: ['product_type'] }))
+    await save()
+    await waitFor(() => expect(asked()).toBeGreaterThan(0))
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('see-similar')).toBeNull()
+  })
+
+  it('what is left to do comes first', async () => {
+    seen(() => research())
+    post.mockImplementation((path, init) => (path === '/products' ? makeProduct(init) : refuse(500, 'INTERNAL_ERROR')))
+    keepDraft(JEANS)
+    open('check')
+    await waitFor(() => expect(send().disabled).toBe(false))
+    await userEvent.click(send())
+    await waitFor(async () => expect((await status()).textContent).toContain('Writing did not start'))
+    expect(screen.queryByTestId('see-similar')).toBeNull()
+    expect(asked()).toBe(0)
+  })
+})
