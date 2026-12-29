@@ -171,18 +171,23 @@ export function ShownByMost({ insights }: { insights: Insights }) {
 export function ResearchMore({ insights, places }: { insights: Insights; places: Places }) {
   const { todo, more } = splitAdvice(insights.advice ?? [])
   const other = todo.length ? more : []
+  const rest = insights.brief ? ', words and the brief' : insights.brief_refused ? ', words and why there is no brief' : ' and words'
   return (
-    <Fold title="More from this research:" text={`${other.length ? 'other advice, ' : ''}what is missing, words and the brief`} testId="research-more">
+    <Fold title="More from this research:" text={`${other.length ? 'other advice, ' : ''}what is missing${rest}`} testId="research-more">
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {other.length ? (
-          <LaCard className="min-w-0" data-testid="research-advice">
-            <CardHead title="Other advice" />
-            <AdviceList lines={other} gaps={[]} places={places} />
-          </LaCard>
-        ) : null}
-        <Missing insights={insights} places={places} />
-        <Words words={insights.words ?? []} />
-        <BriefCard insights={insights} places={places} />
+        <div className="flex min-w-0 flex-col gap-4">
+          {other.length ? (
+            <LaCard className="min-w-0" data-testid="research-advice">
+              <CardHead title="Other advice" />
+              <AdviceList lines={other} gaps={[]} places={places} />
+            </LaCard>
+          ) : null}
+          <Missing insights={insights} places={places} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Words words={insights.words ?? []} />
+          <BriefCard insights={insights} places={places} />
+        </div>
       </div>
     </Fold>
   )
@@ -212,7 +217,9 @@ function Missing({ insights, places }: { insights: Insights; places: Places }) {
       ) : insights.text_note ? null : (
         <p className="mt-2 text-small text-ink-2">{insights.facts?.length ? 'Nothing that most of these products show.' : `${NOT_KNOWN}: no detail is shown by most of these products.`}</p>
       )}
-      <Source sources={gaps.map((g) => g.source)} />
+      <div className="mt-3">
+        <Source sources={gaps.map((g) => g.source)} />
+      </div>
     </LaCard>
   )
 }

@@ -28,11 +28,8 @@ import { useCompetitorsEnabled, useListingToEdit, useReadSimilarProducts, useSim
 import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
 import { amountText, connectWords, type ComparableSet } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
+import { TAP } from './taps'
 import { categoryMissing, categoryNeeded, FIRST_VIEW, lastRead, priceGaps, researchRefusal, researchView, sourcesOf, when } from './research'
-
-/** Every button here is 44px, and so is the way back in the breadcrumbs, which take no more room for it. */
-const TAP =
-  '[&_[data-slot=button]]:min-h-11! [&_[data-slot=breadcrumb-link]]:inline-flex [&_[data-slot=breadcrumb-link]]:min-h-11 [&_[data-slot=breadcrumb-link]]:items-center [&_[data-slot=breadcrumb-list]]:-my-3'
 
 function Shell({ children }: { children: ReactNode }) {
   return <Page className={`max-w-[1180px] ${TAP}`}>{children}</Page>

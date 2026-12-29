@@ -30,6 +30,7 @@ import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
 import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
+import { TAP } from './taps'
 import { competitorsView, connectWords, gapReasons, refreshJobView } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 
@@ -115,7 +116,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const showRefresh = canRefresh && !!view && view.kind !== 'unsupported' && !connect
 
   return (
-    <Page className="max-w-[1180px]">
+    <Page className={`max-w-[1180px] ${TAP}`}>
       <PageHeader
         title="Competitors"
         description={detail ? `${title ?? 'Untitled listing'} · ${mpName(detail.marketplace)}` : <span aria-hidden className="inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />}

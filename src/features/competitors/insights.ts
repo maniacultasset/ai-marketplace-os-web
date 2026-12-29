@@ -46,7 +46,8 @@ const STATE: Readonly<Record<string, string>> = {
   no_text: 'You told us yours',
   varies: 'Yours differs by size or colour',
   not_in_text: 'Not in your listing text',
-  not_told: 'You did not tell us',
+  // Also when it was told for some sizes only, or read from a photo and not confirmed: the gap says which.
+  not_told: 'Kuinn is not sure of yours yet',
   not_applicable: 'Does not apply to your product',
 }
 /** How it is with the seller's own product. */
@@ -58,7 +59,7 @@ const EDIT_KEY: Readonly<Record<string, string>> = { fit: 'fit', fabric: 'fabric
 const FIRST_DETAIL = 'fabric_type'
 export const editKey = (name: string) => word(EDIT_KEY, name) ?? FIRST_DETAIL
 
-/** An advice names no field: the price is one, and "you did not tell us" is about the first of those gaps. */
+/** An advice names no field: the price is one, and what Kuinn is not sure of begins with the first of those gaps. */
 export function adviceEditKey(line: Pick<AdviceLine, 'kind'>, gaps: readonly Gap[]): string {
   if (line.kind === 'price') return 'selling_price'
   const open = line.kind === 'facts' ? gaps.find((g) => g.result === 'not_told') : undefined

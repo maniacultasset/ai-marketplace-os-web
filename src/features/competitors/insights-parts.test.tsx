@@ -94,7 +94,7 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     setup(where)
     const card = await screen.findByTestId('research-facts')
     expect(within(card).getAllByTestId('fact').map((r) => [r.getAttribute('data-name'), within(r).getByTestId('fact-count').textContent])).toEqual(insights.facts!.map((f) => [f.name, `${f.products.length} of ${f.of}`]))
-    expect(card.textContent).toContain('Sleeve lengthYou did not tell us4 of 5')
+    expect(card.textContent).toContain('Sleeve lengthKuinn is not sure of yours yet4 of 5')
     expect(within(card).getByTestId('usual-photos').textContent).toBe('Usual number of photos6')
     expect(card.textContent).toMatch(/From Amazon’s catalog, read .*\d\d:\d\d/)
     expect(screen.getAllByText(/Amazon does not give ratings\./)).toHaveLength(1)
@@ -147,7 +147,7 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     expect(within(brief).getByTestId('brief-price').textContent).toBe('₹499 to ₹899, middle ₹649')
     expect(within(brief).getByTestId('brief-photos').textContent).toBe('6')
     const first = within(brief).getAllByTestId('brief-fact').map((r) => r.textContent)
-    expect(first).toEqual(['FitOversized4 of 5', 'FabricCotton4 of 5', 'Sleeve lengthYou did not tell us4 of 5', 'PatternYou did not tell us4 of 5'])
+    expect(first).toEqual(['FitOversized4 of 5', 'FabricCotton4 of 5', 'Sleeve lengthKuinn is not sure of yours yet4 of 5', 'PatternKuinn is not sure of yours yet4 of 5'])
     expect(within(brief).getByTestId('brief-words').textContent).toBe('men, cotton, oversized, t-shirt, tee')
     expect(within(brief).getByTestId('brief-special').textContent).toBe('GSM240 GSMColourBlack')
     expect(brief.textContent).toContain(insights.brief!.photo_advice!.text)
@@ -158,6 +158,8 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
   it('a refused brief says why, with the way to the field', async () => {
     const text = 'The brief is not shown. Your text for the fabric holds the name of another brand. Change it on the product to see the brief.'
     const { user } = setup(where, { brief: null, brief_refused: { field: 'facts_first', name: 'fabric', why: 'another_brand', text } })
+    // The closed line does not promise a brief.
+    expect((await screen.findByTestId('research-more')).textContent).toMatch(/and why there is no brief$/)
     const brief = await open(user)
     expect(within(brief).getByTestId('brief-refused').textContent).toBe(text)
     await waitFor(() => expect(hrefs(brief)).toEqual(['/products/p1?edit=fabric_type']))

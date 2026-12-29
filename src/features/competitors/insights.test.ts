@@ -43,7 +43,7 @@ describe('advice: what to do next comes first', () => {
 
 describe('words of the server that can grow', () => {
   it('a state in words, and none for one this app does not know', () => {
-    expect(stateText('not_told')).toBe('You did not tell us')
+    expect(stateText('not_told')).toBe('Kuinn is not sure of yours yet')
     expect(stateText('no_text')).toBe('You told us yours')
     expect(stateText('half_told')).toBeNull()
     expect(stateText('toString')).toBeNull()
