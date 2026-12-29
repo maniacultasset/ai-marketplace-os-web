@@ -117,7 +117,7 @@ describe('product edit session', () => {
       await r.result.current.save(true)
     })
     expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', {
-      description: `Amazon keeps the old ${word} until a new version is sent. Open the listing to do that.`,
+      description: `Amazon keeps the old ${word} until a new version is sent.`,
     })
   })
 
