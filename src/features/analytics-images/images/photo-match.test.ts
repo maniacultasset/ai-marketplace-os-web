@@ -23,7 +23,7 @@ describe('photo match words (client feedback item 9)', () => {
     expect(matchNote(m('checking', { colour: null }))?.text).toBe('Checking it shows this product…')
     expect(matchNote(m('match'))?.text).toBe('Shows Green')
     expect(matchNote(m('match', { colour: null }))?.text).toBe('Shows this product')
-    expect(matchNote(m('failed'))?.text).toBe('Not checked for colour')
+    expect(matchNote(m('failed'))?.text).toBe('Kuinn could not check this photo against your details.')
     expect(matchNote(null)).toBeNull()
     expect(matchNote(undefined)).toBeNull()
   })

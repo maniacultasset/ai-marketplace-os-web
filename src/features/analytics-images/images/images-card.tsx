@@ -20,6 +20,8 @@ import { useJobPolling } from '@/hooks/use-job-polling'
 import { MARKETPLACE_META } from '@/features/marketplaces/meta'
 import { productQuery, useChangeImageView, useDeleteImage, useKeepPhoto } from '@/features/products/api'
 import { useRefreshProductViews } from '@/features/products/image-views'
+import { openClashes, type PhotoClash } from '@/features/products/photo-clash'
+import { useClashAnswer, type ClashAnswer } from '@/features/products/photo-clash-answer'
 import { SavedPhoto } from '@/components/la/saved-photo'
 import { useKeys } from '@/lib/query-keys'
 import { OP_ACTION, useCan } from '@/lib/permissions'
@@ -71,6 +73,7 @@ import { useImageCandidates } from './candidates-api'
 import { aiLimitHit, candidatesUnsupported, keptOriginals, noFixCopy, openCandidates, originBadge, type CandidateKind, type FixUnavailable } from './candidates-model'
 import { AppliedNote, CandidateBlock, OriginBadges } from './candidate-review'
 import { useCandidateSession } from './candidate-session'
+import { PhotoClashCard } from './photo-clash-card'
 import { matchNote, matchTile, openQuestions, type PhotoMatch } from './photo-match'
 import { PhotoMatchNote } from './photo-match-note'
 import { ChangeViewMenu } from './change-view-menu'
@@ -120,7 +123,17 @@ function reportQuery(keys: ReturnType<typeof useKeys>, imageId: string, live: bo
 }
 
 /** Images card on product detail: drop-to-upload plus each image's compliance report. */
-export function ProductImagesCard({ product }: { product: ProductLike }) {
+export function ProductImagesCard({
+  product,
+  focusQuestion = false,
+  onEditDetails,
+}: {
+  product: ProductLike
+  /** Opened to answer the question about a photo: focus goes to it, once. */
+  focusQuestion?: boolean
+  /** Opens the product editor on a field; absent when the person may not edit. */
+  onEditDetails?: (field: 'color' | 'title') => void
+}) {
   const keys = useKeys()
   const qc = useQueryClient()
   const can = useCan()
@@ -361,12 +374,39 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
         isLiveMain={(id) => detailById.get(id)?.slot === 'main'}
       />
     ) : null
+  // A photo that holds back the writing asks its question on a card, in the place of its note.
+  const clashes = new Map(openClashes(product).map((c) => [c.imageId, c]))
+  const toFocus = useRef(focusQuestion)
+  const firstClash = clashes.keys().next().value
+  useEffect(() => {
+    if (!toFocus.current || !firstClash) return
+    const card = document.querySelector<HTMLElement>(`[data-image-id="${firstClash}"] [data-testid="photo-clash"]`)
+    if (!card) return
+    toFocus.current = false
+    card.scrollIntoView({ block: 'center' })
+    card.focus({ preventScroll: true })
+  }, [firstClash])
+  const question = (imageId: string) => {
+    const clash = clashes.get(imageId)
+    return clash ? (
+      <ClashQuestion
+        key={`${imageId} ${clash.checkedAt}`}
+        productId={product.id}
+        clash={clash}
+        mayAnswer={canKeep && !!onEditDetails}
+        onEditDetails={onEditDetails}
+        // A new front takes the old one's place. Elsewhere the old photo would stay, so it is removed from its row.
+        onPhoto={canUpload && clash.slot === 'main' ? (file) => addAs([file], clash.slot, null, clash.colourwayId) : undefined}
+      />
+    ) : null
+  }
   const rowExtras = (imageId: string) => {
     const d = detailById.get(imageId)
     const label = originBadge(d)
     const appliedKind = session.applied.get(imageId)
     return {
       match: d?.photo_match,
+      question: question(imageId),
       onKeep: canKeep ? (key: string) => keepPhoto.mutateAsync({ imageId, key }) : undefined,
       viewUrl: d?.view_url,
       onViewError: refreshViews,
@@ -599,6 +639,44 @@ export function ProductImagesCard({ product }: { product: ProductLike }) {
         </section>
       ) : null}
     </Card>
+  )
+}
+
+/** The question about one photo, with its answer sent from here. */
+function ClashQuestion({
+  productId,
+  clash,
+  mayAnswer,
+  onEditDetails,
+  onPhoto,
+}: {
+  productId: string
+  clash: PhotoClash
+  mayAnswer: boolean
+  onEditDetails?: (field: 'color' | 'title') => void
+  onPhoto?: (file: File) => void
+}) {
+  const answer = useClashAnswer(productId)
+  // One key for this question: a keep sent again is one keep.
+  const [key] = useState(newIdempotencyKey)
+  const sending = useRef(false)
+  const send = (given: ClashAnswer) => {
+    if (sending.current) return
+    sending.current = true
+    answer.mutate({ clash, answer: given, key }, { onSettled: () => (sending.current = false) })
+  }
+  return (
+    <PhotoClashCard
+      clash={clash}
+      mayAnswer={mayAnswer}
+      note="Kuinn does not write until this is answered, and approval waits too."
+      busy={answer.isPending}
+      saving="Saving your answer…"
+      error={answer.error ? describeError(answer.error) : null}
+      onAnswer={send}
+      onPhoto={onPhoto}
+      onDetails={(field) => onEditDetails?.(field)}
+    />
   )
 }
 
@@ -879,6 +957,7 @@ function ImageRow({
   knownRole,
   acceptedJob,
   match,
+  question,
   onKeep,
   viewMenu,
 }: {
@@ -886,6 +965,8 @@ function ImageRow({
   viewMenu?: ReactNode
   /** Client feedback item 9: does the photo show this product in its colour. */
   match?: PhotoMatch | null
+  /** The question that holds back the writing, in the place of the note. */
+  question?: ReactNode
   /** Keep a photo the colour check questioned; absent when the person may not. */
   onKeep?: (key: string) => Promise<unknown>
   knownRole?: ImageRole | null
@@ -927,6 +1008,14 @@ function ImageRow({
       setDeleting(false)
     }
   }
+  // The card goes once it is answered: focus stays on this photo, with what is said now.
+  const note = useRef<HTMLDivElement>(null)
+  const asked = !!question
+  const wasAsked = useRef(asked)
+  useEffect(() => {
+    if (wasAsked.current && !asked && document.activeElement === document.body) note.current?.focus()
+    wasAsked.current = asked
+  }, [asked])
   const report = useQuery(reportQuery(keys, imageId, live))
   const jobId = (upload?.stage.kind === 'accepted' ? upload.stage.jobId : null) ?? acceptedJob ?? null
   const polling = useJobPolling(report.data?.compliance_status === 'pending' ? jobId : null, {
@@ -1017,15 +1106,17 @@ function ImageRow({
         </div>
         {matchNote(match) ? (
           // From sm it starts under the name (20 padding, 40 photo, 12 gap).
-          <div className="-mt-2 px-5 pb-3 sm:pl-18">
+          <div ref={note} tabIndex={-1} className="-mt-2 px-5 pb-3 outline-none sm:pl-18">
             {/* One keep key per check: a later re-check asks again with a fresh key. */}
-            <PhotoMatchNote
-              key={match?.checked_at ?? match?.status ?? 'none'}
-              match={match}
-              onKeep={onKeep}
-              onRemove={onDelete ? () => setConfirm(true) : undefined}
-              className="mt-0"
-            />
+            {question ?? (
+              <PhotoMatchNote
+                key={match?.checked_at ?? match?.status ?? 'none'}
+                match={match}
+                onKeep={onKeep}
+                onRemove={onDelete ? () => setConfirm(true) : undefined}
+                className="mt-0"
+              />
+            )}
           </div>
         ) : null}
         {confirm ? (

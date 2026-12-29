@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -27,6 +27,8 @@ const refuse = (status: number) => {
   const error = { error: { type: 'NOT_FOUND', message: 'm', status, correlation_id: 'req-1', details: null, error_report: null } }
   return Promise.resolve({ data: undefined, error, response: new Response(JSON.stringify(error), { status }) })
 }
+/** The product read: its text, with the version in the ETag. */
+const productReply = (body: unknown, etag = '"1"') => Promise.resolve({ data: JSON.stringify(body), error: undefined, response: new Response(null, { status: 200, headers: { ETag: etag } }) })
 const CANDIDATES = '/products/{product_id}/image-candidates'
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
 vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
@@ -53,12 +55,12 @@ const product = {
   ],
 }
 
-function setup(p: Parameters<typeof ProductImagesCard>[0]['product'] = product) {
+function setup(p: Parameters<typeof ProductImagesCard>[0]['product'] = product, props: Partial<Parameters<typeof ProductImagesCard>[0]> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
-        <ProductImagesCard product={p} />
+        <ProductImagesCard product={p} onEditDetails={() => {}} {...props} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -494,7 +496,7 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
   })
 
   it('puts the question on its own line, outside the row that holds the badge and the buttons', () => {
-    setup(withMatch(match('mismatch')))
+    setup(withMatch(match('unsure')))
     expect(within(blackRow()).getByTestId('photo-match-question')).toBeTruthy()
     expect(within(within(blackRow()).getByTestId('image-meta')).queryByTestId('photo-match')).toBeNull()
   })
@@ -514,22 +516,93 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
     expect(within(front).getByText('Checking colour…')).toBeTruthy()
   })
 
-  it('asks about a mismatch on the row, the tile and the colour heading, and keeps it on request', async () => {
-    post.mockReturnValue(ok({ image_id: I2, photo_match: match('mismatch', { kept: true, kept_at: '2026-11-11T10:01:00Z' }) }))
+  it('asks about a front of another colour on a card, the tile and the colour heading, and keeps it on request', async () => {
+    let kept = false
+    answers.set('/products/{product_id}', () => productReply(withMatch(match('mismatch', { kept }))))
+    post.mockImplementation(() => {
+      kept = true
+      return ok({ image_id: I2, photo_match: match('mismatch', { kept: true }) })
+    })
     setup(withMatch(match('mismatch')))
     const black = screen.getAllByTestId('colour-group')[1]!
     expect(within(black).getByTestId('colour-questions').textContent).toBe('1 to check')
     expect(within(within(black).getByTestId('photo-slot-front')).getByText('Check this photo below')).toBeTruthy()
-    const note = within(blackRow()).getByTestId('photo-match')
-    expect(within(note).getByTestId('photo-match-question').textContent).toBe('Is this photo the Black Cotton Kurta?')
-    expect(note.textContent).toContain('It looks red.')
-    expect(note.textContent).toContain('Approval waits until you keep or remove it.')
-    await userEvent.click(within(note).getByTestId('photo-match-keep'))
+    const card = within(blackRow()).getByTestId('photo-clash')
+    expect(within(blackRow()).queryByTestId('photo-match')).toBeNull()
+    expect(within(card).getByTestId('photo-clash-title').textContent).toBe('Your photo looks red. You wrote Black.')
+    // The colour belongs to this colour's own photos: no answer of the product changes it.
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep Black', 'Change the photo'])
+    act(() => {
+      within(card).getByTestId('photo-clash-keep').click()
+      within(card).getByTestId('photo-clash-keep').click()
+    })
     await waitFor(() => expect(post).toHaveBeenCalled())
+    await waitFor(() => expect((within(card).getByTestId('photo-clash-keep') as HTMLButtonElement).disabled).toBe(false))
+    expect(post).toHaveBeenCalledTimes(1)
     const [path, init] = post.mock.calls[0] as [string, { params: { path: { image_id: string }; header: Record<string, string> } }]
     expect(path).toBe(KEEP)
     expect(init.params.path.image_id).toBe(I2)
     expect(init.params.header['Idempotency-Key']).toBeTruthy()
+  })
+
+  const single = (m: ReturnType<typeof match>, attributes: Record<string, string> = { color: 'Black' }) => ({
+    ...product,
+    images: [product.images[0]!],
+    image_details: [{ ...product.image_details[0]!, photo_match: m }],
+    colourways: [],
+    attributes,
+  })
+
+  it('changes the Colour on the version it has just read, and says what goes wrong', async () => {
+    answers.set('/products/{product_id}', () => productReply(single(match('mismatch')), '"7"'))
+    patch.mockReturnValueOnce(refuse(500)).mockImplementation(() => productReply({ ...single(match('checking'), { color: 'Red' }) }, '"8"'))
+    setup(single(match('mismatch')))
+    await userEvent.click(screen.getByTestId('photo-clash-colour'))
+    expect((await screen.findByTestId('photo-clash-error')).textContent).toBeTruthy()
+    await userEvent.click(screen.getByTestId('photo-clash-colour'))
+    await waitFor(() => expect(screen.queryByTestId('photo-clash-error')).toBeNull())
+    expect(patch).toHaveBeenLastCalledWith('/products/{product_id}', expect.objectContaining({ params: { path: { product_id: P }, header: { 'If-Match': '"7"' } }, body: { attributes: { color: 'Red' } } }))
+  })
+
+  it('opens the details on the field that says it, when the photo shows another product', async () => {
+    const onEditDetails = vi.fn()
+    setup(single(match('mismatch', { product_match: 0.1 })), { onEditDetails })
+    expect(screen.getByTestId('photo-clash-title').textContent).toBe('This photo may not show your product.')
+    await userEvent.click(screen.getByTestId('photo-clash-details'))
+    expect(onEditDetails).toHaveBeenCalledWith('title')
+  })
+
+  it('the colour came from the name and the name was corrected: nothing says that Kuinn waits for an answer', () => {
+    const named = (title: string) => ({ ...single(match('mismatch', { colour: 'black' }), {}), title })
+    setup(named('Black cotton kurta'))
+    expect(screen.getByTestId('photo-clash').textContent).toContain('You wrote black.')
+    cleanup()
+    setup(named('Red cotton kurta'))
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    // The approval still waits, until the photo is checked again or answered.
+    expect(screen.getByTestId('photo-match').textContent).toContain('Approval waits until you keep or remove it.')
+  })
+
+  it('a role that cannot change the product reads who can, and gets no buttons', () => {
+    setup(single(match('mismatch')), { onEditDetails: undefined })
+    const card = screen.getByTestId('photo-clash')
+    expect(card.textContent).toContain('Ask an owner or an operator to answer.')
+    expect(within(card).queryByRole('button')).toBeNull()
+  })
+
+  it('takes the focus when the page was opened to answer it, and never else', () => {
+    setup(single(match('mismatch')))
+    expect(document.activeElement).toBe(document.body)
+    cleanup()
+    setup(single(match('mismatch')), { focusQuestion: true })
+    expect(document.activeElement).toBe(screen.getByTestId('photo-clash'))
+  })
+
+  it('a wrong back beside a right front keeps its own note: it stops the approval only', () => {
+    const back = { ...product.image_details[1]!, colourway_id: null, slot: 'secondary' as const, role: 'back' as const, photo_match: match('mismatch') }
+    setup({ ...product, colourways: [], image_details: [{ ...product.image_details[0]!, photo_match: match('match') }, back] })
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    expect(screen.getAllByTestId('photo-match').at(-1)!.textContent).toContain('Approval waits until you keep or remove it.')
   })
 
   it('says an unsure photo does not stop approval', () => {
@@ -538,7 +611,7 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
   })
 
   it('offers Remove, which asks before deleting', async () => {
-    setup(withMatch(match('mismatch')))
+    setup(withMatch(match('unsure')))
     await userEvent.click(within(blackRow()).getByTestId('photo-match-remove'))
     expect(within(blackRow()).getByTestId('image-delete-confirm')).toBeTruthy()
   })
@@ -548,7 +621,7 @@ describe('ProductImagesCard colour check (client feedback item 9)', () => {
     expect(within(blackRow()).getByTestId('photo-match').textContent).toBe('You kept this photo')
     cleanup()
     setup(withMatch(match('failed')))
-    expect(within(blackRow()).getByTestId('photo-match').textContent).toBe('Not checked for colour')
+    expect(within(blackRow()).getByTestId('photo-match').textContent).toBe('Kuinn could not check this photo against your details.')
   })
 
   it('shows nothing while the check is off', () => {

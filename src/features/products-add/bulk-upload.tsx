@@ -28,7 +28,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDropzone, type FileRejection } from 'react-dropzone'
 import { api, unwrap } from '@/api/client'
-import { describeError, isApiError, isNotFound } from '@/api/errors'
+import { describeError, isApiError, isNotFound, isPhotoClash } from '@/api/errors'
+import { GoToPhotos } from '@/features/products/photo-clash-link'
 import { idempotencyHeader, useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { startWork } from '@/api/work'
@@ -1005,7 +1006,7 @@ function CheckAndSend({
               <Banner tone="danger" role="alert" title={`${failedSends.length} not started`}>
                 {failedSends.slice(0, 5).map((f) => (
                   <p key={f.item.key} className="text-small">
-                    {f.item.product.sku} on {f.item.marketplace === 'amazon' ? 'Amazon' : 'Flipkart'}: {f.message}
+                    {f.item.product.sku} on {f.item.marketplace === 'amazon' ? 'Amazon' : 'Flipkart'}: {f.message} {isPhotoClash(f.error) ? <GoToPhotos productId={f.item.product.id} /> : null}
                   </p>
                 ))}
               </Banner>
