@@ -290,7 +290,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
       {needsReconnect ? (
         <Banner tone="attention" title="Reconnect to keep listing">
           {info.name} stopped accepting Kuinn’s access. Reconnect with the same seller account ({account.seller_id}).{who}
-          <span className="mt-2 block">{reconnectKeeps(info.name, account.needs_reconnect_since, now)}</span>
+          <span className="mt-2 block">{reconnectKeeps(info.name, account.needs_reconnect_since, now, canConnect)}</span>
         </Banner>
       ) : null}
 

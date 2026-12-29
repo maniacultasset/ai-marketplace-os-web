@@ -286,7 +286,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
           . Reconnect with the same seller account ({account.seller_id}). Another account will not work.
           {canConnect && signInAs(marketplace) ? ` ${signInAs(marketplace)}` : null}
           <span className="mt-2 block" data-testid="reconnect-keeps">
-            {reconnectKeeps(m.name, account.needs_reconnect_since, now)}
+            {reconnectKeeps(m.name, account.needs_reconnect_since, now, canConnect)}
           </span>
         </Banner>
       ) : null}

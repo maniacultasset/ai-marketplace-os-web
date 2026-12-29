@@ -61,11 +61,12 @@ function keptUntil(since: string | null | undefined, now: number): string | null
 const whatGoes = (marketplace: string) => `its listings in Kuinn, their history and what Kuinn read from ${marketplace}. Your products stay.`
 
 /** Beside "Reconnect": until when Kuinn keeps the data of a connection that stopped. A reconnect keeps all of it. */
-export function reconnectKeeps(marketplace: string, since: string | null | undefined, now: number): string {
+export function reconnectKeeps(marketplace: string, since: string | null | undefined, now: number, canConnect: boolean): string {
   const day = keptUntil(since, now)
+  const act = canConnect ? 'Reconnect' : 'Ask an owner or admin to reconnect'
   return day
-    ? `Kuinn keeps this account’s data until ${day}, then deletes it: ${whatGoes(marketplace)} Reconnect before that date to keep it.`
-    : `Kuinn deletes this account’s data after ${KEPT_DAYS} days without a connection: ${whatGoes(marketplace)} Reconnect now to keep what is still there.`
+    ? `Kuinn keeps this account’s data until ${day}, then deletes it: ${whatGoes(marketplace)} ${act} before that date to keep it.`
+    : `Kuinn deletes this account’s data after ${KEPT_DAYS} days without a connection: ${whatGoes(marketplace)} ${act} now to keep what is still there.`
 }
 
 /** Before a revoke now. Connecting the same seller again moves its listings and their history; what was read stays with the revoked account. */

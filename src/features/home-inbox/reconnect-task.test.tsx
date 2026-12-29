@@ -6,10 +6,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Task } from '@/features/inbox/model'
 
-const s = vi.hoisted(() => ({ amazon: null as object | null, isPending: false, isError: false }))
+const s = vi.hoisted(() => ({ amazon: null as object | null, isPending: false, isError: false, can: true }))
 vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>, useNavigate: () => () => {} }))
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
-vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => s.can }))
 vi.mock('@/features/marketplaces/api', async (orig) => ({
   ...(await orig<typeof import('@/features/marketplaces/api')>()),
   useCurrentMarketplaceAccounts: () => ({ data: s.isPending || s.isError ? undefined : { live: { amazon: s.amazon }, previous: {} }, isPending: s.isPending, isError: s.isError }),
@@ -20,7 +20,7 @@ const { InboxDetail } = await import('./inbox-detail')
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
-  Object.assign(s, { amazon: null, isPending: false, isError: false })
+  Object.assign(s, { amazon: null, isPending: false, isError: false, can: true })
 })
 
 const task: Task = {
@@ -55,6 +55,12 @@ const words = () => {
 it('names the date once the account is read', () => {
   s.amazon = account
   expect(words()).toContain('Kuinn keeps this account’s data until 21 December 2026, then deletes it')
+})
+
+it('asks a role that may not connect to go to an owner or admin', () => {
+  s.amazon = account
+  s.can = false
+  expect(words()).toContain('Your products stay. Ask an owner or admin to reconnect before that date to keep it.')
 })
 
 it('says 20 days without a date when the accounts could not be read', () => {

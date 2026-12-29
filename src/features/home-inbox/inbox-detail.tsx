@@ -664,9 +664,9 @@ function ReconnectTask({ task, remaining }: { task: Task; remaining: number }) {
   const accounts = useCurrentMarketplaceAccounts()
   const account = Object.values(accounts.data?.live ?? {}).find((a) => a?.id === task.marketplace_account_id && a?.status === 'needs_reconnect')
   const keeps = account
-    ? reconnectKeeps(MARKETPLACE_META[account.marketplace].name, account.needs_reconnect_since, now)
+    ? reconnectKeeps(MARKETPLACE_META[account.marketplace].name, account.needs_reconnect_since, now, allowed)
     : accounts.isError && !accounts.data
-      ? reconnectKeeps('the marketplace', null, now)
+      ? reconnectKeeps('the marketplace', null, now, allowed)
       : null
   return (
     <>
