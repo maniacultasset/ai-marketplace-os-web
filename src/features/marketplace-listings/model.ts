@@ -178,7 +178,13 @@ export function adoptRefusal(err: unknown, on: 'list' | 'report' = 'list'): Refu
       lasting: true,
     }
   if (e.type === 'CATEGORY_NOT_MAPPED')
-    return { title: 'Category not supported yet', line: 'Kuinn doesn’t have a category for this Amazon product type yet, so it can’t bring this listing in.', testId: 'adopt-category', lasting: true }
+    // Several categories share the type, none has it, or the one that has it is off: the API tells none of these apart.
+    return {
+      title: 'No single category fits',
+      line: 'This Amazon product type fits more than one Kuinn category, as with jeans and trousers, or none yet. Kuinn can’t choose for you, so it can’t bring this listing in. Change it in Seller Central for now.',
+      testId: 'adopt-category',
+      lasting: true,
+    }
   if (e.type === 'IDEMPOTENCY_KEY_REUSED')
     return { title: 'Try again', line: 'This request was already sent with different details. Try again.', testId: 'adopt-key' }
   if (e.status === 404) return { title: 'Listing read not found', line: 'This read is gone or belongs to another brand. The list has been read again.', testId: 'adopt-not-found' }

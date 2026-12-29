@@ -7,7 +7,8 @@
  *   Open … listing      /listings/$listingId/review (its status and what can be done next)
  *   Edit product        /products/$productId (Edit is on its Overview)
  *   Generate again      POST /listings/{id}/regenerate (Idempotency-Key), marketplace errors only,
- *                       gated like everywhere else by listingActions().regenerate
+ *                       gated like everywhere else by listingActions().regenerate; not for a refused
+ *                       price or country or a catalogue conflict, where new text changes nothing
  *
  * One live task covers every listing the same refusal hit (one task per account and kind, or per
  * category), so the pane has one block per listing, each with its own error and actions. The
@@ -26,11 +27,13 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openListingLabel } from '@/features/listing-flow/format'
 import { usePublishGate } from '@/features/listing-flow/publishing'
-import { accountTaskHelp, issueHeadline, issuesByListing, MARKETPLACE_LABEL, type AccountReviewKind, type Issue, type Task } from '@/features/inbox/model'
+import { accountTaskHelp, countryStep, hasSellerStep, isCountryRefusal, issueHeadline, issuesByListing, MARKETPLACE_LABEL, type AccountReviewKind, type Issue, type Task } from '@/features/inbox/model'
 import { listingDetailQuery } from '@/features/listings/api'
 import { RegenerateAction } from '@/features/listings/regenerate-action'
 import type { ListingDetail } from '@/features/listings/model'
+import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
+import { questionText } from '@/lib/seller-text'
 import { supportMailto } from '@/lib/support'
 import { useProductsById, useTaskIssues, type ProductSummary } from './api'
 import { CloseTaskActions } from './close-task'
@@ -57,7 +60,10 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
     )
   if (issues.error) return <ErrorState compact error={issues.error} title="Couldn’t load what the marketplace said" onRetry={() => void issues.refetch()} />
 
-  const help = accountTaskHelp(kind, marketplace, paused, task.target_path)
+  const stored = hasSellerStep(task)
+  const country = !stored && isCountryRefusal(task, issues.data ?? [])
+  const help = stored ? questionText(task.question) : country ? countryStep(marketplace) : accountTaskHelp(kind, marketplace, paused, task.target_path)
+  const onProduct = country || task.target_path === 'account.review.refused_price'
   return (
     <div className="flex flex-col gap-4" data-testid="account-task">
       {help ? (
@@ -74,7 +80,8 @@ export function AccountTask({ task, kind, remaining }: { task: Task; kind: Accou
           {groups.map((g, i) => (
             <ListingBlock
               key={g.listingId}
-              kind={kind}
+              rewrite={kind === 'marketplace_error_review' && !stored && !country}
+              onProduct={onProduct}
               issues={g.issues}
               listing={listings[i]?.data?.data}
               product={products.map.get(listings[i]?.data?.data.product_id ?? '')}
@@ -103,13 +110,17 @@ const flat = (text: string) => text.replace(/\s+/g, ' ').replace(/[.\s]+$/, '').
 
 /** One listing the refusal hit: its product, its newest error in plain words and unchanged, and its actions. */
 function ListingBlock({
-  kind,
+  rewrite,
+  onProduct,
   issues,
   listing,
   product,
   alone,
 }: {
-  kind: AccountReviewKind
+  /** Writing the listing again can settle this error. */
+  rewrite: boolean
+  /** The step is a correction on the product, so Edit product leads. */
+  onProduct: boolean
   issues: readonly Issue[]
   listing: ListingDetail | undefined
   product: ProductSummary | undefined
@@ -117,7 +128,9 @@ function ListingBlock({
   alone: boolean
 }) {
   const first = issues[0]!
-  const regen = kind === 'marketplace_error_review' && !!listing
+  const regen = rewrite && !!listing
+  const canEdit = useCan()(OP_ACTION['PATCH /products/{product_id}'])
+  const editLeads = alone && onProduct && !!listing && canEdit
   const headline = issueHeadline(first)
   const said = isMarketplaceResponse(first)
   // The same sentence twice helps nobody: with nothing to add, only its code is kept, for support.
@@ -150,15 +163,15 @@ function ListingBlock({
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center pointer-coarse:*:h-11">
         {regen ? <RegenerateAction listing={listing} /> : null}
-        <Button asChild variant={regen || !alone ? 'secondary' : 'primary'} data-testid="task-open-listing">
+        <Button asChild variant={regen || !alone || editLeads ? 'secondary' : 'primary'} data-testid="task-open-listing">
           <Link to="/listings/$listingId/review" params={{ listingId: first.listing_id }}>
             {openListingLabel(mp)}
           </Link>
         </Button>
-        {listing ? (
-          <Button asChild variant="secondary" data-testid="task-edit-product">
+        {listing && canEdit ? (
+          <Button asChild variant={editLeads ? 'primary' : 'secondary'} data-testid="task-edit-product">
             <Link to="/products/$productId" params={{ productId: listing.product_id }}>
               <IconGlyph icon={CONCEPT_ICON.edit} size={16} />
               Edit product

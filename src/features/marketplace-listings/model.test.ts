@@ -52,6 +52,12 @@ describe('listings on Amazon model', () => {
     expect(adoptRefusal(err(409, 'STALE_VERSION'))?.testId).toBe('adopt-stale')
     expect(adoptRefusal(err(409, 'SKU_CONFLICT'))?.testId).toBe('adopt-sku-conflict')
     expect(adoptRefusal(err(422, 'CATEGORY_NOT_MAPPED'))?.testId).toBe('adopt-category')
+    // One type fits several categories (jeans, trousers), none, or one that is off: the API does not tell them apart.
+    const category = adoptRefusal(err(422, 'CATEGORY_NOT_MAPPED'))
+    expect(category?.title).toBe('No single category fits')
+    expect(category?.line).toBe(
+      'This Amazon product type fits more than one Kuinn category, as with jeans and trousers, or none yet. Kuinn can’t choose for you, so it can’t bring this listing in. Change it in Seller Central for now.',
+    )
     expect(adoptRefusal(err(404, 'NOT_FOUND'))?.testId).toBe('adopt-not-found')
     const standalone = adoptRefusal(err(422, 'VALIDATION_FAILED', { details: [{ loc: ['body', 'snapshot_id'], msg: 'Invalid value.' }] }))
     expect(standalone?.testId).toBe('adopt-not-standalone')

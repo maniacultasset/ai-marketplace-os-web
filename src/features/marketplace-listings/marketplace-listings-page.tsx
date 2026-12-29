@@ -525,6 +525,11 @@ export function MarketplaceListingsPage({ search, onSearch }: { search: Marketpl
               )}
             </div>
           ) : null}
+          {adopt.allowed && list.rows.length ? (
+            <p className="text-small text-ink-2" data-testid="adopt-single-only">
+              Kuinn can bring in single listings only. If a listing outside Kuinn belongs to a group of sizes or colours, change it in Seller Central.
+            </p>
+          ) : null}
           <RowCtx.Provider value={rowParts}>
             <DataTable<ListingSnapshot>
               label={LISTINGS_ON_AMAZON}

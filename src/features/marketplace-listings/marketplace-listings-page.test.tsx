@@ -281,7 +281,7 @@ describe('MarketplaceListingsPage', () => {
   it.each([
     ['adopt-stale', () => envelope(409, 'STALE_VERSION'), 'Amazon shows a newer version'],
     ['adopt-sku-conflict', () => envelope(409, 'SKU_CONFLICT'), 'already a Kuinn product'],
-    ['adopt-category', () => envelope(422, 'CATEGORY_NOT_MAPPED'), 'Category not supported yet'],
+    ['adopt-category', () => envelope(422, 'CATEGORY_NOT_MAPPED'), 'fits more than one Kuinn category, as with jeans and trousers, or none yet'],
     ['adopt-not-standalone', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'snapshot_id'], msg: 'Invalid value.' }]), 'single listings only'],
     ['adopt-text', () => envelope(422, 'VALIDATION_FAILED', 'm', [{ loc: ['body', 'content', 'title'], msg: 'Invalid value.' }]), 'missing or longer than Kuinn allows'],
     ['adopt-not-found', () => envelope(404, 'NOT_FOUND'), 'Listing read not found'],
@@ -293,6 +293,19 @@ describe('MarketplaceListingsPage', () => {
     await user.click(await screen.findByTestId('adopt-confirm'))
     expect((await screen.findByTestId(testId)).textContent).toContain(words)
     expect(screen.queryByTestId('adopt-done')).toBeNull()
+  })
+
+  it('says above the list that only single listings can be brought in, and only while they can', async () => {
+    setup()
+    await rows()
+    const line = screen.getByTestId('adopt-single-only')
+    expect(line.textContent).toBe('Kuinn can bring in single listings only. If a listing outside Kuinn belongs to a group of sizes or colours, change it in Seller Central.')
+    expect(line.compareDocumentPosition(table()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+    queryClient.clear()
+    setup({}, { adoptOn: false })
+    await rows()
+    expect(screen.queryByTestId('adopt-single-only')).toBeNull()
   })
 
   it('one Bring into Kuinn at a time: the other rows wait, so every answer is shown', async () => {

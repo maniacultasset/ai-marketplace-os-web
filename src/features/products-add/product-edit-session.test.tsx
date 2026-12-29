@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
 import type { ProductDetail } from '@/features/products/api'
+import type { PriceField } from './price-on-amazon'
 
 const mutateAsync = vi.fn()
 const fetchProduct = vi.fn()
@@ -30,6 +31,9 @@ const product = (over: Partial<ProductDetail> = {}): ProductDetail => ({
   etag: '"v1"',
   ...over,
 })
+
+const BOTH: PriceField[] = ['selling_price', 'mrp']
+const ONLY_MRP: PriceField[] = ['mrp']
 
 const stale = () => new ApiError({ type: 'STALE_VERSION', status: 409, message: 'stale' })
 
@@ -103,6 +107,47 @@ describe('product edit session', () => {
     })
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.info).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a price', { sellingPrice: '899' }, { selling_price: '899.00' }, 'price'],
+    ['an MRP', { mrp: '1199' }, { mrp: '1199.00' }, 'MRP'],
+    ['both', { sellingPrice: '899', mrp: '1199' }, { selling_price: '899.00', mrp: '1199.00' }, 'price'],
+  ])('%s changed while Amazon has the listing: says when Amazon gets it, true too for a price put back', async (_, mine, stored, word) => {
+    const r = setup(product({ selling_price: '999.00' }))
+    act(() => r.result.current.patch(mine))
+    mutateAsync.mockResolvedValueOnce(product({ selling_price: '999.00', ...stored }))
+    await act(async () => {
+      await r.result.current.save(BOTH)
+    })
+    expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', {
+      description: `Amazon gets a changed ${word} only when a new version is sent.`,
+    })
+  })
+
+  it.each([
+    ['another field', { title: 'My title' }, { title: 'My title' }, BOTH],
+    ['a price Amazon does not have', { sellingPrice: '899' }, { selling_price: '899.00' }, []],
+    ['a price its sizes do not take', { sellingPrice: '899' }, { selling_price: '899.00' }, ONLY_MRP],
+    ['a price taken away', { sellingPrice: '' }, { selling_price: null }, BOTH],
+  ])('%s: today’s words', async (_, mine, stored, onAmazon) => {
+    const r = setup(product({ selling_price: '999.00' }))
+    act(() => r.result.current.patch(mine))
+    mutateAsync.mockResolvedValueOnce(product({ selling_price: '999.00', ...stored }))
+    await act(async () => {
+      await r.result.current.save(onAmazon)
+    })
+    expect(toast.success).toHaveBeenCalledWith('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
+  })
+
+  it('both changed, and the sizes take only the MRP: names the MRP', async () => {
+    const r = setup(product({ selling_price: '999.00' }))
+    act(() => r.result.current.patch({ sellingPrice: '899', mrp: '1199' }))
+    mutateAsync.mockResolvedValueOnce(product({ selling_price: '899.00', mrp: '1199.00' }))
+    await act(async () => {
+      await r.result.current.save(ONLY_MRP)
+    })
+    expect(toast.success).toHaveBeenCalledWith('Saved in Kuinn', { description: 'Amazon gets a changed MRP only when a new version is sent.' })
   })
 
   it('cancel with unsaved changes asks first', () => {

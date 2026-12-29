@@ -356,6 +356,26 @@ export function accountTaskHelp(kind: AccountReviewKind, marketplace: Issue['mar
   return `${cantFixAlone(marketplace)} After a change, write the listing again.`
 }
 
+/** Refusals whose stored question is a step for the seller; every other target of this kind stores words for our staff. */
+const SELLER_STEP: ReadonlySet<string> = new Set(['account.review.refused_price', 'account.review.catalog_record'])
+
+export function hasSellerStep(t: Pick<Task, 'kind' | 'target_path'>): boolean {
+  return t.kind === 'marketplace_error_review' && SELLER_STEP.has(t.target_path ?? '')
+}
+
+/** Every error behind the task is about the country of origin, which a person corrects on the product. */
+export function isCountryRefusal(t: Pick<Task, 'kind' | 'target_path'>, issues: readonly Pick<Issue, 'field_path'>[]): boolean {
+  return (
+    t.kind === 'marketplace_error_review' &&
+    !!t.target_path?.startsWith('account.review.') &&
+    issues.length > 0 &&
+    issues.every((i) => /^(variants\[[^\]]+\]\.)?facts\.country_of_origin$/.test(i.field_path))
+  )
+}
+
+export const countryStep = (marketplace: Issue['marketplace'] | null) =>
+  `Correct the country of origin on the product. If a new version appears, it needs approval, then it can be sent. If none appears, correct it in ${marketplace ? SELLER_PORTAL[marketplace] : 'your seller account'}. If the country is right, ask support.`
+
 /**
  * One live account task covers every listing the same refusal hit (one per account and kind, or
  * per category): its issues grouped by listing, in the order given (newest first).

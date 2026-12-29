@@ -10,9 +10,11 @@ import { Card } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { clearConnectOrigin, readConnectOrigin } from '@/features/marketplaces-settings/use-start-connect'
 import { AMAZON_PUBLISHING_PAUSED_TEXT, isAmazonPublishingPaused, useBrandProfile } from '@/features/brand/api'
-import { useCan } from '@/lib/permissions'
+import { useCatalogImportEnabled } from '@/features/marketplace-listings/api'
+import { OP_ACTION, useCan } from '@/lib/permissions'
+import { supportMailto } from '@/lib/support'
 import { cn } from '@/lib/utils'
-import { PENDING_HANDLE_RE, useConfirmConnection } from './api'
+import { PENDING_HANDLE_RE, useConfirmConnection, useCurrentMarketplaceAccounts, type Marketplace } from './api'
 import { accessText, formatDateTime } from './format'
 import { MarketplaceMark } from './marketplace-mark'
 import { MARKETPLACE_META } from './meta'
@@ -26,6 +28,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
   const can = useCan()
   // Item 20: while Amazon publishing is switched off, the success screen says so (tenant capabilities)
   const profile = useBrandProfile()
+  const importOn = useCatalogImportEnabled()
   const navigate = useNavigate()
   const [pending, setPending] = useState(() => urlPending ?? null)
   const valid = !!pending && PENDING_HANDLE_RE.test(pending)
@@ -91,6 +94,12 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
     const publishingPaused = a.marketplace === 'amazon' && isAmazonPublishingPaused(profile.data?.data, a)
     const m = MARKETPLACE_META[a.marketplace]
     const fromSetup = origin.from === '/setup/marketplaces'
+    const mayRead = importOn && a.marketplace === 'amazon' && a.status === 'active' && can(OP_ACTION['POST /listing-health/catalog-imports'])
+    const read = (
+      <Button size="sm" variant={fromSetup ? 'secondary' : 'primary'} asChild>
+        <Link to="/marketplace-listings">Read my Amazon listings</Link>
+      </Button>
+    )
     return (
       <Card className="gap-0 py-0" data-testid="connect-success">
         <StatusHead
@@ -121,19 +130,28 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
             <time dateTime={a.created_at}>{formatDateTime(a.created_at)}</time>
           </Row>
         </dl>
-        <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-line bg-sunken px-6 py-3.5 max-sm:flex-col-reverse max-sm:*:w-full sm:px-8">
+        {mayRead ? (
+          <p className="mx-6 border-t pt-4 text-small text-ink-2 sm:mx-8">
+            Kuinn can read the listings you already have on Amazon. This changes nothing on Amazon.
+          </p>
+        ) : null}
+        <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-line bg-sunken px-6 py-3.5 max-sm:flex-col-reverse max-sm:*:w-full sm:px-8 pointer-coarse:*:h-11">
           {fromSetup ? (
-            <Button size="sm" asChild>
-              <Link to="/setup/marketplaces">Back to setup</Link>
-            </Button>
+            <>
+              {mayRead ? read : null}
+              <Button size="sm" asChild>
+                <Link to="/setup/marketplaces">Back to setup</Link>
+              </Button>
+            </>
           ) : can('product:import') ? (
             <>
               <Button size="sm" variant="secondary" asChild>
                 <Link to="/marketplaces">View marketplaces</Link>
               </Button>
-              <Button size="sm" asChild>
+              <Button size="sm" variant={mayRead ? 'secondary' : 'primary'} asChild>
                 <Link to="/add">Add products</Link>
               </Button>
+              {mayRead ? read : null}
             </>
           ) : (
             <Button size="sm" asChild>
@@ -160,34 +178,7 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
       )
     }
     if (isApiError(err) && err.type === 'MARKETPLACE_ACCOUNT_CONFLICT') {
-      return (
-        <Panel
-          icon="alert"
-          tone="warning"
-          title={
-            origin.marketplace
-              ? `This brand already has ${origin.marketplace === 'amazon' ? 'an' : 'a'} ${MARKETPLACE_META[origin.marketplace].short} account connected`
-              : 'This brand already has an account connected'
-          }
-          description="Revoke the existing connection on Marketplaces (opens in a new tab), then try again here. This link stays valid for about 10 minutes."
-          reference={err.correlationId}
-          testId="connect-conflict"
-          actions={
-            <>
-              <Button variant="outline" size="sm" asChild>
-                <a href="/marketplaces" target="_blank" rel="noopener">
-                  Open Marketplaces
-                  <Icon name="external" size={16} data-icon="inline-end" />
-                </a>
-              </Button>
-              <Button size="sm" onClick={() => mutate(pending)}>
-                <Icon name="refresh" size={16} data-icon="inline-start" />
-                Try again
-              </Button>
-            </>
-          }
-        />
-      )
+      return <Conflict marketplace={origin.marketplace} correlationId={err.correlationId} onRetry={() => mutate(pending)} />
     }
     return (
       <Card className="py-0">
@@ -195,6 +186,10 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
       </Card>
     )
   }
+  return <Confirming />
+}
+
+function Confirming() {
   return (
     <Card className="py-0" role="status" aria-live="polite" data-testid="connect-confirming">
       <StatusHead
@@ -209,6 +204,77 @@ export function ConfirmConnection({ urlPending }: { urlPending: string | undefin
         className="pb-10"
       />
     </Card>
+  )
+}
+
+/**
+ * The account was refused (409). Only a fresh read of this brand's own accounts tells whether it has one
+ * to revoke; with none, or while that is unknown, the way on is support.
+ */
+function Conflict({
+  marketplace,
+  correlationId,
+  onRetry,
+}: {
+  /** Where the connect started from here; null when it did not. */
+  marketplace: Marketplace | null
+  correlationId: string | null | undefined
+  onRetry: () => void
+}) {
+  const own = useCurrentMarketplaceAccounts()
+  const { refetch } = own
+  useEffect(() => {
+    void refetch({ cancelRefetch: false })
+  }, [refetch])
+  if (!own.isFetchedAfterMount) return <Confirming />
+  const live = own.isError ? undefined : own.data?.live
+  const has = !!live && (marketplace ? !!live[marketplace] : Object.values(live).some(Boolean))
+  if (!has)
+    return (
+      <Panel
+        icon="alert"
+        tone="warning"
+        title="This account cannot be connected to this brand"
+        description="Ask support."
+        reference={correlationId}
+        testId="connect-refused"
+        actions={
+          <>
+            <BackButton />
+            <Button size="sm" asChild>
+              <a href={supportMailto('Help with connecting a seller account', correlationId ? `Reference ${correlationId}.\n\n` : undefined)}>Ask support</a>
+            </Button>
+          </>
+        }
+      />
+    )
+  return (
+    <Panel
+      icon="alert"
+      tone="warning"
+      title={
+        marketplace
+          ? `This brand already has ${marketplace === 'amazon' ? 'an' : 'a'} ${MARKETPLACE_META[marketplace].short} account connected`
+          : 'This brand already has an account connected'
+      }
+      description="Revoke the existing connection on Marketplaces (opens in a new tab), then try again here. This link stays valid for about 10 minutes."
+      reference={correlationId}
+      testId="connect-conflict"
+      actions={
+        <>
+          <Button variant="outline" size="sm" asChild>
+            <a href="/marketplaces" target="_blank" rel="noopener">
+              Open Marketplaces
+              <Icon name="external" size={16} data-icon="inline-end" />
+            </a>
+          </Button>
+          <Button size="sm" onClick={onRetry}>
+            <Icon name="refresh" size={16} data-icon="inline-start" />
+            Try again
+          </Button>
+        </>
+      }
+    />
   )
 }
 
@@ -277,7 +343,7 @@ function Panel({
       {reference || actions ? (
         <div className="flex flex-col items-center gap-4 px-6 pb-9">
           <ReferenceId id={reference} />
-          {actions ? <div className="flex w-full flex-wrap items-center justify-center gap-2 max-sm:flex-col-reverse max-sm:*:w-full">{actions}</div> : null}
+          {actions ? <div className="flex w-full flex-wrap items-center justify-center gap-2 max-sm:flex-col-reverse max-sm:*:w-full pointer-coarse:*:h-11">{actions}</div> : null}
         </div>
       ) : null}
     </Card>
