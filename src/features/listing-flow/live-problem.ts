@@ -5,7 +5,8 @@
  * raised, and it knows when the last read is old.
  *
  * Only the daily look (`source` monitor) raises "hidden" and "changed"; the other sources can hold rows
- * of a check before sending, and the API does not tell those apart, so they are not counted here.
+ * of a check before sending, and the API does not tell those apart, so they are not counted here. One
+ * exception: a barcode changed after the marketplace took the listing (`barcodeNotSent`).
  * An alert marked as seen is still open.
  */
 import type { Schema } from '@/api/types'
@@ -54,8 +55,15 @@ export function problemOf(i: Pick<Issue, 'error_code'> & Partial<Pick<Issue, 'so
   return found && { ...found, told: isTold(i.kind) }
 }
 
+/** The barcode changed after the marketplace took the listing. An update never carries it, so it is changed there. */
+export const barcodeNotSent = (i: Parameters<typeof problemOf>[0] | null | undefined): boolean =>
+  i?.source === 'amazon_adapter' && i.error_code === 'SUBMISSION_NOT_APPLIED' && /(^|\.)facts\.identifier$/.test(i.field_path ?? '')
+
+export const moreLine = (more: number) => (more ? `There ${more === 1 ? 'is 1 more open problem' : `are ${more} more open problems`}.` : '')
+
 function placed(i: Parameters<typeof problemOf>[0]): { kind: ProblemKind; rank: number } | null {
   if (i.error_code === 'LISTING_NOT_BUYABLE') return i.kind === 'gone' ? { kind: 'gone', rank: -1 } : { kind: 'no-sale', rank: 0 }
+  if (barcodeNotSent(i)) return { kind: 'other', rank: 5 }
   if (i.source !== 'monitor') return null
   switch (i.error_code) {
     case 'LISTING_SUPPRESSED':

@@ -35,7 +35,7 @@ const NOTE = 'Removing that SKU also deletes the listing it has on Amazon.'
 const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
 const wait = { timeout: 10_000 }
 
-function open(at: string, { message = EXISTS, code = 'SKU_CONFLICT', known = true, listing = {}, ended = AT, submissions = [] as unknown[], role = 'owner' as 'owner' | 'reviewer' } = {}) {
+function open(at: string, { message = EXISTS, code = 'SKU_CONFLICT', known = true, listing = {}, ended = AT, submissions = [] as unknown[], issues = [] as unknown[], role = 'owner' as 'owner' | 'reviewer' } = {}) {
   const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
   const row = {
     id: 'l1', product_id: 'p1', marketplace: 'amazon', status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted',
@@ -64,7 +64,7 @@ function open(at: string, { message = EXISTS, code = 'SKU_CONFLICT', known = tru
     'GET /products': () => json(200, page([product])),
     'GET /marketplaces/accounts': () => json(200, page([{ id: 'a1', marketplace: 'amazon', status: 'active', created_at: AT }])),
     'GET /rules': () => json(200, page([])),
-    'GET /issues': () => json(200, page([])),
+    'GET /issues': (c) => json(200, page(c.query.includes('status=open') ? issues : [])),
     'GET /tasks': () => json(200, page([])),
     'POST /listings/publish': () => json(202, { items: [{ id: 'l1', listing_id: 'l1', http_status: 202, job_id: 'j2' }] }),
   })
@@ -170,5 +170,21 @@ describe('a send that stopped before anything went out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'History' }, wait))
     const list = await screen.findByRole('list', { name: 'History, newest first' }, wait)
     await waitFor(() => expect(list.textContent).toContain(`Nothing was sent to Amazonby Kuinn${EXISTS} ${NOTE}`), wait)
+  }, 20_000)
+})
+
+describe('Review of a sent listing whose barcode change was not sent', () => {
+  const SAID = 'The barcode or barcode exemption of KS-1 was changed after Amazon accepted the listing, so that change was not sent. Change it in Seller Central.'
+  const barcode = { id: 'b1', listing_id: 'l1', product_id: 'p1', marketplace: 'amazon', source: 'amazon_adapter', field_path: 'facts.identifier', error_code: 'SUBMISSION_NOT_APPLIED', error_class: 'marketplace_technical', retry_class: 'user_action', severity: 'warning', message: SAID, status: 'open', occurrences: 1, first_seen_at: AT, last_seen_at: AT, created_at: AT, updated_at: AT }
+  const published = { status: 'published', status_reason: null, marketplace_state: 'live' }
+
+  it('never reads as a plain "live"', async () => {
+    open('/listings/l1/review', { known: false, listing: published, issues: [barcode] })
+    await waitFor(() => expect(screen.getByTestId('sent-banner').textContent).toContain(`Live, with an open problem.${SAID}`), wait)
+  }, 20_000)
+
+  it('says live with nothing open', async () => {
+    open('/listings/l1/review', { known: false, listing: published })
+    await waitFor(() => expect(screen.getByTestId('sent-banner').textContent).toContain('Live on Amazon.'), wait)
   }, 20_000)
 })

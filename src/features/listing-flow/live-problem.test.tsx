@@ -559,3 +559,34 @@ describe('what was sent beside what the marketplace has', () => {
     await waitFor(() => expect(hero().textContent).toContain('no longer has a main photo'))
   })
 })
+
+/** A barcode changed after the marketplace took the listing is never sent: only the seller can change it there. */
+describe('a barcode that was not sent', () => {
+  const SAID = 'The barcode or barcode exemption of K1 was changed after Amazon accepted the listing, so that change was not sent. Change it in Seller Central.'
+  const barcode = (over: Row = {}) => row({ id: 'b1', source: 'amazon_adapter', error_code: 'SUBMISSION_NOT_APPLIED', field_path: 'facts.identifier', message: SAID, ...over })
+
+  it('stands beside live, with the way to its own page', async () => {
+    setup({ issues: [barcode()] })
+    await at('changed')
+    expect(hero().textContent).toContain('Kurta set: live on Amazon, with an open problem')
+    expect(hero().textContent).toContain(`${SAID} Last found`)
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/b1?listing=l1')
+  })
+
+  it('counts the other sizes', async () => {
+    setup({ issues: ['K1-M', 'K1-L'].map((k) => barcode({ id: k, field_path: `variants[${k}].facts.identifier` })) })
+    await at('changed')
+    expect(hero().textContent).toContain('There is 1 more open problem.')
+  })
+
+  it.each(['processing', 'inactive'] as const)('is told while the marketplace says %s', async (state) => {
+    setup({ issues: [barcode()], state })
+    await waitFor(() => expect(hero().textContent).toContain(SAID))
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/b1?listing=l1')
+  })
+
+  it('is over once it is settled, and a check of another field is not one', async () => {
+    setup({ issues: [barcode({ status: 'resolved' }), barcode({ id: 'b2', field_path: 'facts.brand' }), barcode({ id: 'b3', source: 'validation' as Row['source'] })] })
+    await at('live')
+  })
+})

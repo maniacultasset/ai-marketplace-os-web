@@ -852,3 +852,11 @@ it('the next step of a listing that is not as it was sent is to compare both sid
   expect(issueNextStep({ ...issue, field_path: 'sent_version' })).toBe('Compare both sides on the page of the listing.')
   expect(issueNextStep({ ...issue, field_path: 'attributes' })).toMatch(/^Check this listing in Seller Central/)
 })
+
+it('names a barcode that was not sent, and where to change it', () => {
+  const i = { status: 'open', severity: 'warning', source: 'amazon_adapter', error_code: 'SUBMISSION_NOT_APPLIED', error_class: 'marketplace_technical', retry_class: 'user_action', marketplace: 'amazon' } as const
+  for (const field_path of ['facts.identifier', 'variants[K1-M].facts.identifier']) {
+    expect(issueTitle({ ...i, field_path })).toBe('Barcode change not sent')
+    expect(issueNextStep({ ...i, field_path })).toBe('Change it in Seller Central.')
+  }
+})

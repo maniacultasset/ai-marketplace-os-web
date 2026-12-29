@@ -21,7 +21,7 @@ import { fieldLabel, isAgentText, sentenceCase } from '@/features/listing-flow/f
 export { sentenceCase }
 import { isBlockingTask, type LinkedIssue } from '@/features/photo-facts/answer-spec'
 import { statusReasonLabel } from '@/features/listings/model'
-import { problemOf } from '@/features/listing-flow/live-problem'
+import { barcodeNotSent, problemOf } from '@/features/listing-flow/live-problem'
 import { aboutSent, ALERT_KIND } from '@/features/monitoring/model'
 import { needsYourInfoLabel, onlyWaitsForFormat, sellerSite } from '@/lib/listing-chip'
 import { questionText, withAcronyms } from '@/lib/seller-text'
@@ -615,6 +615,7 @@ const says = (text: string, field: string) => text.toLowerCase().includes(field.
  */
 export function issueTitle(i: TitleFields): string {
   if (isHealthIssue(i)) return 'Listing health'
+  if (barcodeNotSent(i)) return 'Barcode change not sent'
   // One code can tell of two things: the kind the server names decides, as on the Live page.
   const problem = problemOf(i)
   const own = problem?.kind === 'gone' ? ALERT_KIND.gone : CODE_TITLE[problem?.kind === 'no-sale' ? 'LISTING_NOT_BUYABLE' : i.error_code]
@@ -685,6 +686,7 @@ export function issueNextStep(i: Pick<Issue, 'status' | 'retry_class'> & Partial
   // is the first thing to check only while the server names no reason.
   const problem = i.status === 'open' && i.error_code ? problemOf({ ...i, error_code: i.error_code }) : null
   if (problem?.kind === 'no-sale' && !problem.told) return 'Check the stock in Seller Central first, then the price and listing issues.'
+  if (problem && barcodeNotSent({ ...i, error_code: i.error_code! })) return `Change it in ${sellerSite(i.marketplace ?? 'amazon')}.`
   if (problem) return `Check this listing in ${sellerSite(i.marketplace ?? 'amazon')} first.`
   const lane = issueLane(i, ctx)
   if (lane) return lane.next

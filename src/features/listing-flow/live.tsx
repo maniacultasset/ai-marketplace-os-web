@@ -50,7 +50,7 @@ import { useListingResolution, useListingStatus, useProductListings } from './ap
 import { clock, mpName, openListingLabel } from './format'
 import { plural } from './gates'
 import { ListOnButton } from './list-on'
-import { liveView, type LiveProblem, type LiveView } from './live-problem'
+import { barcodeNotSent, liveView, moreLine, type LiveProblem, type LiveView } from './live-problem'
 import { liveProof, maskId, type Proof } from './proof'
 import { notSentHero, usePublishGate } from './publishing'
 import { hasResolution, resolutionView } from './resolution-model'
@@ -172,13 +172,13 @@ function problemLine({ problem, more, unread }: LiveView): string {
   return [problem.text, at && `Last ${problem.issue ? 'found' : 'read'} ${at}.`, moreLine(more)].filter(Boolean).join(' ')
 }
 
-const moreLine = (more: number) => (more ? `There ${more === 1 ? 'is 1 more open problem' : `are ${more} more open problems`}.` : '')
-
 /**
  * What the hero's line adds to a state that keeps its own words. Partly live or not confirmed yet: the
- * open problem, or the old read. Not live: only a reason that no alert tells yet.
+ * open problem, or the old read. Not live: only a reason that no alert tells yet. A barcode that was not
+ * sent stands beside every state.
  */
 function heroNote(state: Proof['state'], view: LiveView): string {
+  if (state !== 'live' && barcodeNotSent(view.problem?.issue)) return problemLine(view)
   if (state === 'unconfirmed' || state === 'partial') return view.problem ? problemLine(view) : (view.unread ?? '')
   return state === 'problem' && view.problem && !view.problem.issue ? problemLine(view) : ''
 }
@@ -230,7 +230,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Not found at the last look, the whole listing or one item: the comparison would be of an older read.
   // "Removed" is Kuinn's stored word, so it does not count when a newer read found the listing.
   const notFound = view.problem?.kind === 'gone' || (reported.marketplaceState === 'removed' && (unsure || proof.state === 'problem'))
-  const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
+  const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' || barcodeNotSent(view.problem?.issue) ? view.problem?.issue : null
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
@@ -292,7 +292,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
-          {problemIssue ? <ProblemLink listingId={listing.id} marketplace={listing.marketplace} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
+          {problemIssue ? <ProblemLink listingId={listing.id} marketplace={listing.marketplace} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} ownPage={(view.problem?.kind === 'no-sale' && !view.problem.told) || barcodeNotSent(problemIssue)} /> : null}
           {proof.state === 'unknown' && issues.isError ? (
             <Button variant="secondary" onClick={() => void issues.refetch()} disabled={issues.isFetching}>
               Try again
@@ -490,10 +490,10 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
 /**
  * The way to the open problem. Its alert on Monitoring has the reason, the dates and the listing's other
- * open alerts. "Cannot be bought" with no reason named keeps its issue page, which has the stock steps; so
- * has a brand without monitoring. `notAsSent`: both sides are further down this very page.
+ * open alerts. `ownPage`: "cannot be bought" with no reason named keeps its issue page, which has the stock
+ * steps, and a barcode that was not sent has no alert there; so has a brand without monitoring. `notAsSent`: both sides are further down this very page.
  */
-function ProblemLink({ listingId, marketplace, issueId, notAsSent, stockSteps }: { listingId: string; marketplace: string; issueId: string; notAsSent: boolean; stockSteps: boolean }) {
+function ProblemLink({ listingId, marketplace, issueId, notAsSent, ownPage }: { listingId: string; marketplace: string; issueId: string; notAsSent: boolean; ownPage: boolean }) {
   const monitoring = useMonitoringEnabled()
   const { absent } = useListingSent(listingId, marketplace)
   if (notAsSent && !absent)
@@ -504,7 +504,7 @@ function ProblemLink({ listingId, marketplace, issueId, notAsSent, stockSteps }:
     )
   return (
     <Button variant="warn" asChild>
-      {monitoring && !stockSteps ? (
+      {monitoring && !ownPage ? (
         <Link to="/monitoring" search={{ listing: listingId, alert: issueId }} data-testid="live-see-issue">
           See the problem
         </Link>

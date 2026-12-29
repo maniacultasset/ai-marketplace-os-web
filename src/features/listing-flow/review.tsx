@@ -51,7 +51,7 @@ import { ErrorState } from '@/components/states/error-state'
 import { NotFound } from '@/components/states/not-found'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
+import { useFixCounts, useFixTrail, useListingIssues } from '@/features/home-inbox/api'
 import { useAllOpenTasks, useTasksList } from '@/features/inbox/api'
 import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
@@ -77,7 +77,7 @@ import { SavedPhoto } from '@/components/la/saved-photo'
 import { SupportDetails } from '@/components/la/support-details'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { useMe } from '@/lib/auth'
-import { listingChip, needsYourInfo, stockToAdd, waitingLine, waitsForFormat } from '@/lib/listing-chip'
+import { listingChip, needsYourInfo, STATUS_WORD, stockToAdd, waitingLine, waitsForFormat } from '@/lib/listing-chip'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { questionText } from '@/lib/seller-text'
@@ -105,6 +105,7 @@ import { outsideSections, SECTION_LABEL, sectionOf, type Section } from './secti
 import { MarketplacePreviewDialog } from './marketplace-preview'
 import { AnswersBanner, RegenerateButton } from './answers-banner'
 import { ListOnButton } from './list-on'
+import { barcodeNotSent, moreLine } from './live-problem'
 import { useListingRequirements, useListingResolution } from './api'
 import { useChipContext, usePublishGate } from './publishing'
 import { approveThenPublish, editSavedToast, isResend, resendView, savedHeldLine, sectionSavedToast, TEAMMATE_TEXT } from './resend'
@@ -328,6 +329,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const busy = listing.status === 'generating' || listing.status === 'publishing'
   const runJob = recallJob(listing.id)
   const stopped = useStoppedSend(listing)
+  // A listing that is live can still have a barcode that never went out: "live" does not stand alone then.
+  const sentIssues = useListingIssues(listing.status === 'published' ? listing.id : undefined)
+  const barcodes = (sentIssues.data ?? []).filter((i) => i.status === 'open' && barcodeNotSent(i))
   // Follow the run while the agent works, so the page turns over within seconds of the job ending.
   const run = useJobPolling(busy ? runJob : null, {
     onTerminal: () => invalidateListingWork(qc, keys, [listing.id]),
@@ -618,6 +622,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
             tone="neutral"
             className="mb-4"
             title={`Sent to ${mp}.`}
+            data-testid="sent-banner"
             action={
               <Button size="sm" variant="secondary" asChild>
                 <Link to="/listings/$listingId/live" params={{ listingId: listing.id }}>
@@ -626,7 +631,16 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               </Button>
             }
           >
-            {listingChip(listing).status === 'live' ? `Live on ${mp}.` : `${listingChip(listing).label}. Live is shown only once ${mp} confirms it.`}
+            {listingChip(listing).status === 'live'
+              ? barcodes.length
+                ? `${STATUS_WORD.liveWithProblem}.`
+                : `Live on ${mp}.`
+              : `${listingChip(listing).label}. Live is shown only once ${mp} confirms it.`}
+            {barcodes[0] ? (
+              <span className="mt-1 block break-words" data-testid="barcode-not-sent">
+                {[barcodes[0].message, moreLine(barcodes.length - 1)].filter(Boolean).join(' ')}
+              </span>
+            ) : null}
           </Banner>
         ) : null}
 
