@@ -28,6 +28,9 @@ describe('query keys', () => {
   it('V2 Week 4: competitors sit under the listing detail', () => {
     expect(isPrefix(k.listings.detail('L'), k.listings.competitors('L'))).toBe(true)
   })
+  it('V2 research: similar products sit under the product detail, so an edit of the product reaches them', () => {
+    expect(isPrefix(k.products.detail('P'), k.products.similar('P'))).toBe(true)
+  })
   it('V2 Week 4: fee tables sit under the profit prefix, apart from listings', () => {
     expect(isPrefix(k.profit.all(), k.profit.feeTables())).toBe(true)
     expect(isPrefix(k.listings.all(), k.profit.feeTables())).toBe(false)

@@ -81,6 +81,8 @@ export function keysFor(tid: string) {
       all: () => [...T, 'products'] as const,
       list: () => [...T, 'products', 'list'] as const,
       detail: (productId: string) => [...T, 'products', 'detail', productId] as const,
+      /** V2 research: GET /competitors/products/{product_id}. Under the product, so an edit of its price or type reads it again. */
+      similar: (productId: string) => [...T, 'products', 'detail', productId, 'similar'] as const,
     },
     imports: {
       all: () => [...T, 'imports'] as const,
