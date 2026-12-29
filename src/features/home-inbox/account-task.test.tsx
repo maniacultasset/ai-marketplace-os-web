@@ -156,6 +156,58 @@ describe('Inbox account tasks', () => {
     expect(within(error).getByTestId('support-details').textContent).toContain('code 90220 · Amazon refused this size')
   })
 
+  // The words the server stores for these two (services/auto_fix/text.py), and for a target the page has no step for.
+  const PRICE = {
+    target_path: 'account.review.refused_price',
+    question:
+      'Correct the selling price or the MRP on the product. If a new version appears, it needs approval, then it can be sent. If none appears, correct the price in your seller account on the marketplace. If the price is right, check the price limits there, then close this task. If the marketplace refused the whole listing, send it again.',
+    reason: 'The marketplace refused a price of this listing, or needs a price it did not get; Kuinn does not change a price by itself.',
+  }
+  const RECORD = {
+    target_path: 'account.review.catalog_record',
+    question: "Read Amazon's message on this listing and follow it, or open a case with Amazon seller support. Then close this task. If Amazon refused the whole listing, send it again.",
+    reason: 'Amazon says this item conflicts with a record in its own catalogue, which Kuinn cannot change; Kuinn does not send the listing again until a person closes this task.',
+  }
+  const FACT = {
+    target_path: 'account.review.unanswerable_fact',
+    question: 'Review a marketplace error on a product fact the seller cannot set.',
+    reason: "The marketplace refused a product fact the seller's inbox cannot answer; a person checks the mapping.",
+  }
+
+  it.each([
+    ['a refused price', PRICE, 'facts.selling_price', 'task-edit-product'],
+    ['a refused MRP', PRICE, 'variants[KS-1-M].facts.mrp', 'task-edit-product'],
+    ['a conflict in the catalogue', RECORD, 'listing', 'task-open-listing'],
+  ])('%s shows its own step, and no way to write the listing again', (_, words, field_path, primary) => {
+    show({ ...task('marketplace_error_review'), ...words }, [{ ...issue, field_path, lane: 'staff' }])
+    expect(screen.getByTestId('account-task-help').textContent).toBe(words.question)
+    expect(screen.getByTestId('task-reason').textContent).toBe(words.reason)
+    expect(screen.queryByTestId('task-regenerate')).toBeNull()
+    expect(screen.getByTestId('task-detail').textContent).not.toMatch(/write the listing again/i)
+    expect(screen.getByTestId(primary).getAttribute('data-variant')).toBe('primary')
+    expect(document.querySelectorAll('[data-testid="account-task-listing"] [data-variant="primary"]')).toHaveLength(1)
+  })
+
+  it('a refused country of origin says where to correct it, and offers no writing again', () => {
+    show({ ...task('marketplace_error_review'), ...FACT }, [{ ...issue, field_path: 'facts.country_of_origin', lane: 'staff' }])
+    expect(screen.getByTestId('account-task-help').textContent).toBe(
+      'Correct the country of origin on the product. If a new version appears, it needs approval, then it can be sent. If none appears, correct it in Amazon Seller Central. If the country is right, ask support.',
+    )
+    expect(screen.queryByTestId('task-regenerate')).toBeNull()
+    expect(screen.getByTestId('task-edit-product').getAttribute('data-variant')).toBe('primary')
+    expect(screen.getByTestId('task-detail').textContent).not.toContain('the seller cannot set')
+  })
+
+  it('another fact, or a country beside another fact, keeps the general words', () => {
+    const country = { ...issue, field_path: 'facts.country_of_origin' }
+    for (const issues of [[{ ...issue, field_path: 'facts.manufacturer' }], [country, { ...issue, id: '0b1c2d3e-0000-4000-8000-000000001009', listing_id: LISTING2, field_path: 'facts.manufacturer' }], []]) {
+      show({ ...task('marketplace_error_review'), ...FACT }, issues)
+      expect(screen.getByTestId('account-task-help').textContent).toContain(cantFixAlone(issues.length ? 'amazon' : null))
+      expect(screen.getByTestId('task-reason').textContent).toBe('Kuinn could not settle this by itself, so a person needs to look at it.')
+      cleanup()
+    }
+  })
+
   it('says so when no open error is linked any more', () => {
     show(task('marketplace_error_review'), [])
     expect(screen.getByTestId('account-task-no-issue')).toBeTruthy()
