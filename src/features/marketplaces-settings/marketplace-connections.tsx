@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
 import { accessText, formatDateTime, formatRelative } from '@/features/marketplaces/format'
-import { comingSoon, comingSoonReason, MARKETPLACE_META } from '@/features/marketplaces/meta'
+import { comingSoon, comingSoonReason, MARKETPLACE_META, signInAs } from '@/features/marketplaces/meta'
 import { RevokeDialog } from '@/features/marketplaces/revoke-dialog'
 import { AccountStatusBadge, NotConnectedBadge } from '@/features/marketplaces/status-badge'
 import { useNow } from '@/features/marketplaces/use-now'
@@ -128,6 +128,8 @@ export function MarketplaceConnections({
         {canConnect ? (
           <p className="px-0.5 text-caption text-ink-3">
             Connect opens the marketplace so you can approve access, then brings you back here.
+            {/* While Amazon waits for a reconnect, its own card says this. */}
+            {current.data && current.data.live.amazon?.status !== 'needs_reconnect' ? ` ${signInAs('amazon')}` : null}
           </p>
         ) : null}
       </section>
@@ -282,6 +284,7 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
             </>
           ) : null}
           . Reconnect with the same seller account ({account.seller_id}). Another account will not work.
+          {canConnect && signInAs(marketplace) ? ` ${signInAs(marketplace)}` : null}
         </Banner>
       ) : null}
 

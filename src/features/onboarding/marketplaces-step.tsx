@@ -37,7 +37,7 @@ import {
   type MarketplaceAccount,
 } from '@/features/marketplaces/api'
 import { formatDateTime } from '@/features/marketplaces/format'
-import { comingSoon, comingSoonReason } from '@/features/marketplaces/meta'
+import { comingSoon, comingSoonReason, signInAs } from '@/features/marketplaces/meta'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
 import { rememberConnectOrigin } from '@/features/marketplaces-settings/use-start-connect'
 import { useCan } from '@/lib/permissions'
@@ -271,6 +271,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
     })
   }
   const redirecting = connect.isPending || connect.isSuccess
+  const who = canConnect && signInAs(mp) ? ` ${signInAs(mp)}` : ''
   const needsReconnect = account?.status === 'needs_reconnect'
   const connectButton =
     canConnect && !notConfigured && (!account || needsReconnect) ? (
@@ -286,7 +287,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
 
       {needsReconnect ? (
         <Banner tone="attention" title="Reconnect to keep listing">
-          {info.name} stopped accepting Kuinn’s access. Reconnect with the same seller account ({account.seller_id}).
+          {info.name} stopped accepting Kuinn’s access. Reconnect with the same seller account ({account.seller_id}).{who}
         </Banner>
       ) : null}
 
@@ -307,7 +308,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
         <div className="flex flex-col items-start gap-3">
           <p className="text-body text-ink-2">
             {canConnect
-              ? `You approve access on ${info.name}, then come back to Kuinn. Kuinn never sees your password.`
+              ? `You approve access on ${info.name}, then come back to Kuinn. Kuinn never sees your password.${who}`
               : `An owner or admin can connect ${info.name}.`}
           </p>
           {connectButton}

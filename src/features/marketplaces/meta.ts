@@ -16,6 +16,10 @@ export const MARKETPLACE_META: Record<
   nykaa: { name: 'Nykaa Fashion', short: 'Nykaa', console: 'the Nykaa seller portal' },
 }
 
+/** Who has to sign in at the marketplace: another user of the seller account is refused there. Only where this is known. */
+export const signInAs = (m: Marketplace): string | null =>
+  m === 'amazon' ? 'Sign in to Amazon as the main user of the seller account.' : null
+
 /** Connection health → hi-fi status chip (glyph + word, never colour alone). */
 export const STATUS_META: Record<AccountStatus | 'none', { label: string; chip: ChipStatus }> = {
   active: { label: 'Connected', chip: 'live' },
