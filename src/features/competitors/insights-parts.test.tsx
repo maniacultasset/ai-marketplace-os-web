@@ -136,7 +136,8 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     const gaps = screen.getByTestId('research-gaps')
     expect(within(gaps).getAllByTestId('gap-text').map((t) => t.textContent)).toEqual(insights.gaps!.map((g) => g.text))
     expect(hrefs(gaps)).toEqual(['/products/p1?edit=sleeve_length', '/products/p1?edit=pattern'])
-    expect(screen.getAllByText(insights.text_note!)).toHaveLength(1)
+    // With details missing below, "nothing can be missing" above them would be false.
+    expect(screen.queryByText(insights.text_note!)).toBeNull()
 
     const words = screen.getByTestId('research-words')
     expect(within(words).getByTestId('words-true').textContent).toContain('cotton3 of 5')
@@ -164,6 +165,12 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     expect(within(brief).getByTestId('brief-refused').textContent).toBe(text)
     await waitFor(() => expect(hrefs(brief)).toEqual(['/products/p1?edit=fabric_type']))
     expect(within(brief).queryByTestId('brief-price')).toBeNull()
+  })
+
+  it('no listing text and no gap: the note about the text is shown once', async () => {
+    const { user } = setup(where, { gaps: [] })
+    await open(user)
+    expect(within(screen.getByTestId('research-gaps')).getAllByText(insights.text_note!)).toHaveLength(1)
   })
 
   it('what is missing from the text opens the listing', async () => {

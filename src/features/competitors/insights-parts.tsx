@@ -214,7 +214,7 @@ function Missing({ insights, places }: { insights: Insights; places: Places }) {
   return (
     <LaCard className="min-w-0" data-testid="research-gaps">
       <CardHead title="What is missing" />
-      {insights.text_note ? <p className="mt-2 text-small text-ink-2">{insights.text_note}</p> : null}
+      {insights.text_note && !gaps.length ? <p className="mt-2 text-small text-ink-2">{insights.text_note}</p> : null}
       {gaps.length ? (
         <ul className="mt-1 flex flex-col">
           {gaps.map((g, i) => {
