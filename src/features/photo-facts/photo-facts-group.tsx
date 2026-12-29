@@ -132,7 +132,7 @@ function Group({ product, rows, actions, checkFact, onChecked }: Props & { actio
                   <SourceBadge source={{ kind: r.status === 'you' ? 'you' : r.status === 'confirmed' ? 'confirmed' : 'photo' }} />
                   {busy ? <span className="sr-only">Saving…</span> : null}
                   {canAct && r.status === 'photo' && fact ? (
-                    <span className="ml-auto flex shrink-0 gap-1">
+                    <span className="ml-auto flex max-w-full flex-wrap justify-end gap-1">
                       <Button
                         variant="secondary"
                         size="sm"
