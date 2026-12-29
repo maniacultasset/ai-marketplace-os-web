@@ -15,7 +15,9 @@
  * stops (./use-move-on.ts), when the person finishes its last open question by choosing or with Enter or
  * Tab, every question on it has a good answer, and they did not come back to it. The last screen only
  * lists: nothing is saved or written there until a button is pressed, and a press that was meant for the
- * screen before does nothing (./use-late-press.ts). The screen is in the address, so the browser's Back
+ * screen before does nothing (./use-late-press.ts). The front photo is checked against the type and the colour once
+ * the person is past them (./use-photo-draft.ts); what does not agree is asked at that answer, and only the button
+ * that writes waits for it. The screen is in the address, so the browser's Back
  * opens the one before.
  */
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -26,6 +28,7 @@ import { Banner } from '@/components/la'
 import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { PhotoClashCard } from '@/features/analytics-images/images/photo-clash-card'
 import type { ImageRole, ImageSlot } from '@/features/analytics-images/images/report'
 import { newProductGaps, requirementFor, tilesFor } from '@/features/analytics-images/images/photo-views'
 import { useAiPaused } from '@/features/ai-credit/use-ai-paused'
@@ -36,6 +39,8 @@ import { useBrandManufacturer } from '@/features/products/api'
 import { hiddenCategories, mappingText, unmappedText, useCatalogCategories } from '@/features/products/catalog-categories'
 import { categoryLabel } from '@/features/products/categories'
 import { hasSizeRows } from '@/features/products/intake-model'
+import { clashWords, nameAgainstColour, NOT_CHECKED } from '@/features/products/photo-clash'
+import type { ClashAnswer } from '@/features/products/photo-clash-answer'
 import { attrNeededBy, marketplaceNames, missingNeeds, requirementsCategory, useRequirements, type Filled } from '@/features/products/needs'
 import { categoryText, offersOwnWords, OTHER_CLOTHING } from '@/features/products/own-words'
 import { sizeProfileFor } from '@/features/products/size-profile'
@@ -91,6 +96,8 @@ import { phaseText, useGuidedSave, type SaveOutcome } from './use-guided-save'
 import { useMakeSku } from './use-make-sku'
 import { QUIET_MS, useLatePress } from './use-late-press'
 import { finishesHere, useMoveOn } from './use-move-on'
+import { WRITE_WAIT_MS } from './photo-draft'
+import { usePhotoDraft } from './use-photo-draft'
 
 interface GuidedFormProps {
   listOn: Marketplace[]
@@ -103,7 +110,7 @@ interface GuidedFormProps {
   /** The screen in the address; any text. Without `onStep` the form keeps its own. */
   step?: string
   /** Null: no screen named, so the first one opens. */
-  onStep?: (step: StepId | null, how: { replace: boolean }) => void
+  onStep?: (step: StepId | null, how: { replace: boolean; resetScroll?: boolean }) => void
 }
 
 /** Each brand has its own form: a brand switch never carries one brand's answers or photos into another's draft. */
@@ -172,7 +179,7 @@ const NARROW_BAR =
   'max-[380px]:[&_[data-testid=guided-send]]:px-3 max-[380px]:[&:has([data-testid=guided-send])_[data-icon]]:hidden max-[350px]:px-2 max-[350px]:[&_button]:min-w-11 max-[350px]:[&_button]:px-2 max-[350px]:[&_button]:text-small max-[350px]:[&_[data-testid=guided-step]]:px-4 max-[350px]:[&>:first-child]:ml-0'
 
 /** Where focus goes once the screen has rendered. */
-type FocusOn = 'title' | 'wrong'
+type FocusOn = 'title' | 'wrong' | 'question' | 'type' | 'color'
 
 function GuidedFields({
   tenantId,
@@ -254,6 +261,8 @@ function GuidedFields({
   }
   const cardRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  /** The question about the photo, while it is on the page. */
+  const questionRef = useRef<HTMLDivElement>(null)
   const storeName = tenantName(useMe().data)
 
   // The brand's default manufacturer: every product inherits it unless it sets its own.
@@ -269,6 +278,8 @@ function GuidedFields({
   // A pending focus move: it runs once the form is enabled again (focus() on a field inside the
   // disabled fieldset does nothing).
   const pendingFocus = useRef<FocusOn | null>(null)
+  /** Where focus goes on the next screen, when that is not its title. */
+  const arriveOn = useRef<FocusOn | null>(null)
   const addImages = (files: File[], slot: ImageSlot, role: ImageRole | null = null) => {
     // The front photo finishes the photo screen once it is read and in its place, not the screen opened meanwhile.
     void photos.add(files, slot, role).then(() => (slot === 'main' && stepNow.current === 'photos' ? picked() : undefined))
@@ -492,7 +503,7 @@ function GuidedFields({
   // The save that was followed was refused: its reasons are on their fields, on another screen.
   useEffect(() => {
     if (end && !end.saved) showErrors(end.said.errors)
-    else if (end) focusOn('title')
+    else if (end) focusOn('question')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for what the form opened with.
   }, [])
 
@@ -525,17 +536,39 @@ function GuidedFields({
           ? 'Kuinn writes once the product has a type.'
           : null
 
-  const onSend = async () => {
+  const onSend = () => {
+    // Nothing is created while the photo and the answers do not agree. A refused answer comes first: it is asked for on its field.
+    if (!save.isSaved() && willWrite && (doubt || early.running) && !Object.keys(clientErrors).length) {
+      setSubmitCount((n) => n + 1)
+      setWriteNext(true)
+      if (doubt) focusOn('question')
+      return
+    }
+    return writeNow()
+  }
+  const writeNow = async () => {
     if (!save.isSaved()) setSubmitCount((n) => n + 1)
     const out = await save.saveAndWrite()
     if (!out) return
+    onWritten(out)
+  }
+
+  /** Says what this press did. A question comes first, else the title says it. */
+  const onWritten = (out: SaveOutcome) => {
     setWrote((n) => n + accepted(out))
     setLast({ kind: 'write', out })
-    focusOn('title')
+    focusOn('question')
+  }
+
+  /** The question about the photo is answered: the writing goes on by itself. */
+  const onAnswered = async (answer: Promise<SaveOutcome | null>) => {
+    const out = await answer
+    if (out) onWritten(out)
   }
 
   /** Saves the product and its photos. Nothing is written, so nothing is paid. */
   const onSaveOnly = async () => {
+    setWriteNext(false)
     setSubmitCount((n) => n + 1)
     const out = await save.save()
     if (!out) return
@@ -546,30 +579,55 @@ function GuidedFields({
   /** Asks for the listing without the sizes that were not added. */
   const onWriteAnyway = async () => {
     const out = await save.writeAnyway()
-    if (!out) return
-    setWrote((n) => n + accepted(out))
-    setLast({ kind: 'write', out })
-    focusOn('title')
+    if (out) onWritten(out)
   }
 
   // SI14: no type yet, so no writing can start. Kuinn's suggestion waits on the product page. With sizes
   // left the listing is not mentioned: asked for there, it would leave them out.
   const suggesting = !!saved && !saved.product.category && values.kuinnSuggests
+  const notChecked = last?.out.unchecked ? ` ${NOT_CHECKED}` : ''
   const outcome = !last
     ? null
     : last.kind === 'save'
       ? 'No listing is written yet.'
       : accepted(last.out)
-        ? 'Nothing is sent until you approve.'
+        ? `Nothing is sent until you approve.${notChecked}`
         : suggesting
           ? `Kuinn is suggesting a type.${last.out.sizesLeft ? '' : ' Choose it on the product page, then ask for the listing.'}`
           : noWriting
+
+  /* ------------------------------------------------------- The photo check before the save */
+
+  const colourStep = stepOf('attr.color', facts)
+  const front = images.find((i) => i.slot === 'main')
+  const early = usePhotoDraft({
+    front: front?.stage.kind === 'staged' ? { storageKey: front.stage.storageKey, kept: front.kept } : null,
+    draftId: photos.kept.draftId,
+    title: values.title,
+    category: values.category,
+    productType: values.productType,
+    colour: values.attrs.color ?? '',
+    away: !saved && !follow && mine && can(OP_ACTION['POST /catalog/photo-checks']) && step !== 'photos' && step !== 'what' && step !== colourStep,
+  })
+  const doubt = saved || follow ? null : early.clash
+  const doubtAt = doubt?.about === 'colour' && doubt.field === 'color' ? 'color' : 'type'
+  const doubtStep: StepId = doubtAt === 'color' ? colourStep : 'what'
+  /** The button that writes was pressed: it goes on by itself once the check has ended and its question is answered. */
+  const [writeNext, setWriteNext] = useState(false)
+  if (writeNext && (step !== 'check' || saved)) setWriteNext(false)
+  const waitsForCheck = writeNext && !doubt
+  /** A new front photo is still going to the store: its check comes after. */
+  const checkComes = early.running || front?.stage.kind === 'staging'
+  const [doubtError, setDoubtError] = useState<string | null>(null)
+  const [swapping, setSwapping] = useState(false)
 
   const isPending = busy !== null
   const phaseLabel = save.phase ? phaseText(save.phase) : null
   // Said only when saving really starts the writing: a marketplace is ticked, AI is on, this role
   // may ask for it, and the type is not left for later.
   const willWrite = (listOn.length > 0 || listOnPending) && draftStart === 'now' && mayWrite
+  /** The photo and the answers do not agree, and a listing waits for the answer. After the sizes, as the writing itself. */
+  const clash = saved?.writes.length && !sizesOpen(saved.sizes) && !save.rechecking ? save.clash : null
   const left = saved
     ? leftToDo({
         images,
@@ -578,6 +636,7 @@ function GuidedFields({
         typed: !!saved.product.category,
         writes: saved.writes,
         writeErrors: save.writeErrors,
+        asks: clash !== null,
         cannotWrite: mayWrite ? undefined : (noWriting ?? undefined),
       })
     : []
@@ -585,7 +644,7 @@ function GuidedFields({
   const sizesLeft = !!saved && sizesOpen(saved.sizes)
   const canAsk = !!saved && !saved.asked && willWrite && !sizesLeft
   const photosFailed = images.some((i) => i.stage.kind === 'failed')
-  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0) || photosFailed || (sizesLeft && !!saved.product.category))
+  const canRetry = !!saved && !canAsk && ((mayWrite && saved.writes.length > 0 && !clash) || photosFailed || (sizesLeft && !!saved.product.category))
   /** Sizes that waited for a type were never sent: that is no second try. */
   const firstSizes = sizesLeft && !saved.asked && !photosFailed && !saved.sizes!.file && !saved.sizes!.job && !saved.sizes!.reason && !Object.keys(saved.sizes!.why).length
   /** Not while the sizes may still be added: the listing would close the door on them. */
@@ -608,6 +667,48 @@ function GuidedFields({
   const bar = isPending ? barIdle : barNow
   // What a save leaves to do is kept by the tab that has the draft, so another tab saves nothing.
   const cannotSave = isPending || listOnPending || save.rechecking || !mine
+
+  const latestWrite = useRef(writeNow)
+  useEffect(() => {
+    latestWrite.current = writeNow
+  })
+  useEffect(() => {
+    if (!waitsForCheck) return
+    const go = () => {
+      setWriteNext(false)
+      void latestWrite.current()
+    }
+    // Never for long: the photo is checked again before anything is written.
+    const t = setTimeout(go, checkComes ? WRITE_WAIT_MS : 0)
+    return () => clearTimeout(t)
+  }, [waitsForCheck, checkComes])
+
+  const onDoubtAnswer = (answer: ClashAnswer) => {
+    setDoubtError(null)
+    if (answer.kind === 'colour') setAttr('color', answer.colour)
+    else if (early.checkId) photos.keepFront({ checkId: early.checkId, category: values.category, productType: values.productType, colour: values.attrs.color ?? '' })
+    // The card goes: focus stays on the page, at the answer that was asked about.
+    focusOn(step === 'check' ? 'title' : doubtAt)
+  }
+  const onDoubtPhoto = async (file: File) => {
+    setDoubtError(null)
+    setSwapping(true)
+    const problem = await photos.swapFront(file).finally(() => setSwapping(false))
+    if (gone.current) return
+    setDoubtError(problem)
+    clearServer('images')
+    focusOn(problem ? 'question' : 'title')
+  }
+  /** Go to the answer that was asked about, with the question or with its box in focus. */
+  const goToDoubt = (what: FocusOn) => {
+    move.stop()
+    byItself.current = false
+    if (step === doubtStep) return focusOn(what)
+    if (step === 'check') setChange({ step: doubtStep, group: null })
+    arriveOn.current = what
+    // The question is brought into view there, so the page does not go to its top after it.
+    onStep(doubtStep, { replace: false, resetScroll: false })
+  }
 
   /* ----------------------------------------------------------------------------- Moving */
 
@@ -713,7 +814,8 @@ function GuidedFields({
   useEffect(() => {
     if (shownStep.current === step) return
     shownStep.current = step
-    pendingFocus.current ??= 'title'
+    pendingFocus.current ??= arriveOn.current ?? 'title'
+    arriveOn.current = null
     setFocusTick((n) => n + 1)
   }, [step])
   useEffect(() => {
@@ -721,6 +823,15 @@ function GuidedFields({
     const what = pendingFocus.current
     pendingFocus.current = null
     if (what === 'wrong' && focusFirstInvalid(cardRef.current)) return
+    if (what === 'question' && questionRef.current) {
+      questionRef.current.focus()
+      // Focus alone does not move a card that is half in view: its answers would stay under the bar.
+      questionRef.current.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    const box = what === 'type' ? '#g-category' : what === 'color' ? ':is(#g-attr-color-other, #g-attr-color)' : null
+    const at = box ? cardRef.current?.querySelector<HTMLElement>(box) : null
+    if (at) return at.focus()
     titleRef.current?.focus()
   }, [focusTick, busy])
 
@@ -730,6 +841,21 @@ function GuidedFields({
   const [offer, setOffer] = useState(() => offerDraft && mine && !!initial && asked === undefined)
   const offered = offer && !saved && !conflict && visit.seen.length === 1
   const layout = layoutOf(step, facts)
+  const doubtCard = doubt ? (
+    <PhotoClashCard
+      key={`${early.checkId}`}
+      ref={questionRef}
+      clash={doubt}
+      mayAnswer
+      note={writeNext ? 'Kuinn writes after you answer.' : willWrite ? 'You can go on. Kuinn writes after you answer.' : 'You can go on and answer later.'}
+      busy={isPending || swapping}
+      error={doubtError}
+      onAnswer={onDoubtAnswer}
+      onPhoto={(file) => void onDoubtPhoto(file)}
+      onDetails={() => goToDoubt(doubtAt)}
+      onPress={onPress}
+    />
+  ) : null
   const f: StepForm = {
     values,
     set,
@@ -748,6 +874,7 @@ function GuidedFields({
     listOn,
     requirements: requirements.data,
     wanted: changing ? change.group : null,
+    clash: doubtCard && step === doubtStep ? { at: doubtAt, card: doubtCard } : null,
     onGroup: (id, on) =>
       setOpenGroups((g) => {
         if (g.has(id) === on) return g
@@ -828,6 +955,7 @@ function GuidedFields({
             ...(readsPhotos && willWrite ? ['Kuinn reads the fit from your photos. You confirm it after.'] : []),
             ...(values.barcode.none && !values.barcode.exempt && listOn.includes('amazon') ? ['Amazon may ask for a barcode, or its approval to list without one.'] : []),
           ],
+          twoColours: nameAgainstColour(values.title, values.attrs.color),
           reason: listOnPending ? null : noWriting,
           locked: bar.saved,
         }}
@@ -844,15 +972,17 @@ function GuidedFields({
   /** On the last screen the result is the title: there is nothing left to check. */
   const result = step === 'check' && saved && !isPending ? (writing ? `Kuinn is writing your ${wrote > 1 ? 'listings' : 'listing'}` : 'Your product is saved') : null
   const title = result ?? (step === 'photos' && !photosFirst ? 'Do you have photos yet?' : STEP_TITLE[step])
-  const status = isPending
-    ? `${saved ? 'Saved. ' : ''}${phaseLabel ?? ''}`
-    : saved
-      ? `Saved ${format(new Date(saved.product.created_at), 'HH:mm')}`
-      : listOnPending && step === 'check'
-        ? 'Loading marketplaces…'
-        : draft.savedAt
-          ? `Kept in this browser ${format(new Date(draft.savedAt), 'HH:mm')}`
-          : null
+  const status = waitsForCheck
+    ? phaseText({ kind: 'checking' })
+    : isPending
+      ? `${saved ? 'Saved. ' : ''}${phaseLabel ?? ''}`
+      : saved
+        ? `Saved ${format(new Date(saved.product.created_at), 'HH:mm')}`
+        : listOnPending && step === 'check'
+          ? 'Loading marketplaces…'
+          : draft.savedAt
+            ? `Kept in this browser ${format(new Date(draft.savedAt), 'HH:mm')}`
+            : null
   const spinner = <Spinner data-icon="inline-start" aria-hidden />
 
   return (
@@ -992,6 +1122,35 @@ function GuidedFields({
             </h1>
             {subtitle[step] ? <p className="mt-1 text-body text-pretty text-ink-2">{subtitle[step]}</p> : null}
             <div key={step} className="mt-5 flex flex-1 animate-page-in flex-col gap-4">
+              {clash && step === 'check' ? (
+                <PhotoClashCard
+                  key={`${clash.imageId} ${clash.checkedAt}`}
+                  ref={questionRef}
+                  clash={clash}
+                  mayAnswer={can(OP_ACTION['PATCH /products/{product_id}'])}
+                  note="Kuinn writes after you answer."
+                  busy={cannotSave}
+                  error={save.clashError}
+                  onAnswer={(answer) => void onAnswered(save.answerClash(answer))}
+                  onPhoto={(file) => void onAnswered(save.changePhoto(file))}
+                  // The answers are locked here. The listing stays noted, so the person can come back to it.
+                  onDetails={(edit) => void navigate({ to: '/products/$productId', params: { productId: saved!.product.id }, search: { edit } })}
+                  onPress={onPress}
+                />
+              ) : null}
+              {/* It may come while the person answers something else: said once, and their place stays. */}
+              <p className="sr-only" role="status">
+                {doubt && step !== doubtStep ? clashWords(doubt).title : ''}
+              </p>
+              {doubt && step === 'check' ? doubtCard : null}
+              {doubt && step !== 'check' && step !== doubtStep ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-tile border border-attention-line bg-attention-bg px-3 py-2" data-testid="photo-clash-line">
+                  <p className="min-w-0 text-small [overflow-wrap:anywhere] text-ink">{clashWords(doubt).title}</p>
+                  <Button type="button" variant="secondary" size="sm" className="max-sm:min-h-11! pointer-coarse:min-h-11!" disabled={isPending} onClick={() => goToDoubt('question')} data-testid="photo-clash-open">
+                    Answer
+                  </Button>
+                </div>
+              ) : null}
               {saved && bar.saved ? (
                 <SavedStatus
                   product={saved.product}
@@ -1000,7 +1159,7 @@ function GuidedFields({
                   short={result !== null && !writing}
                   left={isPending ? [] : left}
                   checking={save.rechecking}
-                  said={isPending ? null : wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.` : outcome}
+                  said={isPending ? null : wrote && left.length ? `Kuinn is writing the ${wrote > 1 ? 'listings' : 'listing'}. Nothing is sent until you approve.${notChecked}` : outcome}
                   onWriteAnyway={canWriteAnyway && step === 'check' && !isPending ? onPress(onWriteAnyway) : undefined}
                   onSizes={step === 'sizes' && !saved.asked && !isPending ? onPress(onVariants) : undefined}
                   onPhotos={(lost.length || photosFailed) && step !== 'photos' && !isPending ? () => onStep('photos', { replace: false }) : undefined}
@@ -1018,8 +1177,8 @@ function GuidedFields({
               >
                 {screen[step]()}
               </fieldset>
-              {/* While a save runs it stays in view above the bar. */}
-              <div className={cn('mt-auto flex min-h-11 items-center text-caption text-ink-2', isPending && 'sticky bottom-[calc(3.5625rem+max(0.75rem,env(safe-area-inset-bottom)))] z-10 bg-surface')}>
+              {/* While a save runs, or waits for the photo check, it stays in view above the bar. */}
+              <div className={cn('mt-auto flex min-h-11 items-center text-caption text-ink-2', (isPending || waitsForCheck) && 'sticky bottom-[calc(3.5625rem+max(0.75rem,env(safe-area-inset-bottom)))] z-10 bg-surface')}>
                 <span aria-live="polite" data-testid="guided-status">
                   {status}
                 </span>
@@ -1055,8 +1214,8 @@ function GuidedFields({
                       </Button>
                     ) : null}
                     {/* The spinner takes the room of the padding on a phone, so the bar never outgrows it. */}
-                    <Button key="send" type="button" size="lg" className={isPending ? 'max-sm:gap-1 max-sm:px-2' : 'max-[400px]:px-4'} disabled={cannotSave} onClick={onPress(onSend)} aria-describedby={noWriting && !saved ? 'guided-reason' : undefined} data-testid="guided-send">
-                      {busy === 'write' ? spinner : null}
+                    <Button key="send" type="button" size="lg" className={isPending ? 'max-sm:gap-1 max-sm:px-2' : 'max-[400px]:px-4'} disabled={cannotSave || waitsForCheck} onClick={onPress(onSend)} aria-describedby={noWriting && !saved ? 'guided-reason' : undefined} data-testid="guided-send">
+                      {busy === 'write' || waitsForCheck ? spinner : null}
                       {bar.label}
                     </Button>
                   </>

@@ -33,6 +33,8 @@ export interface StepForm {
   requirements: Requirements | undefined
   /** A group the last screen sent the person to: it opens. */
   wanted: GroupId | null
+  /** The photo and an answer of this screen do not agree: the question, shown at that answer. */
+  clash: { at: 'type' | 'color'; card: ReactNode } | null
   onGroup: (id: GroupId, open: boolean) => void
 }
 
@@ -88,8 +90,9 @@ export function AttrInputs({ f, keys, children }: { f: StepForm; keys: readonly 
     <div className={PAIR}>
       {children}
       {fields.map((x) => (
-        <div key={x.key} className={cn('min-w-0', x.key === 'style' && '@sm:col-span-2')}>
+        <div key={x.key} className={cn('min-w-0', (x.key === 'style' || (x.key === 'color' && f.clash?.at === 'color')) && '@sm:col-span-2')}>
           <AttrInput f={f} field={x} />
+          {x.key === 'color' && f.clash?.at === 'color' ? <div className="mt-3">{f.clash.card}</div> : null}
         </div>
       ))}
     </div>

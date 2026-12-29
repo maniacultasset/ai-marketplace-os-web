@@ -4,7 +4,7 @@
  * images_update (move a saved photo to another view).
  * No product delete, search or sort exists on the backend, so none is offered here.
  */
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { isApiError } from '@/api/errors'
 import { idempotencyHeader } from '@/api/idempotency'
@@ -168,27 +168,33 @@ export function useUpdateProduct(productId: string) {
   return useMutation({
     meta: { toast: false },
     mutationFn: ({ body, etag }: { body: ProductPatchBody; etag: string | null | undefined }) => patchProduct(productId, body, etag),
-    onSuccess: (product, { body }) => {
-      qc.setQueryData(productQuery(keys, productId).queryKey, product)
-      void qc.invalidateQueries({ queryKey: keys.products.list() })
-      // A seller value for a key cancels that key's open fact question (superseded).
-      if (body.attributes && Object.keys(body.attributes).length) void qc.invalidateQueries({ queryKey: keys.tasks.all() })
-      // New facts: the listings' next read checks them again on the server (prod QA 9 Nov, item
-      // 26: Review kept the old blockers until "Check again"), so read them, their issues and
-      // their marketplace preview again.
-      void qc.invalidateQueries({ queryKey: keys.listings.all() })
-      void qc.invalidateQueries({ queryKey: keys.issues.all() })
-    },
+    onSuccess: (product, { body }) => showEdited(qc, keys, product, body),
   })
 }
 
-/** DELETE /images/{image_id} (204). The product read is refreshed so its image list drops it. */
+/** The product was changed: the page shows it as it is now, and what depends on it is read again. */
+export function showEdited(qc: QueryClient, keys: QueryKeys, product: ProductDetail, body: ProductPatchBody): void {
+  qc.setQueryData(productQuery(keys, product.id).queryKey, product)
+  void qc.invalidateQueries({ queryKey: keys.products.list() })
+  // A seller value for a key cancels that key's open fact question (superseded).
+  if (body.attributes && Object.keys(body.attributes).length) void qc.invalidateQueries({ queryKey: keys.tasks.all() })
+  // New facts: the listings' next read checks them again on the server (prod QA 9 Nov, item
+  // 26: Review kept the old blockers until "Check again"), so read them, their issues and
+  // their marketplace preview again.
+  void qc.invalidateQueries({ queryKey: keys.listings.all() })
+  void qc.invalidateQueries({ queryKey: keys.issues.all() })
+}
+
+/** DELETE /images/{image_id} (204). */
+export const removePhoto = (imageId: string) => unwrap(api.DELETE('/images/{image_id}', { params: { path: { image_id: imageId } } }))
+
+/** `removePhoto`. The product read is refreshed so its image list drops it. */
 export function useDeleteImage(productId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
   return useMutation({
     meta: { toast: false },
-    mutationFn: (imageId: string) => unwrap(api.DELETE('/images/{image_id}', { params: { path: { image_id: imageId } } })),
+    mutationFn: removePhoto,
     onSettled: () => qc.invalidateQueries({ queryKey: keys.products.detail(productId) }),
   })
 }
@@ -215,13 +221,15 @@ export function useChangeImageView(productId: string) {
 }
 
 /** POST /images/{id}/photo-match/keep (product:import): the seller keeps a photo the colour check questioned. */
+export const keepPhoto = (imageId: string, key: string) =>
+  unwrap(api.POST('/images/{image_id}/photo-match/keep', { params: { path: { image_id: imageId }, header: idempotencyHeader(key) } }))
+
 export function useKeepPhoto(productId: string) {
   const keys = useKeys()
   const qc = useQueryClient()
   return useMutation({
     meta: { toast: false },
-    mutationFn: ({ imageId, key }: { imageId: string; key: string }) =>
-      unwrap(api.POST('/images/{image_id}/photo-match/keep', { params: { path: { image_id: imageId }, header: idempotencyHeader(key) } })),
+    mutationFn: ({ imageId, key }: { imageId: string; key: string }) => keepPhoto(imageId, key),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.products.detail(productId) }),
   })
 }

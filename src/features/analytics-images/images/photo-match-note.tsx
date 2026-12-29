@@ -41,7 +41,7 @@ export function PhotoMatchNote({
       >
         {note.tone === 'busy' ? <Spinner className="size-3" /> : null}
         {note.tone === 'ok' ? <Icon name="check" size={12} className="shrink-0 text-success" aria-hidden /> : null}
-        <span className="truncate">{note.text}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{note.text}</span>
       </p>
     )
   }

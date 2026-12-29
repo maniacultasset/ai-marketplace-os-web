@@ -16,10 +16,11 @@ import { useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { startWork, type Work } from '@/api/work'
-import { checkImageReadable, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
+import { checkImageReadable, validateImageFile, type ImageRole, type ImageSlot } from '@/features/analytics-images/images/report'
 import { StageUnavailable, stageImageForNewProduct, uploadImage } from '@/features/analytics-images/images/upload'
 import { useKeys } from '@/lib/query-keys'
 import { useKeptPhotos } from './kept-photos'
+import type { KeptCheck } from './photo-draft'
 import { holdsOne, newPendingImage, PhotoTooSlow, placePending, samePlace, sortFiles, type LeftOutFile, type PendingImage } from './new-images-model'
 
 /** How long the save waits for photos still being read or sent to the store. */
@@ -138,6 +139,25 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     return run
   }
 
+  /**
+   * Another photo in the place of one the saved product has. It is only put in its place here: the save that asks
+   * for it sends it (`join`). Returns why the file cannot be used, or null.
+   */
+  const swap = async (file: File, slot: ImageSlot, role: ImageRole | null): Promise<string | null> => {
+    const problem = validateImageFile(file) ?? (await checkImageReadable(file))
+    if (problem) return problem
+    if (!kept.isDropped()) kept.update((l) => placePending(l, [newPendingImage(file, slot, role)]).next)
+    return null
+  }
+
+  /** Another Front before the save: it takes its place and goes to the store. Returns why the file cannot be used, or null. */
+  const swapFront = async (file: File): Promise<string | null> => {
+    const problem = await swap(file, 'main', null)
+    const next = current().find((i) => i.slot === 'main' && i.file === file)
+    if (!problem && next && !productId.current && kept.isShown()) stage(next)
+    return problem
+  }
+
   const remove = (localId: string) => kept.update((l) => l.filter((i) => i.localId !== localId))
 
   const retry = (localId: string) => {
@@ -165,7 +185,12 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
   /** The Front in the store, for the create to attach. */
   const staged = () => {
     const front = current().find((i) => i.slot === 'main' && i.stage.kind === 'staged')
-    return front && front.stage.kind === 'staged' ? { id: front.stage.productId, images: [{ storage_key: front.stage.storageKey, slot: front.slot }] } : undefined
+    return front && front.stage.kind === 'staged' ? { id: front.stage.productId, images: [{ storage_key: front.stage.storageKey, slot: front.slot }], kept: front.kept } : undefined
+  }
+
+  /** The person keeps the Front that the check on the form asked about. */
+  const keepFront = (check: KeptCheck) => {
+    for (const i of current()) if (i.slot === 'main') patch(i.localId, { kept: check })
   }
 
   /** The create could not attach the staged Front: it goes up with the others after the save. */
@@ -188,7 +213,7 @@ export function useGuidedPhotos(from: Parameters<typeof useKeptPhotos>[0]) {
     return send(id, current().filter((i) => i.stage.kind !== 'done' && i.stage.kind !== 'uploading'), work, onProgress)
   }
 
-  return { kept, images, lost, leftOut, reading: reading > 0, current, add, remove, retry, ready, staged, unstage, belongTo, join, alone }
+  return { kept, images, lost, leftOut, reading: reading > 0, current, add, swap, swapFront, remove, retry, ready, staged, keepFront, unstage, belongTo, join, alone }
 }
 
 export type GuidedPhotos = ReturnType<typeof useGuidedPhotos>

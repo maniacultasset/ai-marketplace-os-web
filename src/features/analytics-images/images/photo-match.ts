@@ -10,6 +10,7 @@
  * `failed` is a photo the check could not read: it blocks nothing.
  */
 import type { Schema } from '@/api/types'
+import { NOT_CHECKED } from '@/features/products/photo-clash'
 
 export type PhotoMatch = Schema<'PhotoMatchOut'>
 
@@ -34,7 +35,7 @@ export function matchNote(m: PhotoMatch | null | undefined): MatchNote | null {
     case 'match':
       return { tone: 'ok', text: m.colour ? `Shows ${m.colour}` : 'Shows this product', ask: null }
     case 'failed':
-      return { tone: 'muted', text: 'Not checked for colour', ask: null }
+      return { tone: 'muted', text: NOT_CHECKED, ask: null }
     case 'mismatch':
     case 'unsure': {
       if (m.kept) return { tone: 'muted', text: 'You kept this photo', ask: null }

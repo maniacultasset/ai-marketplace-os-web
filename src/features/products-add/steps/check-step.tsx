@@ -28,6 +28,8 @@ export interface CheckFacts {
   aiPaused: boolean
   /** Quiet lines: what Kuinn reads from the photos. */
   notes: string[]
+  /** The name and the Colour answer say different colours. It informs: nothing is locked by it. */
+  twoColours: string | null
   /** Why nothing is written now, when it is not. */
   reason: string | null
   /** Saved: the answers are locked, so nothing here changes them. */
@@ -37,6 +39,7 @@ export interface CheckFacts {
 export function CheckStep({ c, onOpen }: { c: CheckFacts; onOpen: (row: CheckRow) => void }) {
   const [choosing, setChoosing] = useState(false)
   const { approve, send } = c.needed
+  const [name, look] = ['Name', 'Look'].map((label) => c.rows.find((r) => r.label === label))
   return (
     <div className="flex flex-col gap-5">
       <dl className="flex flex-col" data-testid="check-rows">
@@ -56,6 +59,15 @@ export function CheckStep({ c, onOpen }: { c: CheckFacts; onOpen: (row: CheckRow
       </dl>
       {c.locked ? null : (
         <>
+          {c.twoColours && name && look ? (
+            <div role="group" aria-label="Two colours" className="rounded-tile border border-attention-line bg-attention-bg px-3 py-2" data-testid="two-colours">
+              <p className="text-small text-ink">{c.twoColours}</p>
+              <div className="flex flex-wrap gap-x-4">
+                <RowButton onClick={() => onOpen(name)}>Change name</RowButton>
+                <RowButton onClick={() => onOpen(look)}>Change colour</RowButton>
+              </div>
+            </div>
+          ) : null}
           {approve.length || send.length ? (
             <div className="flex flex-col gap-4" data-testid="still-needed">
               <Needed title="Needed before you approve" rows={approve} onOpen={onOpen} />
@@ -122,7 +134,7 @@ export function CheckStep({ c, onOpen }: { c: CheckFacts; onOpen: (row: CheckRow
   )
 }
 
-function RowButton({ label, expanded, onClick, children }: { label: string; expanded?: boolean; onClick: () => void; children: string }) {
+function RowButton({ label, expanded, onClick, children }: { /** When the words alone do not say what it opens. */ label?: string; expanded?: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" aria-label={label} aria-expanded={expanded} onClick={onClick} className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center rounded-sm text-small font-semibold text-brand sm:min-h-8 sm:min-w-0">
       {children}

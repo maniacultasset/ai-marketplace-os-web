@@ -17,6 +17,7 @@
  * reply's `affected_listings` the same way (the backend has re-checked them). Only the manual
  * "brand already set" redraft writes whole listings.
  */
+import { GoToPhotos } from '@/features/products/photo-clash-link'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { isApiError } from '@/api/errors'
@@ -564,6 +565,23 @@ function NextStep({
             </Banner>
           ) : null}
           {summary.busy ? <p className="text-small text-ink-2" data-testid="group-redraft-busy">{summary.busy}</p> : null}
+          {summary.photo ? (
+            <Banner tone="attention" role="alert">
+              <span data-testid="group-redraft-photo">{summary.photo}</span>
+              <ul className="mt-1 flex list-none flex-col gap-0.5 text-small">
+                {summary.photos.flatMap((listingId) => {
+                  const productId = plan.find((p) => p.listingId === listingId)?.productId
+                  return productId
+                    ? [
+                        <li key={listingId}>
+                          {nameOf(productId)}: <GoToPhotos productId={productId} />
+                        </li>,
+                      ]
+                    : []
+                })}
+              </ul>
+            </Banner>
+          ) : null}
           {summary.failed ? (
             <Banner
               tone="attention"

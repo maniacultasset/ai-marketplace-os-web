@@ -23,7 +23,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { api, unwrap } from '@/api/client'
-import { isApiError } from '@/api/errors'
+import { isApiError, isPhotoClash } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import { startWork } from '@/api/work'
 import { isAiPausedError, markAiPaused } from '@/features/ai-credit/model'
@@ -156,6 +156,7 @@ export function redraftOutcome(error: unknown): { outcome: RedraftOutcome; stop:
   if (isAiPausedError(error)) return { outcome: 'failed', stop: true }
   if (isApiError(error) && error.status === 429) return { outcome: 'limited', stop: true }
   if (isApiError(error) && error.type === 'LISTING_BUSY') return { outcome: 'busy', stop: false }
+  if (isPhotoClash(error)) return { outcome: 'photo', stop: false }
   return { outcome: 'failed', stop: false }
 }
 

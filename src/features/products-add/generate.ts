@@ -17,7 +17,7 @@
  * success here, never a failure or a retry.
  */
 import { api, unwrap } from '@/api/client'
-import { describeError, isApiError, isSessionChanged } from '@/api/errors'
+import { describeError, isApiError, isPhotoClash, isSessionChanged, PHOTO_CLASH_TEXT } from '@/api/errors'
 import { idempotencyHeader, newIdempotencyKey } from '@/api/idempotency'
 import { startWork } from '@/api/work'
 import type { Schema } from '@/api/types'
@@ -101,6 +101,7 @@ export function acceptedSummary(outcomes: readonly ItemOutcome[]): string | null
 export function generateErrorMessage(err: unknown): string {
   if (!isApiError(err)) return describeError(err)
   if (isAiPausedError(err)) return AI_PAUSED_TEXT
+  if (isPhotoClash(err)) return PHOTO_CLASH_TEXT
   const field = err.details[0]?.loc?.at(-1)
   if (err.status === 422 && field === 'category') return 'No marketplace template for this category yet.'
   if (err.status === 422 && field === 'product_id') return 'Variants are listed through their style.'

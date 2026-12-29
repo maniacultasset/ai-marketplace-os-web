@@ -61,6 +61,7 @@ import { categoryGroup, levelsName, showsForCategory, type RequirementLevels } f
 import { STYLE_CATEGORIES, STYLE_HINT } from '@/features/products/style'
 import { attributeLabel } from '@/features/listing-flow/sections-model'
 import { CONTROL_MSG, hasStrayControlChars } from '@/lib/validation'
+import { sameDetails, type KeptCheck } from './photo-draft'
 import { barcodeOf, emptySizes, reviveSizes, sizesOf, sizesProblems, type SizesDraft } from './sizes-model'
 import { audienceServerMessage, brandNameProblem, GENDERS, type Gender } from '@/features/products/audience'
 import {
@@ -558,9 +559,10 @@ const UNKNOWN_DETAIL = 'Kuinn does not know this detail. Choose one from the lis
 
 /**
  * The exact POST /products body: blank fields are left out, never sent empty. `uploads` are the
- * images already in the store under the minted product `id` (sent together or not at all).
+ * images already in the store under the minted product `id` (sent together or not at all). `kept`: the Front was
+ * kept on the form, for the colour and type of then.
  */
-export function toProductCreate(v: GuidedValues, uploads?: { id: string; images: ImageUploadIn[] }): ProductCreateBody {
+export function toProductCreate(v: GuidedValues, uploads?: { id: string; images: ImageUploadIn[]; kept?: KeptCheck }): ProductCreateBody {
   const attributes: Record<string, string> = {}
   for (const f of FORM_ATTR_FIELDS) {
     const val = (v.attrs[f.key] ?? '').trim()
@@ -598,6 +600,7 @@ export function toProductCreate(v: GuidedValues, uploads?: { id: string; images:
   if (uploads && uploads.images.length) {
     body.id = uploads.id
     body.image_uploads = uploads.images
+    if (uploads.kept && sameDetails(uploads.kept, { category: v.category, productType: v.productType, colour: v.attrs.color ?? '' })) body.kept_photo_check = uploads.kept.checkId
   }
   return body
 }

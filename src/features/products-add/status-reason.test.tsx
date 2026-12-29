@@ -31,6 +31,13 @@ describe('StatusReason', () => {
     await waitFor(() => expect(c.textContent).toBe('Writing failed. Today’s budget for writing is spent. Writing can start again after 5:30 am IST.'))
   })
 
+  it('the photo and the details did not agree: the reason is about writing, not about an approval', async () => {
+    rememberJob('l1', 'j1')
+    answer(job({ error: { error_code: 'IMAGE_NON_COMPLIANT', errors: [{ message: 'Your photo looks blue. You wrote Magenta.' }] } }))
+    const c = reason()
+    await waitFor(() => expect(c.textContent).toBe('Writing failed. Your photo looks blue. You wrote Magenta.'))
+  })
+
   it('never gives the reason of another run', async () => {
     rememberJob('l1', 'j1')
     answer(job({ finished_at: '2026-12-25T09:00:00Z' }))

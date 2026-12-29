@@ -285,7 +285,7 @@ interface DetailData {
 
 const NO_LISTINGS: Listing[] = []
 
-export function ProductDetailPage({ productId, tab, edit }: { productId: string; tab: DetailTab; edit?: string }) {
+export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productId: string; tab: DetailTab; edit?: string; askPhoto?: boolean }) {
   const q = useProduct(productId)
   const all = useAllProducts()
   // An archived style's variants (and a variant's style) are archived with it and leave the
@@ -351,7 +351,7 @@ export function ProductDetailPage({ productId, tab, edit }: { productId: string;
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} askPhoto={askPhoto} />
 }
 
 /**
@@ -362,9 +362,12 @@ function LoadedDetail({
   data,
   tab,
   edit,
+  askPhoto,
 }: {
   data: DetailData
   tab: DetailTab
+  /** `?ask=photo`: focus goes to the question about a photo, once it shows. */
+  askPhoto?: boolean
   /**
    * `?edit=`: `barcode` opens the editor at the barcode choice; an attribute key (Review's "Add
    * on the product") or a price (`mrp`, `selling_price`) opens it on that field. `category` does too, but for a
@@ -391,7 +394,7 @@ function LoadedDetail({
     void navigate({ to: '/products/$productId', params: { productId }, search: t === 'overview' ? {} : { tab: t as DetailTab }, replace: true })
   // `?edit=<key>`: open the editor once and drop the key from the URL, so Back or a reload never
   // reopens it; the field takes focus once the editor is on screen.
-  const [focusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
+  const [focusField, setFocusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
   const opened = useRef(false)
   const goToChange = useRef(false)
   // Only the listings tell which of the two places changes the category.
@@ -417,14 +420,13 @@ function LoadedDetail({
     }, 0)
     return () => window.clearTimeout(t)
   }, [toChange, tab])
-  useEffect(() => {
-    if (!focusField || !session.editing) return
-    // Attributes are `e-attr-<key>`; the prices (Inbox and Review's "Add the MRP") are `e-<key>`.
-    const field = document.getElementById(`e-attr-${focusField}`) ?? document.getElementById(`e-${focusField}`)
-    if (!field) return
-    field.scrollIntoView({ block: 'center' })
-    field.focus({ preventScroll: true })
-  }, [focusField, session.editing])
+  /** From the question about a photo: the editor opens on the field that says what the photo does not show. */
+  const editField = (field: 'color' | 'title') => {
+    opened.current = true
+    setFocusField(field)
+    setTab('overview')
+    if (!session.editing) session.start()
+  }
 
   useEditAt({ edit: edit && isEditTarget(edit) ? edit : undefined, ready: !data.variantsPending, canEdit, editing, tab, start: session.start, clear: () => setTab('overview') })
 
@@ -543,14 +545,14 @@ function LoadedDetail({
           ))}
         </TabsList>
         <TabsContent value="overview">
-          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} />
+          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} focusField={focusField} onFocused={() => setFocusField(undefined)} />
         </TabsContent>
         <TabsContent value="variants">
           <VariantsTab data={data} />
         </TabsContent>
         <TabsContent value="media">
           <div className="max-w-4xl">
-            <ProductImagesCard product={p} />
+            <ProductImagesCard product={p} focusQuestion={askPhoto} onEditDetails={canEdit ? editField : undefined} />
           </div>
         </TabsContent>
         <TabsContent value="marketplaces">
@@ -992,7 +994,30 @@ function useSellOn(data: DetailData): Marketplace[] {
   return (['amazon', 'flipkart'] as const).filter((m) => !!data.listings[m] || !!connected?.includes(m))
 }
 
-function OverviewTab({ data, session, onEdit }: { data: DetailData; session: ProductEditSession; onEdit?: () => void }) {
+function OverviewTab({
+  data,
+  session,
+  onEdit,
+  focusField,
+  onFocused,
+}: {
+  data: DetailData
+  session: ProductEditSession
+  onEdit?: () => void
+  /** The editor's field that takes the focus, once: `onFocused` drops it. */
+  focusField?: string
+  onFocused: () => void
+}) {
+  // Here and not on the page: after a change of tab the fields are on screen only once this is.
+  useEffect(() => {
+    if (!focusField || !session.editing) return
+    // Attributes are `e-attr-<key>`; the name and the prices (Inbox and Review's "Add the MRP") are `e-<key>`.
+    const field = document.getElementById(`e-attr-${focusField}`) ?? document.getElementById(`e-${focusField}`)
+    if (!field) return
+    field.scrollIntoView({ block: 'center' })
+    field.focus({ preventScroll: true })
+    onFocused()
+  }, [focusField, onFocused, session.editing])
   const sellOn = useSellOn(data)
   if (session.editing)
     return (
