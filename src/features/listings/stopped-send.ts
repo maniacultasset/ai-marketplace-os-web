@@ -22,9 +22,12 @@ export interface StoppedSend {
 
 type Job = Pick<JobEnvelope, 'job_id' | 'kind' | 'status' | 'finished_at' | 'error'>
 
+const STOP_CODES: ReadonlySet<string> = new Set(['SKU_CONFLICT', 'SUBMISSION_NOT_APPLIED'])
+
 /** Only from a sentence that says so itself: the same codes also come back from a send that went out. */
 export function stoppedSend(job: Job | null | undefined, marketplace: string): StoppedSend | null {
   if (!job || job.kind !== 'listing_publish' || (job.status !== 'failed' && job.status !== 'dead_letter')) return null
+  if (!STOP_CODES.has(job.error?.error_code ?? '')) return null
   const message = job.error?.errors?.[0]?.message?.trim() ?? ''
   const said = /\bnothing (more )?was sent\b/i.exec(message)
   if (!said) return null
