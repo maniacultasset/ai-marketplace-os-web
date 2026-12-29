@@ -161,7 +161,7 @@ function ListingBlock({
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center pointer-coarse:*:h-11">
         {regen ? <RegenerateAction listing={listing} /> : null}
         <Button asChild variant={regen || !alone || editLeads ? 'secondary' : 'primary'} data-testid="task-open-listing">
           <Link to="/listings/$listingId/review" params={{ listingId: first.listing_id }}>
