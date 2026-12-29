@@ -20,6 +20,8 @@ const OWNER = USERS.acme.owner
 const REVIEWER = USERS.acme.reviewer
 /** What the facts of the products below make Kuinn search for. */
 const TERMS = ['women cotton kurta sets', 'women blue kurta sets']
+/** With no facts it is the first three words of the name. */
+const NAME_WORDS = ['Skipped', 'indigo', 'kurta']
 const FIRST_VIEW = 5
 
 type Amount = { amount: string; currency: string }
@@ -39,7 +41,7 @@ const newSku = (label: string) => `${LIVE_SKU_PREFIX}${RUN}-${label}-${Math.rand
 
 let primed = false
 /** Eight other kurta sets with their prices; `found` false: Amazon shows nothing for these words. */
-async function market(page: Page, found = true) {
+async function market(page: Page, found = true, words = TERMS) {
   primed = true
   const place = { marketplaceId: 'A21TJRUUN4KGV' }
   const asins = Array.from({ length: 8 }, (_, i) => `B0SIML${String(i).padStart(4, '0')}`)
@@ -51,7 +53,7 @@ async function market(page: Page, found = true) {
     salesRanks: [{ ...place, classificationRanks: [{ classificationId: '1968255031', title: 'Kurtas', rank: i + 1 }] }],
   }))
   await fakeControl(page.request, {
-    spapi_catalog_keywords: Object.fromEntries(TERMS.map((t) => [t, found ? items : []])),
+    spapi_catalog_keywords: Object.fromEntries(words.map((t) => [t, found ? items : []])),
     spapi_pricing: Object.fromEntries(asins.map((asin, i) => [asin, { amount: `${499 + 100 * i}.00`, currency: 'INR' }])),
   })
 }
@@ -87,6 +89,18 @@ async function look(page: Page, name: string) {
   await page.setViewportSize(before)
 }
 
+/** The way in takes a press 22px above and below its middle, also where its box is smaller than that. */
+async function expectWayInTaps(page: Page) {
+  const link = page.getByTestId('see-similar')
+  await link.scrollIntoViewIfNeeded()
+  const hit = await link.evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+    return [-21.5, 21.5].map((d) => e.contains(document.elementFromPoint(x, y + d)))
+  })
+  expect(hit).toEqual([true, true])
+}
+
 /** A read as the server would give it while it runs, or after it failed. */
 async function pretend(page: Page, id: string, status: string) {
   await page.route(`**/api/v1/competitors/products/${id}`, async (route) => {
@@ -105,7 +119,7 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
   })
   test.afterAll(async ({ request }) => {
     // Only when a test primed them: the words are shared with the other specs, and no reset forgets them.
-    if (primed) await fakeControl(request, { spapi_catalog_keywords: Object.fromEntries(TERMS.map((t) => [t, []])) })
+    if (primed) await fakeControl(request, { spapi_catalog_keywords: Object.fromEntries([...TERMS, ...NAME_WORDS].map((t) => [t, []])) })
     await disconnectAmazon(request)
   })
 
@@ -135,6 +149,7 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     expect(writes()).toEqual(['POST /products'])
     const link = page.getByTestId('see-similar')
     await expect(link).toBeVisible()
+    await expectWayInTaps(page)
     await look(page, 'similar-end-of-form')
 
     // The facts a search is made from, as the seller would add them on the product.
@@ -207,6 +222,7 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     // The product page has the way in as well, and another member sees the same without the button that reads.
     await page.goto(`/products/${product.id}`)
     await expect(page.getByTestId('see-similar')).toBeVisible()
+    await expectWayInTaps(page)
     await look(page, 'similar-product-page')
     await page.getByRole('link', { name: 'See similar products' }).click()
     await expect(rows).toHaveCount(FIRST_VIEW)
@@ -216,11 +232,11 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     })
   })
 
-  test('going on without the link leaves the same saved product, and asks Amazon nothing', async ({ page }) => {
+  test('everything skipped: the same saved product and nothing asked of Amazon, then a search by its name alone', async ({ page }) => {
     test.setTimeout(120_000)
     await loginAs(page, OWNER, '/add/guided?on=amazon')
     const sent = watchApi(page, /^\/(products$|listings\/generate|competitors)/)
-    await page.getByLabel('Name', { exact: true }).fill('E2E skipped kurta set')
+    await page.getByLabel('Name', { exact: true }).fill('Skipped indigo kurta set')
     await page.getByTestId('g-category-trigger').click()
     await page.getByRole('option', { name: 'Kurta sets' }).click()
     await page.getByTestId('sku-change').click()
@@ -237,8 +253,27 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     expect(sent.filter((s) => s.startsWith('POST'))).toEqual(['POST /products'])
     const { access_token: token } = await apiLogin(page.request, OWNER)
     const stored = await body<{ sku: string; title: string; category: string; attributes: object }>(await page.request.get(`/api/v1/products/${product.id}`, { headers: auth(token) }), 200, 'read the product')
-    expect(stored).toMatchObject({ sku, title: 'E2E skipped kurta set', category: 'ethnic_wear_kurta_sets', attributes: {} })
+    expect(stored).toMatchObject({ sku, title: 'Skipped indigo kurta set', category: 'ethnic_wear_kurta_sets', attributes: {} })
     expect(await read(page, token, product.id)).toMatchObject({ comparables: null, last_refresh: null })
+
+    // Later, from the product and still with no more facts: the words are the name's, and there is no price to place.
+    await connectAmazon(page.request)
+    await market(page, true, NAME_WORDS)
+    await page.reload()
+    await page.getByRole('link', { name: 'See similar products' }).click()
+    const answer = started(page, product.id)
+    await page.getByTestId('read-similar').click()
+    const accepted = await answer
+    expect(accepted.status()).toBe(202)
+    expect(await waitForJob(page.request, token, ((await accepted.json()) as { job_id: string }).job_id)).toBe('succeeded')
+    const set = (await read(page, token, product.id)).comparables!
+    expect(set.query).toEqual(NAME_WORDS)
+    await expect(page.getByTestId('similar-products').getByTestId('comparable')).toHaveCount(FIRST_VIEW, { timeout: 30_000 })
+    await expect(page.getByTestId('no-own-price')).toBeVisible()
+    await expect(page.getByTestId('own-price')).toHaveCount(0)
+    await expectTaps(page)
+    await expectNoAlert(page)
+    await look(page, 'similar-name-only')
   })
 
   test('nothing found, no category, still reading over a reload, and a read that failed', async ({ page }) => {
