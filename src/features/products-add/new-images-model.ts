@@ -3,6 +3,7 @@ import { describeError, isApiError } from '@/api/errors'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { IMAGE_FILES_LINE, imageLabel, photoSlotOf, validateImageFile, type ImageRole, type ImageSlot, type Marketplace } from '@/features/analytics-images/images/report'
 import { marketplaceNames } from '@/features/products/needs'
+import type { KeptCheck } from './photo-draft'
 
 export type PendingStage =
   /** Main image going to the store now. */
@@ -25,6 +26,8 @@ export interface PendingImage {
   /** Idempotency-Key for the after-save upload; reused when it is retried. */
   multipartKey: string
   stage: PendingStage
+  /** The person kept this photo when the check on the form asked about it (./photo-draft.ts). It goes with the photo. */
+  kept?: KeptCheck
 }
 
 /** Where a photo goes: a tile (Front, Back, Close-up, Size chart), or one kind of "More photos". */
