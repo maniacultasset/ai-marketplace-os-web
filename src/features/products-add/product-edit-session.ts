@@ -120,7 +120,8 @@ export function useProductEditSession(
     setStale(true)
   }
 
-  const save = async (): Promise<SaveOutcome> => {
+  /** `priceOnAmazon`: Amazon has this product with a price Kuinn sent (price-on-amazon.ts). */
+  const save = async (priceOnAmazon = false): Promise<SaveOutcome> => {
     setSubmitted((n) => n + 1)
     setError(null)
     if (Object.keys(validateEdit(d, isVariant)).length) return 'invalid'
@@ -143,7 +144,9 @@ export function useProductEditSession(
       }
       const sent = buildPatch(draftOf(on), d, isVariant, barcodeLevel)
       const after = await work.send(() => update.mutateAsync({ body: sent, etag: on.etag }))
-      if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
+      const newPrice = after.selling_price && after.selling_price !== on.selling_price ? 'price' : after.mrp && after.mrp !== on.mrp ? 'MRP' : null
+      if (priceOnAmazon && newPrice) toast.success('Saved in Kuinn', { description: `Amazon keeps the old ${newPrice} until a new version is sent. Open the listing to do that.` })
+      else if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
       else toast.info('Nothing changed', { description: 'The product already had these values.' })
       stop()
       return changedOnServer(on, after, isVariant) ? 'saved' : 'unchanged'
