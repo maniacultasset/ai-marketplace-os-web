@@ -1176,8 +1176,8 @@ function GuidedFields({
               >
                 {screen[step]()}
               </fieldset>
-              {/* While a save runs it stays in view above the bar. */}
-              <div className={cn('mt-auto flex min-h-11 items-center text-caption text-ink-2', isPending && 'sticky bottom-[calc(3.5625rem+max(0.75rem,env(safe-area-inset-bottom)))] z-10 bg-surface')}>
+              {/* While a save runs, or waits for the photo check, it stays in view above the bar. */}
+              <div className={cn('mt-auto flex min-h-11 items-center text-caption text-ink-2', (isPending || waitsForCheck) && 'sticky bottom-[calc(3.5625rem+max(0.75rem,env(safe-area-inset-bottom)))] z-10 bg-surface')}>
                 <span aria-live="polite" data-testid="guided-status">
                   {status}
                 </span>

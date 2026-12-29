@@ -338,6 +338,8 @@ describe('no answer', () => {
     await waitFor(() => expect(asked).toHaveLength(1))
     await press('guided-send')
     expect(screen.getByTestId('guided-status').textContent).toBe('Checking the photo against your details…')
+    // Above the bar, or a phone shows only a spinner for ten seconds.
+    expect(screen.getByTestId('guided-status').parentElement!.className).toContain('sticky')
     expect(made).toBeNull()
     await isWriting()
     expect(bodies('/products')).toHaveLength(1)
