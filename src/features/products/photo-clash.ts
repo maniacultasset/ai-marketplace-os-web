@@ -103,7 +103,7 @@ export function oneColourIn(text: string | null | undefined): Colour | null {
  * The colour the server takes from a name when there is no Colour answer. It reads word by word, so "navy/blue" is
  * navy blue, and "multi" alone is no colour ("multi pocket").
  */
-function colourOfName(title: string): Colour | null {
+export function colourOfName(title: string): Colour | null {
   const words = fold(title).split(/[^\p{L}\p{N}]+/u)
   return oneColourIn(words.filter((w, i) => w !== 'multi' || /^colou?r$/.test(words[i + 1] ?? '')).join(' '))
 }

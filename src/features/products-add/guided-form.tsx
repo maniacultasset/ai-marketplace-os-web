@@ -96,7 +96,7 @@ import { phaseText, useGuidedSave, type SaveOutcome } from './use-guided-save'
 import { useMakeSku } from './use-make-sku'
 import { QUIET_MS, useLatePress } from './use-late-press'
 import { finishesHere, useMoveOn } from './use-move-on'
-import { WRITE_WAIT_MS } from './photo-draft'
+import { keepOf, WRITE_WAIT_MS } from './photo-draft'
 import { usePhotoDraft } from './use-photo-draft'
 
 interface GuidedFormProps {
@@ -686,7 +686,7 @@ function GuidedFields({
   const onDoubtAnswer = (answer: ClashAnswer) => {
     setDoubtError(null)
     if (answer.kind === 'colour') setAttr('color', answer.colour)
-    else if (early.checkId) photos.keepFront({ checkId: early.checkId, category: values.category, productType: values.productType, colour: values.attrs.color ?? '' })
+    else if (early.checkId && doubt) photos.keepFront(keepOf(early.checkId, doubt, { category: values.category, productType: values.productType, colour: values.attrs.color ?? '', title: values.title }, front?.kept))
     // The card goes: focus stays on the page, at the answer that was asked about.
     focusOn(step === 'check' ? 'title' : doubtAt)
   }

@@ -430,6 +430,7 @@ describe('leaving the add form and coming back in the same tab', () => {
       })
       post.mockImplementation((path: string) => {
         if (path === '/products') return reply(product, 201)
+        if (path === '/catalog/photo-checks') return reply({ check_id: null, status: 'unavailable', photo_match: null })
         if (path === '/listings/generate') return reply({ job_id: 'g1', listing_id: 'l1', poll_url: '/x', status: 'queued', estimated_duration_seconds: 30, waiting_for_slot: false }, 202)
         return never()
       })
