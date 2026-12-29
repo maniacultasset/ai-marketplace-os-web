@@ -285,7 +285,7 @@ interface DetailData {
 
 const NO_LISTINGS: Listing[] = []
 
-export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productId: string; tab: DetailTab; edit?: string; askPhoto?: boolean }) {
+export function ProductDetailPage({ productId, tab, edit, check, askPhoto }: { productId: string; tab: DetailTab; edit?: string; check?: string; askPhoto?: boolean }) {
   const q = useProduct(productId)
   const all = useAllProducts()
   // An archived style's variants (and a variant's style) are archived with it and leave the
@@ -351,7 +351,7 @@ export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productI
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} askPhoto={askPhoto} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} check={check} askPhoto={askPhoto} />
 }
 
 /**
@@ -362,10 +362,13 @@ function LoadedDetail({
   data,
   tab,
   edit,
+  check,
   askPhoto,
 }: {
   data: DetailData
   tab: DetailTab
+  /** `?check=`: focus goes to this detail in "From photos", once, and the editor stays closed. */
+  check?: string
   /** `?ask=photo`: focus goes to the question about a photo, once it shows. */
   askPhoto?: boolean
   /**
@@ -420,6 +423,10 @@ function LoadedDetail({
     }, 0)
     return () => window.clearTimeout(t)
   }, [toChange, tab])
+  const [checkFact, setCheckFact] = useState(edit ? undefined : check)
+  useEffect(() => {
+    if (check) void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true, resetScroll: false })
+  }, [check, navigate, productId])
   /** From the question about a photo: the editor opens on the field that says what the photo does not show. */
   const editField = (field: 'color' | 'title') => {
     opened.current = true
@@ -545,7 +552,7 @@ function LoadedDetail({
           ))}
         </TabsList>
         <TabsContent value="overview">
-          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} focusField={focusField} onFocused={() => setFocusField(undefined)} />
+          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} focusField={focusField} onFocused={() => setFocusField(undefined)} checkFact={checkFact} onChecked={() => setCheckFact(undefined)} />
         </TabsContent>
         <TabsContent value="variants">
           <VariantsTab data={data} />
@@ -1000,6 +1007,8 @@ function OverviewTab({
   onEdit,
   focusField,
   onFocused,
+  checkFact,
+  onChecked,
 }: {
   data: DetailData
   session: ProductEditSession
@@ -1007,6 +1016,9 @@ function OverviewTab({
   /** The editor's field that takes the focus, once: `onFocused` drops it. */
   focusField?: string
   onFocused: () => void
+  /** The detail in "From photos" that takes the focus, once: `onChecked` drops it. */
+  checkFact?: string
+  onChecked: () => void
 }) {
   // Here and not on the page: after a change of tab the fields are on screen only once this is.
   useEffect(() => {
@@ -1047,6 +1059,9 @@ function OverviewTab({
           sellOn={sellOn}
           onEdit={onEdit}
           editInHeader
+          // The cards above it have their height by then, so the line stays in view.
+          checkFact={data.listingsPending || data.variantsPending ? undefined : checkFact}
+          onChecked={onChecked}
           categoryAction={
             // SI9: offered only by a backend that has it (its product read carries photo_read), to
             // people who edit products, once the product has listings (before that, Edit changes it).

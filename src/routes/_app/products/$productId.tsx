@@ -11,6 +11,6 @@ export const Route = createFileRoute('/_app/products/$productId')({
 
 function ProductDetailRoute() {
   const { productId } = Route.useParams()
-  const { tab, edit, ask } = Route.useSearch()
-  return <ProductDetailPage key={productId} productId={productId} tab={tab ?? 'overview'} edit={edit} askPhoto={ask === 'photo'} />
+  const { tab, edit, check, ask } = Route.useSearch()
+  return <ProductDetailPage key={productId} productId={productId} tab={tab ?? 'overview'} edit={edit} check={check} askPhoto={ask === 'photo'} />
 }

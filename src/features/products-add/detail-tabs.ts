@@ -24,6 +24,12 @@ export const detailSearch = z.object({
     .regex(/^[a-z][a-z0-9_]{1,63}$/)
     .optional()
     .catch(undefined),
+  /** A detail read from a photo that waits for a Confirm (a research's "Check fit"): focus goes to it in "From photos" once. */
+  check: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{1,63}$/)
+    .optional()
+    .catch(undefined),
   /** Opened to answer the question about a photo (a listing was refused for it): focus goes there once. */
   ask: z.literal('photo').optional().catch(undefined),
 })

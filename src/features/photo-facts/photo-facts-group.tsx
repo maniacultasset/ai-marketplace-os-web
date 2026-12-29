@@ -6,7 +6,7 @@
  * Confirm and Reject are optimistic (the row changes at once) and roll back with an inline error
  * when the save fails. They are hidden without `product:import` (PATCH /products/{id}).
  */
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Icon, SourceBadge } from '@/components/la'
 import { Button } from '@/components/ui/button'
 import { SavedPhoto } from '@/components/la/saved-photo'
@@ -20,22 +20,38 @@ import { confidenceWords, toCheckCount, withPending, type FactRow } from './mode
 /** Same columns as the card's other key-value lists, so the values line up. */
 const KV_GRID = 'grid grid-cols-[minmax(96px,max-content)_minmax(0,1fr)] items-baseline gap-x-3'
 
+/** 44px to press on a phone or any touch screen. */
+const TAP = 'max-md:min-h-11! pointer-coarse:min-h-11!'
+
 type Actions = ReturnType<typeof usePhotoFactActions>
+interface Props {
+  product: ProductDetail
+  rows: readonly FactRow[]
+  /** The detail a link asked to check: it comes into view with the focus on it, once. `onChecked` drops it. */
+  checkFact?: string
+  onChecked?: () => void
+}
 
 /**
  * `actions`: the product card's own confirm and reject (SI12: a field's "From photo" chip confirms
  * through the same queue, so both show the same pending state). Absent: the group makes its own.
  */
-export function PhotoFactsGroup({ product, rows, actions }: { product: ProductDetail; rows: readonly FactRow[]; actions?: Actions }) {
-  return actions ? <Group product={product} rows={rows} actions={actions} /> : <WithOwnActions product={product} rows={rows} />
+export function PhotoFactsGroup({ actions, ...props }: Props & { actions?: Actions }) {
+  return actions ? <Group {...props} actions={actions} /> : <WithOwnActions {...props} />
 }
 
-function WithOwnActions({ product, rows }: { product: ProductDetail; rows: readonly FactRow[] }) {
-  const actions = usePhotoFactActions(product)
-  return <Group product={product} rows={rows} actions={actions} />
+function WithOwnActions(props: Props) {
+  const actions = usePhotoFactActions(props.product)
+  return <Group {...props} actions={actions} />
 }
 
-function Group({ product, rows, actions }: { product: ProductDetail; rows: readonly FactRow[]; actions: Actions }) {
+/** What takes the focus for a detail: its Confirm, else its line, else the title of the list. */
+const placeOfFact = (root: HTMLElement, key: string) => {
+  const row = root.querySelector<HTMLElement>(`[data-fact-key="${CSS.escape(key)}"]`)
+  return row?.querySelector<HTMLElement>('[data-testid="photo-fact-confirm"]') ?? row ?? root.querySelector<HTMLElement>('h3')
+}
+
+function Group({ product, rows, actions, checkFact, onChecked }: Props & { actions: Actions }) {
   const can = useCan()
   const canAct = can(OP_ACTION['PATCH /products/{product_id}'])
   const shown = useMemo(() => withPending(rows, actions.pending), [rows, actions.pending])
@@ -56,10 +72,20 @@ function Group({ product, rows, actions }: { product: ProductDetail; rows: reado
     const active = document.activeElement
     if (active && active !== document.body && active.isConnected) return
     focusAfter.current = null
-    const row = root.querySelector<HTMLElement>(`[data-fact-key="${CSS.escape(key)}"]`)
-    const target = row?.querySelector<HTMLElement>('[data-testid="photo-fact-confirm"]') ?? row ?? root.querySelector<HTMLElement>('h3')
-    target?.focus()
+    placeOfFact(root, key)?.focus()
   }, [shown])
+  useEffect(() => {
+    if (!checkFact) return
+    // After the page change itself has moved focus to the content (AppShell).
+    const t = window.setTimeout(() => {
+      const target = sectionRef.current && placeOfFact(sectionRef.current, checkFact)
+      target?.scrollIntoView({ block: 'center' })
+      // With its ring also after a click: it is what to press next.
+      target?.focus({ preventScroll: true, focusVisible: true })
+      onChecked?.()
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [checkFact, onChecked])
   const act = (key: string, kind: 'confirm' | 'reject') => {
     const i = shown.findIndex((x) => x.key === key)
     const next = shown.slice(i + 1).find((x) => x.status === 'photo') ?? shown.slice(0, i).find((x) => x.status === 'photo')
@@ -110,6 +136,7 @@ function Group({ product, rows, actions }: { product: ProductDetail; rows: reado
                       <Button
                         variant="secondary"
                         size="sm"
+                        className={TAP}
                         onClick={() => {
                           act(r.key, 'confirm')
                           void actions.confirm(fact)
@@ -123,6 +150,7 @@ function Group({ product, rows, actions }: { product: ProductDetail; rows: reado
                       <Button
                         variant="ghost"
                         size="sm"
+                        className={TAP}
                         onClick={() => {
                           act(r.key, 'reject')
                           void actions.reject(fact)
