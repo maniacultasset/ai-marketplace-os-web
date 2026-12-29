@@ -45,6 +45,9 @@ async function read(page: Page, token: string, id: string) {
 const refreshed = (page: Page, id: string) =>
   page.waitForResponse((r) => r.url().endsWith(`/api/v1/competitors/listings/${id}/refresh`) && r.request().method() === 'POST')
 
+/** What the facts of the listing's product (READY_FACTS) make Kuinn search for. */
+const FACT_TERMS = ['women cotton kurta sets', 'women blue kurta sets']
+
 /** What the fake Amazon answers for this listing: its own item, 12 other kurtas and their prices. */
 function market(l: LiveListing) {
   const place = { marketplaceId: 'A21TJRUUN4KGV' }
@@ -56,8 +59,8 @@ function market(l: LiveListing) {
   })
   const others = Array.from({ length: 12 }, (_, i) => `B0COMP${String(i).padStart(4, '0')}`)
   const found = others.map((asin, i) => ({ asin, ...item(asin, i + 1, 'Other Brand') }))
-  // The search uses the listing's search terms, else its title's first words.
-  const terms = [...l.searchTerms.flatMap((t) => t.split(',')), ...l.title.split(/[\s,]+/)].map((t) => t.trim()).filter(Boolean)
+  // The search uses the listing's search terms, else the product's facts, else its title's first words.
+  const terms = [...l.searchTerms.flatMap((t) => t.split(',')), ...FACT_TERMS, ...l.title.split(/[\s,]+/)].map((t) => t.trim()).filter(Boolean)
   return {
     spapi_catalog_item: { [l.asin]: item(l.asin, 3, 'Acme') },
     spapi_catalog_keywords: Object.fromEntries(terms.map((t) => [t, found])),
@@ -67,6 +70,8 @@ function market(l: LiveListing) {
 
 test.describe('V2 competitors', V2, () => {
   test.afterAll(async ({ request }) => {
+    // The words are shared with the other specs, and no reset forgets them.
+    if (noLiveListingReason() === null) await fakeControl(request, { spapi_catalog_keywords: Object.fromEntries(FACT_TERMS.map((t) => [t, []])) })
     await disconnectAmazon(request)
   })
 
