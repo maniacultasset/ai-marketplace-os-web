@@ -10,7 +10,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
+import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -19,9 +19,7 @@ import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
 import { NotFound } from '@/components/states/not-found'
-import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
@@ -31,148 +29,8 @@ import { useAmazonWatch } from '@/features/monitoring/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
-import {
-  amountText,
-  cannotMeasureLabel,
-  competitorsView,
-  gapReasons,
-  positionLabel,
-  pricingNote,
-  refreshJobView,
-  refreshRefusal,
-  type ComparableItem,
-  type ComparableSet,
-} from './model'
-
-function Gaps({ reasons, testId }: { reasons: string[]; testId?: string }) {
-  if (!reasons.length) return null
-  return (
-    <ul className="mt-2 flex flex-col gap-0.5 text-caption text-ink-2" data-testid={testId}>
-      {reasons.map((r) => (
-        <li key={r} data-reason={r}>
-          {cannotMeasureLabel(r)}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function ItemRow({ item }: { item: ComparableItem }) {
-  const price = amountText(item.price)
-  return (
-    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0" data-testid="comparable" data-asin={item.asin}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="min-w-0 flex-1 text-body break-words text-ink">{item.title}</span>
-        <span className="shrink-0 text-body font-semibold text-ink tabular-nums" data-testid="comparable-price">
-          {price ?? <span className="font-normal text-ink-3">No price</span>}
-        </span>
-      </div>
-      <p className="text-caption break-words text-ink-3">
-        {[item.brand, `ASIN ${item.asin}`, item.sales_rank != null ? `Sales rank ${item.sales_rank}` : null].filter(Boolean).join(' · ')}
-      </p>
-      <Gaps reasons={gapReasons(item.cannot_measure)} />
-    </li>
-  )
-}
-
-function PositionCard({ set }: { set: ComparableSet }) {
-  const pos = set.price_position
-  // The server can place the product's price with no own item in the set: no amount to show then.
-  const own = amountText(set.own?.price)
-  const note = pricingNote(set)
-  return (
-    <LaCard data-testid="price-position">
-      <CardHead title="Your price among them" sub="Worked out by Kuinn from the prices Amazon gave." />
-      {pos ? (
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-small">
-          {own ? (
-            <>
-              <dt className="text-ink-3">Your price</dt>
-              <dd className="font-semibold text-ink tabular-nums" data-testid="own-price">
-                {own}
-              </dd>
-            </>
-          ) : null}
-          <dt className="text-ink-3">Where it sits</dt>
-          <dd className="font-semibold text-ink" data-testid="own-position" data-position={pos.own}>
-            {positionLabel(pos.own)}
-          </dd>
-          <dt className="text-ink-3">Lowest</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-min">
-            {amountText(pos.min)}
-          </dd>
-          <dt className="text-ink-3">Middle</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-median">
-            {amountText(pos.median)}
-          </dd>
-          <dt className="text-ink-3">Highest</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-max">
-            {amountText(pos.max)}
-          </dd>
-        </dl>
-      ) : (
-        <p className="mt-3 text-small text-ink-2" data-testid="no-position">
-          Kuinn could not place your price this time.
-        </p>
-      )}
-      {note ? (
-        <p className="mt-3 text-caption text-ink-2" data-testid="pricing-note">
-          {note}
-        </p>
-      ) : null}
-    </LaCard>
-  )
-}
-
-function RefreshError({ error }: { error: unknown }) {
-  if (isNotImplemented(error))
-    return (
-      <Banner tone="neutral" role="status" title="Refreshing is not available yet" data-testid="refresh-not-available">
-        The last results stay as they are.
-      </Banner>
-    )
-  const calm = refreshRefusal(error)
-  if (calm)
-    return (
-      <Banner tone="attention" role="status" title={calm.title} data-testid={calm.testId}>
-        <p>{calm.line}</p>
-        {calm.link ? (
-          <p className="mt-2">
-            <Link to={calm.link.to} className="font-semibold underline underline-offset-2">
-              {calm.link.label}
-            </Link>
-          </p>
-        ) : null}
-      </Banner>
-    )
-  return (
-    <Banner tone="danger" role="alert" title="The refresh could not start">
-      <p>{describeError(error)}</p>
-      {isApiError(error) ? <ReferenceId id={error.correlationId} /> : null}
-    </Banner>
-  )
-}
-
-/** No working Amazon account, so Kuinn can read nothing: who can connect it, with the way there. */
-function connectWords(state: 'none' | 'reconnect', canConnect: boolean, shown: boolean) {
-  const goal = shown ? 'refresh these products' : 'see similar products'
-  if (state === 'none')
-    return canConnect
-      ? { title: `Connect Amazon to ${goal}`, line: 'No Amazon account is connected, so Kuinn can’t read them.', button: 'Connect Amazon' }
-      : { title: 'No Amazon account is connected', line: 'Kuinn can’t read similar products until one is. An owner or admin can connect it.', button: null }
-  return canConnect
-    ? { title: `Connect Amazon again to ${goal}`, line: 'Amazon no longer accepts the connection, so Kuinn can’t read them.', button: 'Reconnect Amazon' }
-    : { title: 'Amazon has to be connected again', line: 'Kuinn can’t read similar products until it is. An owner or admin can reconnect it.', button: null }
-}
-
-function CompetitorsSkeleton() {
-  return (
-    <div aria-busy="true" className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-      <Skeleton className="h-72 rounded-card" />
-      <Skeleton className="h-48 rounded-card" />
-    </div>
-  )
-}
+import { competitorsView, connectWords, gapReasons, refreshJobView } from './model'
+import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 
 export function CompetitorsPage({ listingId }: { listingId: string }) {
   const profile = useBrandProfile()

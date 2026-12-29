@@ -71,6 +71,7 @@ import { Route as AppListingsListingIdLiveRouteImport } from './routes/_app/list
 import { Route as AppListingsListingIdMappingRouteImport } from './routes/_app/listings/$listingId/mapping'
 import { Route as AppListingsListingIdProfitRouteImport } from './routes/_app/listings/$listingId/profit'
 import { Route as AppListingsListingIdReviewRouteImport } from './routes/_app/listings/$listingId/review'
+import { Route as AppProductsProductIdSimilarRouteImport } from './routes/_app/products/$productId_.similar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -393,6 +394,12 @@ const AppListingsListingIdReviewRoute =
     path: '/listings/$listingId/review',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProductsProductIdSimilarRoute =
+  AppProductsProductIdSimilarRouteImport.update({
+    id: '/products/$productId_/similar',
+    path: '/products/$productId/similar',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
+  '/products/$productId/similar': typeof AppProductsProductIdSimilarRoute
   '/rules/': typeof AppSettingsRulesIndexRoute
   '/settings/': typeof AppSettingsSettingsIndexRoute
 }
@@ -514,6 +522,7 @@ export interface FileRoutesByTo {
   '/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
+  '/products/$productId/similar': typeof AppProductsProductIdSimilarRoute
   '/rules': typeof AppSettingsRulesIndexRoute
   '/settings': typeof AppSettingsSettingsIndexRoute
 }
@@ -579,6 +588,7 @@ export interface FileRoutesById {
   '/_app/listings/$listingId/mapping': typeof AppListingsListingIdMappingRoute
   '/_app/listings/$listingId/profit': typeof AppListingsListingIdProfitRoute
   '/_app/listings/$listingId/review': typeof AppListingsListingIdReviewRoute
+  '/_app/products/$productId_/similar': typeof AppProductsProductIdSimilarRoute
   '/_app/_settings/rules/': typeof AppSettingsRulesIndexRoute
   '/_app/_settings/settings/': typeof AppSettingsSettingsIndexRoute
 }
@@ -643,6 +653,7 @@ export interface FileRouteTypes {
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/profit'
     | '/listings/$listingId/review'
+    | '/products/$productId/similar'
     | '/rules/'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -704,6 +715,7 @@ export interface FileRouteTypes {
     | '/listings/$listingId/mapping'
     | '/listings/$listingId/profit'
     | '/listings/$listingId/review'
+    | '/products/$productId/similar'
     | '/rules'
     | '/settings'
   id:
@@ -768,6 +780,7 @@ export interface FileRouteTypes {
     | '/_app/listings/$listingId/mapping'
     | '/_app/listings/$listingId/profit'
     | '/_app/listings/$listingId/review'
+    | '/_app/products/$productId_/similar'
     | '/_app/_settings/rules/'
     | '/_app/_settings/settings/'
   fileRoutesById: FileRoutesById
@@ -1221,6 +1234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppListingsListingIdReviewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/products/$productId_/similar': {
+      id: '/_app/products/$productId_/similar'
+      path: '/products/$productId/similar'
+      fullPath: '/products/$productId/similar'
+      preLoaderRoute: typeof AppProductsProductIdSimilarRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1295,6 +1315,7 @@ interface AppRouteChildren {
   AppListingsListingIdMappingRoute: typeof AppListingsListingIdMappingRoute
   AppListingsListingIdProfitRoute: typeof AppListingsListingIdProfitRoute
   AppListingsListingIdReviewRoute: typeof AppListingsListingIdReviewRoute
+  AppProductsProductIdSimilarRoute: typeof AppProductsProductIdSimilarRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1338,6 +1359,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppListingsListingIdMappingRoute: AppListingsListingIdMappingRoute,
   AppListingsListingIdProfitRoute: AppListingsListingIdProfitRoute,
   AppListingsListingIdReviewRoute: AppListingsListingIdReviewRoute,
+  AppProductsProductIdSimilarRoute: AppProductsProductIdSimilarRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
