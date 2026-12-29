@@ -20,7 +20,8 @@ export function Gaps({ reasons, testId }: { reasons: string[]; testId?: string }
   )
 }
 
-export function ItemRow({ item }: { item: ComparableItem }) {
+/** `quiet`: a reason that is the same for every row, said once by the page instead. */
+export function ItemRow({ item, quiet }: { item: ComparableItem; quiet?: string }) {
   const price = amountText(item.price)
   return (
     <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0" data-testid="comparable" data-asin={item.asin}>
@@ -33,7 +34,7 @@ export function ItemRow({ item }: { item: ComparableItem }) {
       <p className="text-caption break-words text-ink-3">
         {[item.brand, `ASIN ${item.asin}`, item.sales_rank != null ? `Sales rank ${item.sales_rank}` : null].filter(Boolean).join(' · ')}
       </p>
-      <Gaps reasons={gapReasons(item.cannot_measure)} />
+      <Gaps reasons={gapReasons(item.cannot_measure).filter((r) => r !== quiet)} />
     </li>
   )
 }

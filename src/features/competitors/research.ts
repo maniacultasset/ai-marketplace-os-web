@@ -61,7 +61,7 @@ export function when(iso: string, now?: Date): string {
 
 const FROM: Record<string, string> = {
   amazon_catalog: 'from Amazon’s catalog, read',
-  amazon_price: 'from Amazon’s prices, read',
+  amazon_price: 'from Amazon, read',
   amazon_listing: 'from your offer on Amazon, read',
   // Saved, not typed: it may have come from a file or from Amazon first.
   kuinn: 'saved in Kuinn',

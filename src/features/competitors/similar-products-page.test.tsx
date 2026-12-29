@@ -84,7 +84,7 @@ describe('similar products of a product: the result', () => {
     expect(['position-min', 'position-median', 'position-max'].map((id) => within(card).getByTestId(id).textContent)).toEqual(['₹499', '₹649', '₹899'])
     const from = screen.getByTestId('similar-sources').textContent!
     expect(from).toMatch(/Names, brands and ranks: from Amazon’s catalog, read .*\d\d:\d\d\./)
-    expect(from).toMatch(/Prices: from Amazon’s prices, read .*\d\d:\d\d\./)
+    expect(from).toMatch(/Prices: from Amazon, read .*\d\d:\d\d\./)
     expect(screen.getByTestId('own-source').textContent).toMatch(/^Your price: saved in Kuinn .*\d\d:\d\d\.$/)
     // Opening the page asks Amazon nothing.
     expect(presses(calls)).toBe(0)
@@ -99,6 +99,20 @@ describe('similar products of a product: the result', () => {
     await user.click(more)
     expect(within(card).getAllByTestId('comparable')).toHaveLength(8)
     expect(screen.getByRole('button', { name: 'Show the first 5' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('no sales rank on any of them is said once, not on every row', async () => {
+    const bare = items(6).map((i) => ({ ...i, sales_rank: null, cannot_measure: ['sales_rank' as const] }))
+    setup({ [READ]: () => json(200, withSet({ items: bare })) })
+    const card = await screen.findByTestId('similar-products')
+    expect(within(card).queryByText('No sales rank in this category.')).toBeNull()
+    expect(screen.getByTestId('similar-sources').textContent).toContain('No sales ranks for these products.')
+    expect(screen.getByTestId('similar-sources').textContent).toContain('Names and brands: from Amazon’s catalog')
+    cleanup()
+    queryClient.clear()
+    setup({ [READ]: () => json(200, withSet({ items: [one, bare[1]!] })) })
+    expect(await screen.findAllByText('No sales rank in this category.')).toHaveLength(1)
+    expect(screen.getByTestId('similar-sources').textContent).not.toContain('No sales ranks')
   })
 
   it('with no selling price the range stays, and the way to add one', async () => {

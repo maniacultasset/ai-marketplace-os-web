@@ -49,7 +49,7 @@ describe('source and time in plain words', () => {
     const at = '2026-10-14T05:12:00Z'
     const clock = when(at, now)
     expect(sourceText({ source: 'amazon_catalog', at }, now)).toBe(`from Amazon’s catalog, read ${clock}`)
-    expect(sourceText({ source: 'amazon_price', at }, now)).toBe(`from Amazon’s prices, read ${clock}`)
+    expect(sourceText({ source: 'amazon_price', at }, now)).toBe(`from Amazon, read ${clock}`)
     expect(sourceText({ source: 'amazon_listing', at }, now)).toBe(`from your offer on Amazon, read ${clock}`)
     // Never "you typed it": it may have come from a file.
     expect(sourceText({ source: 'kuinn', at }, now)).toBe(`saved in Kuinn ${clock}`)

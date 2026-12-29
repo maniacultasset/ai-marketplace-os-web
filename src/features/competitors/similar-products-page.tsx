@@ -264,6 +264,8 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
   const items = set.items ?? []
   const position = set.price_position
   const range = position ?? set.price_range
+  // When not one of them has a rank, that is said once below, not on every row.
+  const ranked = items.some((i) => i.sales_rank != null)
   const facts = sourcesOf(items.map((i) => i.facts_source))
   const prices = sourcesOf(items.map((i) => i.price_source))
   const own = sourcesOf([position?.own_source])
@@ -273,7 +275,7 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
         <CardHead title={countText(items.length)} sub={set.query?.length ? <span className="[overflow-wrap:anywhere]">Searched for {set.query.join(', ')}</span> : undefined} />
         <ul id="similar-list" className="mt-2 flex flex-col" aria-label="Similar products on Amazon">
           {items.slice(0, all ? undefined : FIRST_VIEW).map((item) => (
-            <ItemRow key={item.asin} item={item} />
+            <ItemRow key={item.asin} item={item} quiet={ranked ? undefined : 'sales_rank'} />
           ))}
         </ul>
         {items.length > FIRST_VIEW ? (
@@ -282,10 +284,10 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
           </Button>
         ) : null}
         <div className="mt-3 flex flex-col gap-0.5 text-caption text-ink-2" data-testid="similar-sources">
-          {facts ? <p>Names, brands and ranks: {facts}.</p> : null}
+          {facts ? <p>{ranked ? 'Names, brands and ranks' : 'Names and brands'}: {facts}.</p> : null}
           {prices ? <p>Prices: {prices}.</p> : null}
           {facts || prices ? null : <p>Read {when(set.fetched_at)}.</p>}
-          <p>Reviews and ratings are never read.</p>
+          <p>{ranked ? '' : 'No sales ranks for these products. '}Reviews and ratings are never read.</p>
         </div>
       </LaCard>
       <PositionCard set={set} own={amountText(position?.own_price)} range={range}>
