@@ -46,3 +46,19 @@ it('says the connection was revoked although the accounts, read again, have alre
   await waitFor(() => expect(success).toHaveBeenCalledTimes(1))
   expect(success).toHaveBeenCalledWith('Amazon connection revoked', { description: 'Seller A1SELLER is no longer connected.' })
 })
+
+it('says until when Kuinn keeps the data of the account, and how to keep its listings', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T09:00:00Z') })
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RevokeDialog account={account} open onOpenChange={() => {}} />
+      </QueryClientProvider>,
+    )
+    expect((await screen.findByRole('alertdialog')).textContent).toContain(
+      'Kuinn keeps this account’s data until 18 January 2027, then deletes it: its listings in Kuinn, their history and what Kuinn read from Amazon. Your products stay. To keep the listings, connect the same seller again before that date.',
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+})

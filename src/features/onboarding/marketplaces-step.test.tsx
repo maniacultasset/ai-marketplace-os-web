@@ -44,3 +44,13 @@ it('says which user signs in, before a connect and before a reconnect, to a role
   expect(detail(null, false)).not.toContain(MAIN_USER)
   expect(detail(lost, false)).not.toContain(MAIN_USER)
 })
+
+it('a stopped connection says until when its data is kept', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T09:00:00Z') })
+  try {
+    expect(detail(lost)).toContain('Kuinn keeps this account’s data until 21 December 2026, then deletes it')
+    expect(detail({ ...lost, status: 'active' })).not.toContain('then deletes it')
+  } finally {
+    vi.useRealTimers()
+  }
+})

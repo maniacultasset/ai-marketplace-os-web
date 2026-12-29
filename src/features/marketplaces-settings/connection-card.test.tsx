@@ -55,6 +55,9 @@ it('says which seller account to reconnect, when it was connected, and keeps the
   expect(within(support).getByTestId('detail-marketplace-id').textContent).toBe('A21TJRUUN4KGV')
 })
 
+const DELETED = 'its listings in Kuinn, their history and what Kuinn read from Amazon. Your products stay.'
+const KEEPS = `Kuinn keeps this account’s data until 21 December 2026, then deletes it: ${DELETED} Reconnect before that date to keep it.`
+const KEPT_20 = `Kuinn deletes this account’s data after 20 days without a connection: ${DELETED} Reconnect now to keep what is still there.`
 const MAIN_USER = 'Sign in to Amazon as the main user of the seller account.'
 const screenText = () => {
   render(
@@ -84,6 +87,21 @@ it('says once which user signs in, before a connect and before a reconnect, to a
   }
   may.connect = true
   accounts.live.amazon = amazon
+})
+
+it.each([
+  ['before the date', '2026-12-05T09:00:00Z', KEEPS],
+  ['the day before', '2026-12-20T09:00:00Z', KEEPS],
+  ['on the date', '2026-12-21T06:00:00Z', KEPT_20],
+  ['after it', '2026-12-29T09:00:00Z', KEPT_20],
+])('a stopped connection says until when its data is kept: %s', (_, now, words) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
+  try {
+    screenText()
+    expect(within(screen.getByTestId('marketplace-detail')).getByRole('status').textContent).toContain(words)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('the history says Connected on, in the table and in its phone cards', () => {

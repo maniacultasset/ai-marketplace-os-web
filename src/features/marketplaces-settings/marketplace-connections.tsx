@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
-import { accessText, formatDateTime, formatRelative } from '@/features/marketplaces/format'
+import { accessText, formatDateTime, formatRelative, reconnectKeeps } from '@/features/marketplaces/format'
 import { comingSoon, comingSoonReason, MARKETPLACE_META, signInAs } from '@/features/marketplaces/meta'
 import { RevokeDialog } from '@/features/marketplaces/revoke-dialog'
 import { AccountStatusBadge, NotConnectedBadge } from '@/features/marketplaces/status-badge'
@@ -285,6 +285,9 @@ function ConnectionDetail({ connection, canConnect, connector }: { connection: C
           ) : null}
           . Reconnect with the same seller account ({account.seller_id}). Another account will not work.
           {canConnect && signInAs(marketplace) ? ` ${signInAs(marketplace)}` : null}
+          <span className="mt-2 block" data-testid="reconnect-keeps">
+            {reconnectKeeps(m.name, account.needs_reconnect_since, now)}
+          </span>
         </Banner>
       ) : null}
 

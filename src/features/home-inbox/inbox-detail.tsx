@@ -39,6 +39,10 @@ import {
   type Issue,
   type Task,
 } from '@/features/inbox/model'
+import { useCurrentMarketplaceAccounts } from '@/features/marketplaces/api'
+import { reconnectKeeps } from '@/features/marketplaces/format'
+import { MARKETPLACE_META } from '@/features/marketplaces/meta'
+import { useNow } from '@/features/marketplaces/use-now'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useFindOpenTask } from '@/features/inbox-groups/api'
 import { GroupDetail } from '@/features/inbox-groups/group-detail'
@@ -655,12 +659,22 @@ function CategoryReviewTask({ task, remaining }: { task: Task; remaining: number
 function ReconnectTask({ task, remaining }: { task: Task; remaining: number }) {
   const can = useCan()
   const allowed = can('marketplace:connect')
+  const now = useNow()
+  // The date is on the account. While it is read, or once the account no longer waits, nothing is said about it.
+  const accounts = useCurrentMarketplaceAccounts()
+  const account = Object.values(accounts.data?.live ?? {}).find((a) => a?.id === task.marketplace_account_id && a?.status === 'needs_reconnect')
+  const keeps = account
+    ? reconnectKeeps(MARKETPLACE_META[account.marketplace].name, account.needs_reconnect_since, now)
+    : accounts.isError && !accounts.data
+      ? reconnectKeeps('the marketplace', null, now)
+      : null
   return (
     <>
       <Banner tone="attention" icon="link">
         <span data-testid="reconnect-how">
           <b>Reconnect the account to close this.</b> Sending to this marketplace waits until you do. The task closes on its
           own once the same seller account is connected again.
+          {keeps ? <span className="mt-2 block">{keeps}</span> : null}
         </span>
       </Banner>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

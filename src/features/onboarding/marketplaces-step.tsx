@@ -36,8 +36,9 @@ import {
   type Marketplace,
   type MarketplaceAccount,
 } from '@/features/marketplaces/api'
-import { formatDateTime } from '@/features/marketplaces/format'
+import { formatDateTime, reconnectKeeps } from '@/features/marketplaces/format'
 import { comingSoon, comingSoonReason, signInAs } from '@/features/marketplaces/meta'
+import { useNow } from '@/features/marketplaces/use-now'
 import { ApprovalRule } from '@/features/team-account/approver-notice'
 import { rememberConnectOrigin } from '@/features/marketplaces-settings/use-start-connect'
 import { useCan } from '@/lib/permissions'
@@ -195,6 +196,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
   const can = useCan()
   const canConnect = can('marketplace:connect')
   const connect = useConnectMarketplace()
+  const now = useNow()
   const [notConfigured, setNotConfigured] = useState(false)
 
   // Back from the marketplace restores this page from bfcache with the mutation "pending".
@@ -288,6 +290,7 @@ function MarketplaceDetail({ info, account, loading }: { info: MarketplaceInfo; 
       {needsReconnect ? (
         <Banner tone="attention" title="Reconnect to keep listing">
           {info.name} stopped accepting Kuinn’s access. Reconnect with the same seller account ({account.seller_id}).{who}
+          <span className="mt-2 block">{reconnectKeeps(info.name, account.needs_reconnect_since, now)}</span>
         </Banner>
       ) : null}
 
