@@ -64,13 +64,15 @@ export function SimilarProductsPage({ productId }: { productId: string }) {
   const result = useRef<HTMLDivElement>(null)
   const last = lastRead(read.data?.last_refresh)
   const running = start.isPending || last === 'running'
-  /** A read ran while this page was open: its end is said to a screen reader. */
+  /** The server said a read runs while this page was open: its end is said to a screen reader. A press alone is no read. */
   const [followed, setFollowed] = useState(false)
-  if (running && !followed) setFollowed(true)
+  if (last === 'running' && !followed) setFollowed(true)
 
   const press = () => {
     // The button goes away or waits: focus stays where the answer comes.
     result.current?.focus({ preventScroll: true })
+    // The read before it is over: a refusal must not say again that it finished.
+    setFollowed(false)
     start.mutate(
       { key: intent.get() },
       {

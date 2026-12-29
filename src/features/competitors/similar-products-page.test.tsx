@@ -60,6 +60,8 @@ function setup(routes: Record<string, Handler | Handler[]> = {}, opts: { on?: bo
   page()
   return { ...api, user: userEvent.setup(), page }
 }
+/** An answer that takes a moment, so the page is drawn while the press is on its way. */
+const slow = (answer: () => Response) => () => new Promise<Response>((r) => setTimeout(() => r(answer()), 50))
 const reads = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method === 'GET' && c.path === '/competitors/products/p1').length
 const presses = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method === 'POST').length
 
@@ -245,11 +247,29 @@ describe('similar products of a product: what stops a read', () => {
 
   it('too soon: when to try again, and the products stay', async () => {
     const limited = () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '20000' })
-    const { user } = setup({ [START]: limited })
+    const { user } = setup({ [START]: slow(limited) })
     await user.click(await screen.findByRole('button', { name: 'Read again' }))
     expect((await screen.findByTestId('similar-refused')).textContent).toContain('Try again in about 6 hours.')
     expect(screen.getAllByTestId('comparable')).toHaveLength(3)
     expect(screen.queryByRole('alert')).toBeNull()
+    // Nothing was read, so no end of a read is said.
+    expect(screen.getByTestId('similar-said').textContent).toBe('')
+  })
+
+  it('a press that is refused after a read that finished does not say again that it finished', async () => {
+    const limited = () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '20000' })
+    const { user } = setup({ [READ]: [() => json(200, { ...example, last_refresh: last('running') }), () => json(200, example)], [START]: slow(limited) })
+    await waitFor(() => expect(screen.getByTestId('similar-said').textContent).toBe('The read finished. 3 products found.'), { timeout: 8_000 })
+    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    await screen.findByTestId('similar-refused')
+    expect(screen.getByTestId('similar-said').textContent).toBe('')
+  }, 15_000)
+
+  it('a press that failed on the server says nothing was read', async () => {
+    const { user } = setup({ [START]: slow(() => envelope(500, 'INTERNAL_ERROR')) })
+    await user.click(await screen.findByRole('button', { name: 'Read again' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('could not start')
+    expect(screen.getByTestId('similar-said').textContent).toBe('')
   })
 
   it('a refused account is read again, so the page asks for the connection', async () => {
