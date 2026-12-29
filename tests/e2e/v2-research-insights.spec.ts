@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { SHOTS_DIR } from './env'
 import { expect, goOn, loginAs, pressWhenSettled, test, USERS } from './fixtures'
-import { body, connectAmazon, disconnectAmazon, fakeControl, LIVE_SKU_PREFIX, noLiveListingReason, publishListing, READY_FACTS } from './v2-live'
+import { body, connectAmazon, disconnectAmazon, fakeControl, keyed, LIVE_SKU_PREFIX, noLiveListingReason, publishListing, READY_FACTS, readyProduct } from './v2-live'
 import { auth, expectNoAlert, expectNoSidewaysScroll, makeListing, PHONE, RUN, session, V2, waitForJob } from './v2-support'
 
 /**
@@ -83,6 +83,8 @@ const TEES: readonly Similar[] = [
 ]
 const TEE_FACTS = { gender: 'men', mrp: '999.00', selling_price: '699.00', attributes: { fit: 'Oversized', fabric_type: 'Cotton', gsm: 240, color: 'Black' } }
 const TEE_WORDS = ['men oversized cotton t-shirts', 'men black t-shirts']
+
+const KURTAS: readonly Similar[] = Array.from({ length: 5 }, (_, n) => ({ title: `Women Cotton Kurta Set with Dupatta design ${n + 1}`, brand: `Other Brand ${n + 1}`, price: `${599 + 100 * n}.00`, photos: 5 + (n % 2), attributes: { fabric_type: 'Cotton', sleeve_length_description: '3/4 Sleeve', pattern: 'Printed', fit_type: 'Regular Fit' } }))
 
 const newSku = (label: string) => `${LIVE_SKU_PREFIX}${RUN}-${label}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
 const makeTee = async (page: Page, token: string, label: string, facts: Record<string, unknown> = {}) =>
@@ -281,6 +283,80 @@ test.describe('V2 what a research says', V2, () => {
     await expect(page.locator('[data-testid="gap"][data-name="gsm"]')).toHaveCount(0)
   })
 
+  test('details that Kuinn read from the photos: each opens its Confirm, and a confirmed one is gone from the page', async ({ page }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const { access_token: token } = await loginAs(page, OWNER, '/products')
+    // The HSN code is told: without one the editor has a suggestion to save, which hides that it cannot confirm.
+    const id = await readyProduct(page.request, token, newSku('PHOTO'), 'E2E PHOTO Kurta Set', { hsn_code: '62114299' })
+    await market(page, ['women cotton kurta sets', 'women blue kurta sets'], 'PHOT', KURTAS, ['KURTA', '1968255031', 'Kurtas'])
+    const before = (await openSimilar(page, token, id)).insights!
+    const open = before.gaps.filter((g) => /from a photo/.test(g.text)).map((g) => g.name)
+    expect(open).toEqual(expect.arrayContaining(['fit', 'sleeve']))
+
+    const todo = page.getByTestId('research-next')
+    const first = todo.getByRole('link', { name: 'Check product' })
+    await expect(first).toBeVisible({ timeout: 30_000 })
+    await openMore(page)
+    await expect(page.getByTestId('research-gaps').getByRole('link', { name: /^Edit/ })).toHaveCount(before.gaps.filter((g) => g.result === 'not_told').length - open.length)
+    await look(page, 'insights-photo')
+
+    // By keyboard, from the advice to the Confirm of the first of them.
+    await first.focus()
+    await page.keyboard.press('Enter')
+    const facts = page.getByTestId('photo-facts')
+    const key = { fit: 'fit', sleeve: 'sleeve_length', pattern: 'pattern', neck: 'neckline' }[open[0]!]!
+    await expect(facts.locator(`[data-fact-key="${key}"]`).getByTestId('photo-fact-confirm')).toBeFocused()
+    await expect(page).toHaveURL(new RegExp(`/products/${id}$`))
+    // The page is settled, and what to press is still in view.
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('header-edit')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    for (const b of await facts.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, 'insights-photo-confirm-390.png') })
+    const saved = page.waitForResponse((r) => r.url().endsWith(`/api/v1/products/${id}`) && r.request().method() === 'PATCH')
+    await page.keyboard.press('Enter')
+    expect((await saved).status()).toBe(200)
+    await expect(facts.locator(`[data-fact-key="${key}"]`)).toHaveAttribute('data-fact-status', 'confirmed')
+
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`/products/${id}/similar$`))
+    await openMore(page)
+    await expect(page.locator(`[data-testid="gap"][data-name="${open[0]}"]`).filter({ hasText: 'from a photo' })).toHaveCount(0)
+    const next = page.locator(`[data-testid="gap"][data-name="${open[1]}"]`).getByRole('link', { name: /^Check / })
+    await next.click()
+    await expect(facts.getByTestId('photo-fact-confirm').and(page.locator(':focus'))).toHaveCount(1)
+    await page.setViewportSize({ width: 320, height: 700 })
+    await expectNoSidewaysScroll(page)
+    if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, 'insights-photo-confirm-320.png') })
+  })
+
+  test('sizes with different prices: no step that says Kuinn knows no price, and no button to one that changes nothing', async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const { access_token: token } = await loginAs(page, OWNER, '/products')
+    const sku = newSku('SIZES')
+    const csv = ['seller_sku,parent_sku,product_name,category,color_name,size_name,gender,fit,fabric_type,mrp,selling_price', ...[['S', '599'], ['M', '699']].map(([size, price]) => `${sku}-${size},${sku},E2E SIZES T-shirt,tshirts,Black,${size},men,Oversized,Cotton,999,${price}`)].join('\n')
+    const { job_id } = await body<{ job_id: string }>(await page.request.post('/api/v1/products/bulk', { headers: keyed(token), multipart: { file: { name: 'sizes.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) } } }), 202, 'add the sizes')
+    expect(await waitForJob(page.request, token, job_id)).toBe('succeeded')
+    const rows = (await body<{ data: { id: string; sku: string; parent_product_id: string | null; selling_price: string | null }[] }>(await page.request.get('/api/v1/products?limit=200', { headers: auth(token) }), 200, 'read the products')).data.filter((p) => p.sku.startsWith(sku))
+    const id = rows.find((p) => p.sku === `${sku}-S`)!.parent_product_id!
+    expect(rows.filter((p) => p.parent_product_id === id).map((p) => p.selling_price).sort()).toEqual(['599.00', '699.00'])
+    // The style itself has no facts: they are on its sizes.
+    await market(page, ['men t-shirts'], 'SIZE', TEES)
+    const set = await openSimilar(page, token, id)
+    expect(set.items.length).toBeGreaterThan(0)
+    const todo = page.getByTestId('research-next')
+    await expect(todo).toBeVisible({ timeout: 30_000 })
+    await openMore(page)
+    await expect(page.locator('[data-testid="advice"][data-kind="price"]')).toHaveCount(0)
+    await expect(page.getByTestId('advice')).toHaveCount(set.insights!.advice.filter((a) => a.kind !== 'price').length)
+    await expect(page.getByTestId('no-own-price')).toHaveText('This product has no single selling price, so Kuinn can’t say where yours sits.')
+    await expect(page.locator('a[href*="edit=selling_price"]')).toHaveCount(0)
+    await look(page, 'insights-sizes')
+  })
+
   test('half the data, no attributes at all, a refused brief, very long words, nothing found, and an old research', async ({ page }) => {
     test.setTimeout(300_000)
     const { access_token: token } = await loginAs(page, OWNER, '/products')
@@ -352,11 +428,10 @@ test.describe('V2 what a research says', V2, () => {
     test.setTimeout(420_000)
     const { token } = await session(page.request, OWNER)
     const live = await publishListing(page.request, 'V2I')
-    const kurtas = Array.from({ length: 5 }, (_, n) => ({ title: `Women Cotton Kurta Set with Dupatta design ${n + 1}`, brand: `Other Brand ${n + 1}`, price: `${599 + 100 * n}.00`, photos: 5 + (n % 2), attributes: { fabric_type: 'Cotton', sleeve_length_description: '3/4 Sleeve', pattern: 'Printed', fit_type: 'Regular Fit' } }))
     const { product_id: productId } = await body<{ product_id: string }>(await page.request.get(`/api/v1/listings/${live.listingId}`, { headers: auth(token) }), 200, 'read the listing')
     const now = await page.request.get(`/api/v1/products/${productId}`, { headers: auth(token) })
     await body(await page.request.patch(`/api/v1/products/${productId}`, { headers: { ...auth(token), 'If-Match': now.headers().etag! }, data: { attributes: { pattern: 'Printed' } } }), 200, 'tell the pattern')
-    await market(page, ['women cotton kurta sets', 'women blue kurta sets'], 'KURT', kurtas, ['KURTA', '1968255031', 'Kurtas'])
+    await market(page, ['women cotton kurta sets', 'women blue kurta sets'], 'KURT', KURTAS, ['KURTA', '1968255031', 'Kurtas'])
     await fakeControl(page.request, { spapi_catalog_item: { [live.asin]: { summaries: [{ ...PLACE, itemName: 'E2E Kurta Set', brand: 'Acme' }], productTypes: [{ ...PLACE, productType: 'KURTA' }] } } })
     await loginAs(page, OWNER, `/listings/${live.listingId}/competitors`)
     const i = (await research(page, token, 'listings', live.listingId)).insights!
@@ -367,8 +442,8 @@ test.describe('V2 what a research says', V2, () => {
     await expectSaid(page, i)
     await expectNoAlert(page)
     await look(page, 'insights-listing')
-    const edit = page.getByTestId('research-next').getByRole('link', { name: 'Edit product' }).first()
-    await expect(edit).toHaveAttribute('href', new RegExp(`^/products/${productId}\\?edit=`))
+    // The fit was read from its photo: the button leads to its Confirm, not to the editor.
+    await expect(page.getByTestId('research-next').getByRole('link', { name: 'Check product' })).toHaveAttribute('href', new RegExp(`^/products/${productId}\\?check=`))
     // The pattern was told after the text was written.
     await page.getByRole('link', { name: 'Edit listing' }).first().click()
     await expect(page).toHaveURL(new RegExp(`/listings/${live.listingId}/review#section-title$`))
