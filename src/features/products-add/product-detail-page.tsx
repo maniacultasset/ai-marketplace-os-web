@@ -95,7 +95,7 @@ import { useEditAt } from './edit-at'
 import { ProductThumb } from './products-page'
 import { marketplaceLink } from '@/features/listings/external-link'
 import { recategorizeState } from '@/features/products/recategorize'
-import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
+import { CHANGE_CATEGORY_ID, ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { isNotBuyable, isStoppedByProblem, needsYourInfo, needsYourInfoLabel, notBuyableNext, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
 import { WaitingSizes } from './waiting-sizes'
@@ -367,7 +367,9 @@ function LoadedDetail({
   tab: DetailTab
   /**
    * `?edit=`: `barcode` opens the editor at the barcode choice; an attribute key (Review's "Add
-   * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
+   * on the product") or a price (`mrp`, `selling_price`) opens it on that field. `category` does too, but for a
+   * product with a listing it leads to "Change" beside the category: the editor cannot change it there.
+   * Each is used once, then dropped from the address.
    */
   edit?: string
 }) {
@@ -391,13 +393,30 @@ function LoadedDetail({
   // reopens it; the field takes focus once the editor is on screen.
   const [focusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
   const opened = useRef(false)
+  const goToChange = useRef(false)
+  // Only the listings tell which of the two places changes the category.
+  const waits = focusField === 'category' && canEdit && !data.isVariant && data.listingsPending
+  const toChange = focusField === 'category' && canEdit && hasChangeCategory(data)
   useEffect(() => {
-    if (!focusField || opened.current) return
+    if (!focusField || opened.current || waits) return
     opened.current = true
     // Dropping the key must not scroll the page back to the top, away from the field.
     void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true, resetScroll: false })
-    if (canEdit && !session.editing) session.start()
-  }, [focusField, canEdit, navigate, productId, session])
+    if (toChange) goToChange.current = true
+    else if (canEdit && !session.editing) session.start()
+  }, [focusField, waits, toChange, canEdit, navigate, productId, session])
+  useEffect(() => {
+    if (!goToChange.current || tab !== 'overview') return
+    // After the page change itself has moved focus to the content (AppShell).
+    const t = window.setTimeout(() => {
+      goToChange.current = false
+      const change = document.getElementById(CHANGE_CATEGORY_ID)
+      change?.scrollIntoView({ block: 'center' })
+      // With its ring also after a click: it is what to press next.
+      change?.focus({ preventScroll: true, focusVisible: true })
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [toChange, tab])
   useEffect(() => {
     if (!focusField || !session.editing) return
     // Attributes are `e-attr-<key>`; the prices (Inbox and Review's "Add the MRP") are `e-<key>`.
@@ -1006,7 +1025,7 @@ function OverviewTab({ data, session, onEdit }: { data: DetailData; session: Pro
           categoryAction={
             // SI9: offered only by a backend that has it (its product read carries photo_read), to
             // people who edit products, once the product has listings (before that, Edit changes it).
-            onEdit && 'photo_read' in data.product && !data.isVariant && !data.listingsPending && !data.listingsFailed ? (
+            onEdit && hasChangeCategory(data) ? (
               <ChangeCategoryButton productId={data.product.id} current={data.product.category ?? ''} words={data.product.product_type} state={recategorizeState(listingsIn(data))} />
             ) : null
           }
@@ -1183,6 +1202,11 @@ function VariantsTab({ data }: { data: DetailData }) {
       )}
     </LaCard>
   )
+}
+
+/** "Change" stands beside the category: the product has a listing, and the backend can move it (`photo_read`). */
+function hasChangeCategory(data: DetailData): boolean {
+  return 'photo_read' in data.product && !data.isVariant && !data.listingsPending && !data.listingsFailed && listingsIn(data).length > 0
 }
 
 function listingsIn(data: DetailData): Listing[] {
