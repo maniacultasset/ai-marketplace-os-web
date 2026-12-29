@@ -111,6 +111,15 @@ describe('Inbox issue pane', () => {
     expect(screen.queryByTestId('open-monitoring')).toBeNull()
   })
 
+  it('a listing that is not as it was sent leads to both sides on its own page', () => {
+    show({ ...base, source: 'monitor', error_code: 'CONTENT_DRIFT', field_path: 'sent_version' })
+    const link = screen.getByTestId('open-sent')
+    expect(link.textContent).toBe('See both side by side')
+    expect(link.getAttribute('href')).toBe('/listings/$listingId/live')
+    expect(screen.queryByTestId('open-monitoring')).toBeNull()
+    expect(screen.getByTestId('issue-pane').textContent).not.toMatch(/sent.version/i)
+  })
+
   it('shows no health link for another issue, or while Listing Health is off', () => {
     const { unmount } = show(base)
     expect(screen.queryByTestId('open-health')).toBeNull()

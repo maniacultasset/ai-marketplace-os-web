@@ -303,6 +303,64 @@ describe('AlertsPage', () => {
     expect(within(detail).queryByTestId('acknowledge')).toBeNull()
   })
 
+  describe('the answers to a difference', () => {
+    const side = (text: string) => ({ state: 'known', texts: [text], cut: false, read_at: '2026-12-10T09:00:00Z' })
+    const sent = (result = 'different') => () =>
+      json(200, {
+        state: 'compared', sent_at: '2026-12-01T09:00:00Z', read_at: '2026-12-10T09:00:00Z', unsent_edits: false, listing_version_id: 'v1', resend: { state: 'none', listing_version_id: null },
+        items: [{ seller_sku: 'KURTA-01', read_at: '2026-12-10T09:00:00Z', cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result, sent: side('a'), amazon: side('b'), can_resend: true, can_keep: true, difference_id: '1'.padStart(32, '0') }] }],
+      })
+    const open = async (over: Partial<Schema<'MonitoringAlertOut'>>, role: 'owner' | 'reviewer' = 'owner', answer = sent()) => {
+      const api = setup(
+        {
+          'GET /monitoring/alerts/a1': () => json(200, alert('a1', over)),
+          'GET /monitoring/listings/l1/sent': answer,
+          'GET /listings/l1/history': () => json(200, page([])),
+          'GET /listings/l1/versions': () => json(200, page([])),
+          'POST /monitoring/listings/l1/sent/keep': () => json(200, { listing_id: 'l1', difference_ids: ['1'.padStart(32, '0')], alerts_closed: 1, note: 'Your own text is not changed.' }),
+        },
+        { search: { alert: 'a1' }, role },
+      )
+      return { ...api, detail: await screen.findByTestId('alert-detail') }
+    }
+    const buttons = (el: HTMLElement) => within(el).queryAllByRole('button').map((b) => b.textContent)
+
+    it.each([
+      ['is not as it was sent', { field_path: 'sent_version', kind: 'changed' as const }],
+      ['changed on the marketplace', { field_path: 'attributes', kind: 'changed' as const }],
+    ])('are on an alert that a listing %s', async (_name, over) => {
+      const { detail } = await open(over)
+      await within(detail).findByRole('button', { name: 'Send my version again' })
+      expect(within(detail).getByRole('button', { name: 'Keep Amazon’s version' })).toBeTruthy()
+      expect(within(detail).getByRole('link', { name: 'See both side by side' })).toBeTruthy()
+      // One leading way on the alert: look at both first.
+      expect(within(detail).getByRole('button', { name: 'Send my version again' }).getAttribute('data-variant')).not.toBe('primary')
+    })
+
+    it('one is given from here', async () => {
+      const { detail, user, calls } = await open({ field_path: 'sent_version', kind: 'changed' }, 'reviewer')
+      expect(await within(detail).findByText('An owner or operator can send your version again.')).toBeTruthy()
+      await user.click(within(detail).getByRole('button', { name: 'Keep Amazon’s version' }))
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep Amazon’s version' }))
+      expect(await within(detail).findByText('Your own text is not changed.')).toBeTruthy()
+      expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/monitoring/listings/l1/sent/keep'])
+    })
+
+    it('are not on a closed alert, on another problem, or when both sides are equal', async () => {
+      for (const [over, answer] of [
+        [{ field_path: 'sent_version', kind: 'changed', lifecycle: 'resolved', status: 'resolved' }, sent()],
+        [{ kind: 'hidden' }, sent()],
+        [{ field_path: 'attributes', kind: 'changed' }, sent('same')],
+      ] as const) {
+        const { detail } = await open(over, 'owner', answer)
+        await new Promise((r) => setTimeout(r, 30))
+        expect(buttons(detail)).not.toContain('Send my version again')
+        cleanup()
+        queryClient.clear()
+      }
+    })
+  })
+
   it('shows the first alert at once where both panes fit, without choosing it in the URL', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(min-width: 1024px)', addEventListener: () => {}, removeEventListener: () => {} }))
     const { user } = setup({ 'GET /monitoring/alerts/a1': () => json(200, alert('a1')), 'GET /monitoring/alerts/a2': () => json(200, alert('a2')) })

@@ -14,6 +14,10 @@ import { clock, mpName } from '@/features/listing-flow/format'
 export type MonitoringAlert = Schema<'MonitoringAlertOut'>
 export type MonitoringEvent = Schema<'MonitoringEventOut'>
 export type MonitoringListing = Schema<'MonitoringListingOut'>
+
+/** The one alert that a listing is still not as it was sent. Its place is the comparison on the listing's page. */
+export const aboutSent = (a: { field_path?: string | null }): boolean => a.field_path === 'sent_version'
+
 export type AlertLifecycle = MonitoringAlert['lifecycle']
 
 export const LIFECYCLE_STEPS: readonly { state: AlertLifecycle; label: string }[] = [

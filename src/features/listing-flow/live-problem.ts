@@ -10,7 +10,7 @@
  */
 import type { Schema } from '@/api/types'
 import type { Issue } from '@/features/inbox/model'
-import { ALERT_KIND, listingLine } from '@/features/monitoring/model'
+import { aboutSent, ALERT_KIND, listingLine } from '@/features/monitoring/model'
 import { listingChip, STATUS_WORD, type ChipContext, type ChipView } from '@/lib/listing-chip'
 
 /**
@@ -62,8 +62,8 @@ function placed(i: Parameters<typeof problemOf>[0]): { kind: ProblemKind; rank: 
       // Its text can now tell of a stop of the buying: the server then names that kind.
       return i.kind === 'not_for_sale' ? { kind: 'no-sale', rank: 1 } : { kind: 'hidden', rank: 2 }
     case 'CONTENT_DRIFT':
-      // Another product number, then a lost detail, then changed text.
-      return { kind: 'other', rank: i.field_path === 'asin' ? 3 : i.field_path === 'attributes' || i.field_path === 'content.title' ? 6 : 4 }
+      // Another product number, then a lost detail, then changed text and a listing that is not as it was sent.
+      return { kind: 'other', rank: i.field_path === 'asin' ? 3 : i.field_path === 'attributes' || aboutSent(i) || i.field_path === 'content.title' ? 6 : 4 }
     case 'VALUE_NOT_ALLOWED':
       return { kind: 'other', rank: 5 }
     default:

@@ -42,6 +42,8 @@ import type { FixContext } from '@/features/listing-flow/lanes'
 import { ScreenHead } from '@/features/listing-flow/ui'
 import { AlertChanges } from '@/features/monitoring/alert-changes'
 import { useMonitoringAlert, useMonitoringEnabled } from '@/features/monitoring/api'
+import { aboutSent } from '@/features/monitoring/model'
+import { SENT_HASH } from '@/features/monitoring/sent-place'
 import { useProduct } from '@/features/products/api'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { useCan } from '@/lib/permissions'
@@ -99,6 +101,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   const can = useCan()
   const chipCtx = useChipContext()
   const ownApproval = useOwnerMayApproveOwn()
+  const monitoring = useMonitoringEnabled()
 
   if (issues.isPending) return <DetailSkeleton />
   if (issues.isError)
@@ -125,6 +128,8 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
   const marketplace = MARKETPLACE_LABEL[issue.marketplace]
   // Reported live, but with an open problem: never a plain "Live", by the rule of the Live page.
   const chip = l ? chipWithProblem(l, liveView({ listing: l, issues: issues.data, issuesFailed: false, answer: null, answerOld: false }).problem, chipCtx) : null
+  // A listing that is not as it was sent has both sides on its own page, so that leads.
+  const bothSides = monitoring && aboutSent(issue)
   // An open "Buyers can't buy this" is settled on the marketplace, so that page leads.
   const livePage = issue.status === 'open' && issue.error_code === 'LISTING_NOT_BUYABLE' ? l?.live_url : null
   // The head paints once: title, SKU line and chip together. Until the listing (and then its
@@ -187,6 +192,13 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
                 </Link>
               </Button>
             ) : null}
+            {bothSides ? (
+              <Button asChild className="max-sm:min-h-11!">
+                <Link to="/listings/$listingId/live" params={{ listingId }} hash={SENT_HASH}>
+                  See both side by side
+                </Link>
+              </Button>
+            ) : null}
             {livePage ? (
               <Button asChild data-testid="issue-open-marketplace">
                 <a href={livePage} target="_blank" rel="noreferrer noopener">
@@ -199,7 +211,7 @@ function IssueForListing({ issueId, listingId }: { issueId: string; listingId: s
             ) : l ? (
               <Button
                 asChild
-                variant={(issue.status === 'open' && isCategoryIssue(issue)) || fixed || livePage ? 'secondary' : 'primary'}
+                variant={(issue.status === 'open' && isCategoryIssue(issue)) || fixed || livePage || bothSides ? 'secondary' : 'primary'}
                 data-testid="issue-open-product"
               >
                 <Link to="/products/$productId" params={{ productId: l.product_id }}>

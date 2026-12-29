@@ -474,6 +474,7 @@ const HISTORY_LABEL: Record<string, string> = {
   'listing.rejected': 'Rejected',
   'listing.regenerate_requested': 'Asked Kuinn to write it again',
   'listing.publish_requested': 'Asked to send',
+  'listing.resend_requested': 'Asked to send your version again',
   'listing.revalidated': 'Re-ran the checks',
   'listing.auto_fixed': 'Fixed automatically',
   'listing.fact_answered': 'Added your answer to the listing',
@@ -528,7 +529,8 @@ export function historyReason(e: {
     return parts.length ? parts.join('. ') : null
   }
   const r = e.reason?.trim()
-  if (!r) return null
+  // A request to send again names its fields as paths (`content.title of SKU`), for the server.
+  if (!r || e.action === 'listing.resend_requested') return null
   if (/^[a-z0-9_.-]+$/.test(r)) return null
   if (/^\[.*\]$/.test(r) || /\b[0-9a-f]{12,}\b/i.test(r) || /\b(?:attributes|facts|content|images|variants)[.[][a-z0-9_]/i.test(r)) return null
   return r

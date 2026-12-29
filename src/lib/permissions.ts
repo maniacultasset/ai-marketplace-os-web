@@ -202,6 +202,9 @@ export const OP_ACTION = {
   'GET /monitoring/alerts/{alert_id}': 'tenant:read',
   'POST /monitoring/alerts/{alert_id}/acknowledge': 'tenant:read',
   'GET /monitoring/listings': 'tenant:read',
+  'GET /monitoring/listings/{listing_id}/sent': 'tenant:read',
+  'POST /monitoring/listings/{listing_id}/sent/resend': 'listing:edit',
+  'POST /monitoring/listings/{listing_id}/sent/keep': 'listing:approve',
   'GET /monitoring/listings/{listing_id}/timeline': 'tenant:read',
   // V2 Week 3: category requests (capabilities.category_requests_enabled) and the brand's AI spend.
   'POST /catalog/category-requests': 'product:import',

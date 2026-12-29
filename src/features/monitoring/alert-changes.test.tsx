@@ -19,7 +19,7 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children: ReactNode; to?: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, hash }: { children: ReactNode; to?: string; hash?: string }) => <a href={`${to}${hash ? `#${hash}` : ''}`}>{children}</a>,
   useNavigate: () => vi.fn(),
 }))
 
@@ -282,6 +282,47 @@ describe.each(PLACES)('the client’s list of changes, on the %s page', (place) 
       ['Product number (ASIN)', 'B0C9X12345', 'B0D1Y67890'],
     ])
     await noOtherName(place)
+  })
+})
+
+describe.each(PLACES)('an alert about what was sent, on the %s page', (place) => {
+  const about = { field_path: 'sent_version', message: 'Amazon still shows this listing differently from what you sent. Open the listing to see both side by side.' }
+
+  it('names the two sides as sent and on the marketplace, never as before and now', async () => {
+    const changes = [change('content.title', 'Title', 'text', ['Cotton kurta'], ['Kurta']), change('attributes.fabric_type', 'Fabric', 'text', ['Cotton'], [])]
+    open(place, alert({ ...about, changes }), about)
+    expect(await screen.findByRole('heading', { name: 'What is different' })).toBeTruthy()
+    expect(screen.queryByText('What changed')).toBeNull()
+    const title = await field('Title')
+    expect(title.names).toEqual([expect.stringMatching(/^You sent · Sent 21 Dec( 2026)?, 12:10$/), expect.stringMatching(/^On Amazon · Read 23 Dec( 2026)?, 12:12$/)])
+    expect([title.before.textContent, title.after.textContent]).toEqual(['Cotton kurta', 'Kurta'])
+    expect((await field('Fabric')).after.textContent).toBe('Not there')
+  })
+
+  it('a photo that is not there was still sent', async () => {
+    const c = change('images[0]', 'Main image', 'image', [], [])
+    open(place, alert({ ...about, changes: [{ ...c, before: { state: 'not_known', texts: [], cut: false, read_at: T1 } }] }), about)
+    const image = await field('Main image')
+    expect([image.before.textContent, image.after.textContent]).toEqual(['A photo', 'Not there'])
+  })
+
+  it('leads to both sides on the listing’s page', async () => {
+    open(place, alert({ ...about, changes: null }), about)
+    const link = await within(await card(place)).findByRole('link', { name: 'See both side by side' })
+    expect(link.getAttribute('href')).toBe('/listings/$listingId/live#sent')
+    expect(within(await card(place)).queryByRole('link', { name: 'Open listing health' })).toBeNull()
+  })
+
+  it('any other change does not', async () => {
+    open(place, alert({ changes: null }))
+    await within(await card(place)).findByRole('link', { name: place === 'monitoring' ? 'Open listing health' : 'Open product' })
+    expect(screen.queryByRole('link', { name: 'See both side by side' })).toBeNull()
+  })
+
+  it('shows no made-up field name when the values are gone', async () => {
+    open(place, alert({ ...about, changes: null }), about)
+    expect((await card(place)).textContent).not.toMatch(/Sent version|sent_version/)
+    expect(within(await card(place)).queryByText('Field')).toBeNull()
   })
 })
 

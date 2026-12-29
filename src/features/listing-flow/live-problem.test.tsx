@@ -13,7 +13,7 @@ import type { Schema } from '@/api/types'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query-client'
 import { keysFor } from '@/lib/query-keys'
-import { envelope, installFetch, json, jwt } from '@/test/fake-api'
+import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 
 const success = vi.hoisted(() => {
   vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
@@ -66,12 +66,14 @@ interface Setup {
   monitoring?: boolean
   /** Kuinn's own status. */
   status?: 'published' | 'blocked'
+  /** GET /monitoring/listings/{id}/sent; without it the backend does not know the route. */
+  sent?: () => Response
 }
-function setup({ issues = [], failed = false, answer, state = 'live', confirmed = true, monitoring = true, status = 'published' }: Setup = {}) {
+function setup({ issues = [], failed = false, answer, state = 'live', confirmed = true, monitoring = true, status = 'published', sent }: Setup = {}) {
   const market = { state, issues, failed, slow: 0, statusFails: false }
   const onAmazon = () => market.state !== 'processing'
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
-  const { calls } = installFetch({
+  const routes: Record<string, Handler> = {
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
     'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { monitoring_enabled: monitoring } }, { ETag: 'W/"1"' }),
     'GET /listings/l1': () =>
@@ -95,15 +97,21 @@ function setup({ issues = [], failed = false, answer, state = 'live', confirmed 
       return market.failed ? envelope(400, 'BAD_REQUEST') : json(200, page(market.issues.filter((i) => c.query.includes(`status=${i.status}`))))
     },
     'GET /products/p1': () => json(200, { id: 'p1', sku: 'K1', title: 'Kurta set' }, { ETag: 'W/"1"' }),
-  })
-  render(
+    ...(sent ? { 'GET /monitoring/listings/l1/sent': sent } : {}),
+  }
+  // Another listing in the same state.
+  for (const [key, answers] of Object.entries(routes))
+    if (key.includes('/l1')) routes[key.replace('/l1', '/l2')] = async (c) => new Response((await (await answers(c)).text()).replaceAll('"l1"', '"l2"'), { headers: { 'content-type': 'application/json', ETag: 'W/"1"' } })
+  const { calls } = installFetch(routes)
+  const at = (listingId: string) => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <LiveScreen listingId="l1" />
+        <LiveScreen listingId={listingId} />
       </TooltipProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { market, calls }
+  const { rerender } = render(at('l1'))
+  return { market, calls, open: (listingId: string) => rerender(at(listingId)) }
 }
 
 const hero = () => screen.getByTestId('live-hero')
@@ -452,5 +460,102 @@ describe('Live page: the server says why it is not on sale', () => {
     setup({ issues: [noSale({ kind: 'gone', message: GONE })], monitoring: false })
     await at('gone')
     expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/n1?listing=l1')
+  })
+})
+
+describe('what was sent beside what the marketplace has', () => {
+  const NOT_AS_SENT = 'Amazon still shows this listing differently from what you sent. Open the listing to see both side by side.'
+  const notAsSent = (over: Row = {}) => changed({ id: 's1', field_path: 'sent_version', message: NOT_AS_SENT, ...over })
+  const side = (text: string) => ({ state: 'known', texts: [text], cut: false, read_at: AT })
+  const sent = () =>
+    json(200, {
+      state: 'compared', sent_at: AT, read_at: AT, alert_after: AT, unsent_edits: false,
+      items: [{ seller_sku: 'K1', read_at: AT, cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result: 'different', sent: side('Cotton kurta'), amazon: side('Kurta') }] }],
+    })
+
+  it('shows on the page of a live listing', async () => {
+    setup({ sent })
+    expect((await screen.findByTestId('sent-line')).textContent).toBe('1 field is different on Amazon.')
+    expect(state()).toBe('live')
+  })
+
+  describe('the marketplace did not show it at the last look: the read is from before', () => {
+    const K1 = { seller_sku: 'K1', read_at: AT, cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result: 'same', sent: side('Cotton kurta'), amazon: side('Cotton kurta') }] }
+    const compared = (items: unknown[]) => () => json(200, { state: 'compared', sent_at: AT, read_at: AT, alert_after: AT, unsent_edits: false, items })
+    const allSame = compared([K1])
+    const NOT_FOUND = 'Kuinn did not find this listing, or one item of it, on Amazon. Both sides show here once Kuinn finds and reads it again.'
+    const goneAlert = (message = GONE) => noSale({ kind: 'gone', message })
+
+    it.each([
+      ['its alert', { issues: [goneAlert()], sent: allSame }],
+      ['its alert, with a difference in the old read', { issues: [goneAlert()], sent }],
+      ['the status answer', { answer: { answer: 'needs_you', kind: 'gone', reason: GONE, last_read_at: AT }, sent: allSame }],
+      ['one size', { issues: [goneAlert(GONE_ONE)], state: 'partially_live', sent: compared([K1, { ...K1, seller_sku: 'K1-M' }]) }],
+      ['one size, and another differs', { issues: [goneAlert(GONE_ONE)], sent: compared([{ ...K1, seller_sku: 'K1-M' }, { ...K1, fields: [{ ...K1.fields[0], result: 'different' }] }]) }],
+      ['reported removed, no alert', { state: 'removed', sent: allSame }],
+      ['reported removed, an old read', { state: 'removed', answer: { answer: 'not_read_since', last_read_at: AT }, sent: allSame }],
+      ['reported removed, only the alert of the difference', { state: 'removed', issues: [notAsSent()], sent }],
+    ] as [string, Setup][])('%s: no "same" or "different", no green mark, no time of a last read', async (_name, over) => {
+      setup(over)
+      expect((await screen.findByTestId('sent-line')).textContent).toBe(NOT_FOUND)
+      const card = screen.getByTestId('sent-card')
+      expect(card.textContent).not.toMatch(/the same|different|No difference|Last read/)
+      expect(card.querySelector('.text-success')).toBeNull()
+      expect(screen.queryByTestId('sent-row')).toBeNull()
+    })
+
+    it.each([
+      ['found again', { state: 'removed', status: 'blocked', answer: good }],
+      ['found again, but hidden', { state: 'removed', status: 'blocked', issues: [hidden()] }],
+      ['found again, but not on sale', { state: 'removed', status: 'blocked', issues: [noSale({ kind: 'not_for_sale' })] }],
+      ['there, but not on sale, and not read for a while', { state: 'inactive', status: 'blocked', answer: { answer: 'not_read_since', last_read_at: AT } }],
+    ] as [string, Setup][])('%s: the comparison stays', async (_name, over) => {
+      setup({ ...over, sent: allSame })
+      expect((await screen.findByTestId('sent-line')).textContent).toBe('Everything Kuinn can compare is the same on Amazon.')
+    })
+  })
+
+  it('today’s backend, which does not know the route, leaves the page as it was', async () => {
+    const { calls } = setup()
+    await waitFor(() => expect(calls.some((c) => c.path === '/monitoring/listings/l1/sent')).toBe(true))
+    await waitFor(() => expect(screen.queryByTestId('sent-card')).toBeNull())
+    expect(state()).toBe('live')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('another listing starts with a card of its own', async () => {
+    const same = () => json(200, { state: 'compared', sent_at: AT, read_at: AT, alert_after: AT, unsent_edits: false, items: [{ seller_sku: 'K1', read_at: AT, cut: false, fields: [{ field: 'content.title', label: 'Title', kind: 'text', result: 'same', sent: side('Cotton kurta'), amazon: side('Cotton kurta') }] }] })
+    const { open } = setup({ sent: same })
+    const fold = () => screen.findByRole('button', { name: '1 field is the same' })
+    open('l2')
+    await fold()
+    open('l1')
+    await userEvent.setup().click(await fold())
+    expect((await fold()).getAttribute('aria-expanded')).toBe('true')
+    // Its answers are held already, so nothing on the page loads in between.
+    open('l2')
+    expect((await fold()).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('its alert leads down to it on this page, and not away', async () => {
+    const { calls } = setup({ issues: [notAsSent()], sent })
+    const go = await screen.findByRole('button', { name: 'See both side by side' })
+    expect(screen.queryByTestId('live-see-issue')).toBeNull()
+    await screen.findByTestId('sent-line')
+    await userEvent.setup().click(go)
+    expect(document.activeElement).toBe(screen.getByTestId('sent-card'))
+    expect(calls.every((c) => c.method === 'GET')).toBe(true)
+  })
+
+  it('its alert keeps the way to Monitoring while there is no comparison to go to', async () => {
+    setup({ issues: [notAsSent()] })
+    expect((await screen.findByTestId('live-see-issue')).textContent).toBe('See the problem')
+    await waitFor(() => expect(screen.queryByTestId('sent-card')).toBeNull())
+    expect(screen.getByTestId('live-see-issue')).toBeTruthy()
+  })
+
+  it('a lost detail comes before it', async () => {
+    setup({ issues: [notAsSent(), changed({ field_path: 'images', message: 'This listing no longer has a main photo on Amazon.' })], sent })
+    await waitFor(() => expect(hero().textContent).toContain('no longer has a main photo'))
   })
 })
