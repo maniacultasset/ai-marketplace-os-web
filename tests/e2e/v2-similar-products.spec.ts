@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { SHOTS_DIR } from './env'
 import { amazonConnected, apiLogin, expect, goOn, loginAs, pressWhenSettled, test, USERS } from './fixtures'
 import { body, connectAmazon, disconnectAmazon, fakeControl, LIVE_SKU_PREFIX, noLiveListingReason, READY_FACTS } from './v2-live'
-import { auth, expectNoAlert, expectNoSidewaysScroll, onPhoneAs, PHONE, RUN, session, V2, waitForJob, watchApi, type PageBody } from './v2-support'
+import { auth, expectNoAlert, expectNoSidewaysScroll, makeListing, onPhoneAs, PHONE, RUN, session, V2, waitForJob, watchApi, type PageBody } from './v2-support'
 
 /**
  * V2 research: similar products of a product that has no listing (/products/{id}/similar), from the add form to
@@ -211,6 +211,7 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     await page.getByTestId('read-again').click()
     expect((await again).status()).toBe(429)
     await expect(page.getByTestId('similar-refused')).toContainText('Try again in about 6 hours.')
+    await expect(page.getByTestId('similar-said')).toHaveText('')
     await expect(rows).toHaveCount(8)
     await expectNoAlert(page)
 
@@ -291,6 +292,28 @@ test.describe('V2 similar products of a product with no listing', V2, () => {
     await page.getByRole('link', { name: 'Choose a category' }).click()
     await expect(page.getByTestId('e-category')).toBeEnabled()
     await expect(page.getByTestId('e-category')).toBeInViewport()
+
+    // The seller's own words for a category, with a draft that was not sent: the editor cannot change it, "Change" can.
+    const { items } = await body<{ items: { category: string; enabled: boolean }[] }>(await page.request.get('/api/v1/catalog/categories', { headers: auth(token) }), 200, 'read the categories')
+    if (items.some((c) => c.category === 'other_clothing' && c.enabled)) {
+      const own = await makeListing(page.request, token, 'OWNCAT', { category: 'other_clothing', product_type: 'tank_tops' })
+      const { width, height } = page.viewportSize()!
+      await page.setViewportSize({ width: 320, height: 720 })
+      await page.goto(`/products/${own.productId}`)
+      await page.getByRole('link', { name: 'See similar products' }).click()
+      await expect(page.getByTestId('similar-empty')).toContainText('Choose a more exact category')
+      await page.getByRole('link', { name: 'Choose a category' }).click()
+      const change = page.getByTestId('change-category')
+      await expect(change).toBeFocused()
+      await expect(change).toBeInViewport()
+      await expect(page.getByTestId('e-category')).toHaveCount(0)
+      await expect(page).toHaveURL(new RegExp(`/products/${own.productId}$`))
+      if (SHOTS_DIR) await page.screenshot({ path: path.join(SHOTS_DIR, 'similar-change-category-320.png'), animations: 'disabled' })
+      await change.click()
+      await expect(page.getByTestId('change-category-dialog')).toBeVisible()
+      await page.getByRole('button', { name: 'Cancel' }).click()
+      await page.setViewportSize({ width, height })
+    }
 
     const id = await makeProduct(page, token, 'NONE')
     await page.goto(`/products/${id}/similar`)
