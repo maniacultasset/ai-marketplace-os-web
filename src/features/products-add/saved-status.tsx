@@ -3,12 +3,14 @@ import type { MouseEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Banner } from '@/components/la'
 import { Button } from '@/components/ui/button'
+import { SimilarProductsLine } from '@/features/competitors/similar-products-link'
 import { cn } from '@/lib/utils'
 import type { SavedProduct } from './guided-draft'
 
 export function SavedStatus({
   product,
   short = false,
+  similar = false,
   left,
   checking,
   said,
@@ -19,6 +21,8 @@ export function SavedStatus({
   product: Pick<SavedProduct, 'id' | 'sku' | 'title'>
   /** The page's title says that it is saved: here only its name. */
   short?: boolean
+  /** The end of the form: once nothing is left to do, similar products can be looked at. Optional, and nothing waits for it. */
+  similar?: boolean
   left: readonly string[]
   /** What is left is being read again after a reload. */
   checking: boolean
@@ -41,6 +45,7 @@ export function SavedStatus({
           Open the product to change them
         </Link>
       </p>
+      {similar && !checking && !left.length ? <SimilarProductsLine productId={product.id} /> : null}
       {onPhotos ? (
         <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11!" onClick={onPhotos}>
           Go to photos

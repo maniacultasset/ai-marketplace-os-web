@@ -64,6 +64,7 @@ export const IDEMPOTENT_OPS = [
   'POST /catalog/category-requests',
   // V2 Week 4: competitor refresh (capabilities.competitors_enabled).
   'POST /competitors/listings/{listing_id}/refresh',
+  'POST /competitors/products/{product_id}/refresh',
 ] as const
 
 export type IdempotentOp = (typeof IDEMPOTENT_OPS)[number]

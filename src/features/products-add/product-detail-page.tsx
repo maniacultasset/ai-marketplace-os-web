@@ -46,6 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProductImagesCard } from '@/features/analytics-images/images/images-card'
+import { SimilarProductsButton } from '@/features/competitors/similar-products-link'
 import { useFixCounts } from '@/features/home-inbox/api'
 import { AutoFixedChip } from '@/features/listing-flow/auto-fix'
 import { DRAFT_HINT, draftLabel, openListingLabel } from '@/features/listing-flow/format'
@@ -94,7 +95,7 @@ import { useEditAt } from './edit-at'
 import { ProductThumb } from './products-page'
 import { marketplaceLink } from '@/features/listings/external-link'
 import { recategorizeState } from '@/features/products/recategorize'
-import { ChangeCategoryButton } from '@/features/products/recategorize-dialog'
+import { CHANGE_CATEGORY_ID, ChangeCategoryButton } from '@/features/products/recategorize-dialog'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { isNotBuyable, isStoppedByProblem, needsYourInfo, needsYourInfoLabel, notBuyableNext, onlyWaitsForFormat, waitsForFormat, withoutFormatGap } from '@/lib/listing-chip'
 import { WaitingSizes } from './waiting-sizes'
@@ -284,7 +285,7 @@ interface DetailData {
 
 const NO_LISTINGS: Listing[] = []
 
-export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productId: string; tab: DetailTab; edit?: string; askPhoto?: boolean }) {
+export function ProductDetailPage({ productId, tab, edit, check, askPhoto }: { productId: string; tab: DetailTab; edit?: string; check?: string; askPhoto?: boolean }) {
   const q = useProduct(productId)
   const all = useAllProducts()
   // An archived style's variants (and a variant's style) are archived with it and leave the
@@ -350,7 +351,7 @@ export function ProductDetailPage({ productId, tab, edit, askPhoto }: { productI
     )
   }
 
-  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} askPhoto={askPhoto} />
+  return <LoadedDetail key={data.product.id} data={data} tab={tab} edit={edit} check={check} askPhoto={askPhoto} />
 }
 
 /**
@@ -361,15 +362,20 @@ function LoadedDetail({
   data,
   tab,
   edit,
+  check,
   askPhoto,
 }: {
   data: DetailData
   tab: DetailTab
+  /** `?check=`: focus goes to this detail in "From photos", once, and the editor stays closed. */
+  check?: string
   /** `?ask=photo`: focus goes to the question about a photo, once it shows. */
   askPhoto?: boolean
   /**
    * `?edit=`: `barcode` opens the editor at the barcode choice; an attribute key (Review's "Add
-   * on the product") or a price (`mrp`, `selling_price`) opens it on that field. Either is used once, then dropped from the address.
+   * on the product") or a price (`mrp`, `selling_price`) opens it on that field. `category` does too, but for a
+   * product with a listing it leads to "Change" beside the category: the editor cannot change it there.
+   * Each is used once, then dropped from the address.
    */
   edit?: string
 }) {
@@ -393,13 +399,34 @@ function LoadedDetail({
   // reopens it; the field takes focus once the editor is on screen.
   const [focusField, setFocusField] = useState(edit && !isEditTarget(edit) ? edit : undefined)
   const opened = useRef(false)
+  const goToChange = useRef(false)
+  // Only the listings tell which of the two places changes the category.
+  const waits = focusField === 'category' && canEdit && !data.isVariant && data.listingsPending
+  const toChange = focusField === 'category' && canEdit && hasChangeCategory(data)
   useEffect(() => {
-    if (!focusField || opened.current) return
+    if (!focusField || opened.current || waits) return
     opened.current = true
     // Dropping the key must not scroll the page back to the top, away from the field.
     void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true, resetScroll: false })
-    if (canEdit && !session.editing) session.start()
-  }, [focusField, canEdit, navigate, productId, session])
+    if (toChange) goToChange.current = true
+    else if (canEdit && !session.editing) session.start()
+  }, [focusField, waits, toChange, canEdit, navigate, productId, session])
+  useEffect(() => {
+    if (!goToChange.current || tab !== 'overview') return
+    // After the page change itself has moved focus to the content (AppShell).
+    const t = window.setTimeout(() => {
+      goToChange.current = false
+      const change = document.getElementById(CHANGE_CATEGORY_ID)
+      change?.scrollIntoView({ block: 'center' })
+      // With its ring also after a click: it is what to press next.
+      change?.focus({ preventScroll: true, focusVisible: true })
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [toChange, tab])
+  const [checkFact, setCheckFact] = useState(edit ? undefined : check)
+  useEffect(() => {
+    if (check) void navigate({ to: '/products/$productId', params: { productId }, search: {}, replace: true, resetScroll: false })
+  }, [check, navigate, productId])
   /** From the question about a photo: the editor opens on the field that says what the photo does not show. */
   const editField = (field: 'color' | 'title') => {
     opened.current = true
@@ -489,6 +516,8 @@ function LoadedDetail({
               Edit
             </Button>
           ) : null}
+          {/* Once it is on Amazon its listing has a page for this, with its own item in it. */}
+          {data.isVariant || p.archived_at || data.listingsPending || data.listingsFailed || data.listings.amazon?.external_id ? null : <SimilarProductsButton productId={productId} />}
           {review ? (
             <Button asChild data-testid="header-review">
               <Link to="/listings/$listingId/review" params={{ listingId: review.id }}>
@@ -523,7 +552,7 @@ function LoadedDetail({
           ))}
         </TabsList>
         <TabsContent value="overview">
-          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} focusField={focusField} onFocused={() => setFocusField(undefined)} />
+          <OverviewTab data={data} session={session} onEdit={canEdit ? session.start : undefined} focusField={focusField} onFocused={() => setFocusField(undefined)} checkFact={checkFact} onChecked={() => setCheckFact(undefined)} />
         </TabsContent>
         <TabsContent value="variants">
           <VariantsTab data={data} />
@@ -978,6 +1007,8 @@ function OverviewTab({
   onEdit,
   focusField,
   onFocused,
+  checkFact,
+  onChecked,
 }: {
   data: DetailData
   session: ProductEditSession
@@ -985,6 +1016,9 @@ function OverviewTab({
   /** The editor's field that takes the focus, once: `onFocused` drops it. */
   focusField?: string
   onFocused: () => void
+  /** The detail in "From photos" that takes the focus, once: `onChecked` drops it. */
+  checkFact?: string
+  onChecked: () => void
 }) {
   // Here and not on the page: after a change of tab the fields are on screen only once this is.
   useEffect(() => {
@@ -1025,10 +1059,13 @@ function OverviewTab({
           sellOn={sellOn}
           onEdit={onEdit}
           editInHeader
+          // The cards above it have their height by then, so the line stays in view.
+          checkFact={data.listingsPending || data.variantsPending ? undefined : checkFact}
+          onChecked={onChecked}
           categoryAction={
             // SI9: offered only by a backend that has it (its product read carries photo_read), to
             // people who edit products, once the product has listings (before that, Edit changes it).
-            onEdit && 'photo_read' in data.product && !data.isVariant && !data.listingsPending && !data.listingsFailed ? (
+            onEdit && hasChangeCategory(data) ? (
               <ChangeCategoryButton productId={data.product.id} current={data.product.category ?? ''} words={data.product.product_type} state={recategorizeState(listingsIn(data))} />
             ) : null
           }
@@ -1205,6 +1242,11 @@ function VariantsTab({ data }: { data: DetailData }) {
       )}
     </LaCard>
   )
+}
+
+/** "Change" stands beside the category: the product has a listing, and the backend can move it (`photo_read`). */
+function hasChangeCategory(data: DetailData): boolean {
+  return 'photo_read' in data.product && !data.isVariant && !data.listingsPending && !data.listingsFailed && listingsIn(data).length > 0
 }
 
 function listingsIn(data: DetailData): Listing[] {

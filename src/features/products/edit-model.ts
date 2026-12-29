@@ -70,10 +70,11 @@ export type ProductPatchBody = Schema<'ProductPatch'>
 /**
  * Text attributes the editor shows, in order. Style shows for apparel (Amazon needs it). The last
  * five belong to one category each (`CATEGORY_ATTRS`): the recommended attributes of Kurta sets and lamps (client feedback item 10),
- * so Review's "Add on the product" always lands on a field.
+ * so Review's "Add on the product" always lands on a field. The fabric weight (GSM) is here for the same reason: similar products ask for it.
  */
 export const EDIT_ATTRS = [
   'fabric_type',
+  'gsm',
   'color',
   'style',
   'fit',
@@ -98,6 +99,7 @@ const STYLE_ONLY_ATTRS: readonly EditAttr[] = ['color', 'style']
 /** Shown only for products of this category (or these categories). */
 const CATEGORY_ATTRS: Partial<Record<EditAttr, string | readonly string[]>> = {
   style: STYLE_CATEGORIES,
+  gsm: [...STYLE_CATEGORIES, OTHER_CLOTHING],
   kurta_type: 'ethnic_wear_kurta_sets',
   lamp_type: 'home_decor_lamps',
   lamp_material: 'home_decor_lamps',

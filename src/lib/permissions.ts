@@ -214,6 +214,9 @@ export const OP_ACTION = {
   // V2 Week 4: competitors (capabilities.competitors_enabled) and profit (capabilities.profit_enabled).
   'GET /competitors/listings/{listing_id}': 'tenant:read',
   'POST /competitors/listings/{listing_id}/refresh': 'product:import',
+  // V2 research (T15): the same for a product, with no listing needed.
+  'GET /competitors/products/{product_id}': 'tenant:read',
+  'POST /competitors/products/{product_id}/refresh': 'product:import',
   'POST /profit/calculate': 'tenant:read',
   'GET /profit/fee-tables': 'tenant:read',
   'PATCH /profit/fee-tables/{fee_table_id}': 'settings:manage',

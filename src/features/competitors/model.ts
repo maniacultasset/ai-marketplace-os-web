@@ -138,3 +138,15 @@ export function refreshJobView(
       return { title: 'The refresh did not finish. The last results stay below.', tone: 'attention', working: false }
   }
 }
+
+/** No working Amazon account, so Kuinn can read nothing: who can connect it, with the way there. */
+export function connectWords(state: 'none' | 'reconnect', canConnect: boolean, shown: boolean) {
+  const goal = shown ? 'refresh these products' : 'see similar products'
+  if (state === 'none')
+    return canConnect
+      ? { title: `Connect Amazon to ${goal}`, line: 'No Amazon account is connected, so Kuinn can’t read them.', button: 'Connect Amazon' }
+      : { title: 'No Amazon account is connected', line: 'Kuinn can’t read similar products until one is. An owner or admin can connect it.', button: null }
+  return canConnect
+    ? { title: `Connect Amazon again to ${goal}`, line: 'Amazon no longer accepts the connection, so Kuinn can’t read them.', button: 'Reconnect Amazon' }
+    : { title: 'Amazon has to be connected again', line: 'Kuinn can’t read similar products until it is. An owner or admin can reconnect it.', button: null }
+}

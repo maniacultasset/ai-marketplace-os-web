@@ -50,10 +50,11 @@ const STALE_MS = 20_000
 const EMPTY_LISTINGS: Listing[] = []
 const EMPTY_PRODUCTS: Product[] = []
 
-export function useAllProducts() {
+export function useAllProducts({ enabled = true }: { enabled?: boolean } = {}) {
   const keys = useKeys()
   return useQuery({
     queryKey: [...keys.products.list(), 'all'] as const,
+    enabled,
     staleTime: STALE_MS,
     // The thumbnails are signed for about 10 minutes: read again just before the first expires.
     refetchInterval: (q) => viewRefreshDelay(q.state.data?.rows ?? []),
@@ -87,10 +88,11 @@ export function useArchivedProducts(enabled = true) {
   })
 }
 
-export function useAllListings(opts: { productId?: string } = {}) {
+export function useAllListings(opts: { productId?: string; enabled?: boolean } = {}) {
   const keys = useKeys()
   return useQuery({
     queryKey: [...keys.listings.list({ productId: opts.productId }), 'all'] as const,
+    enabled: opts.enabled ?? true,
     staleTime: STALE_MS,
     // While any listing is drafting or publishing, re-read so cells flip from Working on their own.
     // keepPreviousOfBrand: a poll never drops the cells back to skeletons. Not for one product's

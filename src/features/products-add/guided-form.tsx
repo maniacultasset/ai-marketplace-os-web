@@ -1154,6 +1154,7 @@ function GuidedFields({
               {saved && bar.saved ? (
                 <SavedStatus
                   product={saved.product}
+                  similar={step === 'check' && !isPending}
                   // The title above says "is saved" or "is writing" already.
                   short={result !== null && !writing}
                   left={isPending ? [] : left}

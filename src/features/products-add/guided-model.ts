@@ -167,6 +167,8 @@ const LAMPS: readonly string[] = ['home_decor_lamps']
  * categories; the rest are typed there as extra rows.
  */
 export const CATEGORY_ATTR_FIELDS: readonly AttrField[] = [
+  // Critical in the dictionary (Kuinn never guesses it), but nothing needs it: an empty one does not ask for input.
+  { key: 'gsm', label: 'GSM', hint: 'The weight of the fabric, like 180.', critical: false, section: 'fabric' },
   { key: 'kurta_type', label: 'Kurta style', hint: 'Straight, A-line, anarkali…', critical: false, section: 'fabric' },
   { key: 'lamp_type', label: 'Lamp type', hint: 'Table, floor, bedside…', critical: false, section: 'fabric', categories: LAMPS },
   { key: 'lamp_material', label: 'Lamp material', hint: 'What the body is made of, like brass or wood.', critical: false, section: 'fabric', categories: LAMPS },

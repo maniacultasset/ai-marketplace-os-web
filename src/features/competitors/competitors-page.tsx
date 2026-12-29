@@ -10,7 +10,7 @@
  */
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { describeError, isApiError, isNotFound, isNotImplemented } from '@/api/errors'
+import { isApiError, isNotFound, isNotImplemented } from '@/api/errors'
 import { useIntentKey } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { Page, PageHeader } from '@/components/app/page-header'
@@ -19,9 +19,7 @@ import { EmptyState } from '@/components/states/empty-state'
 import { ErrorState } from '@/components/states/error-state'
 import { NotAvailableYet } from '@/components/states/not-available-yet'
 import { NotFound } from '@/components/states/not-found'
-import { ReferenceId } from '@/components/states/reference-id'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useBrandProfile } from '@/features/brand/api'
 import { clock, mpName } from '@/features/listing-flow/format'
@@ -30,149 +28,11 @@ import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
 import { useAmazonWatch } from '@/features/monitoring/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
-import {
-  amountText,
-  cannotMeasureLabel,
-  competitorsView,
-  gapReasons,
-  positionLabel,
-  pricingNote,
-  refreshJobView,
-  refreshRefusal,
-  type ComparableItem,
-  type ComparableSet,
-} from './model'
-
-function Gaps({ reasons, testId }: { reasons: string[]; testId?: string }) {
-  if (!reasons.length) return null
-  return (
-    <ul className="mt-2 flex flex-col gap-0.5 text-caption text-ink-2" data-testid={testId}>
-      {reasons.map((r) => (
-        <li key={r} data-reason={r}>
-          {cannotMeasureLabel(r)}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function ItemRow({ item }: { item: ComparableItem }) {
-  const price = amountText(item.price)
-  return (
-    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0" data-testid="comparable" data-asin={item.asin}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="min-w-0 flex-1 text-body break-words text-ink">{item.title}</span>
-        <span className="shrink-0 text-body font-semibold text-ink tabular-nums" data-testid="comparable-price">
-          {price ?? <span className="font-normal text-ink-3">No price</span>}
-        </span>
-      </div>
-      <p className="text-caption break-words text-ink-3">
-        {[item.brand, `ASIN ${item.asin}`, item.sales_rank != null ? `Sales rank ${item.sales_rank}` : null].filter(Boolean).join(' · ')}
-      </p>
-      <Gaps reasons={gapReasons(item.cannot_measure)} />
-    </li>
-  )
-}
-
-function PositionCard({ set }: { set: ComparableSet }) {
-  const pos = set.price_position
-  // The server can place the product's price with no own item in the set: no amount to show then.
-  const own = amountText(set.own?.price)
-  const note = pricingNote(set)
-  return (
-    <LaCard data-testid="price-position">
-      <CardHead title="Your price among them" sub="Worked out by Kuinn from the prices Amazon gave." />
-      {pos ? (
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-small">
-          {own ? (
-            <>
-              <dt className="text-ink-3">Your price</dt>
-              <dd className="font-semibold text-ink tabular-nums" data-testid="own-price">
-                {own}
-              </dd>
-            </>
-          ) : null}
-          <dt className="text-ink-3">Where it sits</dt>
-          <dd className="font-semibold text-ink" data-testid="own-position" data-position={pos.own}>
-            {positionLabel(pos.own)}
-          </dd>
-          <dt className="text-ink-3">Lowest</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-min">
-            {amountText(pos.min)}
-          </dd>
-          <dt className="text-ink-3">Middle</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-median">
-            {amountText(pos.median)}
-          </dd>
-          <dt className="text-ink-3">Highest</dt>
-          <dd className="text-ink tabular-nums" data-testid="position-max">
-            {amountText(pos.max)}
-          </dd>
-        </dl>
-      ) : (
-        <p className="mt-3 text-small text-ink-2" data-testid="no-position">
-          Kuinn could not place your price this time.
-        </p>
-      )}
-      {note ? (
-        <p className="mt-3 text-caption text-ink-2" data-testid="pricing-note">
-          {note}
-        </p>
-      ) : null}
-    </LaCard>
-  )
-}
-
-function RefreshError({ error }: { error: unknown }) {
-  if (isNotImplemented(error))
-    return (
-      <Banner tone="neutral" role="status" title="Refreshing is not available yet" data-testid="refresh-not-available">
-        The last results stay as they are.
-      </Banner>
-    )
-  const calm = refreshRefusal(error)
-  if (calm)
-    return (
-      <Banner tone="attention" role="status" title={calm.title} data-testid={calm.testId}>
-        <p>{calm.line}</p>
-        {calm.link ? (
-          <p className="mt-2">
-            <Link to={calm.link.to} className="font-semibold underline underline-offset-2">
-              {calm.link.label}
-            </Link>
-          </p>
-        ) : null}
-      </Banner>
-    )
-  return (
-    <Banner tone="danger" role="alert" title="The refresh could not start">
-      <p>{describeError(error)}</p>
-      {isApiError(error) ? <ReferenceId id={error.correlationId} /> : null}
-    </Banner>
-  )
-}
-
-/** No working Amazon account, so Kuinn can read nothing: who can connect it, with the way there. */
-function connectWords(state: 'none' | 'reconnect', canConnect: boolean, shown: boolean) {
-  const goal = shown ? 'refresh these products' : 'see similar products'
-  if (state === 'none')
-    return canConnect
-      ? { title: `Connect Amazon to ${goal}`, line: 'No Amazon account is connected, so Kuinn can’t read them.', button: 'Connect Amazon' }
-      : { title: 'No Amazon account is connected', line: 'Kuinn can’t read similar products until one is. An owner or admin can connect it.', button: null }
-  return canConnect
-    ? { title: `Connect Amazon again to ${goal}`, line: 'Amazon no longer accepts the connection, so Kuinn can’t read them.', button: 'Reconnect Amazon' }
-    : { title: 'Amazon has to be connected again', line: 'Kuinn can’t read similar products until it is. An owner or admin can reconnect it.', button: null }
-}
-
-function CompetitorsSkeleton() {
-  return (
-    <div aria-busy="true" className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-      <Skeleton className="h-72 rounded-card" />
-      <Skeleton className="h-48 rounded-card" />
-    </div>
-  )
-}
+import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useOwnSide, useRefreshCompetitors } from './api'
+import { NextSteps, NextStepsSkeleton, ResearchMore, ShownByMost } from './insights-parts'
+import { TAP } from './taps'
+import { competitorsView, connectWords, gapReasons, refreshJobView } from './model'
+import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 
 export function CompetitorsPage({ listingId }: { listingId: string }) {
   const profile = useBrandProfile()
@@ -192,6 +52,10 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const [settledFor, setSettledFor] = useState<string | null>(null)
   // The set on the screen when the refresh was asked for.
   const [before, setBefore] = useState<string | null>(null)
+  const view = read.data ? competitorsView(read.data) : null
+  // Null on a server that does not work it out yet: the page is then as it was.
+  const side = useOwnSide(view?.kind === 'set' ? view.set.insights : null, listing.data?.data.product_id ?? (listing.isPending ? undefined : null))
+  const insights = side.insights
   const poll = useJobPolling(accepted?.job_id, {
     enabled,
     onTerminal: (job) => void invalidate().then(() => setSettledFor(job.job_id)),
@@ -243,17 +107,17 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
 
   const detail = listing.data?.data
   const title = detail?.content?.content?.title
-  const view = read.data ? competitorsView(read.data) : null
   const settled = !!accepted && settledFor === accepted.job_id
   const outcome = !settled ? 'loading' : read.isError ? 'error' : view
   const jobView = accepted ? refreshJobView(poll.job ?? { status: accepted.status ?? 'queued' }, outcome, before) : null
   const working = refresh.isPending || !!jobView?.working
   // Nothing is claimed while the accounts are read, or when they could not be.
   const connect = watch.state === 'none' || watch.state === 'reconnect' ? connectWords(watch.state, can('marketplace:connect'), view?.kind === 'set') : null
+  const places = { productId: detail?.product_id ?? null, listingId, unconfirmed: side.unconfirmed }
   const showRefresh = canRefresh && !!view && view.kind !== 'unsupported' && !connect
 
   return (
-    <Page className="max-w-[1180px]">
+    <Page className={`max-w-[1180px] ${TAP}`}>
       <PageHeader
         title="Competitors"
         description={detail ? `${title ?? 'Untitled listing'} · ${mpName(detail.marketplace)}` : <span aria-hidden className="inline-block h-4 w-56 max-w-full rounded-md bg-muted align-middle" />}
@@ -316,39 +180,44 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
             )}
           </LaCard>
         ) : (
-          <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <LaCard className="min-w-0" data-testid="comparables">
-              <CardHead title="Similar products" sub={view.set.query?.length ? `Searched for ${view.set.query.join(', ')}` : undefined} />
-              <Gaps reasons={gapReasons(read.data?.cannot_measure, view.set.cannot_measure)} testId="set-gaps" />
-              {view.set.items?.length ? (
-                <ul className="mt-2 flex flex-col" aria-label="Similar products">
-                  {view.set.items.map((item, i) => (
-                    <ItemRow key={`${i}:${item.asin}`} item={item} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-small text-ink-2" data-testid="no-comparables">
-                  No similar products found this time.
-                </p>
-              )}
-            </LaCard>
-            <div className="flex min-w-0 flex-col gap-4">
-              <PositionCard set={view.set} />
-              <LaCard data-testid="own-item">
-                <CardHead title="Your listing on Amazon" />
-                {view.set.own ? (
-                  <ul className="mt-2 flex flex-col">
-                    <ItemRow item={view.set.own} />
+          <>
+            {!insights ? null : side.ready ? <NextSteps insights={insights} readAt={view.set.fetched_at} places={places} /> : <NextStepsSkeleton />}
+            <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
+              <LaCard className="min-w-0" data-testid="comparables">
+                <CardHead title="Similar products" sub={view.set.query?.length ? `Searched for ${view.set.query.join(', ')}` : undefined} />
+                <Gaps reasons={gapReasons(read.data?.cannot_measure, view.set.cannot_measure)} testId="set-gaps" />
+                {view.set.items?.length ? (
+                  <ul className="mt-2 flex flex-col" aria-label="Similar products">
+                    {view.set.items.map((item, i) => (
+                      <ItemRow key={`${i}:${item.asin}`} item={item} onAmazon={!!insights} />
+                    ))}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-small text-ink-2">Amazon did not return your own item this time.</p>
+                  <p className="mt-3 text-small text-ink-2" data-testid="no-comparables">
+                    No similar products found this time.
+                  </p>
                 )}
               </LaCard>
-              <p className="text-caption text-ink-3">
-                Read {clock(view.set.fetched_at)}. Reviews and ratings are never read.
-              </p>
+              <div className="flex min-w-0 flex-col gap-4">
+                <PositionCard set={view.set} />
+                {insights ? <ShownByMost insights={insights} /> : null}
+                <LaCard data-testid="own-item">
+                  <CardHead title="Your listing on Amazon" />
+                  {view.set.own ? (
+                    <ul className="mt-2 flex flex-col">
+                      <ItemRow item={view.set.own} />
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-small text-ink-2">Amazon did not return your own item this time.</p>
+                  )}
+                </LaCard>
+                <p className="text-caption text-ink-3">
+                  Read {clock(view.set.fetched_at)}. {insights ? 'Amazon does not give ratings.' : 'Reviews and ratings are never read.'}
+                </p>
+              </div>
             </div>
-          </div>
+            {insights && side.ready ? <ResearchMore insights={insights} places={places} /> : null}
+          </>
         )}
       </div>
     </Page>

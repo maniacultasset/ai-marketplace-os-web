@@ -170,6 +170,8 @@ export function ProductDetailsCard({
   editInHeader = false,
   categoryAction,
   sellOn = [],
+  checkFact,
+  onChecked,
 }: {
   product: ProductDetail
   /** SI12: the marketplaces this product is sold on (its listings and the connected ones). */
@@ -185,6 +187,9 @@ export function ProductDetailsCard({
   editInHeader?: boolean
   /** "Change category" (SI9 recategorize), once the product has listings. */
   categoryAction?: ReactNode
+  /** The detail in "From photos" that takes the focus, once: `onChecked` drops it. */
+  checkFact?: string
+  onChecked?: () => void
 }) {
   const a = product.attributes ?? {}
   const brand = brandView(product)
@@ -508,7 +513,7 @@ export function ProductDetailsCard({
             ) : null}
           </div>
         ) : null}
-        <PhotoFactsGroup product={product} rows={photoRows} actions={actions} />
+        <PhotoFactsGroup product={product} rows={photoRows} actions={actions} checkFact={checkFact} onChecked={onChecked} />
         {more.length ? (
           <div className="mt-4 border-t border-line pt-4">
             <p className="text-caption font-semibold text-ink-2">More details</p>

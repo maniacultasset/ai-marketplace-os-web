@@ -1,3 +1,4 @@
+import { CATEGORY_ATTR_FIELDS } from '@/features/products-add/guided-model'
 import { describe, expect, it } from 'vitest'
 import type { Schema } from '@/api/types'
 import { buildPatch, changedOnServer, editableAttrs, manufacturerSource, mapPatchErrors, rebaseDraft, toEditDraft, validateEdit, withHsnSuggestion } from './edit-model'
@@ -31,9 +32,19 @@ describe('product edit', () => {
     expect(d.sizeChart.rows[0]).toEqual({ ...emptySizeRow('M'), chest: '40' })
   })
 
+  it('the fabric weight has a field for all clothes, so a similar product’s "add your GSM" lands on one; none for a lamp', () => {
+    expect(editableAttrs(false, 'other_clothing')).toContain('gsm')
+    expect(editableAttrs(false, 'home_decor_lamps')).not.toContain('gsm')
+    // Nothing needs it, so an empty one does not ask for input on every product.
+    expect(CATEGORY_ATTR_FIELDS.find((f) => f.key === 'gsm')?.critical).toBe(false)
+    const base = toEditDraft(product({ category: 'tshirts', attributes: { gsm: 240 } }))
+    expect(base.attrs.gsm).toBe('240')
+    expect(buildPatch(base, { ...base, attrs: { ...base.attrs, gsm: '180' } }, false).attributes).toEqual({ gsm: '180' })
+  })
+
   it('shows garment-part fields by category and still clears an emptied one', () => {
-    expect(editableAttrs(false, 'tshirts')).toEqual(['fabric_type', 'color', 'style', 'fit', 'neckline', 'sleeve_length', 'pattern', 'wash_care', 'iron_care'])
-    expect(editableAttrs(false, 'jeans')).toEqual(['fabric_type', 'color', 'style', 'fit', 'rise', 'leg_style', 'closure', 'waist_style', 'pattern', 'wash_care', 'iron_care'])
+    expect(editableAttrs(false, 'tshirts')).toEqual(['fabric_type', 'gsm', 'color', 'style', 'fit', 'neckline', 'sleeve_length', 'pattern', 'wash_care', 'iron_care'])
+    expect(editableAttrs(false, 'jeans')).toEqual(['fabric_type', 'gsm', 'color', 'style', 'fit', 'rise', 'leg_style', 'closure', 'waist_style', 'pattern', 'wash_care', 'iron_care'])
     expect(editableAttrs(false, 'jeans', { neckline: 'Round' })).toContain('neckline')
     const base = toEditDraft(product({ category: 'jeans', attributes: { neckline: 'Round', rise: 'Mid' } }))
     const d = { ...base, attrs: { ...base.attrs, neckline: '', rise: 'High' } }

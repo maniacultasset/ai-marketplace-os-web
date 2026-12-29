@@ -21,6 +21,9 @@ import { CategoryCombobox } from './category-select'
 import { categoryText } from './own-words'
 import { recategorizeRefusal, useRecategorize, type RecategorizeState } from './recategorize'
 
+/** Where `?edit=category` puts the focus for a product with a listing. */
+export const CHANGE_CATEGORY_ID = 'change-category'
+
 export function ChangeCategoryButton({
   productId,
   current,
@@ -37,13 +40,13 @@ export function ChangeCategoryButton({
   if (state.kind === 'none') return null
   if (state.kind === 'refused')
     return (
-      <UnavailableButton variant="ghost" size="xs" reason={state.reason} data-testid="change-category">
+      <UnavailableButton id={CHANGE_CATEGORY_ID} variant="ghost" size="xs" reason={state.reason} data-testid="change-category">
         Change
       </UnavailableButton>
     )
   return (
     <>
-      <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)} data-testid="change-category">
+      <Button id={CHANGE_CATEGORY_ID} type="button" variant="ghost" size="xs" onClick={() => setOpen(true)} data-testid="change-category">
         Change
       </Button>
       {open ? <ChangeCategoryDialog productId={productId} current={current} words={words} onClose={() => setOpen(false)} /> : null}
