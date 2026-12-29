@@ -138,9 +138,12 @@ export function importJobView(job: Pick<JobEnvelope, 'status' | 'error'> | null 
       return { title: 'Reading stopped', line: 'The reading was stopped. The list keeps what was read before it stopped.', tone: 'attention', working: false }
     default: {
       const code = job.error?.error_code
+      // A refused account: only the server's words say how long to wait and what to check. The words of
+      // the other codes can name a job, not something a seller knows.
+      const said = code === 'ACCOUNT_PERMISSION_DENIED' ? job.error?.errors?.[0]?.message?.trim() : null
       return {
         title: 'Kuinn did not finish reading',
-        line: code === 'AUTH_EXPIRED' ? 'Amazon needs you to sign in again. Reconnect, then read them again.' : 'Kuinn could not read your listings this time. You can start it again.',
+        line: code === 'AUTH_EXPIRED' ? 'Amazon needs you to sign in again. Reconnect, then read them again.' : said || 'Kuinn could not read your listings this time. You can start it again.',
         tone: 'danger',
         working: false,
       }
