@@ -32,7 +32,7 @@ type Insights = {
   brief: { facts_first: { name: string; value: string | null; source: Said; value_source: Said | null }[]; price_source: Said | null; special: { name: string; value: string; source: Said }[] } | null
   brief_refused: { name: string; text: string } | null
 }
-type Read = { comparables: { query: string[]; fetched_at: string; items: { asin: string; title: string }[]; insights?: Insights | null; cannot_measure: string[] } | null }
+type Read = { comparables: { query: string[]; fetched_at: string; items: { asin: string; title: string; attributes: { name: string; value: string }[] }[]; insights?: Insights | null; cannot_measure: string[] } | null }
 
 interface Similar {
   title: string
@@ -151,6 +151,7 @@ async function expectSaid(page: Page, i: Insights) {
   await openMore(page)
   const lines = await page.getByTestId('advice').evaluateAll((els) => els.map((e) => [e.getAttribute('data-kind'), e.querySelector('[data-testid="advice-text"]')?.textContent]))
   expect(lines.sort()).toEqual(i.advice.map((a) => [a.kind, a.text]).sort())
+  await expect(page.getByTestId('advice-source')).toHaveCount(i.advice.length)
   for (const t of await page.getByTestId('advice-source').allTextContents()) expect(t).toMatch(SOURCE)
   expect(await page.getByTestId('gap-text').allTextContents()).toEqual(i.gaps.map((g) => g.text))
   await expect(page.getByRole('main')).not.toContainText(/\b0 of \d|undefined|NaN/)
@@ -196,7 +197,14 @@ test.describe('V2 what a research says', V2, () => {
     const i = set.insights!
 
     // Part B: the attributes and the pictures came through.
-    expect(i.facts.map((f) => f.name)).toEqual(expect.arrayContaining(['fit', 'fabric', 'sleeve', 'pattern']))
+    // Asked of each product, because Kuinn also reads facts from a title: a fact alone does not show that the attributes came.
+    for (const [n, item] of set.items.entries()) {
+      const said = Object.fromEntries(item.attributes.map((a) => [a.name, a.value]))
+      const { image_count: pictures, ...attributes } = said
+      expect(Object.keys(attributes).length, `attributes of product ${n + 1}`).toBeGreaterThanOrEqual(3)
+      expect(pictures, `pictures of product ${n + 1}`).toBe(String(TEES.find((t) => t.title === item.title)!.photos))
+    }
+    expect(i.facts.map((f) => [f.name, f.products.length, f.of])).toEqual([['fit', 4, 5], ['fabric', 4, 5], ['sleeve', 4, 5], ['pattern', 4, 5]])
     expect(i.usual_images).toMatchObject({ count: 6, of: 5 })
     expect(i.usual_images!.products).toHaveLength(5)
     expect(i.words.length).toBeGreaterThan(0)
@@ -285,6 +293,8 @@ test.describe('V2 what a research says', V2, () => {
     await expectSaid(page, some)
     await page.getByTestId('research-next').getByRole('link', { name: 'Edit product' }).first().waitFor()
     await look(page, 'insights-half')
+    await page.getByTestId('research-next').getByRole('link', { name: 'Edit product' }).first().click()
+    await expect(page.locator('#e-selling_price')).toBeFocused()
 
     // Titles that say nothing and no attributes, photos or prices.
     await market(page, TEE_WORDS, 'BARE', Array.from({ length: 5 }, (_, n) => ({ title: `Item ${n + 1}`, brand: `Maker ${n + 1}` })))
