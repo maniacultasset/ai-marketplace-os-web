@@ -37,6 +37,7 @@ import { goToSent } from '@/features/monitoring/sent-place'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useListingVersions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
+import { useStoppedSend } from '@/features/listings/stopped-send'
 import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
 import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
@@ -55,6 +56,7 @@ import { notSentHero, usePublishGate } from './publishing'
 import { hasResolution, resolutionView } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { ResolutionActionLink, ResolutionCard, ResolutionSkeleton } from './resolution-timeline'
+import { StoppedSendBanner } from './stopped-send-banner'
 import { CardSkeleton, KeyValues, Timeline, TimelineItem, type DotTone } from './ui'
 
 export function LiveScreen({ listingId }: { listingId: string }) {
@@ -115,7 +117,7 @@ const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
 }
 
 /** `pause`: Amazon publishing is switched off (usePublishGate); see notSentHero. */
-function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean; stopped: boolean }): { title: string; line: string } {
+function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean; stopped: boolean }, unsent?: { again: boolean } | null): { title: string; line: string } {
   const mp = mpName(marketplace)
   switch (p.state) {
     case 'gone':
@@ -156,6 +158,7 @@ function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, 
     case 'problem':
       // Nothing of it is on the marketplace, so there is no marketplace status to quote.
       if (p.refused) return { title: `${title} is not live on ${mp}`, line: `${p.refused === 'rejected' ? `${mp} refused it` : `Sending it to ${mp} did not work`}. Open the checks to see why.` }
+      if (unsent) return { title: `${title} is not live on ${mp}`, line: `Sending did not go through, and ${mp} has not received it.${unsent.again ? ' To see why, open the listing and send it again.' : ''}` }
       return { title: `${title} is not live on ${mp}`, line: `${mp} reports: ${MARKETPLACE_STATE_META[p.marketplaceState].label.toLowerCase()}. Open the checks to see why.` }
     case 'not-sent':
       return notSentHero(title, mp, pause)
@@ -232,7 +235,10 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
   const approvedPaused = paused && listing.status === 'approved'
-  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' })
+  // Every send is on record before it goes out: with none on record, the marketplace has nothing of it.
+  const stoppedNow = useStoppedSend(listing)
+  const neverSent = proof.state === 'problem' && listing.status_reason === 'publish_failed' && proof.marketplaceState === 'not_submitted' && subs.isSuccess && !proof.latest
+  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' }, neverSent ? { again: !stoppedNow && !paused && can(OP_ACTION['POST /listings/publish']) } : null)
   const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view)].filter(Boolean).join(' ')
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
@@ -300,7 +306,13 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
               </a>
             </Button>
           ) : null}
-          {proof.state === 'problem' || proof.state === 'partial' ? (
+          {neverSent ? (
+            <Button variant="secondary" asChild>
+              <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
+                {openListingLabel(mp)}
+              </Link>
+            </Button>
+          ) : proof.state === 'problem' || proof.state === 'partial' ? (
             <Button variant="warn" asChild>
               <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
                 See the checks
@@ -342,6 +354,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           ) : null}
         </div>
       </LaCard>
+      {stoppedNow && !reading ? <StoppedSendBanner stopped={stoppedNow} className="mt-4" /> : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <LaCard data-testid="proof">

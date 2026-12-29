@@ -1,0 +1,174 @@
+/**
+ * A send that stopped before anything went out: every place a person looks for it says so, with the
+ * server's whole sentence. The real route tree over a fake API.
+ */
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, storeTokens } from '@/api/session'
+import { rememberJob } from '@/features/listings/job-memory'
+import { queryClient } from '@/lib/query-client'
+import { installFetch, json, jwt } from '@/test/fake-api'
+import { resolution } from '@/test/resolution-fixtures'
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_API_ORIGIN', 'http://localhost:3000')
+})
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+Element.prototype.scrollIntoView ??= () => {}
+
+const { routeTree } = await import('@/routeTree.gen')
+
+const AT = '2026-12-09T09:00:00Z'
+const EXISTS =
+  'The SKU KS-1 is already on Amazon, so nothing was sent. To list this product from Kuinn, delete it in Kuinn and add it again with another SKU. Or remove that SKU in your Amazon seller account, then send again.'
+const UNSURE =
+  'Amazon did not answer an earlier send, and the SKU KS-1 is there now. Kuinn cannot tell whether it is this product, so nothing more was sent. Check it in your Amazon seller account.'
+const OTHER = 'The marketplace does not know this listing; nothing was applied.'
+const NOTE = 'Removing that SKU also deletes the listing it has on Amazon.'
+const page = (data: unknown[]) => ({ data, page: { has_more: false, limit: 50, next_cursor: null } })
+const wait = { timeout: 10_000 }
+
+function open(at: string, { message = EXISTS, code = 'SKU_CONFLICT', known = true, listing = {}, ended = AT, submissions = [] as unknown[], role = 'owner' as 'owner' | 'reviewer' } = {}) {
+  const memberships = [{ tenant_id: 't1', tenant_name: 'Acme', role }]
+  const row = {
+    id: 'l1', product_id: 'p1', marketplace: 'amazon', status: 'failed', status_reason: 'publish_failed', marketplace_state: 'not_submitted',
+    current_version_id: 'v1', approved_version_id: 'v1', category: 'kurtas',
+    validation: { passed: true, listing_version_id: 'v1', blocking_count: 0, warning_count: 0, stages: [] },
+    content: { version: 1, category: 'kurtas', images: [], claims: [], attributes: {}, keywords: { search_terms: [], backend_keywords: [] }, content: { title: 'Cotton kurta set', bullets: ['Soft cotton'], description: 'A kurta set.' } },
+    created_at: AT, updated_at: AT, status_changed_at: AT, ...listing,
+  }
+  storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
+  if (known) rememberJob('l1', 'j1')
+  const product = { id: 'p1', sku: 'KS-1', title: 'Cotton kurta', status: 'active', category: 'kurtas', attributes: {}, images: [], image_details: [], mrp: null, selling_price: null, created_at: AT, updated_at: AT }
+  const { calls } = installFetch({
+    'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role, memberships, is_platform_admin: false }),
+    'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
+    'GET /jobs/j1': () =>
+      json(200, { job_id: 'j1', kind: 'listing_publish', status: 'failed', stage: null, listing_id: 'l1', attempt: 1, max_attempts: 3, progress_pct: 100, queued_at: AT, started_at: AT, finished_at: ended, request_id: 'r1', error: { error_code: code, request_id: 'r1', errors: [{ error_code: code, field: 'listing', message, severity: 'error' }] } }),
+    'GET /listings/l1': () => json(200, row, { ETag: 'W/"1"' }),
+    'GET /listings': () => json(200, page([row])),
+    'GET /listings/l1/status': () => json(200, { listing_id: 'l1', status: row.status, status_reason: row.status_reason, marketplace_state: row.marketplace_state, status_changed_at: AT }),
+    'GET /listings/l1/submissions': () => json(200, page(submissions)),
+    'GET /listings/l1/history': () => json(200, page([{ id: 'h1', action: 'listing.publish_requested', actor_type: 'user', actor_user_id: 'u1', occurred_at: AT }])),
+    'GET /listings/l1/versions': () => json(200, page([])),
+    'GET /listings/l1/preview': () => json(200, { items: [], report: { errors: [] }, product_type: 'KURTA' }),
+    'GET /listings/l1/resolution': () => json(200, resolution({})),
+    'GET /products/p1': () => json(200, product, { ETag: 'W/"1"' }),
+    'GET /products': () => json(200, page([product])),
+    'GET /marketplaces/accounts': () => json(200, page([{ id: 'a1', marketplace: 'amazon', status: 'active', created_at: AT }])),
+    'GET /rules': () => json(200, page([])),
+    'GET /issues': () => json(200, page([])),
+    'GET /tasks': () => json(200, page([])),
+    'POST /listings/publish': () => json(202, { items: [{ id: 'l1', listing_id: 'l1', http_status: 202, job_id: 'j2' }] }),
+  })
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [at] }), context: { queryClient } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return { calls }
+}
+
+const text = (testId: string) => screen.findByTestId(testId, {}, wait).then((e) => e.textContent ?? '')
+
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', () => {})
+  sessionStorage.clear()
+})
+afterEach(() => {
+  cleanup()
+  clearSession('logout')
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+describe('a send that stopped before anything went out', () => {
+  it('the run says that nothing was sent, what removing the SKU does, and offers to send again', async () => {
+    open('/runs/j1')
+    const said = await screen.findByRole('alert', {}, wait)
+    expect(said.textContent).toContain(`Nothing was sent to Amazon.${EXISTS}${NOTE}`)
+    expect((await screen.findAllByRole('button', { name: 'Send again' })).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Retry the refused fields')).toBeNull()
+  }, 20_000)
+
+  it('says "nothing more" where an earlier send is open, with no word on removing', async () => {
+    open('/runs/j1', { message: UNSURE, code: 'SUBMISSION_NOT_APPLIED' })
+    const said = await screen.findByRole('alert', {}, wait)
+    expect(said.textContent).toContain(`Nothing more was sent to Amazon.${UNSURE}`)
+    expect(said.textContent).not.toContain('Removing')
+  }, 20_000)
+
+  it('never says it of a send that reached the marketplace', async () => {
+    open('/runs/j1', { message: OTHER, code: 'SUBMISSION_NOT_APPLIED' })
+    const said = await screen.findByRole('alert', {}, wait)
+    expect(said.textContent).toContain(`Sending failed.${OTHER}`)
+    expect(document.body.textContent).not.toContain('Nothing was sent')
+  }, 20_000)
+
+  it('Review, where Send was pressed, keeps the whole reason and Send again', async () => {
+    const { calls } = open('/listings/l1/review')
+    expect(await text('stopped-send')).toBe(`Nothing was sent to Amazon.${EXISTS}${NOTE}`)
+    const again = await screen.findByTestId('publish', {}, wait)
+    expect(again.textContent).toBe('Send again')
+    await waitFor(() => expect(document.body.textContent).toContain('Sending did not go through.'), wait)
+    expect(document.body.textContent).not.toContain('refused part of what was sent')
+    await userEvent.click(again)
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/listings/publish'))).toBe(true))
+  }, 20_000)
+
+  it('Review without the run still offers Send again, and claims no reason', async () => {
+    open('/listings/l1/review', { known: false })
+    expect((await screen.findByTestId('publish', {}, wait)).textContent).toBe('Send again')
+    expect(screen.queryByTestId('stopped-send')).toBeNull()
+  }, 20_000)
+
+  it('never shows the reason of an earlier run', async () => {
+    const { calls } = open('/listings/l1/review', { ended: '2026-12-08T09:00:00Z' })
+    await screen.findByTestId('publish', {}, wait)
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/jobs/j1'))).toBe(true))
+    expect(screen.queryByTestId('stopped-send')).toBeNull()
+  }, 20_000)
+
+  it('the status page says it too, and leads back to the listing', async () => {
+    open('/listings/l1/live')
+    expect(await text('stopped-send')).toBe(`Nothing was sent to Amazon.${EXISTS}${NOTE}`)
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Amazon has not received it.'), wait)
+    expect(screen.getByRole('link', { name: 'Open Amazon listing' }).getAttribute('href')).toBe('/listings/l1/review')
+    expect(document.body.textContent).not.toContain('Open the checks to see why')
+  }, 20_000)
+
+  it('without the run the status page says what is known: Amazon has not received it', async () => {
+    open('/listings/l1/live', { known: false })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Sending did not go through, and Amazon has not received it. To see why, open the listing and send it again.'), wait)
+    expect(screen.queryByTestId('stopped-send')).toBeNull()
+  }, 20_000)
+
+  it('a role that cannot send is not told to send again', async () => {
+    open('/listings/l1/live', { known: false, role: 'reviewer' })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Amazon has not received it.'), wait)
+    expect(document.body.textContent).not.toContain('send it again')
+  }, 20_000)
+
+  it('the product page gives the whole reason, on the card and in its activity', async () => {
+    open('/products/p1?tab=activity')
+    const row = await screen.findByTestId('history-stopped', {}, wait)
+    expect(row.textContent).toContain('Nothing was sent to Amazon')
+    expect(row.textContent).toContain(`${EXISTS} ${NOTE}`)
+    expect(row.querySelector('.line-clamp-2, .truncate')).toBeNull()
+  }, 20_000)
+
+  it('Activity gives the whole reason', async () => {
+    open('/activity')
+    await userEvent.click(await screen.findByRole('button', { name: 'History' }, wait))
+    const list = await screen.findByRole('list', { name: 'History, newest first' }, wait)
+    await waitFor(() => expect(list.textContent).toContain(`Nothing was sent to Amazonby Kuinn${EXISTS} ${NOTE}`), wait)
+  }, 20_000)
+})

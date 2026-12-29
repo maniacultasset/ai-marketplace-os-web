@@ -40,6 +40,7 @@ import {
   useRetryFields,
 } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
+import { stoppedSend } from '@/features/listings/stopped-send'
 import {
   historyLabel,
   historyReason,
@@ -72,6 +73,7 @@ import { useChipContext, usePublishGate } from './publishing'
 import { resolutionAction } from './resolution-model'
 import { ResolutionActionLink } from './resolution-timeline'
 import { runIsActive, runSteps } from './run-steps'
+import { StoppedSendText } from './stopped-send-banner'
 import { ActionButton, CardSkeleton, HeadSkeleton, ScreenHead, stepTone, Timeline, TimelineItem, type DotTone } from './ui'
 import { STICKY_ASIDE } from '@/components/app/split-layout'
 
@@ -203,6 +205,7 @@ function RunBody({
   const p = product.data
   const chip = active ? { status: 'working' as const, label: runWord(listing, job) } : listingChip(listing, chipCtx)
   const jobFailed = job.status === 'failed' || job.status === 'dead_letter'
+  const stopped = stoppedSend(job, listing.marketplace)
   const ready = !active && (listing.status === 'validated' || listing.status === 'needs_review' || onlyWaitsForFormat(listing))
   const next = needsSeller && resolution.data ? resolutionAction(resolution.data) : null
   const canEditProduct = can(OP_ACTION['PATCH /products/{product_id}'])
@@ -282,8 +285,8 @@ function RunBody({
           </Banner>
         ) : null}
         {jobFailed ? (
-          <Banner tone="danger" role="alert" className="animate-page-in" title={`${JOB_KIND_LABEL[job.kind] ?? 'The job'} failed.`}>
-            <span className="block">{job.error?.errors?.[0]?.message ?? 'Kuinn stopped before it finished.'}</span>
+          <Banner tone="danger" role="alert" className="animate-page-in" title={stopped ? `${stopped.title}.` : `${JOB_KIND_LABEL[job.kind] ?? 'The job'} failed.`}>
+            {stopped ? <StoppedSendText stopped={stopped} /> : <span className="block">{job.error?.errors?.[0]?.message ?? 'Kuinn stopped before it finished.'}</span>}
             {job.error?.error_code === 'IMAGE_NON_COMPLIANT' && job.kind === 'listing_generate' && listing ? <GoToPhotos productId={listing.product_id} /> : null}
             <ReferenceId id={job.error?.request_id ?? job.request_id} className="mt-1" />
           </Banner>
@@ -379,16 +382,18 @@ function NowMeta({ sub, since }: { sub?: string; since: string | null | undefine
 /**
  * The way out of a failed job depends on what failed. A failed generation is generated again. A
  * failed publish keeps the approved content: retry the fields the marketplace refused, or publish
- * again (both POST with Idempotency-Key and open the new run). A failed status check changes
+ * again (both POST with Idempotency-Key and open the new run). With nothing sent there is no refused
+ * field, so it is sent again. A failed status check changes
  * nothing on the listing, so it points to the status page, where "Check status now" lives.
  */
 export function failedJobRemedy(
   kind: string,
   actions: Pick<ListingActions, 'retryFields' | 'publish' | 'regenerate'>,
+  nothingSent = false,
 ): 'regenerate' | 'retry-fields' | 'publish' | 'status' | null {
   if (kind === 'listing_generate') return actions.regenerate.show ? 'regenerate' : null
   if (kind === 'listing_publish') {
-    if (actions.retryFields.show) return 'retry-fields'
+    if (actions.retryFields.show && !(nothingSent && actions.publish.show)) return 'retry-fields'
     if (actions.publish.show) return 'publish'
     return 'status'
   }
@@ -418,7 +423,7 @@ function FailedJobAction({
   const publishKey = useIntentKey()
   const { publishBuilt } = usePublishGate(listing.marketplace)
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt })
-  const remedy = failedJobRemedy(job.kind, actions)
+  const remedy = failedJobRemedy(job.kind, actions, !!stoppedSend(job, listing.marketplace))
   const mp = mpName(listing.marketplace)
 
   const open = (jobId: string) => {

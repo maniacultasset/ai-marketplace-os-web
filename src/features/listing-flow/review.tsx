@@ -55,6 +55,7 @@ import { useFixCounts, useFixTrail } from '@/features/home-inbox/api'
 import { useAllOpenTasks, useTasksList } from '@/features/inbox/api'
 import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
+import { useStoppedSend } from '@/features/listings/stopped-send'
 import {
   approveItems,
   listingActions,
@@ -113,6 +114,7 @@ import { PublishNote } from './publish-note-line'
 import { ResolutionActionLink, ResolutionCard } from './resolution-timeline'
 import { approveAllTargets, approveBlockers, answerStep, approveOffAction, approveOffReason, reviewApproveState } from './review-model'
 import { STAGE_SUB } from './run-steps'
+import { StoppedSendBanner } from './stopped-send-banner'
 import { ActionButton, CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, ReadsAsSkeleton, ReviewTopSkeleton } from './ui'
 import { useListingChecks } from './use-listing-checks'
 
@@ -325,6 +327,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const requirements = requirementsQ.isError ? null : requirementsQ.data
   const busy = listing.status === 'generating' || listing.status === 'publishing'
   const runJob = recallJob(listing.id)
+  const stopped = useStoppedSend(listing)
   // Follow the run while the agent works, so the page turns over within seconds of the job ending.
   const run = useJobPolling(busy ? runJob : null, {
     onTerminal: () => invalidateListingWork(qc, keys, [listing.id]),
@@ -529,6 +532,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // An approved version is not approved again: the footer sends it, or says where it stands.
   const approvedNow = listing.status === 'approved' || (!!listing.approved_version_id && listing.approved_version_id === listing.current_version_id)
   const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
+  // A send that did not go through is sent again from here, unless something has to change first.
+  const sendAgain = listing.status === 'failed' && listing.status_reason === 'publish_failed' && !resolutionPending && !offAction
   const sendBackButton = (
     <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
       Send back with a note
@@ -587,6 +592,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
         {(noneSeen || answered || affected.length > 0) && !busy ? (
           <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} answers={answersKnown} />
         ) : null}
+        {stopped ? <StoppedSendBanner stopped={stopped} className="mb-4" /> : null}
         {listing.status === 'approved' ? (
           <Banner
             tone="success"
@@ -737,7 +743,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
       </Page>
 
       {!listing.content || busy || listing.status === 'published' ? null : approvedNow ? (
-        listing.status === 'approved' ? (
+        listing.status === 'approved' || (sendAgain && send.enabled) ? (
           actions.publish.show ? (
             <FooterBar statusRow={!send.enabled} status={send.enabled ? APPROVED_TEXT : send.reason}>
               {/* Its own key: a focused Send back button never turns into Send when a teammate approves. */}

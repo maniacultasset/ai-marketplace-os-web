@@ -287,6 +287,9 @@ export function rollUpGates({ listing, validation, rules, preview, imageCount, m
     const errors = mine.filter((f) => f.severity === 'error')
     if (id === 'submission') {
       const ms = listing.marketplace_state
+      // A failed send can have stopped before anything went out, so it names no refusal.
+      if (ms !== 'rejected' && listing.status_reason === 'publish_failed' && !errors.length)
+        return { id, label, state: 'blocked', findings: mine, note: 'Sending did not go through.' }
       if (ms === 'rejected' || (listing.status_reason && SUBMISSION_BLOCKED.has(listing.status_reason)) || errors.length)
         return { id, label, state: 'blocked', findings: mine, note: 'The marketplace refused part of what was sent.' }
       if (ms === 'live') return { id, label, state: 'passed', findings: [], note: 'The marketplace reports it live.' }

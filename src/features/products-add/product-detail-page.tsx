@@ -55,6 +55,7 @@ import { listingDetailQuery, listingPreviewQuery, useListingHistory, useListingS
 import { recallJob } from '@/features/listings/job-memory'
 import { StatusReason } from './status-reason'
 import { blockedReason, historyLabel, historyReason, isBusy, statusReasonLabel, validationBlocking } from '@/features/listings/model'
+import { useStoppedSend } from '@/features/listings/stopped-send'
 import { versionRow } from '@/features/listings/versions'
 import { auditActorLabel } from '@/features/marketplaces-settings/model'
 import { comingSoon, comingSoonReason, draftOpen } from '@/features/marketplaces/meta'
@@ -1541,6 +1542,7 @@ function HistoryList({
   const h = useListingHistory(listing.id)
   const versions = useListingVersions(listing.id)
   const { data: me } = useMe()
+  const stopped = useStoppedSend(listing)
   const settled = !h.isPending && !versions.isPending
   useEffect(() => onSettled(listing.id, settled), [listing.id, settled, onSettled])
   const waiting = !ready || h.isPending || versions.isPending
@@ -1565,13 +1567,26 @@ function HistoryList({
       {waiting ? null : <h3 className="mt-4 text-caption font-semibold text-ink-2">Activity</h3>}
       {waiting ? null : h.error && !h.data ? (
         <ErrorState error={h.error} compact onRetry={() => void h.refetch()} />
-      ) : h.rows.length === 0 ? (
+      ) : h.rows.length === 0 && !stopped ? (
         // This list records people's reviews and edits, and Kuinn's fixes; drafting is on the card above.
         <p className="mt-1 text-small text-ink-2">
           No reviews or edits yet. Started <RelativeTime iso={listing.created_at} />.
         </p>
       ) : (
         <ol className="mt-1 flex flex-col">
+          {/* The listing still stands where this run left it, so it is the newest entry. */}
+          {stopped ? (
+            <li className="flex items-start justify-between gap-3 border-b border-line py-2.5 text-small last:border-b-0" data-testid="history-stopped">
+              <span className="min-w-0 text-ink">
+                <span className="block">
+                  {stopped.title}
+                  <span className="text-ink-2"> · Kuinn</span>
+                </span>
+                <span className="block text-caption break-words text-ink-2">{[stopped.message, stopped.note].filter(Boolean).join(' ')}</span>
+              </span>
+              <RelativeTime iso={stopped.at} className="shrink-0 text-caption text-ink-2" />
+            </li>
+          ) : null}
           {h.rows.map((e) => {
             const reason = historyReason(e)
             return (
