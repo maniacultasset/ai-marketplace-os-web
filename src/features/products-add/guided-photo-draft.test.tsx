@@ -49,10 +49,12 @@ const CHECKS = '/catalog/photo-checks'
 const reply = (data: unknown) => Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) })
 const refuse = (status: number, type: string) => Promise.resolve({ data: undefined, error: { error: { type, status, message: type, details: [] } }, response: new Response(null, { status }) })
 const never = () => new Promise<never>(() => {})
-const judge = ({ colour, category, product_type }: Body) => {
-  const blue = String(colour).toLowerCase() === 'blue'
+const judge = ({ colour: typed, title, category, product_type }: Body) => {
+  // As the server: with no colour sent, the one the name says.
+  const colour = typed ?? /blue|red/i.exec(String(title))?.[0]?.toLowerCase() ?? null
+  const blue = colour === null || String(colour).toLowerCase() === 'blue'
   const product = String(product_type ?? category).endsWith('jeans') ? 0.95 : 0.05
-  return { status: blue && product > 0.5 ? 'match' : 'mismatch', colour, product_match: product, colour_match: blue ? 0.95 : 0.04, seen_colour: 'blue', reason: 'The photo shows blue jeans.', question: null, checked_at: '2026-12-28T10:00:00Z', kept: false, kept_at: null, kept_by_user_id: null }
+  return { status: blue && product > 0.5 ? 'match' : 'mismatch', colour, product_match: product, colour_match: colour === null ? null : blue ? 0.95 : 0.04, seen_colour: 'blue', reason: 'The photo shows blue jeans.', question: null, checked_at: '2026-12-28T10:00:00Z', kept: false, kept_at: null, kept_by_user_id: null }
 }
 /** What each check was asked, by its id. */
 let asked: Body[] = []
@@ -120,9 +122,15 @@ const open = async (values: Partial<GuidedValues> = {}, props: { step?: StepId; 
   await userEvent.upload(screen.getByLabelText('Front photo file'), jpg('front.jpg'))
   await waitFor(() => expect(within(screen.getByTestId('photo-slot-front')).getByText('Ready')).toBeTruthy())
 }
+const noColour = { attrs: emptyGuided().attrs }
 const at = () => screen.getByTestId('guided-card').dataset.step
 const press = (id: string) => userEvent.click(screen.getByTestId(id))
 const next = () => press('guided-step')
+/** With no colour yet, Colour is a list. */
+const choose = async (colour: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Colour' }))
+  await userEvent.click(await screen.findByRole('option', { name: colour }))
+}
 const line = () => screen.findByTestId('photo-clash-line')
 const toCheck = async () => {
   await next()
@@ -161,15 +169,97 @@ describe('when it is asked', () => {
     expect(asked).toHaveLength(1)
   })
 
-  it.each([
-    ['no colour', { attrs: emptyGuided().attrs }],
-    ['no type', { category: '', notListed: true }],
-  ])('not with %s', async (_why, values) => {
-    await open(values)
+  it('with no colour too: the colour is left out, and only the product is asked about', async () => {
+    await open({ ...noColour, title: 'Denim one', category: 'tshirts' })
+    await next()
+    await quiet()
+    expect(asked).toEqual([])
+    await next()
+    expect((await line()).textContent).toContain('This photo may not show your product.')
+    expect(asked).toEqual([{ form_id: ID, storage_key: 'k1', title: 'Denim one', category: 'tshirts' }])
+    await press('photo-clash-open')
+    expect(at()).toBe('what')
+    const card = await screen.findByTestId('photo-clash')
+    expect(card.closest('.min-w-0')!.querySelector('#g-category-trigger, [data-testid="g-category-trigger"]')).toBeTruthy()
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep this photo', 'Change the details', 'Change the photo'])
+  })
+
+  it('with no colour and the right product: nothing is said', async () => {
+    await open(noColour)
+    await next()
+    await next()
+    await waitFor(() => expect(asked).toHaveLength(1))
+    await quiet()
+    expect(screen.queryByTestId('photo-clash-line')).toBeNull()
+  })
+
+  it('not with no type', async () => {
+    await open({ category: '', notListed: true })
     await next()
     await next()
     await quiet()
     expect(asked).toEqual([])
+  })
+})
+
+describe('a product kept before a colour was chosen', () => {
+  const kept = async () => {
+    await open({ ...noColour, title: 'Denim one', category: 'tshirts' })
+    await next()
+    await next()
+    await line()
+    await press('photo-clash-open')
+    await press('photo-clash-keep')
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+  }
+
+  it('is not asked about again in a colour that fits: one check of that colour, and the keep goes with the save', async () => {
+    await kept()
+    await choose('Blue')
+    await next()
+    await waitFor(() => expect(asked.map((a) => a.colour)).toEqual([undefined, 'Blue']))
+    await quiet()
+    expect(screen.queryByTestId('photo-clash-line')).toBeNull()
+    await press('guided-skip-rest')
+    await press('guided-send')
+    await isWriting()
+    expect(asked).toHaveLength(2)
+    expect(made).toMatchObject({ attributes: { color: 'Blue' }, kept_photo_check: '0' })
+  })
+
+  it('a colour that does not fit is asked about, as a colour, once', async () => {
+    await kept()
+    await choose('Red')
+    await next()
+    expect((await line()).textContent).toContain('Your photo looks blue. You wrote Red.')
+    await press('photo-clash-open')
+    await press('photo-clash-keep')
+    await next()
+    await quiet()
+    expect(screen.queryByTestId('photo-clash-line')).toBeNull()
+    expect(asked).toHaveLength(2)
+    await press('guided-skip-rest')
+    await press('guided-send')
+    await isWriting()
+    expect(made).toMatchObject({ kept_photo_check: '1' })
+  })
+
+  it('a colour the name says counts as one: a kept colour question is not taken for a kept product', async () => {
+    await open({ ...noColour, title: 'Red jeans' })
+    await next()
+    await next()
+    expect((await line()).textContent).toContain('Your photo looks blue. You wrote red.')
+    await press('photo-clash-open')
+    await press('photo-clash-keep')
+    // The same colour, now chosen: kept, and nothing more is asked.
+    await choose('Red')
+    await next()
+    await quiet()
+    expect(asked).toHaveLength(1)
+    await press('guided-back')
+    await choose('Green')
+    await next()
+    expect((await line()).textContent).toContain('You wrote Green.')
   })
 })
 
@@ -314,6 +404,20 @@ describe('a clash', () => {
 })
 
 describe('no answer', () => {
+  it('an older server that needs a colour: nothing is said, and Write goes on', async () => {
+    const usual = post.getMockImplementation()!
+    post.mockImplementation((path, init) => (path === CHECKS && !init.body!.colour ? refuse(422, 'VALIDATION_FAILED') : usual(path, init)))
+    await open({ ...noColour, title: 'Denim one', category: 'tshirts' })
+    await toCheck()
+    await quiet()
+    expect(screen.queryByTestId('photo-clash')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/could not|check failed|VALIDATION/i)
+    await press('guided-send')
+    await isWriting()
+    expect(bodies(CHECKS)).toHaveLength(1)
+    expect(made).not.toHaveProperty('kept_photo_check')
+  })
+
   it.each<[string, () => void]>([
     ['switched off', () => post.mockImplementation(off({ check_id: null, status: 'unavailable', photo_match: null }))],
     ['a failed check', () => (answer = () => ({ status: 'failed' }))],

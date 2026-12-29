@@ -130,7 +130,7 @@ describe('a save that waits for the front photo', () => {
     await saveWithPhotos(log)
     await log.arrive()
     await ended()
-    expect(log.lines()).toEqual(['/images/upload-url', '/products', '/images/upload-url', '/images/upload', '/listings/generate'].map((p) => `${p} as t1/u1`))
+    expect(log.lines()).toEqual(['/images/upload-url', '/catalog/photo-checks', '/products', '/images/upload-url', '/images/upload', '/listings/generate'].map((p) => `${p} as t1/u1`))
     expect(draftTitle()).toBeUndefined()
   })
 
@@ -152,7 +152,7 @@ describe('a save that waits for the front photo', () => {
     await settled()
     await userEvent.click(screen.getByTestId('guided-send'))
     await ended()
-    expect(log.lines().slice(1)).toEqual(['/products', '/images/upload-url', '/images/upload', '/listings/generate'].map((p) => `${p} as t1/u1`))
+    expect(log.lines().slice(1)).toEqual(['/catalog/photo-checks', '/products', '/images/upload-url', '/images/upload', '/listings/generate'].map((p) => `${p} as t1/u1`))
   })
 
   it('a sign out and another person: nothing is sent for them', async () => {
@@ -177,7 +177,7 @@ describe('a save that waits for the front photo', () => {
     localStorage.setItem('mkos.rt', 'rt-t2-u1')
     await log.arrive()
     await settle()
-    expect(log.lines()).toEqual(['/images/upload-url as t1/u1', '/products as t1/u1'])
+    expect(log.lines()).toEqual(['/images/upload-url as t1/u1', '/catalog/photo-checks as t1/u1', '/products as t1/u1'])
     saysNothing()
     expect(draftTitle()).toBe('Blue kurta')
   })
@@ -192,7 +192,7 @@ describe('a save that waits for the front photo', () => {
     await log.arrive()
     await ended()
     expect(log.lines()).toEqual(
-      ['/images/upload-url', '/products', '/products', '/images/upload-url', '/images/upload', '/listings/generate', '/listings/generate'].map((p) => `${p} as t1/u1`),
+      ['/images/upload-url', '/catalog/photo-checks', '/products', '/products', '/images/upload-url', '/images/upload', '/listings/generate', '/listings/generate'].map((p) => `${p} as t1/u1`),
     )
     expect(toast.error).not.toHaveBeenCalled()
   })
@@ -222,7 +222,7 @@ describe('the front photo is refused, so the product is saved without it first',
     await saveWithPhotos(log)
     await log.arrive()
     await settle()
-    expect(log.lines()).toEqual(['/images/upload-url as t1/u1', '/products as t1/u1'])
+    expect(log.lines()).toEqual(['/images/upload-url as t1/u1', '/catalog/photo-checks as t1/u1', '/products as t1/u1'])
     saysNothing()
     expect(draftTitle()).toBe('Blue kurta')
   })
@@ -237,7 +237,7 @@ it('a switch while the photos go up after the save: the rest and the listing sta
   await saveWithPhotos(log)
   await log.arrive()
   await settle()
-  expect(log.lines()).toEqual(['/images/upload-url', '/products', '/images/upload-url'].map((p) => `${p} as t1/u1`))
+  expect(log.lines()).toEqual(['/images/upload-url', '/catalog/photo-checks', '/products', '/images/upload-url'].map((p) => `${p} as t1/u1`))
   saysNothing()
   // The product is made, so its answers are not a draft any more. What is left waits in its own brand.
   expect(draftTitle()).toBeUndefined()
@@ -255,7 +255,7 @@ it('a switch while the product is being made: its photos and listing stay out of
   act(() => signInTo('t2'))
   await act(async () => made())
   await settle()
-  expect(log.lines()).toEqual(['/images/upload-url', '/products'].map((p) => `${p} as t1/u1`))
+  expect(log.lines()).toEqual(['/images/upload-url', '/catalog/photo-checks', '/products'].map((p) => `${p} as t1/u1`))
   saysNothing()
 })
 
@@ -423,12 +423,12 @@ it('a switch and straight back while the product is being made: the old save sto
   act(() => signInTo('t1'))
   await act(async () => made())
   await ended()
-  expect(log.lines()).toEqual(['/images/upload-url', '/skus/availability-check', '/products'].map((p) => `${p} as t1/u1`))
+  expect(log.lines()).toEqual(['/images/upload-url', '/skus/availability-check', '/catalog/photo-checks', '/products'].map((p) => `${p} as t1/u1`))
   await page.at('check')
   await settled()
   await userEvent.click(screen.getByTestId('guided-send'))
   await waitFor(() => expect(log.lines().at(-1)).toBe('/listings/generate as t1/u1'))
-  expect(log.lines().slice(3)).toEqual(['/images/upload-url', '/images/upload', '/products/bulk', '/listings/generate'].map((p) => `${p} as t1/u1`))
+  expect(log.lines().slice(4)).toEqual(['/images/upload-url', '/images/upload', '/products/bulk', '/listings/generate'].map((p) => `${p} as t1/u1`))
 })
 
 it('a sign-out in the middle of typing or saving leaves nothing of the product in this browser', async () => {
