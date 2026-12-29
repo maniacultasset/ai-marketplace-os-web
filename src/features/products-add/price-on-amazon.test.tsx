@@ -90,6 +90,7 @@ it.each([
   ['a price Amazon refused', { issues: [priceError] }],
   ['sends that could not be read', { sent: null }],
   ['problems that could not be read', { issues: null }],
+  ['a send of a kind this page does not know', { sent: [{ ...sent, operation: 'new_word' }] }],
 ])('%s: today’s words', async (_, over) => {
   expect((await saveNewPrice(over)).title).toBe('Product saved')
 }, 20_000)

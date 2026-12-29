@@ -19,4 +19,6 @@ type Sent = Pick<Schema<'SubmissionOut'>, 'operation' | 'outcome'>
 const TAKEN: ReadonlySet<Sent['outcome']> = new Set(['accepted', 'live', 'superseded'])
 
 /** A whole send carries the price. A `patch` may not: the sends of a listing brought in from Amazon never do. */
-export const priceWasSent = (sends: readonly Sent[]): boolean => sends.some((s) => s.operation !== 'patch' && TAKEN.has(s.outcome))
+const WHOLE: ReadonlySet<Sent['operation']> = new Set(['create', 'update'])
+
+export const priceWasSent = (sends: readonly Sent[]): boolean => sends.some((s) => WHOLE.has(s.operation) && TAKEN.has(s.outcome))
