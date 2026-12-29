@@ -14,6 +14,7 @@ import {
   adviceHead,
   countOf,
   editKey,
+  hasField,
   isOld,
   NOT_KNOWN,
   placeOf,
@@ -209,7 +210,7 @@ function Missing({ insights, places }: { insights: Insights; places: Places }) {
                 <p id={`${id}-${i}`} className={`text-small ${g.result === 'not_applicable' ? 'text-ink-2' : 'text-ink'} ${WRAP}`} data-testid="gap-text">
                   {g.text}
                 </p>
-                {place ? <PlaceButton place={place} field={editKey(g.name)} label={`Edit ${g.label}`} about={`${id}-${i}`} places={places} /> : null}
+                {place ? <PlaceButton place={place} field={editKey(g.name)} label={hasField(g.name) ? `Edit ${g.label}` : undefined} about={`${id}-${i}`} places={places} /> : null}
               </li>
             )
           })}

@@ -202,6 +202,13 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     expect(document.body.textContent).not.toMatch(/half_told|season|calendar|too_long|amazon_reviews/)
   })
 
+  it('a fact of a later server that was not told opens the product, and the button does not name a field that is not there', async () => {
+    const { user } = setup(where, { gaps: [gap({ name: 'collar', label: 'collar', result: 'not_told', text: 'Add your collar.' })] })
+    await open(user)
+    const a = within(screen.getByTestId('research-gaps')).getByRole('link')
+    expect([a.textContent, a.getAttribute('href')]).toEqual(['Edit product', '/products/p1?edit=fabric_type'])
+  })
+
   it('an old research says so with its date; a fresh one does not', async () => {
     setup(where, {}, { fetchedAt: '2025-12-18T09:30:00Z' })
     expect((await screen.findByTestId('research-old')).textContent).toBe('From 18 Dec 2025. Prices and products may have changed since.')

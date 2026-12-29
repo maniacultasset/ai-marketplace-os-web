@@ -58,6 +58,7 @@ const EDIT_KEY: Readonly<Record<string, string>> = { fit: 'fit', fabric: 'fabric
 /** Where the editor's details begin, for a fact it has no field for. */
 const FIRST_DETAIL = 'fabric_type'
 export const editKey = (name: string) => word(EDIT_KEY, name) ?? FIRST_DETAIL
+export const hasField = (name: string) => word(EDIT_KEY, name) !== null
 
 /** An advice names no field: the price is one, and what Kuinn is not sure of begins with the first of those gaps. */
 export function adviceEditKey(line: Pick<AdviceLine, 'kind'>, gaps: readonly Gap[]): string {
