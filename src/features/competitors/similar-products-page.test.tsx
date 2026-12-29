@@ -37,6 +37,8 @@ const START = 'POST /competitors/products/p1/refresh'
 const none: ResearchRead = { product_id: 'p1', comparables: null, cannot_measure: [], last_refresh: null }
 const last = (status: NonNullable<ResearchRead['last_refresh']>['status']) => ({ job_id: 'j1', status, stopped: null, finished_at: null })
 const withSet = (over: Partial<ComparableSet>, more: Partial<ResearchRead> = {}): ResearchRead => ({ ...example, comparables: { ...example.comparables!, ...over }, ...more })
+const COUNT = example.comparables!.items!.length
+const found = `${COUNT} products found`
 const one = example.comparables!.items![0]!
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ ...one, asin: `B0MANY${String(i).padStart(4, '0')}`, title: `Shirt ${i}` }))
 const accounts = (...status: string[]) => ({
@@ -77,8 +79,8 @@ describe('similar products of a product: the result', () => {
     const { calls } = setup()
     const rows = within(await screen.findByTestId('similar-products')).getAllByTestId('comparable')
     expect(rows.map((r) => r.getAttribute('data-asin'))).toEqual(example.comparables!.items!.map((i) => i.asin))
-    expect(within(rows[0]!).getByTestId('comparable-price').textContent).toBe('₹499')
-    expect(screen.getByText('3 products found')).toBeTruthy()
+    expect(within(rows[0]!).getByTestId('comparable-price').textContent).toBe('₹649')
+    expect(screen.getByText(found)).toBeTruthy()
     expect(screen.queryByTestId('show-all')).toBeNull()
     const card = screen.getByTestId('price-position')
     expect(within(card).getByTestId('own-price').textContent).toBe('₹699')
@@ -159,7 +161,7 @@ describe('similar products of a product: before and while reading', () => {
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Similar products' }))
     expect(await screen.findByTestId('similar-products', {}, { timeout: 8_000 })).toBeTruthy()
     expect(screen.queryByTestId('similar-running')).toBeNull()
-    expect(screen.getByTestId('similar-said').textContent).toBe('The read finished. 3 products found.')
+    expect(screen.getByTestId('similar-said').textContent).toBe(`The read finished. ${found}.`)
     expect(presses(calls)).toBe(1)
     // It ended, so nobody asks again.
     const n = reads(calls)
@@ -180,7 +182,7 @@ describe('similar products of a product: before and while reading', () => {
   it('the products of the read before stay while a new one runs', async () => {
     setup({ [READ]: () => json(200, { ...example, last_refresh: last('queued') }) })
     expect(await screen.findByTestId('similar-running')).toBeTruthy()
-    expect(screen.getAllByTestId('comparable')).toHaveLength(3)
+    expect(screen.getAllByTestId('comparable')).toHaveLength(COUNT)
     expect((screen.getByTestId('read-again') as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -192,7 +194,7 @@ describe('similar products of a product: before and while reading', () => {
     queryClient.clear()
     setup({ [READ]: () => json(200, { ...example, last_refresh: last('dead_letter') }) })
     expect((await screen.findByTestId('similar-failed')).textContent).toContain('The last read did not finish')
-    expect(screen.getAllByTestId('comparable')).toHaveLength(3)
+    expect(screen.getAllByTestId('comparable')).toHaveLength(COUNT)
   })
 
   it('nothing found: the words that were searched, and the way to better ones', async () => {
@@ -250,7 +252,7 @@ describe('similar products of a product: what stops a read', () => {
     const { user } = setup({ [START]: slow(limited) })
     await user.click(await screen.findByRole('button', { name: 'Read again' }))
     expect((await screen.findByTestId('similar-refused')).textContent).toContain('Try again in about 6 hours.')
-    expect(screen.getAllByTestId('comparable')).toHaveLength(3)
+    expect(screen.getAllByTestId('comparable')).toHaveLength(COUNT)
     expect(screen.queryByRole('alert')).toBeNull()
     // Nothing was read, so no end of a read is said.
     expect(screen.getByTestId('similar-said').textContent).toBe('')
@@ -259,7 +261,7 @@ describe('similar products of a product: what stops a read', () => {
   it('a press that is refused after a read that finished does not say again that it finished', async () => {
     const limited = () => json(429, { error: { type: 'RATE_LIMITED', message: 'm', status: 429, correlation_id: 'r', details: null, error_report: null } }, { 'Retry-After': '20000' })
     const { user } = setup({ [READ]: [() => json(200, { ...example, last_refresh: last('running') }), () => json(200, example)], [START]: slow(limited) })
-    await waitFor(() => expect(screen.getByTestId('similar-said').textContent).toBe('The read finished. 3 products found.'), { timeout: 8_000 })
+    await waitFor(() => expect(screen.getByTestId('similar-said').textContent).toBe(`The read finished. ${found}.`), { timeout: 8_000 })
     await user.click(screen.getByRole('button', { name: 'Read again' }))
     await screen.findByTestId('similar-refused')
     expect(screen.getByTestId('similar-said').textContent).toBe('')
