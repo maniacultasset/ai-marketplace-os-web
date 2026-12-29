@@ -31,6 +31,7 @@ import { accountTaskHelp, countryStep, hasSellerStep, isCountryRefusal, issueHea
 import { listingDetailQuery } from '@/features/listings/api'
 import { RegenerateAction } from '@/features/listings/regenerate-action'
 import type { ListingDetail } from '@/features/listings/model'
+import { OP_ACTION, useCan } from '@/lib/permissions'
 import { useKeys } from '@/lib/query-keys'
 import { questionText } from '@/lib/seller-text'
 import { supportMailto } from '@/lib/support'
@@ -128,7 +129,8 @@ function ListingBlock({
 }) {
   const first = issues[0]!
   const regen = rewrite && !!listing
-  const editLeads = alone && onProduct && !!listing
+  const canEdit = useCan()(OP_ACTION['PATCH /products/{product_id}'])
+  const editLeads = alone && onProduct && !!listing && canEdit
   const headline = issueHeadline(first)
   const said = isMarketplaceResponse(first)
   // The same sentence twice helps nobody: with nothing to add, only its code is kept, for support.
@@ -168,7 +170,7 @@ function ListingBlock({
             {openListingLabel(mp)}
           </Link>
         </Button>
-        {listing ? (
+        {listing && canEdit ? (
           <Button asChild variant={editLeads ? 'primary' : 'secondary'} data-testid="task-edit-product">
             <Link to="/products/$productId" params={{ productId: listing.product_id }}>
               <IconGlyph icon={CONCEPT_ICON.edit} size={16} />

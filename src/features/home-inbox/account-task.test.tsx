@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Issue, Task } from '@/features/inbox/model'
 import { cantFixAlone } from '@/features/listing-flow/lanes'
 
+const denied = vi.hoisted(() => new Set<string>())
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, params, children, ...rest }: { to: string; params?: Record<string, string>; children: ReactNode }) => (
     <a href={Object.entries(params ?? {}).reduce((h, [k, v]) => h.replace(`$${k}`, v), to)} {...rest}>
@@ -15,7 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => () => {},
 }))
 vi.mock('@/lib/auth', async (orig) => ({ ...(await orig<typeof import('@/lib/auth')>()), useSession: () => ({ tenantId: 't1' }) }))
-vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => () => true }))
+vi.mock('@/lib/permissions', async (orig) => ({ ...(await orig<typeof import('@/lib/permissions')>()), useCan: () => (a: string) => !denied.has(a) }))
 vi.mock('@/features/inbox/dismiss-issue', () => ({ DismissIssueButton: () => <button type="button">Dismiss</button> }))
 
 const { InboxDetail } = await import('./inbox-detail')
@@ -25,7 +26,10 @@ const { listingDetailQuery } = await import('@/features/listings/api')
 const { productQuery } = await import('@/features/products/api')
 const { accountTaskHelp, isAccountReviewTask, issuesByListing, linkedIssues } = await import('@/features/inbox/model')
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  denied.clear()
+})
 
 const TASK = '0b1c2d3e-0000-4000-8000-000000003001'
 const LISTING = '0b1c2d3e-0000-4000-8000-000000000201'
@@ -242,4 +246,11 @@ describe('account task model', () => {
       [LISTING2, ['c']],
     ])
   })
+})
+
+it('a role that may not edit a product sees no Edit product, and the listing leads', () => {
+  denied.add('product:import')
+  show({ ...task('marketplace_error_review'), target_path: 'account.review.refused_price' }, [{ ...issue, field_path: 'facts.selling_price' }])
+  expect(screen.queryByTestId('task-edit-product')).toBeNull()
+  expect(screen.getByTestId('task-open-listing').getAttribute('data-variant')).toBe('primary')
 })
