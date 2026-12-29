@@ -50,10 +50,11 @@ const STALE_MS = 20_000
 const EMPTY_LISTINGS: Listing[] = []
 const EMPTY_PRODUCTS: Product[] = []
 
-export function useAllProducts() {
+export function useAllProducts({ enabled = true }: { enabled?: boolean } = {}) {
   const keys = useKeys()
   return useQuery({
     queryKey: [...keys.products.list(), 'all'] as const,
+    enabled,
     staleTime: STALE_MS,
     // The thumbnails are signed for about 10 minutes: read again just before the first expires.
     refetchInterval: (q) => viewRefreshDelay(q.state.data?.rows ?? []),

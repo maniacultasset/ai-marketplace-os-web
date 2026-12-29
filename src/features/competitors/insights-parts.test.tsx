@@ -181,6 +181,51 @@ describe.each<Where>(['product', 'listing'])('what a research says, on the %s pa
     await waitFor(() => expect(hrefs(card)).toEqual(['/products/p1?edit=selling_price', '/products/p1?edit=fabric_type']))
   })
 
+  it('a detail that Kuinn read from a photo opens it where it can be confirmed; one that was not told opens its field', async () => {
+    const photo = (key: string, confirmed: boolean) => ({ key, value: 'Regular', confidence: 0.9, image_id: 'i1', confirmed, confirmed_at: null })
+    const { user } = setup(
+      where,
+      {
+        gaps: [gap({ name: 'fit', label: 'fit', result: 'not_told', text: 'Check the fit.' }), gap({ name: 'pattern', label: 'pattern', result: 'not_told', text: 'Add the pattern.' }), gap({ name: 'neck', label: 'neckline', result: 'not_told', text: 'Add the neckline.' })],
+        advice: [line({ kind: 'facts', action: 'product_facts', text: 'Check the product.' }), line({ kind: 'stand_out', action: 'product_facts', text: 'Tell more.' })],
+      },
+      { routes: { 'GET /products/p1': () => json(200, { id: 'p1', sku: 'S-1', title: 'T-shirt', category: 'tshirts', parent_product_id: null, photo_facts: [photo('fit', false), photo('neckline', true)] }, { ETag: 'W/"1"' }) } },
+    )
+    const card = await screen.findByTestId('research-next')
+    const links = (el: HTMLElement) => within(el).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])
+    await waitFor(() => expect(links(card)).toEqual([['Check product', '/products/p1?check=fit'], ['Edit product', '/products/p1?edit=fabric_type']]))
+    await open(user)
+    expect(links(screen.getByTestId('research-gaps'))).toEqual([['Check fit', '/products/p1?check=fit'], ['Edit pattern', '/products/p1?edit=pattern'], ['Edit neckline', '/products/p1?edit=neckline']])
+  })
+
+  it('sizes that have prices: it does not say that Kuinn knows no price, and nothing is lost of the rest', async () => {
+    const size = (id: string, selling_price: string | null) => ({ id, sku: id, title: id, parent_product_id: 'p1', selling_price })
+    const style = { id: 'p1', sku: 'S-1', title: 'T-shirt', parent_product_id: null, selling_price: null }
+    const lines = [line({ kind: 'price', action: 'product_facts', text: 'No price yet.' }), line({ kind: 'photos', action: 'photos', text: 'Add photos.' }), line({ kind: 'words', action: null, text: 'Words.' })]
+    const { user } = setup(where, { advice: lines }, { routes: { 'GET /products': () => json(200, page([style, size('s', '599.00'), size('m', '699.00')])) } })
+    const card = await screen.findByTestId('research-next')
+    expect(within(card).getAllByTestId('advice-text').map((t) => t.textContent)).toEqual(['Add photos.'])
+    await open(user)
+    expect(screen.getAllByTestId('advice-text').map((t) => t.textContent)).toEqual(['Add photos.', 'Words.'])
+    expect(document.body.textContent).not.toContain('No price yet.')
+    cleanup()
+    queryClient.clear()
+    // One size has none: a price for the style still helps.
+    setup(where, { advice: lines }, { routes: { 'GET /products': () => json(200, page([style, size('s', '599.00'), size('m', null)])) } })
+    const again = await screen.findByTestId('research-next')
+    expect(within(again).getAllByTestId('advice-text').map((t) => t.textContent)).toEqual(['No price yet.', 'Add photos.'])
+  })
+
+  it('says nothing about the price before the sizes have answered', async () => {
+    let answer!: (r: Response) => void
+    setup(where, { advice: [line({ kind: 'price', action: 'product_facts', text: 'No price yet.' })] }, { routes: { 'GET /products': () => new Promise<Response>((r) => (answer = r)) } })
+    await screen.findByTestId('research-facts')
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    expect(document.body.textContent).not.toContain('No price yet.')
+    answer(json(200, page([])))
+    expect((await screen.findByTestId('research-next')).textContent).toContain('No price yet.')
+  })
+
   it('a kind, state, result, reason or source of a later server is shown without a word of its own, and nothing breaks', async () => {
     const source = { source: 'amazon_reviews', at: '2026-12-18T09:30:00Z' }
     const { user } = setup(where, {

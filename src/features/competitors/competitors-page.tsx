@@ -28,8 +28,8 @@ import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
 import { useAmazonWatch } from '@/features/monitoring/api'
 import { useJobPolling } from '@/hooks/use-job-polling'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useRefreshCompetitors } from './api'
-import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
+import { useCompetitorsEnabled, useInvalidateCompetitors, useListingCompetitors, useOwnSide, useRefreshCompetitors } from './api'
+import { NextSteps, NextStepsSkeleton, ResearchMore, ShownByMost } from './insights-parts'
 import { TAP } from './taps'
 import { competitorsView, connectWords, gapReasons, refreshJobView } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
@@ -52,6 +52,10 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
   const [settledFor, setSettledFor] = useState<string | null>(null)
   // The set on the screen when the refresh was asked for.
   const [before, setBefore] = useState<string | null>(null)
+  const view = read.data ? competitorsView(read.data) : null
+  // Null on a server that does not work it out yet: the page is then as it was.
+  const side = useOwnSide(view?.kind === 'set' ? view.set.insights : null, listing.data?.data.product_id ?? (listing.isPending ? undefined : null))
+  const insights = side.insights
   const poll = useJobPolling(accepted?.job_id, {
     enabled,
     onTerminal: (job) => void invalidate().then(() => setSettledFor(job.job_id)),
@@ -103,16 +107,13 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
 
   const detail = listing.data?.data
   const title = detail?.content?.content?.title
-  const view = read.data ? competitorsView(read.data) : null
   const settled = !!accepted && settledFor === accepted.job_id
   const outcome = !settled ? 'loading' : read.isError ? 'error' : view
   const jobView = accepted ? refreshJobView(poll.job ?? { status: accepted.status ?? 'queued' }, outcome, before) : null
   const working = refresh.isPending || !!jobView?.working
   // Nothing is claimed while the accounts are read, or when they could not be.
   const connect = watch.state === 'none' || watch.state === 'reconnect' ? connectWords(watch.state, can('marketplace:connect'), view?.kind === 'set') : null
-  // Null on a server that does not work it out yet: the page is then as it was.
-  const insights = view?.kind === 'set' ? view.set.insights : null
-  const places = { productId: detail?.product_id ?? null, listingId }
+  const places = { productId: detail?.product_id ?? null, listingId, unconfirmed: side.unconfirmed }
   const showRefresh = canRefresh && !!view && view.kind !== 'unsupported' && !connect
 
   return (
@@ -180,7 +181,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
           </LaCard>
         ) : (
           <>
-            {insights ? <NextSteps insights={insights} readAt={view.set.fetched_at} places={places} /> : null}
+            {!insights ? null : side.ready ? <NextSteps insights={insights} readAt={view.set.fetched_at} places={places} /> : <NextStepsSkeleton />}
             <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
               <LaCard className="min-w-0" data-testid="comparables">
                 <CardHead title="Similar products" sub={view.set.query?.length ? `Searched for ${view.set.query.join(', ')}` : undefined} />
@@ -215,7 +216,7 @@ export function CompetitorsPage({ listingId }: { listingId: string }) {
                 </p>
               </div>
             </div>
-            {insights ? <ResearchMore insights={insights} places={places} /> : null}
+            {insights && side.ready ? <ResearchMore insights={insights} places={places} /> : null}
           </>
         )}
       </div>

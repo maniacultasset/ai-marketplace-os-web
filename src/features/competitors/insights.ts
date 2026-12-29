@@ -60,11 +60,30 @@ const FIRST_DETAIL = 'fabric_type'
 export const editKey = (name: string) => word(EDIT_KEY, name) ?? FIRST_DETAIL
 export const hasField = (name: string) => word(EDIT_KEY, name) !== null
 
+/** Where on the product: its editor at a field, or a detail read from a photo, which only its own Confirm confirms. */
+export type ProductPlace = { edit: string } | { check: string }
+
+/** `unconfirmed`: the details read from a photo that wait for a Confirm. The server says "not told" of these too. */
+export function gapPlace(name: string, unconfirmed: readonly string[]): ProductPlace {
+  const key = editKey(name)
+  return hasField(name) && unconfirmed.includes(key) ? { check: key } : { edit: key }
+}
+
 /** An advice names no field: the price is one, and what Kuinn is not sure of begins with the first of those gaps. */
-export function adviceEditKey(line: Pick<AdviceLine, 'kind'>, gaps: readonly Gap[]): string {
-  if (line.kind === 'price') return 'selling_price'
+export function advicePlace(line: Pick<AdviceLine, 'kind'>, gaps: readonly Gap[], unconfirmed: readonly string[]): ProductPlace {
+  if (line.kind === 'price') return { edit: 'selling_price' }
   const open = line.kind === 'facts' ? gaps.find((g) => g.result === 'not_told') : undefined
-  return open ? editKey(open.name) : FIRST_DETAIL
+  return open ? gapPlace(open.name, unconfirmed) : { edit: FIRST_DETAIL }
+}
+
+/** "Kuinn does not know your price yet", with the way to it. The server also says it when the sizes have different prices. */
+export const asksPrice = (line: Pick<AdviceLine, 'kind' | 'action'>) => line.kind === 'price' && line.action === 'product_facts'
+
+type Priced = Pick<Schema<'ProductOut'>, 'id' | 'parent_product_id' | 'selling_price'>
+/** Every size of the style has a price, its own or the style's: another one for the style changes nothing. */
+export function sizesHavePrices(styleId: string, products: readonly Priced[]): boolean {
+  const sizes = products.filter((p) => p.parent_product_id === styleId)
+  return sizes.length > 0 && (products.some((p) => p.id === styleId && p.selling_price != null) || sizes.every((s) => s.selling_price != null))
 }
 
 /** "sleeve length" → "Sleeve length"; "GSM" stays. */

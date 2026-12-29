@@ -24,8 +24,8 @@ import { ConnectAmazon } from '@/features/marketplaces/connect-amazon'
 import { useAmazonWatch } from '@/features/monitoring/api'
 import { useProduct } from '@/features/products/api'
 import { OP_ACTION, useCan } from '@/lib/permissions'
-import { useCompetitorsEnabled, useListingToEdit, useReadSimilarProducts, useSimilarProducts } from './api'
-import { NextSteps, ResearchMore, ShownByMost } from './insights-parts'
+import { useCompetitorsEnabled, useListingToEdit, useOwnSide, useReadSimilarProducts, useSimilarProducts } from './api'
+import { NextSteps, NextStepsSkeleton, ResearchMore, ShownByMost } from './insights-parts'
 import { amountText, connectWords, type ComparableSet } from './model'
 import { CompetitorsSkeleton, Gaps, ItemRow, PositionCard, RefreshError } from './parts'
 import { TAP } from './taps'
@@ -270,8 +270,9 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
   const prices = sourcesOf(items.map((i) => i.price_source))
   const own = sourcesOf([position?.own_source])
   // Null on a server that does not work it out yet: the page is then as it was.
-  const insights = set.insights
-  const places = { productId, listingId: useListingToEdit(insights, productId) }
+  const side = useOwnSide(set.insights, productId, { noPrice: !!range && !position })
+  const insights = side.insights
+  const places = { productId, listingId: useListingToEdit(insights, productId), unconfirmed: side.unconfirmed }
   const price = (
     <PositionCard set={set} own={amountText(position?.own_price)} range={range}>
       <Gaps reasons={priceGaps(set)} testId="price-gaps" />
@@ -283,7 +284,7 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
       {range && !position ? (
         <div className="mt-3 flex flex-col items-start gap-2 text-small text-ink-2" data-testid="no-own-price">
           <p>This product has no single selling price, so Kuinn can’t say where yours sits.</p>
-          {canEdit ? <EditLink productId={productId} field="selling_price">Add a selling price</EditLink> : null}
+          {canEdit && side.ready && !side.sizesPriced ? <EditLink productId={productId} field="selling_price">Add a selling price</EditLink> : null}
         </div>
       ) : null}
       {set.pricing === 'role_missing' ? (
@@ -328,9 +329,9 @@ function Found({ set, productId, canEdit, canConnect }: { set: ComparableSet; pr
   if (!insights) return grid
   return (
     <div className="flex flex-col gap-4">
-      <NextSteps insights={insights} readAt={set.fetched_at} places={places} />
+      {side.ready ? <NextSteps insights={insights} readAt={set.fetched_at} places={places} /> : <NextStepsSkeleton />}
       {grid}
-      <ResearchMore insights={insights} places={places} />
+      {side.ready ? <ResearchMore insights={insights} places={places} /> : null}
     </div>
   )
 }

@@ -8,12 +8,14 @@ import { useId, type ReactNode } from 'react'
 import { Fold } from '@/components/app/fold'
 import { CardHead, LaCard } from '@/components/la'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { OP_ACTION, useCan } from '@/lib/permissions'
 import {
-  adviceEditKey,
   adviceHead,
+  advicePlace,
   countOf,
   editKey,
+  gapPlace,
   hasField,
   isOld,
   NOT_KNOWN,
@@ -28,6 +30,7 @@ import {
   type Gap,
   type Insights,
   type Place,
+  type ProductPlace,
 } from './insights'
 import { amountText } from './model'
 import { sourcesOf, type FactSource } from './research'
@@ -36,6 +39,8 @@ import { sourcesOf, type FactSource } from './research'
 export interface Places {
   productId: string | null
   listingId: string | null
+  /** The details read from a photo that wait for a Confirm. */
+  unconfirmed: readonly string[]
 }
 
 function useMayAct() {
@@ -48,7 +53,7 @@ function useMayAct() {
 }
 
 /** `about`: the id of the text the button belongs to, for a screen reader. */
-function PlaceButton({ place, field, label, about, places }: { place: Place; field: string; label?: string; about: string; places: Places }) {
+function PlaceButton({ place, to, label, about, places }: { place: Place; to: ProductPlace; label?: string; about: string; places: Places }) {
   const { productId, listingId } = places
   const may = useMayAct()
   if (!may[place]) return null
@@ -64,8 +69,8 @@ function PlaceButton({ place, field, label, about, places }: { place: Place; fie
         Open photos
       </Link>
     ) : (
-      <Link to="/products/$productId" params={{ productId }} search={{ edit: field }} aria-describedby={about}>
-        {label ?? 'Edit product'}
+      <Link to="/products/$productId" params={{ productId }} search={to} aria-describedby={about}>
+        {'check' in to ? 'Check' : 'Edit'} {label ?? 'product'}
       </Link>
     )
   if (!link) return null
@@ -105,7 +110,7 @@ function AdviceList({ lines, gaps, places }: { lines: readonly AdviceLine[]; gap
               {line.text}
             </p>
             <Source sources={line.sources} before={n ? `${n} ${n === 1 ? 'product' : 'products'} · ` : ''} testId="advice-source" />
-            {place ? <PlaceButton place={place} field={adviceEditKey(line, gaps)} about={`${id}-${i}`} places={places} /> : null}
+            {place ? <PlaceButton place={place} to={advicePlace(line, gaps, places.unconfirmed)} about={`${id}-${i}`} places={places} /> : null}
           </li>
         )
       })}
@@ -130,6 +135,15 @@ export function NextSteps({ insights, readAt, places }: { insights: Insights; re
       <AdviceList lines={lines} gaps={insights.gaps ?? []} places={places} />
       {todo.some((a) => !may[placeOf(a.action)!]) ? <p className="mt-3 text-small text-ink-2">An owner or operator can do this.</p> : null}
     </LaCard>
+  )
+}
+
+/** In the place of `NextSteps` while the product has not answered yet. */
+export function NextStepsSkeleton() {
+  return (
+    <div aria-busy="true" data-testid="research-next-loading">
+      <Skeleton className="h-40 rounded-card" />
+    </div>
   )
 }
 
@@ -210,7 +224,7 @@ function Missing({ insights, places }: { insights: Insights; places: Places }) {
                 <p id={`${id}-${i}`} className={`text-small ${g.result === 'not_applicable' ? 'text-ink-2' : 'text-ink'} ${WRAP}`} data-testid="gap-text">
                   {g.text}
                 </p>
-                {place ? <PlaceButton place={place} field={editKey(g.name)} label={hasField(g.name) ? `Edit ${g.label}` : undefined} about={`${id}-${i}`} places={places} /> : null}
+                {place ? <PlaceButton place={place} to={gapPlace(g.name, places.unconfirmed)} label={hasField(g.name) ? g.label : undefined} about={`${id}-${i}`} places={places} /> : null}
               </li>
             )
           })}
@@ -271,7 +285,7 @@ function BriefCard({ insights, places }: { insights: Insights; places: Places })
           <p id={id} className={`text-small text-ink ${WRAP}`} data-testid="brief-refused">
             {refused!.text}
           </p>
-          <PlaceButton place="product_facts" field={editKey(refused!.name)} about={id} places={places} />
+          <PlaceButton place="product_facts" to={{ edit: editKey(refused!.name) }} about={id} places={places} />
         </div>
       )}
     </LaCard>

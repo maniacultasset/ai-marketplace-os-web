@@ -125,8 +125,21 @@ describe('similar products of a product: the result', () => {
     expect(within(card).getByTestId('position-median').textContent).toBe('₹649')
     expect(within(card).queryByTestId('own-price')).toBeNull()
     expect(within(card).queryByTestId('own-position')).toBeNull()
-    expect(within(card).getByRole('link', { name: 'Add a selling price' }).getAttribute('href')).toBe('/products/p1?edit=selling_price')
+    expect((await within(card).findByRole('link', { name: 'Add a selling price' })).getAttribute('href')).toBe('/products/p1?edit=selling_price')
     expect(card.textContent).not.toContain('Amazon did not give a price')
+  })
+
+  it('sizes that have prices: the range stays, without a button to a price that changes nothing', async () => {
+    const size = (id: string, selling_price: string) => product({ id, parent_product_id: 'p1', selling_price })
+    const { calls } = setup({
+      [READ]: () => json(200, withSet({ price_position: null, insights: null })),
+      'GET /products': () => json(200, { data: [product({ selling_price: null }), size('s', '599.00'), size('m', '699.00')], page: { has_more: false, next_cursor: null, limit: 200 } }),
+    })
+    const card = await screen.findByTestId('no-own-price')
+    await waitFor(() => expect(calls.some((c) => c.path === '/products')).toBe(true))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(card.textContent).toContain('This product has no single selling price')
+    expect(within(card).queryByRole('link')).toBeNull()
   })
 
   it('no price access: no made-up number, and what may help', async () => {
@@ -142,7 +155,7 @@ describe('similar products of a product: the result', () => {
   it('a size answers for its style: the name and the links are the style’s', async () => {
     setup({ [READ]: () => json(200, { ...withSet({ price_position: null }), product_id: 'p0' }), 'GET /products/p0': () => json(200, product({ id: 'p0', title: 'The style' }), { ETag: 'W/"1"' }) })
     expect(await screen.findByText('The style')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Add a selling price' }).getAttribute('href')).toBe('/products/p0?edit=selling_price')
+    expect((await screen.findByRole('link', { name: 'Add a selling price' })).getAttribute('href')).toBe('/products/p0?edit=selling_price')
   })
 })
 

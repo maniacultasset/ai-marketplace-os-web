@@ -21,9 +21,10 @@ import { isApiError } from '@/api/errors'
 import { idempotencyHeader } from '@/api/idempotency'
 import type { Schema } from '@/api/types'
 import { useBrandProfile } from '@/features/brand/api'
-import { useAllListings } from '@/features/products-add/catalog'
+import { useProduct } from '@/features/products/api'
+import { useAllListings, useAllProducts } from '@/features/products-add/catalog'
 import { useKeys } from '@/lib/query-keys'
-import type { Insights } from './insights'
+import { asksPrice, sizesHavePrices, type Insights } from './insights'
 import type { CompetitorsRead } from './model'
 import { FOLLOW_MS, lastRead, type ResearchRead } from './research'
 
@@ -124,4 +125,28 @@ export function useListingToEdit(insights: Insights | null | undefined, productI
   const wanted = !!insights && (!!insights.advice?.some((a) => a.action === 'listing_text') || !!insights.gaps?.some((g) => g.result === 'not_in_text'))
   const { data } = useAllListings({ productId, enabled: wanted })
   return (wanted && data?.rows.find((l) => l.marketplace === 'amazon')?.id) || null
+}
+
+const NONE: readonly string[] = []
+
+/**
+ * What only the product tells of a research: which details wait for a Confirm, and whether its sizes have prices.
+ * Each is asked for only when something on the page needs it. `ready` is false until they answered or failed: a
+ * line or a button must not come and go again. After a failed read the server's own words stay.
+ *
+ * `productId`: undefined while it is not known yet. `noPrice`: the page itself says that there is no single price.
+ */
+export function useOwnSide(insights: Insights | null | undefined, productId: string | null | undefined, { noPrice = false }: { noPrice?: boolean } = {}) {
+  const unsure = !!insights?.gaps?.some((g) => g.result === 'not_told')
+  const priceless = noPrice || !!insights?.advice?.some(asksPrice)
+  const product = useProduct(unsure ? productId : null)
+  const products = useAllProducts({ enabled: priceless && !!productId })
+  const sizesPriced = priceless && !!productId && !!products.data && sizesHavePrices(productId, products.data.rows)
+  return {
+    ready: productId === undefined ? !unsure && !priceless : productId === null || ((!unsure || !product.isPending) && (!priceless || !products.isPending)),
+    unconfirmed: product.data?.photo_facts?.filter((f) => !f.confirmed).map((f) => f.key) ?? NONE,
+    sizesPriced,
+    /** Without the line that says Kuinn knows no price, when it knows one for each size. */
+    insights: insights && sizesPriced ? { ...insights, advice: insights.advice?.filter((a) => !asksPrice(a)) } : insights,
+  }
 }

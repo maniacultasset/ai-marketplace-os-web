@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import openapi from '@/api/openapi.json'
-import { adviceHead, amazonPage, countOf, editKey, isOld, readDay, splitAdvice, stateText, usualPhotos, type Insights } from './insights'
+import { adviceHead, amazonPage, countOf, editKey, gapPlace, isOld, readDay, sizesHavePrices, splitAdvice, stateText, usualPhotos, type Insights } from './insights'
 
 type Spec = { paths: Record<string, Record<string, { responses: Record<string, { content: Record<string, { example: { comparables: { insights: Insights } } }> }> }>> }
 const example = (openapi as unknown as Spec).paths['/api/v1/competitors/products/{product_id}']!.get!.responses['200']!.content['application/json']!.example.comparables.insights
@@ -52,6 +52,21 @@ describe('words of the server that can grow', () => {
     expect(['fit', 'fabric', 'sleeve', 'pattern', 'gsm', 'neck', 'color'].map(editKey)).toEqual(['fit', 'fabric_type', 'sleeve_length', 'pattern', 'gsm', 'neckline', 'color'])
     expect(editKey('collar')).toBe('fabric_type')
     expect(editKey('toString')).toBe('fabric_type')
+  })
+})
+
+describe('what only the product tells', () => {
+  it('a detail read from a photo is checked, all others are edited, also one of a later server', () => {
+    expect(gapPlace('sleeve', ['sleeve_length'])).toEqual({ check: 'sleeve_length' })
+    expect(gapPlace('fit', ['sleeve_length'])).toEqual({ edit: 'fit' })
+    expect(gapPlace('collar', ['fabric_type'])).toEqual({ edit: 'fabric_type' })
+  })
+  it('sizes have prices when each has its own or the style has one; a product without sizes has none of them', () => {
+    const row = (id: string, parent: string | null, selling_price: string | null) => ({ id, parent_product_id: parent, selling_price })
+    expect(sizesHavePrices('p', [row('p', null, null), row('s', 'p', '599.00'), row('m', 'p', '699.00')])).toBe(true)
+    expect(sizesHavePrices('p', [row('p', null, '649.00'), row('s', 'p', '599.00'), row('m', 'p', null)])).toBe(true)
+    expect(sizesHavePrices('p', [row('p', null, null), row('s', 'p', '599.00'), row('m', 'p', null)])).toBe(false)
+    expect(sizesHavePrices('p', [row('p', null, null), row('x', 'other', '599.00')])).toBe(false)
   })
 })
 
