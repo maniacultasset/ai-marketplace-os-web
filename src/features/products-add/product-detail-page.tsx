@@ -88,7 +88,7 @@ import {
 import { useConnectedMarketplaces } from './list-on'
 import { ProductDetailsCard, ProductDetailsEditor } from './product-details'
 import { useProductEditSession, type ProductEditSession } from './product-edit-session'
-import { priceMayBeThere, priceWasSent } from './price-on-amazon'
+import { priceMayBeThere, priceWasSent, sharedPrices, type PriceField } from './price-on-amazon'
 import { manufacturerSource } from '@/features/products/edit-model'
 import { CategorySuggestionCard } from '@/features/assist/category-suggestion-card'
 import { DETAIL_TABS, isEditTarget, type DetailTab } from './detail-tabs'
@@ -279,6 +279,8 @@ interface DetailData {
   issuesState: 'pending' | 'error' | 'ready'
   /** The listing on Amazon whose price Amazon may have; its sends tell for sure. */
   pricedListingId: string | null
+  /** The prices its sizes take from it. None while the sizes are not all read. */
+  sharedPrices: PriceField[]
   /** The product walk that finds variants and the parent; nothing says "no variants" before it lands. */
   variantsPending: boolean
   variantsError: unknown
@@ -314,10 +316,12 @@ export function ProductDetailPage({ productId, tab, edit, check, askPhoto }: { p
     }
     const issuesByListing = new Map<string, number>()
     for (const i of issuesQ.data?.rows ?? []) issuesByListing.set(i.listing_id, (issuesByListing.get(i.listing_id) ?? 0) + 1)
+    const variants = rows.filter((r) => r.parent_product_id === p.id)
+    const allRead = [all.data, ...(withArchived ? [archivedQ.data] : [])].every((w) => w && !w.truncated)
     return {
       product: p,
       parent: p.parent_product_id ? (rows.find((r) => r.id === p.parent_product_id) ?? null) : null,
-      variants: rows.filter((r) => r.parent_product_id === p.id),
+      variants,
       listings,
       issuesByListing,
       autoFixByListing: autoFix.counts,
@@ -328,6 +332,7 @@ export function ProductDetailPage({ productId, tab, edit, check, askPhoto }: { p
       retryListings: () => void refetchListings(),
       issuesState: issuesQ.data ? 'ready' : issuesQ.error ? 'error' : 'pending',
       pricedListingId: listings.amazon && issuesQ.data && !issuesQ.data.truncated && priceMayBeThere(listings.amazon, issuesQ.data.rows) ? listings.amazon.id : null,
+      sharedPrices: allRead ? sharedPrices(variants) : [],
       variantsPending: all.isPending || (withArchived && archivedQ.isPending),
       variantsError: (all.data ? null : all.error) ?? (withArchived && !archivedQ.data ? archivedQ.error : null),
       retryVariants: () => {
@@ -393,8 +398,8 @@ function LoadedDetail({
   const edits = useProductEditSession(data.product, data.isVariant, source, !data.isVariant && data.variants.length > 0, data.variants)
   const editing = edits.editing
   const sends = useListingSubmissions(data.pricedListingId ?? '', editing && !!data.pricedListingId)
-  const priceOnAmazon = !!data.pricedListingId && priceWasSent(sends.rows)
-  const session: ProductEditSession = { ...edits, save: () => edits.save(priceOnAmazon) }
+  const pricesOnAmazon = data.pricedListingId && priceWasSent(sends.rows) ? data.sharedPrices : []
+  const session: ProductEditSession = { ...edits, save: () => edits.save(pricesOnAmazon) }
   const p = data.product
   const refreshViews = useRefreshProductViews(productId)
   const overall = overallChip(Object.values(data.listings), useChipContext())

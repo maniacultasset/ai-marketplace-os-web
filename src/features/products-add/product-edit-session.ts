@@ -29,6 +29,7 @@ import {
 } from '@/features/products/edit-model'
 import { fromReadChart, unitPending as chartUnitPending, type SuggestedSizeChart } from '@/features/products/intake-model'
 import { toast } from '@/lib/toast'
+import type { PriceField } from './price-on-amazon'
 
 export type SaveOutcome = 'saved' | 'unchanged' | 'invalid' | 'stale' | 'failed'
 
@@ -120,8 +121,8 @@ export function useProductEditSession(
     setStale(true)
   }
 
-  /** `priceOnAmazon`: Amazon has this product with a price Kuinn sent (price-on-amazon.ts). */
-  const save = async (priceOnAmazon = false): Promise<SaveOutcome> => {
+  /** `pricesOnAmazon`: this product's prices that Kuinn sent to Amazon (price-on-amazon.ts). */
+  const save = async (pricesOnAmazon: readonly PriceField[] = []): Promise<SaveOutcome> => {
     setSubmitted((n) => n + 1)
     setError(null)
     if (Object.keys(validateEdit(d, isVariant)).length) return 'invalid'
@@ -144,8 +145,9 @@ export function useProductEditSession(
       }
       const sent = buildPatch(draftOf(on), d, isVariant, barcodeLevel)
       const after = await work.send(() => update.mutateAsync({ body: sent, etag: on.etag }))
-      const newPrice = after.selling_price && after.selling_price !== on.selling_price ? 'price' : after.mrp && after.mrp !== on.mrp ? 'MRP' : null
-      if (priceOnAmazon && newPrice) toast.success('Saved in Kuinn', { description: `Amazon keeps the old ${newPrice} until a new version is sent.` })
+      const changed = (f: PriceField) => pricesOnAmazon.includes(f) && !!after[f] && after[f] !== on[f]
+      const newPrice = changed('selling_price') ? 'price' : changed('mrp') ? 'MRP' : null
+      if (newPrice) toast.success('Saved in Kuinn', { description: `Amazon keeps the old ${newPrice} until a new version is sent.` })
       else if (changedOnServer(on, after, isVariant)) toast.success('Product saved', { description: 'Listings made before this change are checked again before they are sent.' })
       else toast.info('Nothing changed', { description: 'The product already had these values.' })
       stop()

@@ -14,6 +14,12 @@ export function priceMayBeThere(listing: Listing, issues: readonly Pick<Issue, '
   return listing.marketplace === 'amazon' && THERE.has(listing.marketplace_state) && !issues.some((i) => i.listing_id === listing.id && PRICE.test(i.field_path))
 }
 
+export type PriceField = 'selling_price' | 'mrp'
+
+/** The product's prices that go to Amazon. Of a style only its sizes are sold, and a size with its own value does not take the style's. */
+export const sharedPrices = (sizes: readonly Partial<Record<PriceField, string | null>>[]): PriceField[] =>
+  (['selling_price', 'mrp'] as const).filter((f) => !sizes.length || sizes.some((s) => s[f] == null))
+
 type Sent = Pick<Schema<'SubmissionOut'>, 'operation' | 'outcome'>
 /** Taken whole; `superseded` was taken before a newer send. */
 const TAKEN: ReadonlySet<Sent['outcome']> = new Set(['accepted', 'live', 'superseded'])
