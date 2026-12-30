@@ -165,20 +165,26 @@ function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, 
   }
 }
 
-/** The problem in the server's words, when it was found, and how many more are open. */
+/** The problem in the server's words, when it was found, and how many more are open. A barcode has its own line. */
 function problemLine({ problem, more, unread }: LiveView): string {
   if (!problem) return unread ?? ''
+  if (barcodeNotSent(problem.issue)) return ''
   const at = clock(problem.at)
   return [problem.text, at && `Last ${problem.issue ? 'found' : 'read'} ${at}.`, moreLine(more)].filter(Boolean).join(' ')
 }
 
+/** A barcode that was not sent stands beside every state, once. */
+function barcodeLine({ barcode }: LiveView): string {
+  if (!barcode) return ''
+  const at = clock(barcode.issue.last_seen_at)
+  return [barcode.issue.message, at && `Last found ${at}.`, moreLine(barcode.more)].filter(Boolean).join(' ')
+}
+
 /**
  * What the hero's line adds to a state that keeps its own words. Partly live or not confirmed yet: the
- * open problem, or the old read. Not live: only a reason that no alert tells yet. A barcode that was not
- * sent stands beside every state.
+ * open problem, or the old read. Not live: only a reason that no alert tells yet.
  */
 function heroNote(state: Proof['state'], view: LiveView): string {
-  if (state !== 'live' && barcodeNotSent(view.problem?.issue)) return problemLine(view)
   if (state === 'unconfirmed' || state === 'partial') return view.problem ? problemLine(view) : (view.unread ?? '')
   return state === 'problem' && view.problem && !view.problem.issue ? problemLine(view) : ''
 }
@@ -230,7 +236,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Not found at the last look, the whole listing or one item: the comparison would be of an older read.
   // "Removed" is Kuinn's stored word, so it does not count when a newer read found the listing.
   const notFound = view.problem?.kind === 'gone' || (reported.marketplaceState === 'removed' && (unsure || proof.state === 'problem'))
-  const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' || barcodeNotSent(view.problem?.issue) ? view.problem?.issue : null
+  const problemIssue = (plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null) ?? view.barcode?.issue
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
@@ -239,7 +245,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   const stoppedNow = useStoppedSend(listing)
   const neverSent = proof.state === 'problem' && listing.status_reason === 'publish_failed' && proof.marketplaceState === 'not_submitted' && subs.isSuccess && !proof.latest
   const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' }, neverSent ? { again: !stoppedNow && !paused && can(OP_ACTION['POST /listings/publish']) } : null)
-  const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view)].filter(Boolean).join(' ')
+  const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view), barcodeLine(view)].filter(Boolean).join(' ')
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 

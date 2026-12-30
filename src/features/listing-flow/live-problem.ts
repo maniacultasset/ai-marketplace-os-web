@@ -35,9 +35,14 @@ export interface LiveProblem {
 }
 
 export interface LiveView {
-  /** The worst open problem, and how many more are open. */
+  /** The worst open problem, and how many more are open; with a `barcode` that one has the count. */
   problem: LiveProblem | null
   more: number
+  /**
+   * A barcode that was not sent, told beside whatever else the page says, and how many more are open. It is
+   * the `problem` only when the marketplace's own word names none and the last read is not old.
+   */
+  barcode: { issue: Issue; more: number } | null
   /** Why Kuinn cannot say how it is: its open problems could not be read, or the last read is old. */
   doubt: 'issues' | 'unread' | null
   /** The words for an old read. */
@@ -94,11 +99,12 @@ export function liveView(c: {
       return p ? [{ issue, ...p }] : []
     })
     .sort((a, b) => a.rank - b.rank)
-  const none = { problem: null, more: 0, doubt: null, unread: null, goodAt: null }
-  if (rows.length) {
-    const { issue, kind, told } = rows[0]!
-    return { ...none, problem: { kind, told, text: issue.message, at: issue.last_seen_at, issue }, more: rows.length - 1 }
-  }
+  const asProblem = ({ issue, kind, told }: (typeof rows)[number]): LiveProblem => ({ kind, told, text: issue.message, at: issue.last_seen_at, issue })
+  const unsent = rows.find((r) => barcodeNotSent(r.issue))
+  const others = rows.filter((r) => !barcodeNotSent(r.issue))
+  const barcode = unsent ? { issue: unsent.issue, more: rows.length - (others.length ? 2 : 1) } : null
+  const none = { problem: null, more: 0, barcode, doubt: null, unread: null, goodAt: null }
+  if (others[0]) return { ...none, problem: asProblem(others[0]), more: barcode ? 0 : others.length - 1 }
   const a = c.answer
   const line = a ? listingLine({ answer: a, marketplace: c.listing.marketplace }) : null
   if (a && line?.state === 'needs')
@@ -107,6 +113,7 @@ export function liveView(c: {
   // "Good" says that no problem is open, so it stands in for the issues.
   const good = line?.state === 'good'
   const goodAt = good ? (a?.last_read_at ?? null) : null
+  if (unsent) return { ...none, problem: asProblem(unsent), goodAt }
   if (c.issuesFailed && !(good && !c.answerOld)) return { ...none, doubt: 'issues', goodAt }
   return { ...none, goodAt }
 }
