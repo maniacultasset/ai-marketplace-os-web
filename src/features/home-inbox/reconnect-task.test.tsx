@@ -76,3 +76,18 @@ it('says nothing about it while the accounts are read, or when the account no lo
   s.amazon = { ...account, status: 'active', needs_reconnect_since: null }
   expect(words()).not.toMatch(/deletes/)
 })
+
+it('says that sending waits only while the account waits for a reconnect', () => {
+  s.amazon = account
+  expect(words()).toContain('Sending to this marketplace waits until you do.')
+  cleanup()
+  s.isError = true
+  expect(words()).toContain('Sending to this marketplace waits until you do.')
+  cleanup()
+  // Amazon refused two reads: the task is open, the account still works and still sends
+  s.isError = false
+  s.amazon = { ...account, status: 'active', needs_reconnect_since: null }
+  const active = words()
+  expect(active).not.toMatch(/waits/)
+  expect(active).toContain('Reconnect the account to close this.')
+})
