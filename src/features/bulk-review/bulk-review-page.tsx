@@ -51,6 +51,7 @@ import { publishGate, useChipContext } from '@/features/listing-flow/publishing'
 import { WaitingLine } from '@/features/listing-flow/waiting-line'
 import { useListingHealthEnabled } from '@/features/listing-health/api'
 import { fetchListingsPage, usePublishListings, useReviewListings } from '@/features/listings/api'
+import { rememberJob } from '@/features/listings/job-memory'
 import { approveItems, publishItems, type Listing } from '@/features/listings/model'
 import { OTHER_CLOTHING } from '@/features/products/own-words'
 import { useAllProducts } from '@/features/products-add/catalog'
@@ -353,7 +354,10 @@ export function BulkReviewPage({
           action === 'approve'
             ? await work.send(() => review.mutateAsync({ items: approveItems(part), key: newIdempotencyKey() }))
             : await work.send(() => publish.mutateAsync({ items: publishItems(part), key: newIdempotencyKey() }))
-        calls.push({ ok: true, outcome: summarizeBatch(out) })
+        const outcome = summarizeBatch(out)
+        // As on Review: the listing's own pages can then tell how its send ended.
+        if (action === 'publish') for (const i of outcome.ok) if (i.job_id) rememberJob(i.listing_id, i.job_id)
+        calls.push({ ok: true, outcome })
       } catch (err) {
         if (work.isOver()) return setRunning(null)
         calls.push({ ok: false, ids: part.map((p) => p.id), message: describeError(err) })

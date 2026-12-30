@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { recallJob } from '@/features/listings/job-memory'
 import { signInTo } from '@/test/two-brands'
 
 const s = vi.hoisted(() => ({
@@ -232,6 +233,25 @@ describe('BulkReviewPage', () => {
     const result = await screen.findByTestId('bulk-result')
     // Focus moves to the result: the bulk bar that held the button is gone.
     await waitFor(() => expect(result.parentElement).toBe(document.activeElement))
+  })
+
+  it('keeps the run of each listing that was accepted, so its own pages can tell how it ended', async () => {
+    sessionStorage.clear()
+    s.rows = ['a', 'b'].map((id) => listing(id, { status: 'approved', approved_version_id: `v-${id}` }))
+    s.publish.mockResolvedValue({
+      batch_id: 'b1',
+      items: [
+        { listing_id: 'a', http_status: 202, job_id: 'j-a' },
+        { listing_id: 'b', http_status: 409, error: { error_code: 'INVALID_STATUS_TRANSITION', request_id: 'r1', errors: [] } },
+      ],
+    })
+    renderPage('approved')
+    await within(await screen.findByRole('table', { name: 'Listings to review' })).findAllByText('Kurta set')
+    await userEvent.click(within(table()).getByRole('checkbox', { name: 'Select all loaded rows' }))
+    await userEvent.click(screen.getByTestId('bulk-publish'))
+    await userEvent.click(await screen.findByTestId('bulk-publish-confirm'))
+    await screen.findByTestId('bulk-result')
+    expect([recallJob('a'), recallJob('b')]).toEqual(['j-a', null])
   })
 
   it('does not ask for stock when every listing to send is on the marketplace already', async () => {
