@@ -668,12 +668,14 @@ function ReconnectTask({ task, remaining }: { task: Task; remaining: number }) {
     : accounts.isError && !accounts.data
       ? reconnectKeeps('the marketplace', null, now, allowed)
       : null
+  // A task can be open while the account still works (the marketplace refused two reads): then nothing waits.
+  const waits = Boolean(account) || (accounts.isError && !accounts.data)
   return (
     <>
       <Banner tone="attention" icon="link">
         <span data-testid="reconnect-how">
-          <b>Reconnect the account to close this.</b> Sending to this marketplace waits until you do. The task closes on its
-          own once the same seller account is connected again.
+          <b>Reconnect the account to close this.</b> {waits ? 'Sending to this marketplace waits until you do. ' : null}
+          The task closes on its own once the same seller account is connected again.
           {keeps ? <span className="mt-2 block">{keeps}</span> : null}
         </span>
       </Banner>
