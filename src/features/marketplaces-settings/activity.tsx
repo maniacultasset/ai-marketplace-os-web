@@ -22,12 +22,13 @@ import { useListingHistory, useListingsList, useListingSubmissions } from '@/fea
 import { useProduct } from '@/features/products/api'
 import { categoryLabel } from '@/features/listing-flow/format'
 import { historyLabel, historyReason, type Listing } from '@/features/listings/model'
+import { useStoppedSend } from '@/features/listings/stopped-send'
 import { mpName } from '@/features/listing-flow/format'
 import { formatDateTime, formatRelative } from '@/features/marketplaces/format'
 import { useMe } from '@/lib/auth'
 import { useChipContext } from '@/features/listing-flow/publishing'
 import { listingChip } from '@/lib/listing-chip'
-import { auditActorLabel, mergeActivity, submissionEvents, type ActivityEvent } from './model'
+import { auditActorLabel, mergeActivity, stoppedEvents, submissionEvents, type ActivityEvent } from './model'
 
 export function ActivityView() {
   const list = useListingsList({})
@@ -141,7 +142,7 @@ function ListingActivityRow({ listing }: { listing: Listing }) {
           </Button>
         </div>
       </div>
-      {open ? <HistoryPanel id={panelId} listingId={listing.id} marketplace={listing.marketplace} /> : null}
+      {open ? <HistoryPanel id={panelId} listing={listing} /> : null}
     </li>
   )
 }
@@ -162,9 +163,11 @@ function ListingProductName({ productId }: { productId: string }) {
   )
 }
 
-function HistoryPanel({ id, listingId, marketplace }: { id: string; listingId: string; marketplace: string }) {
+function HistoryPanel({ id, listing }: { id: string; listing: Listing }) {
+  const { id: listingId, marketplace } = listing
   const history = useListingHistory(listingId)
   const submissions = useListingSubmissions(listingId)
+  const stopped = useStoppedSend(listing)
   const { data: me } = useMe()
   const mp = mpName(marketplace)
   const people: ActivityEvent[] = history.rows.map((e) => ({
@@ -175,7 +178,7 @@ function HistoryPanel({ id, listingId, marketplace }: { id: string; listingId: s
     reason: historyReason(e),
   }))
   // The marketplace's answers live on submissions, not in the audit history.
-  const rows = mergeActivity(people, submissionEvents(submissions.rows, mp))
+  const rows = mergeActivity([...stoppedEvents(stopped), ...people], submissionEvents(submissions.rows, mp))
   const pending = history.isPending || submissions.isPending
   // One read failing never hides the other, and never reads as "nothing recorded".
   const answersFailed = !!submissions.error && !submissions.rows.length

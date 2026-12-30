@@ -5,6 +5,7 @@
 import { hasAdapter, MARKETPLACES, V1_MARKETPLACES, type MarketplaceId, type V1Marketplace } from '@/components/la/marketplace'
 import { ROADMAP } from '@/components/la/roadmap'
 import { NOT_YET } from '@/components/la/unavailable'
+import type { StoppedSend } from '@/features/listings/stopped-send'
 import type { CurrentAccounts, Marketplace, MarketplaceAccount } from '@/features/marketplaces/api'
 
 /**
@@ -208,6 +209,10 @@ export function submissionEvents(subs: readonly SubmissionLike[], mp: string): A
   }
   return out
 }
+
+/** A send that stopped before anything went out leaves no submission row: the run this tab started says it. */
+export const stoppedEvents = (s: StoppedSend | null): ActivityEvent[] =>
+  s ? [{ id: `${s.jobId}:stopped`, at: s.at, label: s.title, by: 'Kuinn', reason: [s.message, s.note].filter(Boolean).join(' ') }] : []
 
 /** Audit rows and submission rows, newest first. Stable for equal times. */
 export function mergeActivity(a: readonly ActivityEvent[], b: readonly ActivityEvent[]): ActivityEvent[] {

@@ -53,6 +53,7 @@ vi.mock('@/features/listing-health/health-link', () => ({ HealthLink: () => null
 // The real ProfitLink on a mocked switch (V2 Week 4).
 vi.mock('@/features/profit/api', () => ({ useProfitEnabled: () => s.profit }))
 vi.mock('@/features/listings/job-memory', () => ({ recallJob: () => 'job-1' }))
+vi.mock('@/features/listings/stopped-send', () => ({ useStoppedSend: () => null }))
 vi.mock('@/features/products/api', () => ({ useProduct: () => ({ isPending: false, data: { title: 'Kurta set', sku: 'K1' } }) }))
 vi.mock('./api', () => ({
   useListingResolution: () => ({ isPending: false, data: null }),

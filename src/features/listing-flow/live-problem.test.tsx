@@ -559,3 +559,84 @@ describe('what was sent beside what the marketplace has', () => {
     await waitFor(() => expect(hero().textContent).toContain('no longer has a main photo'))
   })
 })
+
+/** A barcode changed after the marketplace took the listing is never sent: only the seller can change it there. */
+describe('a barcode that was not sent', () => {
+  const SAID = 'The barcode or barcode exemption of K1 was changed after Amazon accepted the listing, so that change was not sent. Change it in Seller Central.'
+  const barcode = (over: Row = {}) => row({ id: 'b1', source: 'amazon_adapter', error_code: 'SUBMISSION_NOT_APPLIED', field_path: 'facts.identifier', message: SAID, ...over })
+
+  it('stands beside live, with the way to its own page', async () => {
+    setup({ issues: [barcode()] })
+    await at('changed')
+    expect(hero().textContent).toContain('Kurta set: live on Amazon, with an open problem')
+    expect(hero().textContent).toContain(`${SAID} Last found`)
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/b1?listing=l1')
+  })
+
+  it('counts the other sizes', async () => {
+    setup({ issues: ['K1-M', 'K1-L'].map((k) => barcode({ id: k, field_path: `variants[${k}].facts.identifier` })) })
+    await at('changed')
+    expect(hero().textContent).toContain('There is 1 more open problem.')
+  })
+
+  it.each(['processing', 'inactive'] as const)('is told while the marketplace says %s', async (state) => {
+    setup({ issues: [barcode()], state })
+    await waitFor(() => expect(hero().textContent).toContain(SAID))
+    expect(screen.getByTestId('live-see-issue').getAttribute('href')).toBe('/issues/b1?listing=l1')
+  })
+
+  // The marketplace's own word and an old read keep the title; the barcode stands beside them.
+  it.each([
+    ['no longer shown', { answer: { answer: 'needs_you', kind: 'gone', reason: GONE, last_read_at: AT } }, 'gone', 'Kurta set needs a check on Amazon', GONE],
+    ['cannot be bought', { answer: { answer: 'needs_you', kind: 'not_for_sale', reason: CATALOGUE, last_read_at: AT } }, 'not-buyable', 'Kurta set cannot be bought on Amazon', CATALOGUE],
+    ['hidden', { answer: { answer: 'needs_you', kind: 'hidden', reason: HIDDEN, last_read_at: AT } }, 'hidden', 'Kurta set is hidden from search on Amazon', HIDDEN],
+    ['an old read', { answer: { answer: 'not_read_since', last_read_at: AT } }, 'unknown', 'Kurta set was live on Amazon at the last read', 'Not read since 24 Dec, 09:30.'],
+    ['stored as not on sale, read on sale', { state: 'inactive', answer: good }, 'back', 'Kurta set could be bought on Amazon at the last read', 'Last read 24 Dec, 09:30.'],
+    ['stored as removed, read on sale', { state: 'removed', answer: good }, 'back', 'Kurta set could be bought on Amazon at the last read', 'Last read 24 Dec, 09:30.'],
+    ['stored as removed, an old read', { state: 'removed', answer: { answer: 'not_read_since', last_read_at: AT } }, 'gone', 'Kurta set needs a check on Amazon', 'Not read since 24 Dec, 09:30.'],
+    ['not confirmed, an old read', { confirmed: false, answer: { answer: 'not_read_since', last_read_at: AT } }, 'unconfirmed', 'Amazon reports Kurta set live', 'Not read since 24 Dec, 09:30.'],
+    ['its alert of a stop', { issues: [noSale({ kind: 'not_for_sale', message: CATALOGUE })] }, 'not-buyable', 'Kurta set cannot be bought on Amazon', CATALOGUE],
+    ['its alert of a lost detail', { issues: [changed()] }, 'changed', 'Kurta set: live on Amazon, with an open problem', CHANGED],
+  ] as [string, Setup, string, string, string][])('stands beside what is known of the listing (%s)', async (_name, over, shown, title, says) => {
+    setup({ ...over, issues: [barcode(), ...(over.issues ?? [])] })
+    await at(shown)
+    expect((await titled()).textContent).toBe(title)
+    const said = hero().textContent ?? ''
+    expect(said).toContain(says)
+    expect(said.split(SAID)).toHaveLength(2)
+    expect(said).not.toContain('more open problem')
+    expect(screen.getAllByTestId('live-see-issue')).toHaveLength(1)
+    // A listing that is not confirmed keeps "reports the listing live" further down, with or without a barcode.
+    if (shown === 'unconfirmed') expect(hero().getAttribute('data-emphasis')).toBe('default')
+    else expectNotGreen()
+  })
+
+  it('not confirmed, with no barcode: the same line further down', async () => {
+    setup({ confirmed: false, answer: { answer: 'not_read_since', last_read_at: AT } })
+    await at('unconfirmed')
+    await waitFor(() => expect(text()).toContain('reports the listing live'))
+  })
+
+  it('beside a problem of the listing, the rest is counted once', async () => {
+    setup({ issues: [hidden(), changed(), ...['K1-M', 'K1-L'].map((k) => barcode({ id: k, field_path: `variants[${k}].facts.identifier` }))] })
+    await at('hidden')
+    expect(hero().textContent).toContain(HIDDEN)
+    expect(hero().textContent).toContain(SAID)
+    expect(hero().textContent?.match(/more open problem/g)).toHaveLength(1)
+    expect(hero().textContent).toContain('There are 2 more open problems.')
+  })
+
+  it('a good answer and a later read that fails leave it as it was', async () => {
+    const { market } = setup({ issues: [barcode()], answer: good })
+    await at('changed')
+    market.failed = true
+    await act(() => queryClient.refetchQueries({ queryKey: keysFor('t1').issues.all() }))
+    await at('changed')
+    expect(hero().textContent).toContain(SAID)
+  })
+
+  it('is over once it is settled, and a check of another field is not one', async () => {
+    setup({ issues: [barcode({ status: 'resolved' }), barcode({ id: 'b2', field_path: 'facts.brand' }), barcode({ id: 'b3', source: 'validation' as Row['source'] })] })
+    await at('live')
+  })
+})

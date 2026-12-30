@@ -37,6 +37,7 @@ import { goToSent } from '@/features/monitoring/sent-place'
 import { ProfitLink } from '@/features/profit/profit-link'
 import { useListing, useListingHistory, useListingSubmissions, useListingVersions, useRefreshStatus } from '@/features/listings/api'
 import { recallJob } from '@/features/listings/job-memory'
+import { useStoppedSend } from '@/features/listings/stopped-send'
 import { broughtIn, contentAuthor, listingActions, MARKETPLACE_STATE_META, type ListingDetail } from '@/features/listings/model'
 import { versionAuthor } from '@/features/listings/versions'
 import { useProduct } from '@/features/products/api'
@@ -49,12 +50,13 @@ import { useListingResolution, useListingStatus, useProductListings } from './ap
 import { clock, mpName, openListingLabel } from './format'
 import { plural } from './gates'
 import { ListOnButton } from './list-on'
-import { liveView, type LiveProblem, type LiveView } from './live-problem'
+import { barcodeNotSent, liveView, moreLine, type LiveProblem, type LiveView } from './live-problem'
 import { liveProof, maskId, type Proof } from './proof'
 import { notSentHero, usePublishGate } from './publishing'
 import { hasResolution, resolutionView } from './resolution-model'
 import { ListingIssuesAndFixes } from './issues-and-fixes'
 import { ResolutionActionLink, ResolutionCard, ResolutionSkeleton } from './resolution-timeline'
+import { StoppedSendBanner } from './stopped-send-banner'
 import { CardSkeleton, KeyValues, Timeline, TimelineItem, type DotTone } from './ui'
 
 export function LiveScreen({ listingId }: { listingId: string }) {
@@ -115,7 +117,7 @@ const HERO: Record<LiveState, { tone: 'success' | 'danger' | 'neutral' }> = {
 }
 
 /** `pause`: Amazon publishing is switched off (usePublishGate); see notSentHero. */
-function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean; stopped: boolean }): { title: string; line: string } {
+function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, pause?: { paused: boolean; approved: boolean; stopped: boolean }, unsent?: { again: boolean } | null): { title: string; line: string } {
   const mp = mpName(marketplace)
   switch (p.state) {
     case 'gone':
@@ -156,20 +158,27 @@ function heroCopy(p: Shown, view: LiveView, title: string, marketplace: string, 
     case 'problem':
       // Nothing of it is on the marketplace, so there is no marketplace status to quote.
       if (p.refused) return { title: `${title} is not live on ${mp}`, line: `${p.refused === 'rejected' ? `${mp} refused it` : `Sending it to ${mp} did not work`}. Open the checks to see why.` }
+      if (unsent) return { title: `${title} is not live on ${mp}`, line: `Sending did not go through, and ${mp} has not received it.${unsent.again ? ' To see why, open the listing and send it again.' : ''}` }
       return { title: `${title} is not live on ${mp}`, line: `${mp} reports: ${MARKETPLACE_STATE_META[p.marketplaceState].label.toLowerCase()}. Open the checks to see why.` }
     case 'not-sent':
       return notSentHero(title, mp, pause)
   }
 }
 
-/** The problem in the server's words, when it was found, and how many more are open. */
+/** The problem in the server's words, when it was found, and how many more are open. A barcode has its own line. */
 function problemLine({ problem, more, unread }: LiveView): string {
   if (!problem) return unread ?? ''
+  if (barcodeNotSent(problem.issue)) return ''
   const at = clock(problem.at)
   return [problem.text, at && `Last ${problem.issue ? 'found' : 'read'} ${at}.`, moreLine(more)].filter(Boolean).join(' ')
 }
 
-const moreLine = (more: number) => (more ? `There ${more === 1 ? 'is 1 more open problem' : `are ${more} more open problems`}.` : '')
+/** A barcode that was not sent stands beside every state, once. */
+function barcodeLine({ barcode }: LiveView): string {
+  if (!barcode) return ''
+  const at = clock(barcode.issue.last_seen_at)
+  return [barcode.issue.message, at && `Last found ${at}.`, moreLine(barcode.more)].filter(Boolean).join(' ')
+}
 
 /**
  * What the hero's line adds to a state that keeps its own words. Partly live or not confirmed yet: the
@@ -227,13 +236,16 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
   // Not found at the last look, the whole listing or one item: the comparison would be of an older read.
   // "Removed" is Kuinn's stored word, so it does not count when a newer read found the listing.
   const notFound = view.problem?.kind === 'gone' || (reported.marketplaceState === 'removed' && (unsure || proof.state === 'problem'))
-  const problemIssue = plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null
+  const problemIssue = (plain || told || reported.state === 'unconfirmed' || reported.state === 'partial' ? view.problem?.issue : null) ?? view.barcode?.issue
   const title = product.data?.title ?? 'This product'
   // Amazon publishing switched off: nothing here says the listing goes out or offers to send it.
   const { paused } = usePublishGate(listing.marketplace)
   const approvedPaused = paused && listing.status === 'approved'
-  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' })
-  const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view)].filter(Boolean).join(' ')
+  // Every send is on record before it goes out: with none on record, the marketplace has nothing of it.
+  const stoppedNow = useStoppedSend(listing)
+  const neverSent = proof.state === 'problem' && listing.status_reason === 'publish_failed' && proof.marketplaceState === 'not_submitted' && subs.isSuccess && !proof.latest
+  const hero = heroCopy(proof, view, title, listing.marketplace, { paused, approved: listing.status === 'approved', stopped: (status.data?.status ?? listing.status) === 'blocked' }, neverSent ? { again: !stoppedNow && !paused && can(OP_ACTION['POST /listings/publish']) } : null)
+  const line = [hero.line, told ? '' : noSale ? moreLine(view.more) : heroNote(reported.state, view), barcodeLine(view)].filter(Boolean).join(' ')
   // Only "Check status now" is read here: it asks the marketplace, it sends nothing.
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt: BUILT['listings.publish'] })
 
@@ -281,12 +293,12 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           ) : (
             <h2 className="font-display text-h2 text-ink">{hero.title}</h2>
           )}
-          <p className={cn('mt-0.5 text-small', proof.state === 'live' && !reading ? 'text-success-ink' : 'text-ink-2')}>
+          <p className={cn('mt-0.5 break-words text-small', proof.state === 'live' && !reading ? 'text-success-ink' : 'text-ink-2')}>
             {reading ? 'Reading the marketplace status…' : line}
           </p>
         </div>
         <div className={cn('flex min-w-0 flex-wrap gap-2', reading && 'hidden')}>
-          {problemIssue ? <ProblemLink listingId={listing.id} marketplace={listing.marketplace} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} stockSteps={view.problem?.kind === 'no-sale' && !view.problem.told} /> : null}
+          {problemIssue ? <ProblemLink listingId={listing.id} marketplace={listing.marketplace} issueId={problemIssue.id} notAsSent={aboutSent(problemIssue)} ownPage={(view.problem?.kind === 'no-sale' && !view.problem.told) || barcodeNotSent(problemIssue)} /> : null}
           {proof.state === 'unknown' && issues.isError ? (
             <Button variant="secondary" onClick={() => void issues.refetch()} disabled={issues.isFetching}>
               Try again
@@ -300,7 +312,13 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
               </a>
             </Button>
           ) : null}
-          {proof.state === 'problem' || proof.state === 'partial' ? (
+          {neverSent ? (
+            <Button variant="secondary" className="max-sm:min-h-11!" asChild>
+              <Link to="/listings/$listingId/review" params={{ listingId: listing.id }}>
+                {openListingLabel(mp)}
+              </Link>
+            </Button>
+          ) : proof.state === 'problem' || proof.state === 'partial' ? (
             <Button variant="warn" asChild>
               <Link to="/listings/$listingId/mapping" params={{ listingId: listing.id }}>
                 See the checks
@@ -342,6 +360,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           ) : null}
         </div>
       </LaCard>
+      {stoppedNow && !reading ? <StoppedSendBanner stopped={stoppedNow} className="mt-4" /> : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <LaCard data-testid="proof">
@@ -477,10 +496,10 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
 
 /**
  * The way to the open problem. Its alert on Monitoring has the reason, the dates and the listing's other
- * open alerts. "Cannot be bought" with no reason named keeps its issue page, which has the stock steps; so
- * has a brand without monitoring. `notAsSent`: both sides are further down this very page.
+ * open alerts. `ownPage`: "cannot be bought" with no reason named keeps its issue page, which has the stock
+ * steps, and a barcode that was not sent has no alert there; so has a brand without monitoring. `notAsSent`: both sides are further down this very page.
  */
-function ProblemLink({ listingId, marketplace, issueId, notAsSent, stockSteps }: { listingId: string; marketplace: string; issueId: string; notAsSent: boolean; stockSteps: boolean }) {
+function ProblemLink({ listingId, marketplace, issueId, notAsSent, ownPage }: { listingId: string; marketplace: string; issueId: string; notAsSent: boolean; ownPage: boolean }) {
   const monitoring = useMonitoringEnabled()
   const { absent } = useListingSent(listingId, marketplace)
   if (notAsSent && !absent)
@@ -490,8 +509,8 @@ function ProblemLink({ listingId, marketplace, issueId, notAsSent, stockSteps }:
       </Button>
     )
   return (
-    <Button variant="warn" asChild>
-      {monitoring && !stockSteps ? (
+    <Button variant="warn" className="max-sm:min-h-11!" asChild>
+      {monitoring && !ownPage ? (
         <Link to="/monitoring" search={{ listing: listingId, alert: issueId }} data-testid="live-see-issue">
           See the problem
         </Link>

@@ -48,6 +48,17 @@ describe('listings on Amazon model', () => {
     expect(importJobView(null)).toBeNull()
   })
 
+  it('says how long to wait when Amazon refuses the account, in the words of the server', () => {
+    const said = 'Amazon did not let Kuinn read this account. If you connected it in the last hour, wait 60 minutes and start again, and do not connect it again before that. If not, check in Seller Central, under Manage Your Apps, that Kuinn still has access.'
+    const failed = (error_code: string, message?: string) => importJobView({ status: 'failed', error: { error_code, errors: message ? [{ message }] : [] } as never })
+    expect(failed('ACCOUNT_PERMISSION_DENIED', said)).toMatchObject({ title: 'Kuinn did not finish reading', line: said, tone: 'danger', working: false })
+    // No words from the server, or words of a job that are not for the seller: the usual line.
+    const usual = 'Kuinn could not read your listings this time. You can start it again.'
+    expect(failed('ACCOUNT_PERMISSION_DENIED')).toMatchObject({ title: 'Kuinn did not finish reading', line: usual, tone: 'danger' })
+    expect(failed('ACCOUNT_PERMISSION_DENIED', '  ')?.line).toBe(usual)
+    expect(failed('IMPORT_FAILED', 'The catalog import job does not name its marketplace account.')?.line).toBe(usual)
+  })
+
   it('names every Bring into Kuinn refusal', () => {
     expect(adoptRefusal(err(409, 'STALE_VERSION'))?.testId).toBe('adopt-stale')
     expect(adoptRefusal(err(409, 'SKU_CONFLICT'))?.testId).toBe('adopt-sku-conflict')

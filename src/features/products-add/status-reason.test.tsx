@@ -13,7 +13,7 @@ const answer = (data: unknown) => get.mockResolvedValue({ data, error: undefined
 const reason = (status_reason = 'generation_failed') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <StatusReason listing={{ id: 'l1', status_reason, status_changed_at: AT }} />
+      <StatusReason listing={{ id: 'l1', marketplace: 'amazon', status_reason, status_changed_at: AT }} />
     </QueryClientProvider>,
   ).container
 
@@ -36,6 +36,14 @@ describe('StatusReason', () => {
     answer(job({ error: { error_code: 'IMAGE_NON_COMPLIANT', errors: [{ message: 'Your photo looks blue. You wrote Magenta.' }] } }))
     const c = reason()
     await waitFor(() => expect(c.textContent).toBe('Writing failed. Your photo looks blue. You wrote Magenta.'))
+  })
+
+  it('sending stopped before anything went out: the whole reason, with what removing the SKU does', async () => {
+    const said = 'The SKU K1 is already on Amazon, so nothing was sent. Or remove that SKU in your Amazon seller account, then send again.'
+    rememberJob('l1', 'j1')
+    answer(job({ kind: 'listing_publish', error: { error_code: 'SKU_CONFLICT', errors: [{ message: said }] } }))
+    const c = reason('publish_failed')
+    await waitFor(() => expect(c.textContent).toBe(`Sending failed. ${said} Removing that SKU also deletes the listing it has on Amazon.`))
   })
 
   it('never gives the reason of another run', async () => {
