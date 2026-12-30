@@ -606,7 +606,15 @@ describe('a barcode that was not sent', () => {
     expect(said.split(SAID)).toHaveLength(2)
     expect(said).not.toContain('more open problem')
     expect(screen.getAllByTestId('live-see-issue')).toHaveLength(1)
-    expect(hero().getAttribute('data-emphasis')).toBe('default')
+    // A listing that is not confirmed keeps "reports the listing live" further down, with or without a barcode.
+    if (shown === 'unconfirmed') expect(hero().getAttribute('data-emphasis')).toBe('default')
+    else expectNotGreen()
+  })
+
+  it('not confirmed, with no barcode: the same line further down', async () => {
+    setup({ confirmed: false, answer: { answer: 'not_read_since', last_read_at: AT } })
+    await at('unconfirmed')
+    await waitFor(() => expect(text()).toContain('reports the listing live'))
   })
 
   it('beside a problem of the listing, the rest is counted once', async () => {
