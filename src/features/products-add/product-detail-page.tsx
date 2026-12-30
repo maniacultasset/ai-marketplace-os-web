@@ -897,7 +897,7 @@ function MarketplaceCard({
             ['Updated', <RelativeTime key="s" iso={l.status_changed_at} />],
             ['Issues', <span key="i" className="whitespace-normal tabular-nums" data-testid={`marketplace-issues-${id}`}>{issuesText}</span>],
             ...(fixed ? ([['Fixed for you', <AutoFixedChip key="f" listingId={l.id} count={fixed} />]] as [string, ReactNode][]) : []),
-            ...(l.status_reason ? ([['Reason', <span key="r" className="whitespace-normal"><StatusReason listing={l} /></span>]] as [string, ReactNode][]) : []),
+            ...(l.status_reason ? ([['Reason', <span key="r" className="whitespace-normal break-words"><StatusReason listing={l} /></span>]] as [string, ReactNode][]) : []),
           ]}
         />
       ) : (

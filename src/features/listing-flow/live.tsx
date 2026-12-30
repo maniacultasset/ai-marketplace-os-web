@@ -293,7 +293,7 @@ function LiveBody({ listing }: { listing: ListingDetail }) {
           ) : (
             <h2 className="font-display text-h2 text-ink">{hero.title}</h2>
           )}
-          <p className={cn('mt-0.5 text-small', proof.state === 'live' && !reading ? 'text-success-ink' : 'text-ink-2')}>
+          <p className={cn('mt-0.5 break-words text-small', proof.state === 'live' && !reading ? 'text-success-ink' : 'text-ink-2')}>
             {reading ? 'Reading the marketplace status…' : line}
           </p>
         </div>
