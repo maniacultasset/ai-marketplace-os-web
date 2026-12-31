@@ -44,7 +44,7 @@ function RowChip({ field, missing }: { field: SentField; missing: boolean }) {
   return <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip>
 }
 
-/** What every row is told with: the answer it is from, and if an update of the whole listing was taken. */
+/** What every row is told with: the answer it is from, and if a later version of the listing was taken. */
 interface About {
   answer: SentAnswer
   mp: string
@@ -57,7 +57,7 @@ function Rows({ group, words, level, chips, about }: { group: SentGroup; words: 
     <>
       <ul className="border-b border-line">
         {fold.shown.map((f, i) => {
-          const { missing, view } = sentRow(f, words, about.updated)
+          const { missing, view } = sentRow(f, about.answer, words, about.updated)
           return (
             <ValueRow
               key={`${i}-${f.field}`}
@@ -194,7 +194,7 @@ function Comparison({ answer, listingId, mp, gone, updated, retry, busy }: { ans
   )
 }
 
-/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. `updated`: it took an update of the whole listing. */
+/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. `updated`: it took a later version of a listing that was sent whole. */
 export function SentCard({ listingId, marketplace, gone = false, updated = false }: { listingId: string; marketplace: string; gone?: boolean; updated?: boolean }) {
   const q = useListingSent(listingId, marketplace)
   const mp = mpName(marketplace)

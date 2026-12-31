@@ -55,8 +55,15 @@ function isUpdate([latest, ...older]: readonly Submission[]): boolean {
   return latest.operation === 'update' || older.some((s) => s.outcome === 'live') || !older.some((s) => s.operation === 'create')
 }
 
-/** The marketplace took an update of the whole listing. Only that leaves something out, so an older value can still be there. */
-export const changedThere = (sends: readonly Submission[]): boolean => sends.some((s) => s.operation === 'update' && TAKEN.has(s.outcome))
+/**
+ * The marketplace took a later version of a listing that Kuinn sent whole before, so a value of an older send can
+ * still be there that the newest one left out. A `patch` counts too: a change that adds a size is one. It also is
+ * how chosen fields go again, so what is said on this must be true of that as well. A part counts as taken.
+ */
+export function changedThere(sends: readonly Submission[]): boolean {
+  const took = (s: Submission) => TAKEN.has(s.outcome) || s.outcome === 'partially_accepted'
+  return sends.some((s, i) => took(s) && (s.operation === 'update' || (s.operation === 'patch' && sends.slice(i + 1).some((o) => o.operation !== 'patch' && took(o) && o.listing_version_id !== s.listing_version_id))))
+}
 
 /** amazon.in/dp/B0C9X12345 → "B0C9X12345". Only the shapes the backend builds. */
 export function externalIdFromUrl(url: string | null | undefined): string | null {

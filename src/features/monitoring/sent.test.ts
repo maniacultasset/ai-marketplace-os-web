@@ -135,7 +135,7 @@ describe('sentView: the groups', () => {
 
 describe('sentRow', () => {
   const words = sentWords('Amazon')
-  const row = (f: SentField) => sentRow(f, words).view
+  const row = (f: SentField) => sentRow(f, answer([]), words).view
 
   it('says it when the same value is written in another way, never that it is different', () => {
     expect(row(field('Weight', 'same', ['200 grams'], ['0.2 kilograms'])).note).toBe('Written in another way, but Amazon has what you sent.')

@@ -39,10 +39,15 @@ describe('liveProof after an update', () => {
   })
 })
 
-describe('changedThere: an update of the whole listing was taken', () => {
+describe('changedThere: a later version of a listing Kuinn sent whole was taken', () => {
   it.each<[string, Submission[], boolean]>([
     ['an update', [newer({ outcome: 'accepted' }), sub()], true],
     ['an older update, replaced by a newer send', [newer({ operation: 'patch', outcome: 'live' }), sub({ id: 's3', operation: 'update', outcome: 'superseded' }), sub()], true],
+    ['a change that adds a size', [newer({ operation: 'patch', outcome: 'live' }), sub()], true],
+    ['the same after a first send that was taken in part', [newer({ operation: 'patch', outcome: 'accepted' }), sub({ outcome: 'partially_accepted' })], true],
+    ['an update taken in part, then finished', [newer({ id: 's3', operation: 'patch', outcome: 'live' }), newer({ outcome: 'partially_accepted' }), sub()], true],
+    ['a first send taken in part, then finished', [newer({ operation: 'patch', outcome: 'live', listing_version_id: 'v1' }), sub({ outcome: 'partially_accepted' })], false],
+    ['a refused change', [newer({ operation: 'patch', outcome: 'rejected' }), sub()], false],
     ['a first send', [sub()], false],
     ['a refused update', [newer({ outcome: 'rejected' }), sub()], false],
     ['a brought in listing, which sends its changed text only', [newer({ operation: 'patch', outcome: 'live' })], false],

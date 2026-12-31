@@ -39,13 +39,14 @@ const send = (over: object = {}) => ({ id: 's1', attempt: 1, created_at: FIRST, 
 const update = (over: object = {}) => send({ id: 's2', created_at: LATER, sent_at: LATER, resolved_at: null, outcome: 'accepted', operation: 'update', listing_version_id: 'v2', ...over })
 const done = { outcome: 'live', resolved_at: LATER }
 
-function setup(sends: object[], { state = 'live', marketplace = 'amazon', issues = [] as object[] } = {}) {
+function setup(sends: object[], { state = 'live', marketplace = 'amazon', issues = [] as object[], sent = null as object | null } = {}) {
   const market = { sends }
   const flipkart = marketplace === 'flipkart'
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   installFetch({
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
-    'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: {} }, { ETag: 'W/"1"' }),
+    'GET /tenants/me': () => json(200, { id: 't1', name: 'Acme', slug: 'acme', status: 'active', capabilities: { monitoring_enabled: !!sent } }, { ETag: 'W/"1"' }),
+    'GET /monitoring/listings/l1/sent': () => json(200, sent),
     'GET /listings/l1': () =>
       json(200, { id: 'l1', product_id: 'p1', marketplace, status: 'published', status_reason: null, marketplace_state: state, external_id: flipkart ? 'F1' : 'B0C9X12345', live_url: flipkart ? null : 'https://www.amazon.in/dp/B0C9X12345', current_version_id: 'v2', approved_version_id: 'v2', validation: null, content: null, created_at: FIRST, updated_at: LATER, status_changed_at: LATER }, { ETag: 'W/"1"' }),
     'GET /listings/l1/status': () => json(200, { listing_id: 'l1', status: 'published', status_reason: null, marketplace_state: state, status_changed_at: LATER }),
@@ -108,6 +109,24 @@ describe('Live page after an update', () => {
     await settled()
     expect(hero().textContent).toContain(WENT)
     expect(text()).not.toContain(REMOVED)
+  })
+
+  const side = (texts: string[] | null) => ({ state: texts === null ? 'not_known' : texts.length ? 'known' : 'none', texts: texts ?? [], cut: false, read_at: LATER })
+  const row = (field: string, label: string, result: string, sent: string[] | null, amazon: string[]) => ({ field, label, kind: 'text', result, sent: side(sent), amazon: side(amazon), can_resend: false, can_keep: false })
+  const compared = {
+    state: 'compared', sent_at: LATER, read_at: LATER, alert_after: LATER, unsent_edits: false, listing_version_id: 'v2', resend: { state: 'none', listing_version_id: null },
+    items: [{ seller_sku: 'K1', read_at: LATER, cut: false, fields: [row('content.title', 'Title', 'same', ['Kurta'], ['Kurta']), row('attributes.pattern', 'Pattern', 'only_on_amazon', [], ['Solid']), row('attributes.material', 'Material', 'not_known', null, ['Cotton'])] }],
+  }
+  it.each<[string, object[]]>([
+    ['a change that adds a size', [update({ operation: 'patch', ...done }), send()]],
+    ['an update taken in part, then finished', [update({ id: 's3', operation: 'patch', ...done }), update({ outcome: 'partially_accepted' }), send()]],
+  ])('%s: the comparison never says that what was removed in Kuinn was not sent', async (_name, sends) => {
+    setup(sends, { sent: compared })
+    ;(await screen.findByRole('button', { name: '1 field only on Amazon' })).click()
+    await waitFor(() => expect(text()).toContain('If you removed it in Kuinn, remove it in Seller Central too.'))
+    expect(text()).toContain('Kuinn has no record of Material on Amazon, so it was not sent. Check it in Seller Central.')
+    expect(text()).not.toContain('You did not send these')
+    expect(text()).not.toContain('could not read these values')
   })
 
   it('an open problem still comes first', async () => {

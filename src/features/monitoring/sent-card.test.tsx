@@ -215,6 +215,20 @@ describe('after an update that leaves other changes alone', () => {
     expect(card().textContent).not.toContain('Seller Central')
   })
 
+  it('a price with no record is told as such whatever the sends say: only an update leaves one like that', async () => {
+    setup(answer([item('A', [title, price('not_known', null, ['399'])])]))
+    await line()
+    expect(rows()).toEqual([['Price', 'No record', '399']])
+    expect(card().textContent).toContain(NO_PRICE)
+  })
+
+  it('a value with a day of its own was sent that day: it is not told as without a record', async () => {
+    const { user } = setup(answer([item('A', [title, { ...field('Fabric', 'not_known', null, ['Cotton'], { field: 'attributes.fabric_type' }), sent: side(null, OLD) }])]), { updated: true })
+    await user.click(await screen.findByRole('button', { name: '1 field not compared' }))
+    expect(card().textContent).not.toContain('no record')
+    expect(card().textContent).not.toContain('was not sent')
+  })
+
   it('a photo, and a value whose record is there, are not told as without a record', async () => {
     const { user } = setup(answer([item('A', [title, photo, field('Weight', 'not_known', ['200 grams'], null), price('not_known', ['499'], null)])]), { updated: true })
     await user.click(await screen.findByRole('button', { name: '3 fields not compared' }))
