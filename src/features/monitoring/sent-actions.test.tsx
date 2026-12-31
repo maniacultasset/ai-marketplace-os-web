@@ -48,7 +48,7 @@ const answer = (items: Item[], over: Partial<SentAnswer> = {}): SentAnswer => ({
 const one = answer([item('A', row('Description', 1), same('Title'))])
 const waits = (state: string) => answer([item('A', row('Description', 1), same('Title'))], { resend: { state, listing_version_id: V2 } })
 const resent = { listing_id: 'l1', listing_version_id: V2, status: 'validated', fields: [{ seller_sku: 'A', field: 'content.description', label: 'Description', difference_id: id(1) }], price_sent: false, note: 'Nothing is sent yet. A person approves it first.' }
-const keptOut = { listing_id: 'l1', difference_ids: [id(1)], alerts_closed: 1, note: 'Your own text in Kuinn is not changed.' }
+const keptOut = { listing_id: 'l1', difference_ids: [id(1)], alerts_closed: 1, note: 'Your own text in Kuinn is not changed. When you publish the whole listing again, your text goes out and replaces what the marketplace shows.' }
 
 interface Setup {
   sent?: SentAnswer | (() => SentAnswer)
@@ -144,7 +144,21 @@ describe('a difference nobody can answer here', () => {
   it('another field that cannot go alone is named, without the price', async () => {
     setup({ sent: answer([item('A', price, type)]) })
     await settled()
-    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Product type. Edit the listing for it.')
+    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Product type. Kuinn leaves it as it is on Amazon. To change it, use Seller Central.')
+  })
+
+  it('no button to edit stands beside it: an edit does not send what is the same in Kuinn', async () => {
+    setup({ sent: answer([item('A', { ...type, can_keep: true })]) })
+    await settled()
+    expect(screen.getByTestId('sent-alone')).toBeTruthy()
+    expect(button(KEEP_IT)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Edit the listing' })).toBeNull()
+  })
+
+  it('while a change waits, it can be part of that change', async () => {
+    setup({ sent: answer([item('A', type)], { unsent_edits: true }) })
+    await settled()
+    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Product type. If you did not change it in Kuinn, it stays as it is on Amazon. To change it there, use Seller Central.')
   })
 
   it('is told in the dialog, not twice, when another field can be sent', async () => {
@@ -165,7 +179,7 @@ describe('send my version again', () => {
     expect(box.textContent).toContain('approves it')
     expect(box.textContent).toContain('Only this field goes to Amazon, as you last sent it: Description')
     expect(box.textContent).toContain('The price is not sent.')
-    expect(box.textContent).toContain('Not part of this: Product type. Kuinn cannot send it alone. Edit the listing for it.')
+    expect(box.textContent).toContain('Not part of this: Product type. Kuinn cannot send it alone and leaves it as it is on Amazon. To change it, use Seller Central.')
     expect(box.textContent).not.toContain('A price is changed on the product')
   })
 
@@ -330,7 +344,9 @@ describe('keep the marketplace’s version', () => {
     await user.click(within(box).getByRole('button', { name: KEEP_IT }))
     await waitFor(() => expect(screen.getByTestId('sent-line').textContent).toBe('You kept what Amazon has for 1 field. Everything else Kuinn can compare is the same.'))
     expect(calls.filter((c) => c.method === 'POST').map((c) => [c.path, c.body])).toEqual([['/monitoring/listings/l1/sent/keep', { difference_ids: [id(1)] }]])
-    expect(card().textContent).toContain(keptOut.note)
+    // The same as the dialog said: an update does not send a text that did not change.
+    expect(card().textContent).toContain('Kept. Your own text in Kuinn stays as it is. When you change it in Kuinn and publish, your text goes out and replaces what Amazon has.')
+    expect(card().textContent).not.toContain('publish the whole listing again')
     expect(within(card()).queryByText('Different')).toBeNull()
     expect(button(KEEP_IT)).toBeNull()
   })

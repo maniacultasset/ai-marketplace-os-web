@@ -353,7 +353,7 @@ describe('AlertsPage', () => {
       expect(await within(detail).findByText('An owner or operator can send your version again.')).toBeTruthy()
       await user.click(within(detail).getByRole('button', { name: 'Keep Amazon’s version' }))
       await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep Amazon’s version' }))
-      expect(await within(detail).findByText('Your own text is not changed.')).toBeTruthy()
+      expect(await within(detail).findByText(/^Kept\. Your own text in Kuinn stays as it is\./)).toBeTruthy()
       expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/monitoring/listings/l1/sent/keep'])
     })
 

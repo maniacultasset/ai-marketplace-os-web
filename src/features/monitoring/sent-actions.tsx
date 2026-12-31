@@ -129,13 +129,14 @@ function AnswerDialog({ act, answer, choices, listingId, mp, lead, onDone }: { a
     if (intent.current?.for !== wanted) intent.current = { for: wanted, key: newIdempotencyKey() }
     const { key } = intent.current
     try {
-      const out = await own.send<{ note: string }>(() => (act === 'send' ? resend.mutateAsync({ versionId: versionId!, ids, key }) : keep.mutateAsync({ ids, key })))
+      await own.send<unknown>(() => (act === 'send' ? resend.mutateAsync({ versionId: versionId!, ids, key }) : keep.mutateAsync({ ids, key })))
       intent.current = null
       if (own.isOver()) return
       done.current = true
       setOpen(false)
-      // The way of a send again is told by its own line; what a kept field means is told by the server.
-      onDone(act === 'keep' ? out.note : '')
+      // The way of a send again is told by its own line. The server's note on a kept field is not shown: it is of
+      // a send of the whole listing, and an update leaves out what did not change in Kuinn.
+      onDone(act === 'keep' ? `Kept. Your own text in Kuinn stays as it is. When you change it in Kuinn and publish, your text goes out and replaces what ${mp} has.` : '')
     } catch (e) {
       // Only a lost answer is asked for again with the same key.
       if (!isLost(e)) intent.current = null
@@ -181,7 +182,7 @@ function AnswerDialog({ act, answer, choices, listingId, mp, lead, onDone }: { a
           </p>
           <Choices choices={choices} picked={picked} onPick={pick} mp={mp} several={(answer.items ?? []).length > 1} disabled={pending} />
           {act === 'send' ? <p className="text-small text-ink-2">The price is not sent.</p> : null}
-          {price ? <p className="text-small wrap-anywhere text-ink-2">Not part of this: {price}. Kuinn cannot send it alone. Edit the listing for it.</p> : null}
+          {price ? <p className="text-[15px] leading-[22px] wrap-anywhere text-ink-2">Not part of this: {price}. Kuinn cannot send it alone and leaves it as it is on {mp}. To change it, use Seller Central.</p> : null}
           {ids.length > MOST ? <p className="text-small text-ink-2">Choose fewer fields. Kuinn can take {MOST} differences at a time, and these are {ids.length}.</p> : null}
         </div>
         {refusal ? (
@@ -304,7 +305,8 @@ export function SentActions({ answer, listingId, mp, open, gone = false, lead = 
   const keepNow = keep.length > 0 && may.keep
   // Beside the comparison the row of the price says it; in an alert there are no rows.
   const price = both && open ? priceAdvice(answer, mp) : ''
-  const editNow = may.edit && !onWay && toSolve
+  // An edit sends only what it changes, so it is no way on when all that is left cannot go alone.
+  const editNow = may.edit && !onWay && toSolve && !alone
   if (!way && !outcome && !note && !send.length && !keep.length && !alone && !price) return null
   return (
     <div ref={place} tabIndex={-1} className={cn('flex flex-col gap-3 rounded-sm outline-none', className)} data-testid="sent-answers">
@@ -322,13 +324,13 @@ export function SentActions({ answer, listingId, mp, open, gone = false, lead = 
         </div>
       ) : null}
       {note ? (
-        <p role="status" className="text-small text-ink-2">
+        <p role="status" className="text-[15px] leading-[22px] text-ink-2">
           {note}
         </p>
       ) : null}
       {alone ? (
-        <p className="text-small wrap-anywhere text-ink-2" data-testid="sent-alone">
-          Kuinn cannot send this alone: {alone}. Edit the listing for it.
+        <p className="text-[15px] leading-[22px] wrap-anywhere text-ink-2" data-testid="sent-alone">
+          Kuinn cannot send this alone: {alone}. {held ? `If you did not change it in Kuinn, it stays as it is on ${mp}. To change it there, use Seller Central.` : `Kuinn leaves it as it is on ${mp}. To change it, use Seller Central.`}
         </p>
       ) : null}
       {price ? (
