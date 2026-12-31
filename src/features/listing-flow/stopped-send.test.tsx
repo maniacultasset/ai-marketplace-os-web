@@ -190,6 +190,10 @@ describe('an update that stopped, of a listing Amazon still sells', () => {
   const FIRST = '2026-12-01T04:00:00Z'
   const submissions = [{ id: 's1', attempt: 1, created_at: FIRST, sent_at: FIRST, resolved_at: FIRST, outcome: 'live', operation: 'create', listing_version_id: 'v0', requested_by_user_id: 'u1', items: [{ listing_item_id: 'i1', marketplace_state: 'live', seller_sku: 'KS-1' }] }]
   const on = { listing, submissions }
+  const SECOND = '2026-12-05T04:00:00Z' // 5 Dec, 09:30 in the pinned zone
+  const update = { ...submissions[0], id: 's2', attempt: 1, created_at: SECOND, sent_at: SECOND, resolved_at: null as string | null, outcome: 'accepted', operation: 'update', listing_version_id: 'v0b' }
+  const busy = { listing: { ...listing, marketplace_state: 'processing' }, submissions: [update, ...submissions] }
+  const EARLIER = 'Your newest version was not sent. The one before it was sent at 5 Dec, 09:30. Kuinn does not know if that one is live.'
   const FALSE = /not live on|has not received|not on Amazon|Retry the refused fields|refused part of what was sent|Kuinn could not fix/
 
   it.each(STOPS)('%s: the status page has the whole sentence', async (_no, code, message) => {
@@ -232,9 +236,38 @@ describe('an update that stopped, of a listing Amazon still sells', () => {
   }, 30_000)
 
   it('while Amazon still works on an earlier send, the page does not say that it is not live', async () => {
-    open('/listings/l1/live', { code: 'PRICE_ABOVE_MRP', message: PRICE, listing: { ...listing, marketplace_state: 'processing' }, submissions: [{ ...submissions[0], id: 's2', outcome: 'accepted', operation: 'update', resolved_at: null }, ...submissions] })
-    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Amazon has an earlier version of it and reports: processing.'), wait)
+    open('/listings/l1/live', { code: 'PRICE_ABOVE_MRP', message: PRICE, ...busy })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain(EARLIER), wait)
+    expect(screen.getByTestId('live-hero').textContent).toContain('Amazon took an earlier version of Cotton kurta')
     expect(document.body.textContent).not.toMatch(FALSE)
+    expect(document.body.textContent).not.toMatch(/waiting for amazon to confirm/i)
+    expect(screen.getByRole('link', { name: 'Open Amazon listing' }).getAttribute('href')).toBe('/listings/l1/review')
+  }, 20_000)
+
+  it('gone while an earlier send is still open: the page says only that it was not shown', async () => {
+    open('/listings/l1/live', { code: 'SUBMISSION_NOT_APPLIED', message: GONE, ...busy })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Cotton kurta needs a check on Amazon'), wait)
+    expect(await text('stopped-send')).toContain(GONE)
+    expect(document.body.textContent).not.toContain('earlier version')
+  }, 20_000)
+
+  it('a later read that found it on sale is told, not that Kuinn does not know', async () => {
+    open('/listings/l1/live', { code: 'PRICE_ABOVE_MRP', message: PRICE, ...busy, answer: { answer: 'good', last_read_at: '2026-12-09T10:00:00Z' } })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Cotton kurta could be bought on Amazon at the last read'), wait)
+    expect(document.body.textContent).not.toContain('does not know if')
+  }, 20_000)
+
+  it('a refusal, while an earlier send is still open, is told with the way to the checks', async () => {
+    open('/listings/l1/live', { ...busy, known: false, submissions: [{ ...update, id: 's3', outcome: 'rejected', listing_version_id: 'v1' }, ...busy.submissions] })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Open the checks to see why.'), wait)
+    expect(screen.getByRole('link', { name: 'See the checks' }).getAttribute('href')).toBe('/listings/l1/mapping')
+    expect(document.body.textContent).not.toMatch(/waiting for amazon to confirm|earlier version/i)
+  }, 20_000)
+
+  it.each([true, false])('after an update that is done, the page does not call it the last one (the run is known: %s)', async (known) => {
+    open('/listings/l1/live', { code: 'PRICE_ABOVE_MRP', message: PRICE, known, listing, submissions: [{ ...update, outcome: 'live', resolved_at: SECOND }, ...submissions] })
+    await waitFor(() => expect(screen.getByTestId('live-hero').textContent).toContain('Your newest version was not sent. The update before it was sent at 5 Dec, 09:30.'), wait)
+    expect(document.body.textContent).not.toContain('Your last update was sent')
   }, 20_000)
 })
 

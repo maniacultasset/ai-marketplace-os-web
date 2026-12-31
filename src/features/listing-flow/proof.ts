@@ -20,7 +20,8 @@ import { needsYourInfo } from '@/lib/listing-chip'
 
 export type ListingStatusOut = Schema<'ListingStatusOut'>
 
-export type ProofState = 'live' | 'updating' | 'unconfirmed' | 'partial' | 'not-buyable' | 'waiting' | 'problem' | 'not-sent'
+/** `earlier`: the newest try sent nothing, and the marketplace still works on the send before it. */
+export type ProofState = 'live' | 'updating' | 'earlier' | 'unconfirmed' | 'partial' | 'not-buyable' | 'waiting' | 'problem' | 'not-sent'
 
 export interface Proof {
   state: ProofState
@@ -32,8 +33,6 @@ export interface Proof {
   confirmedAt: string | null
   /** Live, and the newest send is an update that Amazon took: only its own time is told, never that it was confirmed. */
   updated: boolean
-  /** A send from Kuinn is with the marketplace, whatever became of the newest try. */
-  taken: boolean
   sentAt: string | null
   attempt: number | null
   variants: { live: number; total: number } | null
@@ -103,7 +102,6 @@ export function liveProof(
   if (!confirmedAt) missing.push('no confirmed sync time is recorded')
 
   const update = listing.marketplace === 'amazon' && isUpdate(submissionsNewestFirst)
-  const taken = submissionsNewestFirst.some((s) => TAKEN.has(s.outcome))
 
   let state: ProofState
   if (!missing.length) state = update && latest?.outcome === 'accepted' ? 'updating' : 'live'
@@ -112,8 +110,9 @@ export function liveProof(
   // SI9: published + inactive is on the marketplace with its ID, but not buyable yet. With an open
   // problem it does not clear by itself: that is a problem, below.
   else if (marketplaceState === 'inactive' && listingStatus === 'published' && !needsYourInfo(listing)) state = 'not-buyable'
-  // The newest try did not go through, and the marketplace still works on what it took before.
-  else if (listingStatus === 'failed' && marketplaceState === 'processing' && taken) state = 'waiting'
+  // Every send is on record before it goes out. The newest one on record was taken, so the try that failed sent
+  // nothing. A send that was refused is on record itself: that is a problem, below.
+  else if (listingStatus === 'failed' && marketplaceState === 'processing' && latest && TAKEN.has(latest.outcome)) state = 'earlier'
   else if (marketplaceState === 'rejected' || marketplaceState === 'removed' || marketplaceState === 'inactive' || listingStatus === 'failed' || refused)
     state = 'problem'
   else if (listingStatus === 'published' || listingStatus === 'publishing' || latest) state = 'waiting'
@@ -127,7 +126,6 @@ export function liveProof(
     latest,
     confirmedAt,
     updated: state === 'updating' || (state === 'live' && update && latest?.outcome === 'live'),
-    taken,
     sentAt: latest?.sent_at ?? null,
     attempt: latest?.attempt ?? null,
     variants,

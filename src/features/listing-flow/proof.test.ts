@@ -39,6 +39,19 @@ describe('liveProof after an update', () => {
   })
 })
 
+describe('liveProof while the marketplace works on a send and a newer try ended', () => {
+  const busy = { status: 'failed', marketplace_state: 'processing' }
+  it.each<[string, Submission[], string]>([
+    ['a newer try that sent nothing leaves no send of its own', [newer({ outcome: 'accepted' }), sub()], 'earlier'],
+    ['the same after a first send', [sub({ outcome: 'accepted', resolved_at: null })], 'earlier'],
+    ['a newer send that was refused', [newer({ outcome: 'rejected' }), sub({ outcome: 'accepted' })], 'problem'],
+    ['a newer send that failed', [newer({ outcome: 'error' }), sub({ outcome: 'accepted' })], 'problem'],
+    ['a newer send that was taken in part', [newer({ outcome: 'partially_accepted' }), sub({ outcome: 'superseded' })], 'problem'],
+  ])('%s', (_name, subs, state) => {
+    expect(proof(subs, busy)).toMatchObject({ state, updated: false })
+  })
+})
+
 describe('changedThere: a later version of a listing Kuinn sent whole was taken', () => {
   it.each<[string, Submission[], boolean]>([
     ['an update', [newer({ outcome: 'accepted' }), sub()], true],
