@@ -333,8 +333,9 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const busy = listing.status === 'generating' || listing.status === 'publishing'
   const runJob = recallJob(listing.id)
   const stopped = useStoppedSend(listing)
-  // A listing that is live can still have a barcode that never went out: "live" does not stand alone then.
-  const sentIssues = useListingIssues(listing.status === 'published' ? listing.id : undefined)
+  // A listing that is live can still have a barcode that never went out: "live" does not stand alone then. And one
+  // that is not found there gets no update, so what an update carries is not said of it.
+  const sentIssues = useListingIssues(listing.status === 'published' || isThere(listing) ? listing.id : undefined)
   const barcodes = (sentIssues.data ?? []).filter((i) => i.status === 'open' && barcodeNotSent(i))
   // Follow the run while the agent works, so the page turns over within seconds of the job ending.
   const run = useJobPolling(busy ? runJob : null, {
@@ -544,7 +545,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   // A version with nothing new for the marketplace would only stop again.
   const sendAgain = listing.status === 'failed' && listing.status_reason === 'publish_failed' && !resolutionPending && !offAction && !stopped?.nothingNew
   // Said once, where the whole listing goes out again: in the approved banner, else in one of its own.
-  const updateNote = !publishingPaused && !stopped?.nothingNew && sendsUpdate({ listing, sends: sends.isSuccess ? sends.rows : null, versions: versions.isSuccess ? versions.rows : null, history: history.isSuccess ? history.rows : null }) ? (
+  const updateNote = !publishingPaused && !stopped?.nothingNew && !stopped?.gone && sendsUpdate({ listing, sends: sends.isSuccess ? sends.rows : null, versions: versions.isSuccess ? versions.rows : null, history: history.isSuccess ? history.rows : null, issues: sentIssues.isSuccess ? sentIssues.data : null }) ? (
     <span className="block text-[15px] leading-[22px]" data-testid="update-note">
       {UPDATE_NOTE}
     </span>
