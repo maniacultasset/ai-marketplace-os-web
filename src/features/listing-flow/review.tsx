@@ -53,7 +53,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFixCounts, useFixTrail, useListingIssues } from '@/features/home-inbox/api'
 import { useAllOpenTasks, useTasksList } from '@/features/inbox/api'
-import { invalidateListingWork, useListingHistory, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
+import { invalidateListingWork, useListingHistory, useListingSubmissions, useListingVersions, usePublishListings, useReviewListings, useValidateListing } from '@/features/listings/api'
 import { recallJob, rememberJob } from '@/features/listings/job-memory'
 import { useStoppedSend } from '@/features/listings/stopped-send'
 import {
@@ -70,6 +70,7 @@ import {
   type ListingDetail,
 } from '@/features/listings/model'
 import { versionAuthor } from '@/features/listings/versions'
+import { isThere } from '@/features/products-add/price-on-amazon'
 import { ReviewPhotoValues } from '@/features/photo-facts/review-photo-values'
 import { priceEditLink, priceGiven, priceQuestion } from '@/features/products/price-question'
 import { mainView, useRefreshProductViews, viewsById } from '@/features/products/image-views'
@@ -118,6 +119,7 @@ import { STAGE_SUB } from './run-steps'
 import { StoppedSendBanner } from './stopped-send-banner'
 import { ActionButton, CardSkeleton, GATE_CHIP, GateLegend, GateList, GateListSkeleton, ReadsAsSkeleton, ReviewTopSkeleton } from './ui'
 import { useListingChecks } from './use-listing-checks'
+import { sendsUpdate, UPDATE_NOTE } from './update-note'
 
 /** Resets an intent key once the server answered (a network failure keeps it, so a retry replays). */
 async function keyed<T>(key: { reset: () => void }, call: Promise<T>): Promise<T> {
@@ -195,6 +197,8 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const keys = useKeys()
   const history = useListingHistory(listing.id)
   const versions = useListingVersions(listing.id)
+  // Read only for a listing on Amazon: what an update there carries is said where it is sent.
+  const sends = useListingSubmissions(listing.id, isThere(listing))
   const fixesQ = useFixTrail(listing.id)
   const fixes = autoFixTrail(fixesQ.data ?? [], versionRef(listing))
   const hash = useLocation({ select: (l) => l.hash })
@@ -537,7 +541,15 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
   const approvedNow = listing.status === 'approved' || (!!listing.approved_version_id && listing.approved_version_id === listing.current_version_id)
   const offAction = offReason && !tasksPending ? approveOffAction(listing.status, rview?.action, questions) : null
   // A send that did not go through is sent again from here, unless something has to change first.
-  const sendAgain = listing.status === 'failed' && listing.status_reason === 'publish_failed' && !resolutionPending && !offAction
+  // A version with nothing new for the marketplace would only stop again.
+  const sendAgain = listing.status === 'failed' && listing.status_reason === 'publish_failed' && !resolutionPending && !offAction && !stopped?.nothingNew
+  // Said once, where the whole listing goes out again: in the approved banner, else in one of its own.
+  const updateNote = !publishingPaused && !stopped?.nothingNew && sendsUpdate({ listing, sends: sends.isSuccess ? sends.rows : null, versions: versions.isSuccess ? versions.rows : null, history: history.isSuccess ? history.rows : null }) ? (
+    <span className="block text-[15px] leading-[22px]" data-testid="update-note">
+      {UPDATE_NOTE}
+    </span>
+  ) : null
+  const sendsHere = resend.kind === 'approve_and_resend' || (sendAgain && approvedNow && send.show && send.enabled)
   const sendBackButton = (
     <ActionButton state={held(actions.reject)} variant="ghost" onClick={() => setSendBack(true)} data-testid="send-back">
       Send back with a note
@@ -597,6 +609,11 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
           <AnswersBanner listing={listing} affected={affected} state={actions.regenerate} shown={answered || affected.length > 0} answers={answersKnown} />
         ) : null}
         {stopped ? <StoppedSendBanner stopped={stopped} className="mb-4" /> : null}
+        {updateNote && sendsHere ? (
+          <Banner tone="info" className="mb-4">
+            {updateNote}
+          </Banner>
+        ) : null}
         {listing.status === 'approved' ? (
           <Banner
             tone="success"
@@ -608,6 +625,7 @@ function ReviewBody({ checks, listing }: { checks: ReturnType<typeof useListingC
               : actions.publish.show
                 ? `Only ${mp} gets this listing.`
                 : `An operator or owner sends it to ${mp}.`}
+            {updateNote ? <span className="mt-1 block">{updateNote}</span> : null}
             {stockLine && actions.publish.show ? (
               <span className="mt-1 block" data-testid="stock-to-add">
                 {stockLine}
