@@ -127,12 +127,15 @@ export function ProductImagesCard({
   product,
   focusQuestion = false,
   onEditDetails,
+  removedNote,
 }: {
   product: ProductLike
   /** Opened to answer the question about a photo: focus goes to it, once. */
   focusQuestion?: boolean
   /** Opens the product editor on a field; absent when the person may not edit. */
   onEditDetails?: (field: 'color' | 'title') => void
+  /** Shown above the photos after one was removed that was here before this visit. */
+  removedNote?: ReactNode
 }) {
   const keys = useKeys()
   const qc = useQueryClient()
@@ -246,8 +249,11 @@ export function ProductImagesCard({
       />
     )
   }
+  /** A photo from before this visit was removed: it can be in a send. One added just now is not. */
+  const [removed, setRemoved] = useState(false)
   const onDelete = async (imageId: string) => {
     await del.mutateAsync(imageId)
+    if (!sessionById.has(imageId)) setRemoved(true)
     setUploads((list) => list.filter((u) => !(u.stage.kind === 'accepted' && u.stage.imageId === imageId)))
   }
 
@@ -567,6 +573,8 @@ export function ProductImagesCard({
           <span>No images yet. Owners and operators can upload them here.</span>
         </div>
       ) : null}
+
+      {removed && removedNote ? <div className="border-t px-4 py-3 empty:hidden sm:px-5">{removedNote}</div> : null}
 
       {byColour && (count > 0 || canUpload) ? (
         <div className="border-t" data-testid="image-list">
