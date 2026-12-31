@@ -109,7 +109,7 @@ describe('what an update carries', () => {
   const failed = { status: 'failed', status_reason: 'publish_failed' }
   it.each<[string, Case, boolean]>([
     ['Amazon did not show it', { listing: failed, stop: { code: 'SUBMISSION_NOT_APPLIED', message: 'Amazon does not show the SKU KS-1 any more, so the update was not sent. Check it in Seller Central.' } }, false],
-    ['the price did not fit', { listing: failed, stop: { code: 'PRICE_ABOVE_MRP', message: 'The new price is above the MRP on Amazon (999). Change the MRP in Seller Central or lower the price, then publish again. Nothing was sent, and your listing on Amazon did not change.' } }, true],
+    ['the price did not fit', { listing: failed, stop: { code: 'PRICE_ABOVE_MRP', message: 'The new price is above the MRP on Amazon (999). Change the MRP in Seller Central, then publish again. Or lower the price in Kuinn, change at least one word of the text, save it, get it approved and publish. Nothing was sent, and your listing on Amazon did not change.' } }, true],
   ])('after a stop because %s: said only of a listing that is there', async (_name, over, there) => {
     open(over)
     await screen.findByTestId('stopped-send', {}, wait)

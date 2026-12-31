@@ -13,8 +13,8 @@ describe('stoppedSend', () => {
     expect(stoppedSend(job(code, message), 'amazon')).toMatchObject({ title: 'Nothing was sent to Amazon', message, note: null })
   })
 
-  const PRICE = 'The new price is above the MRP on Amazon (999). Change the MRP in Seller Central or lower the price, then publish again. Nothing was sent, and your listing on Amazon did not change.'
-  const MRP = 'The new MRP is below the price on Amazon (500). Lower the price in Seller Central or raise the MRP, then publish again. Nothing was sent, and your listing on Amazon did not change.'
+  const PRICE = 'The new price is above the MRP on Amazon (999). Change the MRP in Seller Central, then publish again. Or lower the price in Kuinn, change at least one word of the text, save it, get it approved and publish. Nothing was sent, and your listing on Amazon did not change.'
+  const MRP = 'The new MRP is below the price on Amazon (500). Lower the price in Seller Central, then publish again. Or raise the MRP in Kuinn, change at least one word of the text, save it, get it approved and publish. Nothing was sent, and your listing on Amazon did not change.'
   const UNREAD = 'Kuinn could not read the price of this listing on Amazon, so nothing was sent. Change the price in Seller Central.'
   const GONE = 'Amazon does not show the SKU K1 any more, so the update was not sent. Check it in Seller Central.'
   const SAME = 'This version has nothing new for Amazon, so nothing was sent. Your listing on Amazon did not change. If you changed a barcode or removed something, do that in Seller Central too.'
