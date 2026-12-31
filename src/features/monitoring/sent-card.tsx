@@ -44,7 +44,7 @@ function RowChip({ field, missing }: { field: SentField; missing: boolean }) {
   return <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip>
 }
 
-/** What every row is told with: the answer it is from, and if a send after the first one was taken. */
+/** What every row is told with: the answer it is from, and if an update of the whole listing was taken. */
 interface About {
   answer: SentAnswer
   mp: string
@@ -139,7 +139,7 @@ function unsureIntro(part: SentPart, mp: string): string {
 }
 
 function Comparison({ answer, listingId, mp, gone, updated, retry, busy }: { answer: SentAnswer; listingId: string; mp: string; gone: boolean; updated: boolean; retry: () => void; busy: boolean }) {
-  const v = sentView(answer, mp, gone)
+  const v = sentView(answer, mp, gone, updated)
   const words = sentWords(mp)
   const about = { answer, mp, updated }
   const mark = MARK[v.kind] ?? NO_MARK
@@ -194,7 +194,7 @@ function Comparison({ answer, listingId, mp, gone, updated, retry, busy }: { ans
   )
 }
 
-/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. `updated`: it took a send after the first one. */
+/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. `updated`: it took an update of the whole listing. */
 export function SentCard({ listingId, marketplace, gone = false, updated = false }: { listingId: string; marketplace: string; gone?: boolean; updated?: boolean }) {
   const q = useListingSent(listingId, marketplace)
   const mp = mpName(marketplace)

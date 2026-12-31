@@ -1,7 +1,7 @@
 /** What the sends of a listing prove after an update: live and still changing, or live with its last update. */
 import { describe, expect, it } from 'vitest'
 import type { Submission } from '@/features/listings/model'
-import { liveProof } from './proof'
+import { changedThere, liveProof } from './proof'
 
 const FIRST = '2026-12-01T04:00:00Z'
 const LATER = '2026-12-20T04:00:00Z'
@@ -36,5 +36,18 @@ describe('liveProof after an update', () => {
     ['Flipkart', [newer({ outcome: 'accepted' }), sub()], { marketplace: 'flipkart' }, 'live'],
   ])('%s: not told as an update', (_name, subs, over, state) => {
     expect(proof(subs, over)).toMatchObject({ state, updated: false })
+  })
+})
+
+describe('changedThere: an update of the whole listing was taken', () => {
+  it.each<[string, Submission[], boolean]>([
+    ['an update', [newer({ outcome: 'accepted' }), sub()], true],
+    ['an older update, replaced by a newer send', [newer({ operation: 'patch', outcome: 'live' }), sub({ id: 's3', operation: 'update', outcome: 'superseded' }), sub()], true],
+    ['a first send', [sub()], false],
+    ['a refused update', [newer({ outcome: 'rejected' }), sub()], false],
+    ['a brought in listing, which sends its changed text only', [newer({ operation: 'patch', outcome: 'live' })], false],
+    ['no send', [], false],
+  ])('%s', (_name, sends, there) => {
+    expect(changedThere(sends)).toBe(there)
   })
 })

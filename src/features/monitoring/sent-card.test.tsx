@@ -190,7 +190,7 @@ describe('after an update that leaves other changes alone', () => {
   })
 
   it('no record of the price or of a detail: in view, with what to do, and never as a value that could not be read', async () => {
-    setup(answer([item('A', [title, photo, price('not_known', null, ['399']), mrp('not_known', null, null), field('Fabric', 'not_known', null, ['Cotton'], { field: 'attributes.fabric_type' })])]))
+    setup(answer([item('A', [title, photo, price('not_known', null, ['399']), mrp('not_known', null, null), field('Fabric', 'not_known', null, ['Cotton'], { field: 'attributes.fabric_type' })])]), { updated: true })
     await line()
     expect(screen.getByRole('button', { name: '3 fields with no record in Kuinn' }).getAttribute('aria-expanded')).toBe('true')
     expect(rows()).toEqual([
@@ -206,8 +206,17 @@ describe('after an update that leaves other changes alone', () => {
     expect(screen.getByRole('button', { name: '1 field not compared' })).toBeTruthy()
   })
 
+  it('before any update nothing was left out: a value that cannot be told is not compared, as before', async () => {
+    const { user } = setup(answer([item('A', [title, field('Fabric', 'not_known', null, ['Cotton'], { field: 'attributes.fabric_type' })])]))
+    await user.click(await screen.findByRole('button', { name: '1 field not compared' }))
+    expect(card().textContent).toContain('Kuinn could not read these values well enough to compare them.')
+    expect(card().textContent).not.toContain('no record')
+    expect(card().textContent).not.toContain('was not sent')
+    expect(card().textContent).not.toContain('Seller Central')
+  })
+
   it('a photo, and a value whose record is there, are not told as without a record', async () => {
-    const { user } = setup(answer([item('A', [title, photo, field('Weight', 'not_known', ['200 grams'], null), price('not_known', ['499'], null)])]))
+    const { user } = setup(answer([item('A', [title, photo, field('Weight', 'not_known', ['200 grams'], null), price('not_known', ['499'], null)])]), { updated: true })
     await user.click(await screen.findByRole('button', { name: '3 fields not compared' }))
     expect(card().textContent).not.toContain('no record')
     expect(card().textContent).not.toContain('Seller Central')

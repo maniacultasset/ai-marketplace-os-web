@@ -55,8 +55,8 @@ function isUpdate([latest, ...older]: readonly Submission[]): boolean {
   return latest.operation === 'update' || older.some((s) => s.outcome === 'live') || !older.some((s) => s.operation === 'create')
 }
 
-/** The marketplace took a send that was not the first one, so something of an older send can still be there. */
-export const changedThere = (sends: readonly Submission[]): boolean => sends.some((s) => s.operation !== 'create' && TAKEN.has(s.outcome))
+/** The marketplace took an update of the whole listing. Only that leaves something out, so an older value can still be there. */
+export const changedThere = (sends: readonly Submission[]): boolean => sends.some((s) => s.operation === 'update' && TAKEN.has(s.outcome))
 
 /** amazon.in/dp/B0C9X12345 → "B0C9X12345". Only the shapes the backend builds. */
 export function externalIdFromUrl(url: string | null | undefined): string | null {

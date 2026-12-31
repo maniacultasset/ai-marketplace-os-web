@@ -18,10 +18,13 @@ export type SentField = NonNullable<SentItem['fields']>[number]
 
 const PARTS = { different: 'differ', missing_on_amazon: 'differ', same: 'same', only_on_amazon: 'only' } as const
 type Part = 'differ' | 'kept' | 'same' | 'only' | 'norecord' | 'unsure'
-/** Kuinn does not know what it sent. A photo is told by its own words: what was sent of it is not kept as text. */
+/**
+ * An update left this out because Kuinn does not know what it sent before. Before any update the same state only says
+ * that the value cannot be told as text. A photo has its own words: what was sent of it is not kept as text.
+ */
 const noRecord = (f: Pick<SentField, 'kind' | 'sent'>) => f.sent.state === 'not_known' && f.kind !== 'image'
-const partOf = (f: Pick<SentField, 'result' | 'kept_at' | 'kind' | 'sent'>): Part => {
-  const part = Object.hasOwn(PARTS, f.result) ? PARTS[f.result as keyof typeof PARTS] : noRecord(f) ? 'norecord' : 'unsure'
+const partOf = (f: Pick<SentField, 'result' | 'kept_at' | 'kind' | 'sent'>, updated: boolean): Part => {
+  const part = Object.hasOwn(PARTS, f.result) ? PARTS[f.result as keyof typeof PARTS] : updated && noRecord(f) ? 'norecord' : 'unsure'
   return part === 'differ' && f.kept_at ? 'kept' : part
 }
 
@@ -83,12 +86,12 @@ export function ownSentDate(f: Pick<SentField, 'sent'>, a: Pick<SentAnswer, 'sen
 const rowKey = (f: SentField, a: SentAnswer) => JSON.stringify([f.field, f.label, f.kind, f.result, valueKey(f.sent), valueKey(f.amazon), dayTime(f.kept_at), ownSentDate(f, a)])
 
 /** The rows of one part by the items that share them: what most items share comes first. */
-function grouped(a: SentAnswer, part: Part): SentPart {
+function grouped(a: SentAnswer, part: Part, updated: boolean): SentPart {
   const items = a.items ?? []
   const rows = new Map<string, { row: SentField; skus: string[] }>()
   for (const item of items)
     for (const row of item.fields ?? []) {
-      if (partOf(row) !== part) continue
+      if (partOf(row, updated) !== part) continue
       const key = rowKey(row, a)
       const held = rows.get(key)
       if (!held) rows.set(key, { row, skus: [item.seller_sku] })
@@ -119,11 +122,11 @@ function differLine(part: SentPart, mp: string): string {
   return `${fieldCount(other)} ${are(other)} different on ${mp} and ${gone} ${are(gone)} missing.`
 }
 
-/** `mp`: the name of the listing's marketplace. `gone`: the page knows that it was not found there at the last look. */
-export function sentView(a: SentAnswer, mp: string, gone = false): SentView {
+/** `mp`: the name of the listing's marketplace. `gone`: the page knows that it was not found there at the last look. `updated`: it took an update of the whole listing. */
+export function sentView(a: SentAnswer, mp: string, gone = false, updated = false): SentView {
   const items = a.items ?? []
-  const parts = { differ: grouped(a, 'differ'), kept: grouped(a, 'kept'), same: grouped(a, 'same'), only: grouped(a, 'only'), norecord: grouped(a, 'norecord'), unsure: grouped(a, 'unsure') }
-  const has = (i: SentItem, part: Part) => (i.fields ?? []).some((f) => partOf(f) === part)
+  const parts = { differ: grouped(a, 'differ', updated), kept: grouped(a, 'kept', updated), same: grouped(a, 'same', updated), only: grouped(a, 'only', updated), norecord: grouped(a, 'norecord', updated), unsure: grouped(a, 'unsure', updated) }
+  const has = (i: SentItem, part: Part) => (i.fields ?? []).some((f) => partOf(f, updated) === part)
   const unread = items.filter((i) => !i.read_at).map((i) => i.seller_sku)
   const rest = {
     ...parts,
@@ -160,11 +163,11 @@ function valueIsEarly(f: SentField, a: SentAnswer, now: Date): boolean {
 /**
  * What the seller has to know of one row, and the step that works. An update sends only what changed in
  * Kuinn, so what is different, has no record or was removed stays there until it is changed there.
- * `updated`: a send after the first one was taken; before that nothing can have been removed.
+ * `updated`: an update of the whole listing was taken; before that nothing was left out or removed.
  */
 export function rowAdvice(f: SentField, a: SentAnswer, mp: string, updated: boolean, now: Date = new Date()): string | null {
   const price = isPrice(f) ? PRICE_NAME[f.field]! : null
-  switch (partOf(f)) {
+  switch (partOf(f, updated)) {
     case 'differ':
       if (!price || valueIsEarly(f, a, now)) return null
       return f.result === 'missing_on_amazon' ? `${mp} has no ${price} now. Set it in Seller Central.` : `${mp} has another ${price}. Kuinn leaves it as it is. To change it, use Seller Central.`
@@ -180,14 +183,14 @@ export function rowAdvice(f: SentField, a: SentAnswer, mp: string, updated: bool
 
 /** The advice on a price that is different, for a place that does not show the rows. */
 export function priceAdvice(a: SentAnswer, mp: string): string {
-  const rows = (a.items ?? []).flatMap((i) => i.fields ?? []).filter((f) => isPrice(f) && partOf(f) === 'differ')
+  const rows = (a.items ?? []).flatMap((i) => i.fields ?? []).filter((f) => isPrice(f) && partOf(f, false) === 'differ')
   return [...new Set(rows.flatMap((f) => rowAdvice(f, a, mp, false) ?? []))].join(' ')
 }
 
 /** One field as the row shows it. The marks and sentences about a difference are only for one the server found. */
 export function sentRow(f: SentField, words: PairWords, updated = false): { missing: boolean; view: ChangeView } {
   const seen = changeView({ kind: f.kind, before: f.sent, after: f.amazon }, words)
-  const part = partOf(f)
+  const part = partOf(f, updated)
   // After an update "Not sent" would be false of what an older send had.
   const left = part === 'norecord' ? 'No record' : part === 'only' && updated ? 'Not in the last send' : null
   const v = left ? { ...seen, before: { ...seen.before, words: left } } : seen
