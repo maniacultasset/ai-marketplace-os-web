@@ -10,6 +10,9 @@
  *   - confirmation time: the `resolved_at` of the submission whose outcome is `live`.
  *
  * All three must be present to say Live. Otherwise the page says what is missing.
+ *
+ * On Amazon the time is of one send. After an update of a listing that was live already it does not say
+ * that the update shows there, so such a listing is `updated`, and `updating` until the update is done.
  */
 import type { Schema } from '@/api/types'
 import type { Listing, Submission } from '@/features/listings/model'
@@ -17,7 +20,7 @@ import { needsYourInfo } from '@/lib/listing-chip'
 
 export type ListingStatusOut = Schema<'ListingStatusOut'>
 
-export type ProofState = 'live' | 'unconfirmed' | 'partial' | 'not-buyable' | 'waiting' | 'problem' | 'not-sent'
+export type ProofState = 'live' | 'updating' | 'unconfirmed' | 'partial' | 'not-buyable' | 'waiting' | 'problem' | 'not-sent'
 
 export interface Proof {
   state: ProofState
@@ -27,6 +30,10 @@ export interface Proof {
   externalId: string | null
   latest: Submission | null
   confirmedAt: string | null
+  /** Live, and the newest send is an update that Amazon took: only its own time is told, never that it was confirmed. */
+  updated: boolean
+  /** A send from Kuinn is with the marketplace, whatever became of the newest try. */
+  taken: boolean
   sentAt: string | null
   attempt: number | null
   variants: { live: number; total: number } | null
@@ -36,6 +43,20 @@ export interface Proof {
   /** What stops us from saying Live, in plain words. */
   missing: string[]
 }
+
+const TAKEN: ReadonlySet<Submission['outcome']> = new Set(['accepted', 'live', 'superseded'])
+
+/**
+ * The newest send changed a listing that was there before it. A `patch` can also finish a first send, so it
+ * counts only after a send that was live, or when no send made the listing: it was brought in from Amazon.
+ */
+function isUpdate([latest, ...older]: readonly Submission[]): boolean {
+  if (!latest || latest.operation === 'create') return false
+  return latest.operation === 'update' || older.some((s) => s.outcome === 'live') || !older.some((s) => s.operation === 'create')
+}
+
+/** The marketplace took a send that was not the first one, so something of an older send can still be there. */
+export const changedThere = (sends: readonly Submission[]): boolean => sends.some((s) => s.operation !== 'create' && TAKEN.has(s.outcome))
 
 /** amazon.in/dp/B0C9X12345 → "B0C9X12345". Only the shapes the backend builds. */
 export function externalIdFromUrl(url: string | null | undefined): string | null {
@@ -50,7 +71,7 @@ export function maskId(id: string): string {
 }
 
 export function liveProof(
-  listing: Pick<Listing, 'status' | 'marketplace_state' | 'live_url'> & Partial<Pick<Listing, 'display_state'>> & { external_id?: string | null },
+  listing: Pick<Listing, 'status' | 'marketplace_state' | 'live_url'> & Partial<Pick<Listing, 'display_state' | 'marketplace'>> & { external_id?: string | null },
   status: Pick<ListingStatusOut, 'status' | 'marketplace_state'> | null | undefined,
   submissionsNewestFirst: readonly Submission[],
 ): Proof {
@@ -74,13 +95,18 @@ export function liveProof(
   if (!liveUrl) missing.push('Kuinn does not have the marketplace’s listing ID yet')
   if (!confirmedAt) missing.push('no confirmed sync time is recorded')
 
+  const update = listing.marketplace === 'amazon' && isUpdate(submissionsNewestFirst)
+  const taken = submissionsNewestFirst.some((s) => TAKEN.has(s.outcome))
+
   let state: ProofState
-  if (!missing.length) state = 'live'
+  if (!missing.length) state = update && latest?.outcome === 'accepted' ? 'updating' : 'live'
   else if (marketplaceState === 'live') state = 'unconfirmed'
   else if (marketplaceState === 'partially_live') state = 'partial'
   // SI9: published + inactive is on the marketplace with its ID, but not buyable yet. With an open
   // problem it does not clear by itself: that is a problem, below.
   else if (marketplaceState === 'inactive' && listingStatus === 'published' && !needsYourInfo(listing)) state = 'not-buyable'
+  // The newest try did not go through, and the marketplace still works on what it took before.
+  else if (listingStatus === 'failed' && marketplaceState === 'processing' && taken) state = 'waiting'
   else if (marketplaceState === 'rejected' || marketplaceState === 'removed' || marketplaceState === 'inactive' || listingStatus === 'failed' || refused)
     state = 'problem'
   else if (listingStatus === 'published' || listingStatus === 'publishing' || latest) state = 'waiting'
@@ -93,6 +119,8 @@ export function liveProof(
     externalId,
     latest,
     confirmedAt,
+    updated: state === 'updating' || (state === 'live' && update && latest?.outcome === 'live'),
+    taken,
     sentAt: latest?.sent_at ?? null,
     attempt: latest?.attempt ?? null,
     variants,

@@ -1,6 +1,7 @@
 /**
- * A send that stopped before anything went out: the SKU is on the marketplace already, or is gone from
- * it. The job ends as failed and only the job holds the reason, so a listing's own pages can give it
+ * A send that stopped before anything went out: the SKU is on the marketplace already or is gone from it,
+ * a price does not fit the one there, or the version has nothing new. The job ends as failed and only the
+ * job holds the reason, so a listing's own pages can give it
  * when this tab started that job (job-memory). The listing itself says only "Sending failed".
  */
 import type { JobEnvelope } from '@/api/types'
@@ -18,18 +19,23 @@ export interface StoppedSend {
   message: string
   /** What the way out it names also does; null when it names none that needs a word. */
   note: string | null
+  /** The marketplace did not show the listing when the update was about to go. */
+  gone: boolean
+  /** The version has nothing the marketplace does not have: the same one would stop again. */
+  nothingNew: boolean
 }
 
 type Job = Pick<JobEnvelope, 'job_id' | 'kind' | 'status' | 'finished_at' | 'error'>
 
-const STOP_CODES: ReadonlySet<string> = new Set(['SKU_CONFLICT', 'SUBMISSION_NOT_APPLIED'])
+const STOP_CODES: ReadonlySet<string> = new Set(['SKU_CONFLICT', 'SUBMISSION_NOT_APPLIED', 'PRICE_ABOVE_MRP', 'VALIDATION_FAILED', 'DUPLICATE_SUBMISSION_BLOCKED'])
 
 /** Only from a sentence that says so itself: the same codes also come back from a send that went out. */
 export function stoppedSend(job: Job | null | undefined, marketplace: string): StoppedSend | null {
   if (!job || job.kind !== 'listing_publish' || (job.status !== 'failed' && job.status !== 'dead_letter')) return null
-  if (!STOP_CODES.has(job.error?.error_code ?? '')) return null
+  const code = job.error?.error_code ?? ''
+  if (!STOP_CODES.has(code)) return null
   const message = job.error?.errors?.[0]?.message?.trim() ?? ''
-  const said = /\bnothing (more )?was sent\b/i.exec(message)
+  const said = /\bnothing (more )?was sent\b|\bthe update was not sent\b/i.exec(message)
   if (!said) return null
   const mp = MARKETPLACES.find((m) => m.id === marketplace)?.name ?? 'the marketplace'
   return {
@@ -38,6 +44,8 @@ export function stoppedSend(job: Job | null | undefined, marketplace: string): S
     title: `Nothing ${said[1] ? 'more ' : ''}was sent to ${mp}`,
     message,
     note: /\bremove that SKU\b/i.test(message) ? `Removing that SKU also deletes the listing it has on ${mp}.` : null,
+    gone: code === 'SUBMISSION_NOT_APPLIED' && /\b(does not show|is no longer on)\b/.test(message),
+    nothingNew: code === 'DUPLICATE_SUBMISSION_BLOCKED',
   }
 }
 

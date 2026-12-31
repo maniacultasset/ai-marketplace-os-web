@@ -293,6 +293,13 @@ describe('run steps', () => {
     expect(pub('rejected').find((x) => x.id === 'submit')!.state).toBe('failed')
   })
 
+  it('an update of a live listing: sent is all that is said of it, never that it was confirmed', () => {
+    const steps = runSteps({ job: { kind: 'listing_publish', status: 'succeeded', stage: null }, listing: { ...baseListing, status: 'published', marketplace_state: 'live' } as Listing, updated: true })
+    expect(steps.every((x) => x.state === 'done')).toBe(true)
+    expect(steps.at(-1)).toMatchObject({ label: 'Live', sub: 'Your update was sent. Amazon can take some time to show it.' })
+    expect(JSON.stringify(steps)).not.toMatch(/confirm/i)
+  })
+
   it('is not Working while it waits for a person or the marketplace', () => {
     const done = { kind: 'listing_generate' as const, status: 'succeeded' as const, stage: 'quality_check' as const }
     expect(runIsActive({ job: done, listing: { ...baseListing, status: 'validated' } as Listing })).toBe(false)
@@ -616,6 +623,9 @@ describe('failed job remedy', () => {
     expect(failedJobRemedy('listing_publish', acts({ publish: on }))).toBe('publish')
     expect(failedJobRemedy('listing_publish', acts())).toBe('status')
     expect(failedJobRemedy('listing_status_sync', acts({ publish: on }))).toBe('status')
+    // Nothing was new in this version: the same one would stop again.
+    expect(failedJobRemedy('listing_publish', acts({ publish: on, retryFields: on }), { nothingNew: true })).toBe('status')
+    expect(failedJobRemedy('listing_publish', acts({ publish: on, retryFields: on }), { nothingNew: false })).toBe('publish')
   })
 })
 

@@ -13,8 +13,8 @@ export function StoppedSendBanner({ stopped, className }: { stopped: StoppedSend
 export function StoppedSendText({ stopped }: { stopped: StoppedSend }) {
   return (
     <>
-      <span className="block break-words">{stopped.message}</span>
-      {stopped.note ? <span className="mt-1 block">{stopped.note}</span> : null}
+      <span className="block text-[15px] leading-[22px] break-words">{stopped.message}</span>
+      {stopped.note ? <span className="mt-1 block text-[15px] leading-[22px]">{stopped.note}</span> : null}
     </>
   )
 }

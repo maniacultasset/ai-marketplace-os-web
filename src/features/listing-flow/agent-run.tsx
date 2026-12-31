@@ -40,7 +40,7 @@ import {
   useRetryFields,
 } from '@/features/listings/api'
 import { rememberJob } from '@/features/listings/job-memory'
-import { stoppedSend } from '@/features/listings/stopped-send'
+import { stoppedSend, type StoppedSend } from '@/features/listings/stopped-send'
 import {
   historyLabel,
   historyReason,
@@ -172,12 +172,13 @@ function RunBody({
 
   const validation = listing?.validation && listing.validation.listing_version_id === listing.current_version_id ? listing.validation : null
   // Same proof rule as the Live screen: the marketplace's word alone does not finish the run.
-  const liveConfirmed = !!listing && listing.marketplace_state === 'live' && liveProof(listing, null, subs.rows).state === 'live'
+  const proof = listing && listing.marketplace_state === 'live' ? liveProof(listing, null, subs.rows) : null
   const runInput = {
     job,
     listing,
     validation: validation ? { blocking: validation.blocking_count, warnings: validation.warning_count } : null,
-    liveConfirmed,
+    liveConfirmed: proof?.state === 'live',
+    updated: !!proof?.updated,
     publishingPaused,
   }
   const steps = runSteps(runInput)
@@ -383,17 +384,18 @@ function NowMeta({ sub, since }: { sub?: string; since: string | null | undefine
  * The way out of a failed job depends on what failed. A failed generation is generated again. A
  * failed publish keeps the approved content: retry the fields the marketplace refused, or publish
  * again (both POST with Idempotency-Key and open the new run). With nothing sent there is no refused
- * field, so it is sent again. A failed status check changes
+ * field, so it is sent again, unless the version has nothing new: that would stop again. A failed status check changes
  * nothing on the listing, so it points to the status page, where "Check status now" lives.
  */
 export function failedJobRemedy(
   kind: string,
   actions: Pick<ListingActions, 'retryFields' | 'publish' | 'regenerate'>,
-  nothingSent = false,
+  stopped: Pick<StoppedSend, 'nothingNew'> | null = null,
 ): 'regenerate' | 'retry-fields' | 'publish' | 'status' | null {
   if (kind === 'listing_generate') return actions.regenerate.show ? 'regenerate' : null
   if (kind === 'listing_publish') {
-    if (actions.retryFields.show && !(nothingSent && actions.publish.show)) return 'retry-fields'
+    if (stopped?.nothingNew) return 'status'
+    if (actions.retryFields.show && !(stopped && actions.publish.show)) return 'retry-fields'
     if (actions.publish.show) return 'publish'
     return 'status'
   }
@@ -423,7 +425,7 @@ function FailedJobAction({
   const publishKey = useIntentKey()
   const { publishBuilt } = usePublishGate(listing.marketplace)
   const actions = listingActions({ listing, validation: listing.validation, can, publishBuilt })
-  const remedy = failedJobRemedy(job.kind, actions, !!stoppedSend(job, listing.marketplace))
+  const remedy = failedJobRemedy(job.kind, actions, stoppedSend(job, listing.marketplace))
   const mp = mpName(listing.marketplace)
 
   const open = (jobId: string) => {
