@@ -40,7 +40,8 @@ const id = (n: number) => String(n).padStart(32, '0')
 const side = (text: string) => ({ state: 'known', texts: [text], cut: false, read_at: READ })
 const row = (label: string, n: number, over: Partial<SentField> = {}): SentField => ({ field: `content.${label.toLowerCase()}`, label, kind: 'text', result: 'different', sent: side('Soft'), amazon: side('Hard'), can_resend: true, can_keep: true, difference_id: id(n), ...over })
 const same = (label: string): SentField => row(label, 0, { result: 'same', amazon: side('Soft'), difference_id: null, can_resend: false, can_keep: false })
-const price = row('Price', 9, { can_resend: false, can_keep: false })
+const price = row('Price', 9, { field: 'facts.selling_price', can_resend: false, can_keep: false })
+const type = row('Product type', 8, { field: 'product_type', can_resend: false, can_keep: false })
 type Item = NonNullable<SentAnswer['items']>[number]
 const item = (seller_sku: string, ...fields: SentField[]): Item => ({ seller_sku, read_at: READ, cut: false, fields })
 const answer = (items: Item[], over: Partial<SentAnswer> = {}): SentAnswer => ({ state: 'compared', sent_at: SENT, read_at: READ, alert_after: SENT, unsent_edits: false, listing_version_id: V1, resend: { state: 'none', listing_version_id: null }, items, ...over })
@@ -131,16 +132,23 @@ describe('who may answer', () => {
 })
 
 describe('a difference nobody can answer here', () => {
-  it('only the price is different: says where it is changed', async () => {
+  it('only the price is different: its own row says where it is changed, and nothing here says another way', async () => {
     setup({ sent: answer([item('A', price, same('Title'))]) })
     await settled()
     expect(button(SEND_IT)).toBeNull()
     expect(button(KEEP_IT)).toBeNull()
-    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Price. Edit the listing for it. A price is changed on the product.')
+    expect(screen.queryByTestId('sent-alone')).toBeNull()
+    expect(card().textContent).toContain('To change it, use Seller Central.')
+  })
+
+  it('another field that cannot go alone is named, without the price', async () => {
+    setup({ sent: answer([item('A', price, type)]) })
+    await settled()
+    expect(screen.getByTestId('sent-alone').textContent).toBe('Kuinn cannot send this alone: Product type. Edit the listing for it.')
   })
 
   it('is told in the dialog, not twice, when another field can be sent', async () => {
-    setup({ sent: answer([item('A', price, row('Description', 1))]) })
+    setup({ sent: answer([item('A', type, row('Description', 1))]) })
     await settled()
     expect(button(SEND_IT)).toBeTruthy()
     expect(screen.queryByTestId('sent-alone')).toBeNull()
@@ -149,7 +157,7 @@ describe('a difference nobody can answer here', () => {
 
 describe('send my version again', () => {
   it('says that nothing goes out now, which fields will, and that the price is not sent', async () => {
-    const { user } = setup({ sent: answer([item('A', row('Description', 1), price)]) })
+    const { user } = setup({ sent: answer([item('A', row('Description', 1), price, type)]) })
     await ready()
     await user.click(await screen.findByRole('button', { name: SEND_IT }))
     const box = await dialog()
@@ -157,7 +165,8 @@ describe('send my version again', () => {
     expect(box.textContent).toContain('approves it')
     expect(box.textContent).toContain('Only this field goes to Amazon, as you last sent it: Description')
     expect(box.textContent).toContain('The price is not sent.')
-    expect(box.textContent).toContain('Not part of this: Price.')
+    expect(box.textContent).toContain('Not part of this: Product type. Kuinn cannot send it alone. Edit the listing for it.')
+    expect(box.textContent).not.toContain('A price is changed on the product')
   })
 
   it('asks for the chosen fields of every item, in one request, and then waits for approval', async () => {

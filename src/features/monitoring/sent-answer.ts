@@ -10,7 +10,7 @@ import { describeError, isApiError } from '@/api/errors'
 import { ITEM_ERROR_COPY, type AuditEvent } from '@/features/listings/model'
 import type { ListingVersion } from '@/features/listings/versions'
 import { dayTime } from './changes'
-import type { SentAnswer, SentField } from './sent'
+import { isPrice, type SentAnswer, type SentField } from './sent'
 
 /** One field of one item. */
 export interface SentRow {
@@ -50,9 +50,9 @@ export function choicesFor(a: SentAnswer, act: 'send' | 'keep', waits: readonly 
   return [...out.values()].sort((x, y) => Number(x.kept) - Number(y.kept))
 }
 
-/** The names of the fields with a difference to solve that cannot be sent again alone, such as the price. */
+/** The names of the fields with a difference to solve that cannot be sent again alone. Not the price: what to do about it has its own words (`rowAdvice`). */
 export const notSendable = (a: SentAnswer): string =>
-  labels(rowsOf(a).filter(({ field: f }) => !!f.difference_id && !f.can_resend && !f.kept_at))
+  labels(rowsOf(a).filter(({ field: f }) => !!f.difference_id && !f.can_resend && !f.kept_at && !isPrice(f)))
 
 const ASKED = 'listing.resend_requested'
 /** The request and the version it made are one transaction, so they have one time. */

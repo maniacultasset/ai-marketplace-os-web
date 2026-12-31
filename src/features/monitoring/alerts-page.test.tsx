@@ -337,6 +337,17 @@ describe('AlertsPage', () => {
       expect(within(detail).getByRole('button', { name: 'Send my version again' }).getAttribute('data-variant')).not.toBe('primary')
     })
 
+    it('of a price, which has no answer in Kuinn: says where it is changed', async () => {
+      const price = () =>
+        json(200, {
+          state: 'compared', sent_at: '2026-12-01T09:00:00Z', read_at: '2026-12-10T09:00:00Z', alert_after: '2026-12-04T09:00:00Z', unsent_edits: false, listing_version_id: 'v1', resend: { state: 'none', listing_version_id: null },
+          items: [{ seller_sku: 'KURTA-01', read_at: '2026-12-10T09:00:00Z', cut: false, fields: [{ field: 'facts.selling_price', label: 'Price', kind: 'text', result: 'different', sent: { ...side('499'), read_at: '2026-12-01T09:00:00Z' }, amazon: side('399'), can_resend: false, can_keep: false, difference_id: '1'.padStart(32, '0') }] }],
+        })
+      const { detail } = await open({ field_path: 'attributes', kind: 'changed' }, 'owner', price)
+      expect((await within(detail).findByTestId('sent-price')).textContent).toBe('Amazon has another price. Kuinn leaves it as it is. To change it, use Seller Central.')
+      expect(detail.textContent).not.toContain('Edit the listing for it')
+    })
+
     it('one is given from here', async () => {
       const { detail, user, calls } = await open({ field_path: 'sent_version', kind: 'changed' }, 'reviewer')
       expect(await within(detail).findByText('An owner or operator can send your version again.')).toBeTruthy()

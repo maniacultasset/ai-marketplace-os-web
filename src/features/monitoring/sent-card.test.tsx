@@ -32,7 +32,7 @@ const photo = field('Main image', 'not_known', null, ['https://img.test/a.jpg'],
 const item = (seller_sku: string, fields: SentField[], read_at: string | null = READ, cut = false) => ({ seller_sku, read_at, cut, fields })
 const answer = (items: ReturnType<typeof item>[], over: Partial<SentAnswer> = {}): SentAnswer => ({ state: 'compared', sent_at: SENT, read_at: READ, alert_after: '2026-12-23T18:40:00Z', unsent_edits: false, items, ...over })
 
-function setup(route: SentAnswer | Handler | Handler[], { on = true, marketplace = 'amazon' }: { on?: boolean; marketplace?: string } = {}) {
+function setup(route: SentAnswer | Handler | Handler[], { on = true, marketplace = 'amazon', updated = false }: { on?: boolean; marketplace?: string; updated?: boolean } = {}) {
   storeTokens({ access_token: jwt(), refresh_token: 'rt-1', expires_in: 1800, token_type: 'bearer', memberships })
   const api = installFetch({
     'GET /auth/me': () => json(200, { user_id: 'u1', email: 'o@acme.test', display_name: 'Owner', tenant_id: 't1', role: 'owner', memberships, is_platform_admin: false }),
@@ -41,7 +41,7 @@ function setup(route: SentAnswer | Handler | Handler[], { on = true, marketplace
   })
   render(
     <QueryClientProvider client={queryClient}>
-      <SentCard listingId="l1" marketplace={marketplace} />
+      <SentCard listingId="l1" marketplace={marketplace} updated={updated} />
     </QueryClientProvider>,
   )
   return { ...api, user: userEvent.setup() }
@@ -146,6 +146,108 @@ describe('the comparison', () => {
     await line()
     expect(within(card()).getAllByRole('button').map((b) => b.textContent)).toEqual(['1 field is the same'])
     expect(within(card()).queryByRole('link')).toBeNull()
+  })
+})
+
+describe('after an update that leaves other changes alone', () => {
+  const OLD = '2026-12-03T04:30:00Z' // 3 Dec, 10:00
+  const PRICE = 'Amazon has another price. Kuinn leaves it as it is. To change it, use Seller Central.'
+  const MRP = 'Amazon has another MRP. Kuinn leaves it as it is. To change it, use Seller Central.'
+  const NO_PRICE = 'Kuinn has no record of the price it sent before, so it did not send one. Check the price in Seller Central.'
+  const NO_MRP = 'Kuinn has no record of the MRP it sent before, so it did not send one. Check the MRP in Seller Central.'
+  const REMOVED = 'If you removed it in Kuinn, remove it in Seller Central too.'
+  const PHOTO = 'If you removed a photo in Kuinn, remove the one that is too many in Seller Central too.'
+  const price = (result: string, sent: string[] | null, amazon: string[] | null, at = OLD) => ({ ...field('Price', result, sent, amazon, { field: 'facts.selling_price' }), sent: side(sent, at) })
+  const mrp = (result: string, sent: string[] | null, amazon: string[] | null, at = OLD) => ({ ...field('MRP', result, sent, amazon, { field: 'facts.mrp' }), sent: side(sent, at) })
+  const only = (label: string, name: string, over: Partial<SentField> = {}) => field(label, 'only_on_amazon', [], ['x'], { field: name, ...over })
+  const openOnly = async (user: ReturnType<typeof setup>['user'], n: number) => user.click(await screen.findByRole('button', { name: `${n} ${n === 1 ? 'field' : 'fields'} only on Amazon` }))
+
+  it('another price there: says that Kuinn leaves it, in its own row', async () => {
+    setup(answer([item('A', [title, price('different', ['499'], ['399']), mrp('different', ['999'], ['899'])])]))
+    await line()
+    const [first, second] = screen.getAllByTestId('sent-row')
+    expect(first!.textContent).toContain(PRICE)
+    expect(second!.textContent).toContain(MRP)
+    // One way on, not two: nothing says to change it on the product.
+    expect(card().textContent).not.toContain('Kuinn cannot send this alone')
+  })
+
+  it.each<[string, SentField[], Partial<SentAnswer>]>([
+    ['the same price', [title, price('same', ['499'], ['499'])], {}],
+    ['another value that is no price', [fabric], {}],
+    ['a price sent just now, which Amazon may still show', [price('different', ['449'], ['499'], new Date(Date.now() - 3_600_000).toISOString())], { sent_at: new Date(Date.now() - 3_600_000).toISOString(), alert_after: new Date(Date.now() + 71 * 3_600_000).toISOString() }],
+  ])('%s: no word on it', async (_name, fields, over) => {
+    setup(answer([item('A', fields)], over))
+    await line()
+    for (const b of screen.queryAllByRole('button')) await userEvent.click(b)
+    expect(card().textContent).not.toContain('Kuinn leaves it')
+  })
+
+  it('a price that was left out of an update sent just now is told at once: its own date counts', async () => {
+    setup(answer([item('A', [price('different', ['499'], ['399'])])], { sent_at: new Date(Date.now() - 3_600_000).toISOString(), alert_after: new Date(Date.now() + 71 * 3_600_000).toISOString() }))
+    await line()
+    expect(card().textContent).toContain(PRICE)
+  })
+
+  it('no record of the price or of a detail: in view, with what to do, and never as a value that could not be read', async () => {
+    setup(answer([item('A', [title, photo, price('not_known', null, ['399']), mrp('not_known', null, null), field('Fabric', 'not_known', null, ['Cotton'], { field: 'attributes.fabric_type' })])]))
+    await line()
+    expect(screen.getByRole('button', { name: '3 fields with no record in Kuinn' }).getAttribute('aria-expanded')).toBe('true')
+    expect(rows()).toEqual([
+      ['Price', 'No record', '399'],
+      ['MRP', 'No record', 'Not known'],
+      ['Fabric', 'No record', 'Cotton'],
+    ])
+    const said = screen.getAllByTestId('sent-row').map((r) => r.textContent)
+    expect(said[0]).toContain(NO_PRICE)
+    expect(said[1]).toContain(NO_MRP)
+    expect(said[2]).toContain('Kuinn has no record of Fabric on Amazon, so it was not sent. Check it in Seller Central.')
+    expect(card().textContent).not.toContain('could not read')
+    expect(screen.getByRole('button', { name: '1 field not compared' })).toBeTruthy()
+  })
+
+  it('a photo, and a value whose record is there, are not told as without a record', async () => {
+    const { user } = setup(answer([item('A', [title, photo, field('Weight', 'not_known', ['200 grams'], null), price('not_known', ['499'], null)])]))
+    await user.click(await screen.findByRole('button', { name: '3 fields not compared' }))
+    expect(card().textContent).not.toContain('no record')
+    expect(card().textContent).not.toContain('Seller Central')
+  })
+
+  it('only on Amazon after an update: what was removed in Kuinn is removed there too, but never a barcode', async () => {
+    const { user } = setup(answer([item('A', [title, only('Barcode', 'attributes.externally_assigned_product_identifier'), only('Barcode exemption', 'attributes.supplier_declared_has_product_identifier_exemption'), only('Fabric', 'attributes.fabric_type'), only('Image 3', 'images[2]', { kind: 'image' })])]), { updated: true })
+    await openOnly(user, 4)
+    const said = Object.fromEntries(screen.getAllByTestId('sent-row').map((r) => [within(r).getByRole('heading').textContent, r.textContent]))
+    expect(said['Fabric']).toContain(REMOVED)
+    expect(said['Image 3']).toContain(PHOTO)
+    expect(said['Barcode']).not.toContain('Seller Central')
+    expect(said['Barcode exemption']).not.toContain('Seller Central')
+    // Kuinn sent some of these before, so nothing says that it never did.
+    expect(card().textContent).toContain('Amazon has these. Your last send from Kuinn did not have them. That is no fault.')
+    expect(card().textContent).not.toContain('You did not send these')
+    expect(rows().map((r) => r[1])).toEqual(Array(4).fill('Not in the last send'))
+  })
+
+  it('only on Amazon after a first send: nothing was removed, so today’s words stay', async () => {
+    const { user } = setup(answer([item('A', [title, only('Fabric', 'attributes.fabric_type')])]))
+    await openOnly(user, 1)
+    expect(card().textContent).toContain('You did not send these. That is no fault.')
+    expect(card().textContent).not.toContain('Seller Central')
+    expect(rows()).toEqual([['Fabric', 'Not sent', 'x']])
+  })
+
+  it('a value that went out earlier than the last send shows its own date, the others do not', async () => {
+    const older = { ...title, sent: side(['Cotton kurta'], OLD) }
+    const { user } = setup(answer([item('A', [older, field('Fit', 'same', ['Slim'], ['Slim'])])]))
+    await user.click(await screen.findByRole('button', { name: '2 fields are the same' }))
+    const [first, second] = screen.getAllByTestId('sent-row')
+    expect(first!.textContent).toMatch(/Sent 3 Dec( 2026)?, 10:00/)
+    expect(second!.textContent).not.toMatch(/Sent \d/)
+  })
+
+  it('sizes whose value went out on different days are told apart', async () => {
+    const { user } = setup(answer([item('K-L', [{ ...title, sent: side(['Cotton kurta'], OLD) }]), item('K-M', [title])]))
+    await user.click(await screen.findByRole('button', { name: '1 field is the same' }))
+    expect(screen.getAllByTestId('sent-group').map((g) => within(g).getAllByRole('heading')[0]!.textContent)).toEqual(['SKU K-L', 'SKU K-M'])
   })
 })
 

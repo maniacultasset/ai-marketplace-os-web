@@ -32,7 +32,7 @@ function EntryText({ entry }: { entry: Entry }) {
 }
 
 /** `image`: the size of the images, the same on both sides; null when the value is text. */
-function Side({ name, time, side, entries, label, image, wide }: { name: string; time: string | null; side: SideView; entries: Entry[]; label: string; image: 'one' | 'many' | null; wide: boolean }) {
+function Side({ name, time, sentOn, side, entries, label, image, wide }: { name: string; time: string | null; sentOn?: string | null; side: SideView; entries: Entry[]; label: string; image: 'one' | 'many' | null; wide: boolean }) {
   const many = entries.length > 1
   return (
     <div className="min-w-0">
@@ -65,6 +65,7 @@ function Side({ name, time, side, entries, label, image, wide }: { name: string;
           </p>
         )}
         {side.cut ? <p className="mt-1 text-caption text-ink-2">Too long to show in full. This is the first part.</p> : null}
+        {sentOn ? <p className="mt-1 text-small text-ink-2">Sent {sentOn}</p> : null}
       </dd>
     </div>
   )
@@ -88,7 +89,7 @@ export function WideHead({ words }: { words: PairWords }) {
  * `times`: each side says when it was read or sent; without it the page says that once. `wide`: from
  * 672px of room the field and its two sides are one line of a table, else the sides are under it.
  */
-export function ValueRow({ label, view, words, level, chip, times = false, wide = false, headRef, testId }: {
+export function ValueRow({ label, view, words, level, chip, times = false, wide = false, headRef, testId, advice, sentOn }: {
   label: string
   view: ChangeView
   words: PairWords
@@ -98,6 +99,10 @@ export function ValueRow({ label, view, words, level, chip, times = false, wide 
   wide?: boolean
   headRef?: Ref<HTMLHeadingElement>
   testId: string
+  /** What to do about this row, in full. */
+  advice?: string | null
+  /** The day the first value went out, when the page's own line names another one. */
+  sentOn?: string | null
 }) {
   const [all, setAll] = useState(false)
   const id = useId()
@@ -105,7 +110,7 @@ export function ValueRow({ label, view, words, level, chip, times = false, wide 
   const note = view.note ?? (all ? null : view.foldNote)
   const image = view.kind !== 'image' ? null : view.before.entries.length > 1 || view.after.entries.length > 1 ? 'many' : 'one'
   const side = (place: 'first' | 'second', s: SideView) => (
-    <Side name={words.names[place]} time={times ? words.time[place](s.at) : null} side={s} entries={all ? s.entries : s.short} label={label} image={image} wide={wide} />
+    <Side name={words.names[place]} time={times ? words.time[place](s.at) : null} sentOn={place === 'first' ? sentOn : null} side={s} entries={all ? s.entries : s.short} label={label} image={image} wide={wide} />
   )
   return (
     <li className={cn('border-t border-line py-3', wide && WIDE)} aria-labelledby={id} data-testid={testId}>
@@ -120,6 +125,7 @@ export function ValueRow({ label, view, words, level, chip, times = false, wide 
         {side('second', view.after)}
       </dl>
       {note ? <p className={cn('mt-2 text-small text-ink-2', wide && '@2xl:col-span-2 @2xl:col-start-2')}>{note}</p> : null}
+      {advice ? <p className={cn('mt-2 text-[15px] leading-[22px] wrap-anywhere text-ink', wide && '@2xl:col-span-2 @2xl:col-start-2')}>{advice}</p> : null}
       {view.foldable ? (
         <Button variant="ghost" size="sm" className={cn('mt-1 -ml-3 max-sm:min-h-11!', wide && '@2xl:col-start-2 @2xl:justify-self-start')} aria-expanded={all} aria-label={`${all ? 'Show less' : 'Show more'}: ${label}`} onClick={() => setAll(!all)}>
           {all ? 'Show less' : 'Show more'}

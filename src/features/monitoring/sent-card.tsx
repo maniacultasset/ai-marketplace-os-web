@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { useListingSent } from './api'
 import { dayTime, sentWords, type PairWords } from './changes'
 import { SentActions } from './sent-actions'
-import { fieldCount, isEarly, readSpan, sentRow, sentView, type SentAnswer, type SentField, type SentGroup, type SentPart, type SentView } from './sent'
+import { fieldCount, isEarly, ownSentDate, readSpan, rowAdvice, sentRow, sentView, type SentAnswer, type SentField, type SentGroup, type SentPart, type SentView } from './sent'
 import { goToSent, SENT_HASH } from './sent-place'
 import { useFold } from './use-fold'
 import { ValueRow, WideHead } from './value-row'
@@ -44,13 +44,20 @@ function RowChip({ field, missing }: { field: SentField; missing: boolean }) {
   return <StatusChip status="needs-you">{missing ? 'Missing' : 'Different'}</StatusChip>
 }
 
-function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWords; level: 4 | 5; chips: boolean }) {
+/** What every row is told with: the answer it is from, and if a send after the first one was taken. */
+interface About {
+  answer: SentAnswer
+  mp: string
+  updated: boolean
+}
+
+function Rows({ group, words, level, chips, about }: { group: SentGroup; words: PairWords; level: 4 | 5; chips: boolean; about: About }) {
   const fold = useFold(group.rows, FOLD)
   return (
     <>
       <ul className="border-b border-line">
         {fold.shown.map((f, i) => {
-          const { missing, view } = sentRow(f, words)
+          const { missing, view } = sentRow(f, words, about.updated)
           return (
             <ValueRow
               key={`${i}-${f.field}`}
@@ -62,6 +69,8 @@ function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWor
               chip={chips ? <RowChip field={f} missing={missing} /> : null}
               headRef={fold.refAt(i)}
               testId="sent-row"
+              advice={rowAdvice(f, about.answer, about.mp, about.updated)}
+              sentOn={ownSentDate(f, about.answer)}
             />
           )
         })}
@@ -76,7 +85,7 @@ function Rows({ group, words, level, chips }: { group: SentGroup; words: PairWor
 }
 
 /** The rows of one part; with several items each group says which ones it is about. */
-function Part({ part, several, words, chips = false }: { part: SentPart; several: boolean; words: PairWords; chips?: boolean }) {
+function Part({ part, several, words, about, chips = false }: { part: SentPart; several: boolean; words: PairWords; about: About; chips?: boolean }) {
   const fold = useFold(part.groups, FOLD)
   return (
     <div className="@container">
@@ -88,7 +97,7 @@ function Part({ part, several, words, chips = false }: { part: SentPart; several
               <h4 ref={fold.refAt(i)} tabIndex={-1} className="focus-ring rounded-sm pb-2 font-sans text-small font-semibold wrap-anywhere text-ink-2">
                 {itemsLabel(g)}
               </h4>
-              <Rows group={g} words={words} level={5} chips={chips} />
+              <Rows group={g} words={words} level={5} chips={chips} about={about} />
             </section>
           ))}
           {fold.rest ? (
@@ -98,23 +107,23 @@ function Part({ part, several, words, chips = false }: { part: SentPart; several
           ) : null}
         </div>
       ) : (
-        part.groups.map((g) => <Rows key={g.skus.join('\n')} group={g} words={words} level={4} chips={chips} />)
+        part.groups.map((g) => <Rows key={g.skus.join('\n')} group={g} words={words} level={4} chips={chips} about={about} />)
       )}
     </div>
   )
 }
 
-function Folded({ title, intro, part, several, words, chips }: { title: string; intro?: string; part: SentPart; several: boolean; words: PairWords; chips?: boolean }) {
+function Folded({ title, intro, part, several, words, about, chips, open = false }: { title: string; intro?: string; part: SentPart; several: boolean; words: PairWords; about: About; chips?: boolean; open?: boolean }) {
   if (!part.fields) return null
   return (
-    <Collapsible className="rounded-control border border-line">
+    <Collapsible defaultOpen={open} className="rounded-control border border-line">
       <CollapsibleTrigger className="group focus-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-small font-semibold text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink">
         {title}
         <Icon name="chev" size={16} className="shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pt-1 pb-3">
-        {intro ? <p className="pb-3 text-small text-ink-2">{intro}</p> : null}
-        <Part part={part} several={several} words={words} chips={chips} />
+        {intro ? <p className="pb-3 text-[15px] leading-[22px] text-ink-2">{intro}</p> : null}
+        <Part part={part} several={several} words={words} about={about} chips={chips} />
       </CollapsibleContent>
     </Collapsible>
   )
@@ -129,9 +138,10 @@ function unsureIntro(part: SentPart, mp: string): string {
   return rows.some((r) => r.kind === 'image') ? `${photo} It could not read the other values well enough to compare them.` : value
 }
 
-function Comparison({ answer, listingId, mp, gone, retry, busy }: { answer: SentAnswer; listingId: string; mp: string; gone: boolean; retry: () => void; busy: boolean }) {
+function Comparison({ answer, listingId, mp, gone, updated, retry, busy }: { answer: SentAnswer; listingId: string; mp: string; gone: boolean; updated: boolean; retry: () => void; busy: boolean }) {
   const v = sentView(answer, mp, gone)
   const words = sentWords(mp)
+  const about = { answer, mp, updated }
   const mark = MARK[v.kind] ?? NO_MARK
   const compared = v.kind === 'same' || v.kind === 'differ' || v.kind === 'kept' || v.kind === 'nothing'
   const sentAt = v.kind === 'last_send_unfinished' || v.kind === 'sending' ? null : dayTime(answer.sent_at)
@@ -168,22 +178,24 @@ function Comparison({ answer, listingId, mp, gone, retry, busy }: { answer: Sent
       <SentActions answer={answer} listingId={listingId} mp={mp} open={v.kind === 'differ' || v.kind === 'kept'} gone={gone} className="mt-4" />
       {compared ? (
         <div className="mt-4 flex flex-col gap-3 empty:hidden">
-          {v.kind === 'differ' ? <Part part={v.differ} several={v.several} words={words} chips /> : null}
+          {v.kind === 'differ' ? <Part part={v.differ} several={v.several} words={words} about={about} chips /> : null}
           {v.kind === 'differ' && v.clean.length ? <p className="text-small wrap-anywhere text-ink-2">No difference found on {v.clean.join(', ')}.</p> : null}
           {v.unread.length ? <p className="text-small wrap-anywhere text-ink-2">Not read since the send: {v.unread.join(', ')}.</p> : null}
           {v.cut ? <p className="text-small text-ink-2">Not every field is here. The ones with a difference come first.</p> : null}
-          <Folded title={`${fieldCount(v.kept.fields)} kept as on ${mp}`} intro={`You kept what ${mp} has here. Kuinn tells you again when ${mp} shows something else.`} part={v.kept} several={v.several} words={words} chips />
-          <Folded title={`${fieldCount(v.same.fields)} ${v.same.fields === 1 ? 'is' : 'are'} the same`} part={v.same} several={v.several} words={words} />
-          <Folded title={`${fieldCount(v.only.fields)} only on ${mp}`} intro="You did not send these. That is no fault." part={v.only} several={v.several} words={words} />
-          <Folded title={`${fieldCount(v.unsure.fields)} not compared`} intro={unsureIntro(v.unsure, mp)} part={v.unsure} several={v.several} words={words} />
+          {/* In view: each of these has a step to take, and an update alone does not solve it. */}
+          <Folded title={`${fieldCount(v.norecord.fields)} with no record in Kuinn`} part={v.norecord} several={v.several} words={words} about={about} open />
+          <Folded title={`${fieldCount(v.kept.fields)} kept as on ${mp}`} intro={`You kept what ${mp} has here. Kuinn tells you again when ${mp} shows something else.`} part={v.kept} several={v.several} words={words} about={about} chips />
+          <Folded title={`${fieldCount(v.same.fields)} ${v.same.fields === 1 ? 'is' : 'are'} the same`} part={v.same} several={v.several} words={words} about={about} />
+          <Folded title={`${fieldCount(v.only.fields)} only on ${mp}`} intro={updated ? `${mp} has these. Your last send from Kuinn did not have them. That is no fault.` : 'You did not send these. That is no fault.'} part={v.only} several={v.several} words={words} about={about} />
+          <Folded title={`${fieldCount(v.unsure.fields)} not compared`} intro={unsureIntro(v.unsure, mp)} part={v.unsure} several={v.several} words={words} about={about} />
         </div>
       ) : null}
     </>
   )
 }
 
-/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. */
-export function SentCard({ listingId, marketplace, gone = false }: { listingId: string; marketplace: string; gone?: boolean }) {
+/** `gone`: the marketplace did not show the listing, or one item of it, at the last look. `updated`: it took a send after the first one. */
+export function SentCard({ listingId, marketplace, gone = false, updated = false }: { listingId: string; marketplace: string; gone?: boolean; updated?: boolean }) {
   const q = useListingSent(listingId, marketplace)
   const mp = mpName(marketplace)
   // A link to this place comes before the answer: move here once, when the card has its content.
@@ -214,7 +226,7 @@ export function SentCard({ listingId, marketplace, gone = false }: { listingId: 
               </Button>
             </div>
           ) : null}
-          <Comparison answer={q.data} listingId={listingId} mp={mp} gone={gone} retry={retry} busy={q.isFetching} />
+          <Comparison answer={q.data} listingId={listingId} mp={mp} gone={gone} updated={updated} retry={retry} busy={q.isFetching} />
         </>
       )}
     </LaCard>
