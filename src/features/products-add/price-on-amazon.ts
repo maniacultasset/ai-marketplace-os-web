@@ -9,9 +9,12 @@ import type { Schema } from '@/api/types'
 const THERE: ReadonlySet<Listing['marketplace_state']> = new Set(['live', 'partially_live', 'inactive'])
 const PRICE = /(^|\.)facts\.(mrp|selling_price)$/
 
+/** The listing is on Amazon as Kuinn last read it. */
+export const isThere = (listing: Pick<Listing, 'marketplace' | 'marketplace_state'>): boolean => listing.marketplace === 'amazon' && THERE.has(listing.marketplace_state)
+
 /** The listing is on Amazon as Kuinn last read it, and no open problem is about its price. */
 export function priceMayBeThere(listing: Listing, issues: readonly Pick<Issue, 'listing_id' | 'field_path'>[]): boolean {
-  return listing.marketplace === 'amazon' && THERE.has(listing.marketplace_state) && !issues.some((i) => i.listing_id === listing.id && PRICE.test(i.field_path))
+  return isThere(listing) && !issues.some((i) => i.listing_id === listing.id && PRICE.test(i.field_path))
 }
 
 export type PriceField = 'selling_price' | 'mrp'

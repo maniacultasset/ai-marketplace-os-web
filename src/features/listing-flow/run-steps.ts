@@ -80,6 +80,8 @@ export interface RunInput {
    * `marketplace_state` of live is the marketplace's word only, and the last step stays open.
    */
   liveConfirmed?: boolean
+  /** The newest send is an update of a listing that is live (proof.ts `updated`): it was sent, which is all Kuinn says of it. */
+  updated?: boolean
   /** Amazon publishing is switched off (publishGate): an approved listing is not sent. */
   publishingPaused?: boolean
 }
@@ -98,7 +100,7 @@ function upTo(id: StepId, state: StepState, sub?: string): RunStep[] {
 const ACTIVE = new Set(['queued', 'running'])
 const ENDED_BAD = new Set(['failed', 'dead_letter', 'cancelled'])
 
-export function runSteps({ job, listing, validation, liveConfirmed = false, publishingPaused = false }: RunInput): RunStep[] {
+export function runSteps({ job, listing, validation, liveConfirmed = false, updated = false, publishingPaused = false }: RunInput): RunStep[] {
   const mp = listing ? (MP[listing.marketplace] ?? listing.marketplace) : ''
   const genJob = job?.kind === 'listing_generate' ? job : null
   const checkSub = validation
@@ -141,6 +143,8 @@ export function runSteps({ job, listing, validation, liveConfirmed = false, publ
     case 'publishing':
       return upTo('submit', 'now', `Sending to ${mp}…`)
     case 'published':
+      if (ms === 'live' && updated)
+        return ORDER.map((s) => ({ id: s, label: s === 'live' ? 'Live' : stepLabel(s, 'done'), state: 'done' as const, sub: s === 'live' ? `Your update was sent. ${mp} can take some time to show it.` : undefined }))
       if (ms === 'live' && liveConfirmed)
         return ORDER.map((s) => ({ id: s, label: stepLabel(s, 'done'), state: 'done' as const, sub: s === 'live' ? `${mp} confirmed it` : undefined }))
       if (ms === 'live') return upTo('live', 'now', `${mp} reports it live. Kuinn can’t confirm it yet`)

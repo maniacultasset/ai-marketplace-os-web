@@ -11,7 +11,7 @@ export function StatusReason({ listing }: { listing: Pick<Listing, 'id' | 'marke
   const writing = listing.status_reason === 'generation_failed'
   const run = useFailedRun(listing, writing || listing.status_reason === 'publish_failed')
   const unsent = stoppedSend(run, listing.marketplace)
-  if (unsent) return <>{[`${statusReasonLabel(listing.status_reason)}.`, unsent.message, unsent.note].filter(Boolean).join(' ')}</>
+  if (unsent) return <span className="text-[15px] leading-[22px]">{[`${statusReasonLabel(listing.status_reason)}.`, unsent.message, unsent.note].filter(Boolean).join(' ')}</span>
   const error = writing ? run?.error : null
   const said = error?.errors?.[0]?.message
   // Writing stopped because the photo and the details do not agree: the shared words are about an approval.

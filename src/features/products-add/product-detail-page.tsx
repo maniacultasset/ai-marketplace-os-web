@@ -89,7 +89,8 @@ import {
 import { useConnectedMarketplaces } from './list-on'
 import { ProductDetailsCard, ProductDetailsEditor } from './product-details'
 import { useProductEditSession, type ProductEditSession } from './product-edit-session'
-import { priceMayBeThere, priceWasSent, sharedPrices, type PriceField } from './price-on-amazon'
+import { PhotoRemovedNote } from './photo-removed-note'
+import { isThere, priceMayBeThere, priceWasSent, sharedPrices, type PriceField } from './price-on-amazon'
 import { manufacturerSource } from '@/features/products/edit-model'
 import { CategorySuggestionCard } from '@/features/assist/category-suggestion-card'
 import { DETAIL_TABS, isEditTarget, type DetailTab } from './detail-tabs'
@@ -572,7 +573,7 @@ function LoadedDetail({
         </TabsContent>
         <TabsContent value="media">
           <div className="max-w-4xl">
-            <ProductImagesCard product={p} focusQuestion={askPhoto} onEditDetails={canEdit ? editField : undefined} />
+            <ProductImagesCard product={p} focusQuestion={askPhoto} onEditDetails={canEdit ? editField : undefined} removedNote={data.listings.amazon && isThere(data.listings.amazon) ? <PhotoRemovedNote listingId={data.listings.amazon.id} /> : null} />
           </div>
         </TabsContent>
         <TabsContent value="marketplaces">
@@ -1582,7 +1583,7 @@ function HistoryList({
                   {stopped.title}
                   <span className="text-ink-2"> · Kuinn</span>
                 </span>
-                <span className="block text-caption break-words text-ink-2">{[stopped.message, stopped.note].filter(Boolean).join(' ')}</span>
+                <span className="block text-[15px] leading-[22px] break-words text-ink-2">{[stopped.message, stopped.note].filter(Boolean).join(' ')}</span>
               </span>
               <RelativeTime iso={stopped.at} className="shrink-0 text-caption text-ink-2" />
             </li>

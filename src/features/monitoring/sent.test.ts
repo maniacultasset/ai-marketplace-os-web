@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readSpan, sentRow, sentView, type SentAnswer, type SentField } from './sent'
+import { priceAdvice, readSpan, rowAdvice, sentRow, sentView, type SentAnswer, type SentField } from './sent'
 import { sentWords } from './changes'
 
 const SENT = '2026-12-20T18:40:00Z'
@@ -135,7 +135,7 @@ describe('sentView: the groups', () => {
 
 describe('sentRow', () => {
   const words = sentWords('Amazon')
-  const row = (f: SentField) => sentRow(f, words).view
+  const row = (f: SentField) => sentRow(f, answer([]), words).view
 
   it('says it when the same value is written in another way, never that it is different', () => {
     expect(row(field('Weight', 'same', ['200 grams'], ['0.2 kilograms'])).note).toBe('Written in another way, but Amazon has what you sent.')
@@ -170,6 +170,30 @@ describe('sentRow', () => {
 
   it('what only the marketplace has was not sent', () => {
     expect(row(field('Pattern', 'only_on_amazon', [], ['Solid'])).before.words).toBe('Not sent')
+  })
+})
+
+describe('rowAdvice', () => {
+  const price = (result: string, sent: string[] | null, amazon: string[] | null, over: Partial<SentField> = {}) => field('Price', result, sent, amazon, { field: 'facts.selling_price', ...over })
+  const said = (f: SentField, now: string, a = answer([])) => rowAdvice(f, a, 'Amazon', true, new Date(now))
+
+  it('waits for the time the marketplace needs, from the day the price itself went out', () => {
+    const f = price('different', ['499'], ['399'])
+    expect(said(f, '2026-12-23T18:39:00Z')).toBeNull()
+    expect(said(f, '2026-12-23T18:41:00Z')).toBe('Amazon has another price. Kuinn leaves it as it is. To change it, use Seller Central.')
+  })
+
+  it('never says another price when there is none, or of one the seller kept', () => {
+    expect(said(price('missing_on_amazon', ['499'], []), '2026-12-28T00:00:00Z')).toBe('Amazon has no price now. Set it in Seller Central.')
+    expect(said(price('different', ['499'], ['399'], { kept_at: READ }), '2026-12-28T00:00:00Z')).toBeNull()
+  })
+
+  it('while a change waits, it does not say that the price is left alone: the change can hold a new one', () => {
+    const waits = answer([], { unsent_edits: true })
+    const words = (name: string) => `Amazon has another ${name}. You have a change in Kuinn that is not sent yet. If it has a new ${name}, Amazon gets that one when the change is sent. If not, change the ${name} in Seller Central.`
+    expect(said(price('different', ['499'], ['399']), '2026-12-28T00:00:00Z', waits)).toBe(words('price'))
+    expect(said(price('different', ['999'], ['899'], { field: 'facts.mrp' }), '2026-12-28T00:00:00Z', waits)).toBe(words('MRP'))
+    expect(priceAdvice(answer([item('A', [price('different', ['499'], ['399'])])], { unsent_edits: true }), 'Amazon')).toBe(words('price'))
   })
 })
 
