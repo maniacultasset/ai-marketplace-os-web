@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readSpan, rowAdvice, sentRow, sentView, type SentAnswer, type SentField } from './sent'
+import { priceAdvice, readSpan, rowAdvice, sentRow, sentView, type SentAnswer, type SentField } from './sent'
 import { sentWords } from './changes'
 
 const SENT = '2026-12-20T18:40:00Z'
@@ -186,6 +186,14 @@ describe('rowAdvice', () => {
   it('never says another price when there is none, or of one the seller kept', () => {
     expect(said(price('missing_on_amazon', ['499'], []), '2026-12-28T00:00:00Z')).toBe('Amazon has no price now. Set it in Seller Central.')
     expect(said(price('different', ['499'], ['399'], { kept_at: READ }), '2026-12-28T00:00:00Z')).toBeNull()
+  })
+
+  it('while a change waits, it does not say that the price is left alone: the change can hold a new one', () => {
+    const waits = answer([], { unsent_edits: true })
+    const words = (name: string) => `Amazon has another ${name}. You have a change in Kuinn that is not sent yet. If it has a new ${name}, Amazon gets that one when the change is sent. If not, change the ${name} in Seller Central.`
+    expect(said(price('different', ['499'], ['399']), '2026-12-28T00:00:00Z', waits)).toBe(words('price'))
+    expect(said(price('different', ['999'], ['899'], { field: 'facts.mrp' }), '2026-12-28T00:00:00Z', waits)).toBe(words('MRP'))
+    expect(priceAdvice(answer([item('A', [price('different', ['499'], ['399'])])], { unsent_edits: true }), 'Amazon')).toBe(words('price'))
   })
 })
 

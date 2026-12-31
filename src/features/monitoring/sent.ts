@@ -167,7 +167,8 @@ function valueIsEarly(f: SentField, a: SentAnswer, now: Date): boolean {
 /**
  * What the seller has to know of one row, and the step that works. An update sends only what changed in
  * Kuinn, so what is different, has no record or was removed stays there until it is changed there.
- * `updated`: a later version was taken; before that nothing was left out or removed.
+ * `updated`: a later version was taken; before that nothing was left out or removed. While a change waits
+ * (`unsent_edits`) the answer does not say of which field, so it can be the price.
  */
 export function rowAdvice(f: SentField, a: SentAnswer, mp: string, updated: boolean, now: Date = new Date()): string | null {
   const price = isPrice(f) ? PRICE_NAME[f.field]! : null
@@ -175,6 +176,7 @@ export function rowAdvice(f: SentField, a: SentAnswer, mp: string, updated: bool
     case 'differ':
       if (!price || valueIsEarly(f, a, now)) return null
       if (f.result === 'missing_on_amazon') return `${mp} has no ${price} now. Set it in Seller Central.`
+      if (a.unsent_edits) return `${mp} has another ${price}. You have a change in Kuinn that is not sent yet. If it has a new ${price}, ${mp} gets that one when the change is sent. If not, change the ${price} in Seller Central.`
       return `${mp} has another ${price}. Kuinn leaves it as it is. To change it, use Seller Central.`
     case 'norecord':
       return price ? `Kuinn has no record of the ${price} it sent before, so it did not send one. Check the ${price} in Seller Central.` : `Kuinn has no record of ${f.label} on ${mp}, so it was not sent. Check it in Seller Central.`
