@@ -20,7 +20,7 @@ import { format, formatDistanceToNowStrict } from 'date-fns'
 import { ArrowRight, KeyRound, LogOut, Monitor, MonitorSmartphone, RefreshCw, RotateCw, Smartphone, Trash2 } from 'lucide-react'
 import { Children, useEffect, useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { isApiError } from '@/api/errors'
-import { clearSession, getAccessToken, refreshOnce, sessionHasFamily } from '@/api/session'
+import { clearSession, getAccessToken, getSession, refreshOnce, sessionHasFamily } from '@/api/session'
 import type { SecurityOut, TotpEnrollOut } from '@/api/types'
 import { Banner } from '@/components/la/banner'
 import { LaCard } from '@/components/la/cards'
@@ -47,6 +47,7 @@ import { FormAlert } from '@/features/public/auth-frame'
 import { PasswordInput } from '@/features/signup-admin/password-input'
 import { SUPPORT_EMAIL, supportMailto } from '@/lib/support'
 import { logout, useMe } from '@/lib/auth'
+import { forgetKeptForms } from '@/lib/kept-forms'
 import { useKeys } from '@/lib/query-keys'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
@@ -770,7 +771,9 @@ function PasswordCard({ security, email, displayName }: { security: SecurityOut;
                 if (!keepsSession) {
                   // This family is revoked server side: using its refresh token would look like
                   // token theft. End the session now; the login page explains why.
+                  const { userId } = getSession()
                   clearSession('password-changed', { broadcast: true })
+                  forgetKeptForms(userId) // as a sign-out does
                   return
                 }
                 toast.success('Password changed', { description: 'Your other devices were signed out and trusted browsers forgotten.' })

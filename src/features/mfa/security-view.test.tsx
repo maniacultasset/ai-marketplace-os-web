@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, currentRefreshToken, getSession, onSessionEnd, storeTokens } from '@/api/session'
 import type { SecurityOut } from '@/api/types'
+import { keptDraftKey, keptSavesKey } from '@/lib/kept-forms'
 import { queryClient } from '@/lib/query-client'
 import { envelope, installFetch, json, jwt, type Handler } from '@/test/fake-api'
 import { SecurityView } from './security-view'
@@ -233,6 +234,8 @@ describe('SecurityView', () => {
   it('changes the password (MFA off, no sid): the backend revoked this session too, so it ends here', async () => {
     const ended = vi.fn()
     const off = onSessionEnd(ended)
+    const [draft, saves, others] = [keptDraftKey('t1', 'u1'), keptSavesKey('t1', 'u1'), keptDraftKey('t1', 'u2')]
+    for (const key of [draft, saves, others]) localStorage.setItem(key, '{}')
     const { user, calls } = setup({ enforcement: 'off' }, { 'POST /auth/password': () => new Response(null, { status: 204 }) })
     expect(await screen.findByText(/signs you out everywhere, here too/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Change password' }))
@@ -245,6 +248,9 @@ describe('SecurityView', () => {
     // The revoked refresh token is dropped, never presented again (that would read as reuse).
     expect(currentRefreshToken()).toBeNull()
     expect(calls.some((c) => c.path === '/auth/refresh')).toBe(false)
+    // As after a sign-out: this person's unfinished forms are gone, another person's stay.
+    expect([draft, saves, others].map((key) => localStorage.getItem(key))).toEqual([null, null, '{}'])
+    localStorage.removeItem(others)
     off()
   })
 })
